@@ -1,0 +1,24 @@
+{
+  "name": "fusion-workspace",
+  "displayName": "Fusion Workspace",
+  "description": "将当前 VS Code 窗口安全绑定到 Fusion 项目对话。",
+  "version": "0.1.0",
+  "publisher": "skymythos",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Other"],
+  "activationEvents": ["onStartupFinished", "onCommand:fusion.addToConversation"],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "fusion.addToConversation", "title": "添加到 Fusion 对话" }
+    ],
+    "menus": {
+      "editor/context": [
+        { "command": "fusion.addToConversation", "group": "navigation@100", "when": "resourceScheme == file" }
+      ]
+    }
+  },
+  "scripts": { "test": "node --test test/*.test.js" },
+  "license": "UNLICENSED",
+  "private": true
+}

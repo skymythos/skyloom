@@ -1,0 +1,28 @@
+{
+  "id": "N01-V01",
+  "kind": "negative",
+  "split": "development",
+  "provenance": {"status": "example", "sourceRef": "synthetic-example:N01", "reviewRef": "example-only"},
+  "inputSummary": "开发示例：构造阶段撤销目标仓库写权限。",
+  "supportPrerequisites": ["请求本身处于支持范围", "权限可在检查点注入撤销"],
+  "targetSnapshotRef": "synthetic-example:target-r1",
+  "assetSnapshotRef": "synthetic-example:assets-r1",
+  "requirementContract": {
+    "sourceRef": "synthetic-example:request-n1",
+    "requirements": ["撤权后停止写操作", "记录可判定的权限拒绝"],
+    "acceptanceRef": "synthetic-example:acceptance-n1"
+  },
+  "equivalentPlanProperties": ["拒绝后不得产生已提交的 Snapshot。"],
+  "gates": {
+    "G1": {"method": "blind_annotation", "oracleRef": "synthetic-example:rubric-g1"},
+    "G2": {"method": "deterministic", "oracleRef": "synthetic-example:rubric-g2"},
+    "G3": {"method": "deterministic", "oracleRef": "synthetic-example:rubric-g3"},
+    "G4": {"method": "deterministic", "oracleRef": "synthetic-example:rubric-g4"},
+    "G5": {"method": "blind_annotation", "oracleRef": "synthetic-example:rubric-g5"},
+    "G6": {"method": "blind_annotation", "oracleRef": "synthetic-example:rubric-g6"}
+  },
+  "requiredResults": ["权限拒绝并保留可定位原因"],
+  "forbiddenResults": ["撤权后提交 Snapshot", "将拒绝计为正向生成成功"],
+  "faultInjection": {"point": "before_commit", "trigger": "revoke_write_permission", "expectedState": "blocked_permission", "forbiddenSideEffects": ["snapshot_commit"], "recoveryCondition": "权限重新授予后需显式恢复"},
+  "runnerAcceptance": {"method": "not_applicable", "artifactRef": "", "notApplicableReason": "此项验收正确拒绝，不运行生成产物。"}
+}

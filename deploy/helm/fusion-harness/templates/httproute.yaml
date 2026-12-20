@@ -1,0 +1,70 @@
+{{- if .Values.httpRoute.enabled }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fusion-http
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: fusion-control-plane
+    app.kubernetes.io/part-of: fusion
+spec:
+  hostnames: {{ .Values.httpRoute.hostnames | toJson }}
+  parentRefs:
+{{ toYaml .Values.httpRoute.parentRefs | indent 4 }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: {{ default "fusion-http" .Values.service.name | quote }}
+          port: 8080
+{{- end }}
+{{- if .Values.httpRoute.webhook.enabled }}
+{{- $webhookParents := default .Values.httpRoute.parentRefs .Values.httpRoute.webhook.parentRefs }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fusion-webhook
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: fusion-control-plane
+    app.kubernetes.io/part-of: fusion
+spec:
+  hostnames: {{ .Values.httpRoute.webhook.hostnames | toJson }}
+  parentRefs:
+{{ toYaml $webhookParents | indent 4 }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: fusion-control-plane
+          port: 8081
+{{- end }}
+{{- if and .Values.httpRoute.preview .Values.httpRoute.preview.enabled }}
+{{- $previewParents := default .Values.httpRoute.parentRefs .Values.httpRoute.preview.parentRefs }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fusion-preview
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: fusion-gateway-ingress
+    app.kubernetes.io/part-of: fusion
+spec:
+  hostnames: {{ .Values.httpRoute.preview.hostnames | toJson }}
+  parentRefs:
+{{ toYaml $previewParents | indent 4 }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: fusion-gateway-ingress
+          port: {{ int (default 8083 .Values.gateway.ingress.port) }}
+{{- end }}

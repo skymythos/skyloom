@@ -1,0 +1,9 @@
+type: object
+additionalProperties: false
+required: [subjectId]
+properties:
+  subjectId:
+    type: string
+    minLength: 1
+  displayName:
+    type: string

@@ -1,0 +1,6 @@
+apiVersion: fusion.io/v1alpha1
+kind: Skill
+metadata:
+  name: skymythos-connector-authorization
+  owner: Fusion
+  version: 1.0.0

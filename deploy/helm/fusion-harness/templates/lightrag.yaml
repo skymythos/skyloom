@@ -1,0 +1,302 @@
+{{- if .Values.lightrag.enabled }}
+{{- $l := .Values.lightrag -}}
+{{- $secret := include "fusion.lightragSecretName" . -}}
+{{- $externalPG := or .Values.postgresql.external.host .Values.postgresql.external.existingSecret -}}
+{{- $embeddingMaxInputTokens := "" -}}
+{{- if $l.embedding.useBuiltin -}}{{- $embeddingMaxInputTokens = include "fusion.embeddingMaxInputTokens" . -}}{{- end -}}
+{{- if or .Values.knowledge.lightrag.baseURL .Values.knowledge.lightrag.orgId .Values.knowledge.lightrag.apiKey .Values.knowledge.lightrag.modelBridgeToken -}}
+{{- fail "内置 lightrag.enabled 与 knowledge.lightrag 外部配置互斥" -}}{{- end -}}
+{{- if not (regexMatch ":v1\\.5\\.6-namespace\\.3@sha256:[a-f0-9]{64}$" $l.image) -}}
+{{- fail "lightrag.image 必须是已发布的 Fusion LightRAG v1.5.6-namespace.3 fork（固定 digest）" -}}{{- end -}}
+{{- if and $l.embedding.useBuiltin (not .Values.embedding.enabled) -}}{{ fail "LightRAG 使用内置 Embedding 时必须启用 embedding.enabled" }}{{- end -}}
+{{- if and $l.embedding.useBuiltin (or (ne $l.embedding.model "BAAI/bge-m3") (ne (int $l.embedding.dimensions) 1024)) -}}{{ fail "内置 Embedding 的 LightRAG model/dimensions 必须为 BAAI/bge-m3 / 1024" }}{{- end -}}
+{{- if and (not $l.embedding.useBuiltin) (empty $l.embedding.baseURL) $l.embedding.apiKey -}}{{ fail "配置 lightrag.embedding.apiKey 时必须同时提供 lightrag.embedding.baseURL" }}{{- end -}}
+{{- if and (not $externalPG) (or $l.postgresql.host (and (ne (int $l.postgresql.port) 0) (ne (int $l.postgresql.port) 5432)) (and $l.postgresql.database (ne $l.postgresql.database "fusion"))) -}}{{ fail "内置 PG 的 LightRAG 数据库固定为 fusion-postgresql:5432/fusion；不要配置外部 LightRAG PG 参数" }}{{- end -}}
+{{- if not $l.existingSecret }}
+{{- $previous := lookup "v1" "Secret" .Release.Namespace $secret -}}
+{{- if and $previous (not $l.allowRuntimeCredentialChange) -}}
+{{- $oldKey := index (default dict $previous.data) "api-key" | default "" -}}
+{{- if and $oldKey (ne $oldKey ($l.apiKey | b64enc)) -}}
+{{- fail "LightRAG API Key 已用于持久化组织 Runtime；请在维护窗口先同步平台 Runtime，再设置 lightrag.allowRuntimeCredentialChange=true 执行本次轮换，完成后恢复 false" -}}
+{{- end -}}{{- end }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $secret }}
+  namespace: {{ .Release.Namespace }}
+type: Opaque
+stringData:
+  postgres-password: {{ required "请提供 lightrag.postgresql.password 或 lightrag.existingSecret" $l.postgresql.password | quote }}
+  api-key: {{ required "请提供 lightrag.apiKey" $l.apiKey | quote }}
+  model-bridge-token: {{ required "请提供 lightrag.modelBridgeToken" $l.modelBridgeToken | quote }}
+  operator-auth-accounts: {{ required "请提供独立的 lightrag.operatorAuthAccounts" $l.operatorAuthAccounts | quote }}
+  operator-token-secret: {{ required "请提供 lightrag.operatorTokenSecret" $l.operatorTokenSecret | quote }}
+  {{- if and (not $l.embedding.useBuiltin) $l.embedding.baseURL }}
+  embedding-api-key: {{ required "请提供 lightrag.embedding.apiKey" $l.embedding.apiKey | quote }}
+  {{- end }}
+  {{- if $l.vlm.enabled }}
+  vlm-api-key: {{ required "启用 VLM 时请提供 lightrag.vlm.apiKey" $l.vlm.apiKey | quote }}
+  {{- end }}
+---
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lightrag-data-plane-config
+  namespace: {{ .Release.Namespace }}
+data:
+  HOST: "0.0.0.0"
+  PORT: "9621"
+  WORKERS: "1"
+  FUSION_NAMESPACE_GATEWAY_ENABLED: "true"
+  LIGHTRAG_KV_STORAGE: PGKVStorage
+  LIGHTRAG_DOC_STATUS_STORAGE: PGDocStatusStorage
+  LIGHTRAG_VECTOR_STORAGE: PGVectorStorage
+  LIGHTRAG_GRAPH_STORAGE: PGTableGraphStorage
+  POSTGRES_HOST: {{ include "fusion.lightragPostgresHost" . | quote }}
+  POSTGRES_PORT: {{ include "fusion.lightragPostgresPort" . | quote }}
+  POSTGRES_DATABASE: {{ include "fusion.lightragPostgresDatabase" . | quote }}
+  POSTGRES_USER: lightrag
+  POSTGRES_MAX_CONNECTIONS: "12"
+  POSTGRES_VECTOR_INDEX_TYPE: HNSW
+  LLM_BINDING: openai
+  LLM_BINDING_HOST: {{ printf "http://fusion-knowledge-model.%s.svc:8083/internal/lightrag/v1" .Release.Namespace | quote }}
+  LLM_MODEL: fusion-knowledge
+  EMBEDDING_BINDING: openai
+  EMBEDDING_BINDING_HOST: {{ if $l.embedding.useBuiltin }}{{ printf "http://fusion-embedding-runtime.%s.svc:8080/v1" .Release.Namespace | quote }}{{ else if $l.embedding.baseURL }}{{ $l.embedding.baseURL | quote }}{{ else }}{{ printf "http://fusion-knowledge-model.%s.svc:8083/internal/lightrag/v1" .Release.Namespace | quote }}{{ end }}
+  EMBEDDING_MODEL: {{ $l.embedding.model | quote }}
+  EMBEDDING_DIM: {{ $l.embedding.dimensions | toString | quote }}
+  EMBEDDING_SEND_DIM: "false"
+  {{- if $l.embedding.useBuiltin }}
+  EMBEDDING_TOKEN_LIMIT: {{ $embeddingMaxInputTokens | quote }}
+  {{- end }}
+  VLM_PROCESS_ENABLE: {{ $l.vlm.enabled | toString | quote }}
+  {{- if $l.vlm.enabled }}
+  VLM_LLM_BINDING: openai
+  VLM_LLM_BINDING_HOST: {{ required "启用 VLM 时请提供 lightrag.vlm.baseURL" $l.vlm.baseURL | quote }}
+  VLM_LLM_MODEL: {{ required "启用 VLM 时请提供 lightrag.vlm.model" $l.vlm.model | quote }}
+  {{- end }}
+  INPUT_DIR: /app/data/inputs
+  WORKING_DIR: /app/data/rag_storage
+  PROMPT_DIR: /app/data/prompts
+  CORS_ORIGINS: ""
+  WHITELIST_PATHS: /health
+---
+{{- if not $l.persistence.existingClaim }}
+{{- $lightragBoundPVC := include "fusion.existingBoundPVC" (list . "lightrag-data-plane-data" $l.persistence.size) | fromYaml }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: lightrag-data-plane-data
+  namespace: {{ .Release.Namespace }}
+  annotations: {helm.sh/resource-policy: keep}
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- if $lightragBoundPVC.bound }}
+  {{- include "fusion.boundPVCFields" $lightragBoundPVC | nindent 2 }}
+  {{- else }}
+  {{- with $l.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources: {requests: {storage: {{ $l.persistence.size | quote }}}}
+  {{- end }}
+---
+{{- end }}
+{{- if not $externalPG }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lightrag-postgres-bootstrap
+  namespace: {{ .Release.Namespace }}
+data:
+  bootstrap.sql: |
+{{ .Files.Get "files/lightrag/bootstrap.sql" | indent 4 }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lightrag-data-plane
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    fusion.io/lightrag-upstream-ref: v1.5.6
+    fusion.io/lightrag-upstream-commit: b33c6b0812cddf39206e48a9810112e51f025274
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: lightrag-data-plane}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: lightrag-data-plane, app.kubernetes.io/part-of: fusion}
+      annotations:
+        checksum/config: {{ toJson $l | sha256sum }}
+        checksum/shared: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
+        checksum/integrations: {{ include (print $.Template.BasePath "/integrations.yaml") . | sha256sum }}
+        checksum/embedding: {{ toJson .Values.embedding | sha256sum }}
+        checksum/bootstrap: {{ .Files.Get "files/lightrag/bootstrap.sql" | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets: {{ .Values.images.pullSecrets | toJson }}
+      nodeSelector: {{ $l.nodeSelector | toJson }}
+      tolerations: {{ $l.tolerations | toJson }}
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, fsGroupChangePolicy: OnRootMismatch}
+      initContainers:
+        {{- if .Values.ministack.enabled }}
+{{ include "fusion.integrationInitContainers" . | indent 8 }}
+        {{- end }}
+        {{- if $l.embedding.useBuiltin }}
+        - name: wait-for-embedding
+          resources: {{ $.Values.initResources | toJson }}
+          image: {{ .Values.embedding.fetcher.image | quote }}
+          command: ["sh", "-ec"]
+          args:
+            - |
+              for attempt in $(seq 1 360); do
+                if curl --fail --silent --connect-timeout 2 --max-time 5 "$EMBEDDING_HEALTH_URL" >/dev/null; then exit 0; fi
+                sleep 5
+              done
+              echo "Embedding 未就绪" >&2
+              exit 1
+          env:
+            - {name: EMBEDDING_HEALTH_URL, value: {{ printf "http://fusion-embedding-runtime.%s.svc:8080/health" .Release.Namespace | quote }}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, readOnlyRootFilesystem: true}
+        {{- end }}
+        {{- if not $externalPG }}
+        - name: initialize-postgres-schema
+          resources: {{ $.Values.initResources | toJson }}
+          image: {{ .Values.postgresql.image | quote }}
+          command: ["psql", "-f", "/bootstrap/bootstrap.sql"]
+          env:
+            - {name: PGHOST, value: fusion-postgresql}
+            - {name: PGUSER, value: fusion}
+            - {name: PGDATABASE, value: fusion}
+            - {name: PGCONNECT_TIMEOUT, value: "5"}
+            - name: PGPASSWORD
+              valueFrom: {secretKeyRef: {name: fusion-postgres-secrets, key: postgres-password}}
+            - name: LIGHTRAG_POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: postgres-password}}
+          volumeMounts: [{name: bootstrap, mountPath: /bootstrap, readOnly: true}]
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, readOnlyRootFilesystem: true}
+        {{- end }}
+        - name: verify-postgres-schema
+          resources: {{ $.Values.initResources | toJson }}
+          image: {{ .Values.postgresql.image | quote }}
+          command: ["sh", "-ec"]
+          args:
+            - |
+              psql -v ON_ERROR_STOP=1 -Atc "SELECT 1 FROM pg_extension WHERE extname='vector'" | grep -qx 1
+              psql -v ON_ERROR_STOP=1 -Atc "SELECT has_schema_privilege(current_user, 'lightrag', 'CREATE')" | grep -qx t
+              psql -v ON_ERROR_STOP=1 -Atc "SELECT current_schema()" | grep -qx lightrag
+          env:
+            - {name: PGHOST, value: {{ include "fusion.lightragPostgresHost" . | quote }}}
+            - {name: PGPORT, value: {{ include "fusion.lightragPostgresPort" . | quote }}}
+            - {name: PGDATABASE, value: {{ include "fusion.lightragPostgresDatabase" . | quote }}}
+            - {name: PGUSER, value: lightrag}
+            - {name: PGCONNECT_TIMEOUT, value: "5"}
+            - name: PGPASSWORD
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: postgres-password}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, readOnlyRootFilesystem: true}
+        - name: seed-tiktoken-cache
+          resources: {{ $.Values.initResources | toJson }}
+          image: {{ $l.image | quote }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              mkdir -p /mnt/data/tiktoken /mnt/data/inputs /mnt/data/rag_storage /mnt/data/prompts
+              if [ -d /app/data/tiktoken ]; then
+                for src in /app/data/tiktoken/*; do
+                  [ -f "$src" ] || continue
+                  dst="/mnt/data/tiktoken/$(basename "$src")"
+                  if [ ! -s "$dst" ]; then
+                    tmp="$dst.tmp.$$"
+                    cp "$src" "$tmp"
+                    mv -f "$tmp" "$dst"
+                  fi
+                done
+              fi
+          volumeMounts:
+            - name: runtime
+              mountPath: /mnt/data
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, readOnlyRootFilesystem: true}
+      containers:
+        - name: lightrag
+          image: {{ $l.image | quote }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          envFrom: [{configMapRef: {name: lightrag-data-plane-config}}]
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: postgres-password}}
+            - name: LIGHTRAG_API_KEY
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: api-key}}
+            - name: FUSION_NAMESPACE_ASSERTION_KEY
+              valueFrom: {secretKeyRef: {name: {{ include "fusion.secretName" . }}, key: namespace-assertion-key}}
+            - {name: FUSION_ORG_ID, value: {{ required "请提供真实 lightrag.orgId" $l.orgId | quote }}}
+            {{- range $env, $key := dict "FUSION_S3_ENDPOINT" "endpoint" "FUSION_S3_BUCKET" "bucket" "FUSION_S3_ACCESS_KEY" "access-key" "FUSION_S3_SECRET_KEY" "secret-key" "FUSION_S3_REGION" "region" }}
+            - name: {{ $env }}
+              valueFrom: {secretKeyRef: {name: {{ include "fusion.knowledgeS3SecretName" $ }}, key: {{ $key }}}}
+            {{- end }}
+            - name: AUTH_ACCOUNTS
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: operator-auth-accounts}}
+            - name: TOKEN_SECRET
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: operator-token-secret}}
+            - name: LLM_BINDING_API_KEY
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: model-bridge-token}}
+            - name: EMBEDDING_BINDING_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  {{- if $l.embedding.useBuiltin }}
+                  name: {{ include "fusion.embeddingSecretName" . }}
+                  key: api-key
+                  {{- else if $l.embedding.baseURL }}
+                  name: {{ $secret }}
+                  key: embedding-api-key
+                  {{- else }}
+                  name: {{ $secret }}
+                  key: model-bridge-token
+                  {{- end }}
+            {{- if $l.vlm.enabled }}
+            - name: VLM_LLM_BINDING_API_KEY
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: vlm-api-key}}
+            {{- end }}
+          ports: [{name: http, containerPort: 9621}]
+          startupProbe: {httpGet: {path: /health, port: http}, periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 120}
+          readinessProbe: {httpGet: {path: /health, port: http}, periodSeconds: 5, timeoutSeconds: 3}
+          livenessProbe: {httpGet: {path: /health, port: http}, periodSeconds: 15, timeoutSeconds: 3, failureThreshold: 4}
+          resources: {{ $l.resources | toJson }}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: runtime, mountPath: /app/data}]
+      volumes:
+        - name: runtime
+          persistentVolumeClaim: {claimName: {{ default "lightrag-data-plane-data" $l.persistence.existingClaim | quote }}}
+        {{- if not $externalPG }}
+        - name: bootstrap
+          configMap: {name: lightrag-postgres-bootstrap}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lightrag-data-plane
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector: {app.kubernetes.io/name: lightrag-data-plane}
+  ports: [{name: http, port: 9621, targetPort: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: lightrag-data-plane
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: lightrag-data-plane}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: fusion-control-plane}
+      ports: [{protocol: TCP, port: 9621}]
+{{- end }}

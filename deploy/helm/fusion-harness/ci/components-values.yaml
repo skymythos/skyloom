@@ -1,0 +1,17 @@
+# 仅用于离线验证：测试 ID、镜像摘要和凭据不可真实部署。
+lightrag:
+  enabled: true
+  image: registry.example/fusion-lightrag:v1.5.6-namespace.3@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  orgId: org-chart-test
+  apiKey: test-only-lightrag-api-key-123456789
+  modelBridgeToken: test-only-bridge-token-1234567890
+  operatorAuthAccounts: operator:test-only-password
+  operatorTokenSecret: test-only-operator-token-1234567890
+  postgresql:
+    password: test-only-pg-password
+  embedding:
+    useBuiltin: true
+embedding:
+  enabled: true
+  image: registry.example/embedding@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+  apiKey: test-only-embedding-key

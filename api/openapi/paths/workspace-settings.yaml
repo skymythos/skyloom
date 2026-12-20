@@ -1,0 +1,135 @@
+workspaceSettingsGet:
+  get:
+    tags:
+    - platform-config
+    operationId: workspaceSettingsGet
+    security:
+    - sessionCookie: []
+    responses:
+      '200': &id001
+        $ref: ./identity.yaml#/components/responses/WorkspaceResponse
+      default: &id002
+        $ref: ./platform-config.yaml#/components/responses/PlatformConfigErrorResponse
+    parameters:
+    - name: workspaceId
+      in: query
+      required: true
+      schema: &id003
+        type: string
+        minLength: 1
+workspaceSettingsUpdate:
+  post:
+    tags:
+    - platform-config
+    operationId: workspaceSettingsUpdate
+    security:
+    - sessionCookie: []
+    responses:
+      '200': *id001
+      default: *id002
+    parameters:
+    - $ref: ./platform-config.yaml#/components/parameters/PlatformConfigIdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace-settings.yaml#/WorkspaceSettingsUpdate
+workspaceModelDefaultGet:
+  get:
+    tags:
+    - platform-config
+    operationId: workspaceModelDefaultGet
+    security:
+    - sessionCookie: []
+    responses:
+      '200': &id004
+        $ref: ./platform-config.yaml#/components/responses/PlatformConfigEnvelopeResponse
+      default: *id002
+    parameters:
+    - name: workspaceId
+      in: query
+      required: true
+      schema: *id003
+workspaceModelDefaultSelect:
+  post:
+    tags:
+    - platform-config
+    operationId: workspaceModelDefaultSelect
+    security:
+    - sessionCookie: []
+    responses:
+      '200': *id004
+      default: *id002
+    parameters:
+    - $ref: ./platform-config.yaml#/components/parameters/PlatformConfigIdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace-settings.yaml#/WorkspaceDefaultSelect
+workspaceGitCredentialSet:
+  post:
+    tags:
+    - platform-config
+    operationId: workspaceGitCredentialSet
+    security:
+    - sessionCookie: []
+    responses:
+      '200': *id004
+      default: *id002
+    parameters:
+    - $ref: ./platform-config.yaml#/components/parameters/PlatformConfigIdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace-settings.yaml#/WorkspaceGitCredentialSet
+workspaceGitCredentialStatus:
+  get:
+    tags:
+    - platform-config
+    operationId: workspaceGitCredentialStatus
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        $ref: ./platform-config.yaml#/components/responses/PlatformConfigListResponse
+      default: *id002
+    parameters:
+    - name: workspaceId
+      in: query
+      required: true
+      schema: *id003
+    - name: connectorId
+      in: query
+      required: false
+      schema: *id003
+    - name: page
+      in: query
+      required: false
+      schema: *id003
+    - name: size
+      in: query
+      required: false
+      schema: *id003
+workspaceGitCredentialDelete:
+  post:
+    tags:
+    - platform-config
+    operationId: workspaceGitCredentialDelete
+    security:
+    - sessionCookie: []
+    responses:
+      '200': *id004
+      default: *id002
+    parameters:
+    - $ref: ./platform-config.yaml#/components/parameters/PlatformConfigIdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace-settings.yaml#/WorkspaceGitCredentialDelete

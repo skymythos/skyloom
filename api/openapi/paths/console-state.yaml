@@ -1,0 +1,56 @@
+get:
+  tags: [console-state]
+  operationId: consoleStateEvents
+  summary: 订阅当前主体的控制台状态失效提示
+  description: >-
+    State notifications only invalidate authorized query caches. Pull the existing
+    query APIs for authoritative data. Opaque checkpoints resume version comparison,
+    not individual business event replay. A connection grants notification mode for
+    at most 60 seconds from the client's request start; delayed frames cannot renew it.
+  security:
+    - sessionCookie: []
+  parameters:
+    - name: workspaceId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+    - name: Last-Event-ID
+      in: header
+      description: Opaque principal and Workspace-bound version checkpoint.
+      schema:
+        type: string
+        maxLength: 8192
+  responses:
+    '200':
+      description: Authorized state hints with version recovery and topic mode negotiation.
+      content:
+        text/event-stream:
+          schema:
+            $ref: ../schemas/console-state-event.yaml
+    '400':
+      description: Invalid query or checkpoint.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/error-envelope.yaml
+    '401':
+      description: Authentication is required.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/error-envelope.yaml
+    '403':
+      description: The current subject cannot access this Workspace.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/error-envelope.yaml
+    '503':
+      description: State notification storage or authorization is unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/error-envelope.yaml

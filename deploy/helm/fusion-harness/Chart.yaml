@@ -1,0 +1,7 @@
+apiVersion: v2
+name: fusion-harness
+description: Fusion-Harness 控制面、LightRAG、Automation、Embedding、持久化和遥测依赖
+type: application
+version: 0.2.0
+appVersion: "1"
+kubeVersion: ">=1.26.0-0"

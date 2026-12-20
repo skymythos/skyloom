@@ -1,0 +1,4 @@
+interface:
+  display_name: "个人开发规范"
+  short_description: "按个人规范实现与审查代码，按变更风险验证行为，处理开发协作与交接"
+  default_prompt: "使用 $personal-development 完成本次开发任务，按需读取相关规范，复核变更并报告实际验证结果。"

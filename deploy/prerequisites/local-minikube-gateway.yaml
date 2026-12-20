@@ -1,0 +1,174 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: fusion-minikube
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: fusion-minikube
+  namespace: fusion
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        type: NodePort
+        externalTrafficPolicy: Cluster
+        patch:
+          type: StrategicMerge
+          value:
+            spec:
+              ports:
+                - name: http
+                  port: 80
+                  protocol: TCP
+                  targetPort: 10080
+                  nodePort: 30080
+                - name: https
+                  port: 443
+                  protocol: TCP
+                  targetPort: 10443
+                  nodePort: 30443
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: fusion-gateway
+  namespace: fusion
+spec:
+  gatewayClassName: fusion-minikube
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: fusion-minikube
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      hostname: harness.dev.skymythos.ai
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: harness.dev.skymythos.ai
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: fusion-gateway-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: maas-http
+      protocol: HTTP
+      port: 80
+      hostname: maas.dev.skymythos.ai
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: maas-https
+      protocol: HTTPS
+      port: 443
+      hostname: maas.dev.skymythos.ai
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: fusion-gateway-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: models-http
+      protocol: HTTP
+      port: 80
+      hostname: models.dev.skymythos.ai
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: models-https
+      protocol: HTTPS
+      port: 443
+      hostname: models.dev.skymythos.ai
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: fusion-gateway-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fusion-console
+  namespace: fusion
+spec:
+  hostnames: [harness.dev.skymythos.ai]
+  parentRefs:
+    - name: fusion-gateway
+      sectionName: http
+    - name: fusion-gateway
+      sectionName: https
+  rules:
+    - matches:
+        - path: {type: Exact, value: /api/v1/machines/connect}
+      timeouts: {request: 0s, backendRequest: 0s}
+      backendRefs:
+        - name: fusion-control-plane
+          port: 8080
+    - matches:
+        - path: {type: PathPrefix, value: /}
+      timeouts: {request: 3600s, backendRequest: 3600s}
+      backendRefs:
+        - name: fusion-control-plane
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fusion-maas-console
+  namespace: fusion
+spec:
+  hostnames: [maas.dev.skymythos.ai]
+  parentRefs:
+    - name: fusion-gateway
+      sectionName: maas-http
+    - name: fusion-gateway
+      sectionName: maas-https
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /}
+      timeouts: {request: 3600s, backendRequest: 3600s}
+      backendRefs:
+        - name: fusion-maas-control-plane
+          port: 18888
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fusion-maas-models
+  namespace: fusion
+spec:
+  hostnames: [models.dev.skymythos.ai]
+  parentRefs:
+    - name: fusion-gateway
+      sectionName: models-http
+    - name: fusion-gateway
+      sectionName: models-https
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /}
+      timeouts: {request: 3600s, backendRequest: 3600s}
+      backendRefs:
+        - name: fusion-maas-gateway
+          port: 8080

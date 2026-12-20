@@ -1,0 +1,297 @@
+CapabilityEnvelope: {$ref: '#/$defs/CapabilityEnvelopeDef'}
+CapabilityListEnvelope: {$ref: '#/$defs/CapabilityListEnvelopeDef'}
+CapabilityErrorEnvelope: {$ref: '#/$defs/CapabilityErrorEnvelopeDef'}
+CapabilitySaveDraftRequest: {$ref: '#/$defs/CapabilitySaveDraftRequest'}
+CapabilityPublishRequest: {$ref: '#/$defs/CapabilityPublishRequest'}
+CapabilityDeleteRequest: {$ref: '#/$defs/CapabilityDeleteRequest'}
+CapabilityMutationRequest: {$ref: '#/$defs/CapabilityMutationRequest'}
+CapabilityResolveRequest: {$ref: '#/$defs/CapabilityResolveRequest'}
+SkillDraftCreateRequest: {$ref: '#/$defs/SkillDraftCreateRequest'}
+SkillDraftRestoreRequest: {$ref: '#/$defs/SkillDraftRestoreRequest'}
+SkillDraftDeleteRequest: {$ref: '#/$defs/SkillDraftDeleteRequest'}
+SkillDraftUnpublishRequest: {$ref: '#/$defs/SkillDraftUnpublishRequest'}
+SkillDraftSaveRequest: {$ref: '#/$defs/SkillDraftSaveRequest'}
+SkillDraftSaveFileRequest: {$ref: '#/$defs/SkillDraftSaveFileRequest'}
+SkillDraftDeleteFileRequest: {$ref: '#/$defs/SkillDraftDeleteFileRequest'}
+SkillDraftUploadZIPRequest: {$ref: '#/$defs/SkillDraftUploadZIPRequest'}
+SkillDraftValidateRequest: {$ref: '#/$defs/SkillDraftValidateRequest'}
+SkillDraftPublishRequest: {$ref: '#/$defs/SkillDraftPublishRequest'}
+SkillSourceSaveRequest: {$ref: '#/$defs/SkillSourceSaveRequest'}
+SkillSourceSyncRequest: {$ref: '#/$defs/SkillSourceSyncRequest'}
+MarketplaceCreateRequest: {$ref: '#/$defs/MarketplaceCreateRequest'}
+MarketplaceSaveRequest: {$ref: '#/$defs/MarketplaceSaveRequest'}
+MarketplaceLifecycleRequest: {$ref: '#/$defs/MarketplaceLifecycleRequest'}
+MarketplacePromoteRequest: {$ref: '#/$defs/MarketplacePromoteRequest'}
+$defs:
+  CapabilityEnvelopeDef:
+    type: object
+    additionalProperties: false
+    required: [code, info, data]
+    properties:
+      code: {type: string, const: ok}
+      info: {type: string}
+      data: {type: object, additionalProperties: true}
+  CapabilityListEnvelopeDef:
+    type: object
+    additionalProperties: false
+    required: [code, info, data, total]
+    properties:
+      code: {type: string, const: ok}
+      info: {type: string}
+      data: {type: array, items: {type: object, additionalProperties: true}}
+      total: {type: integer, minimum: 0}
+  CapabilityErrorEnvelopeDef:
+    type: object
+    additionalProperties: false
+    required: [code, info, data]
+    properties:
+      code: {type: string, minLength: 1}
+      info: {type: string}
+      data: {type: object, additionalProperties: true}
+  CapabilityIdentity:
+    type: object
+    required: [scope, kind, name]
+    properties:
+      scope: {type: string, enum: [public, workspace_private]}
+      workspaceId: {type: string}
+      kind: {type: string, enum: [skill, mcp]}
+      name: {type: string, minLength: 1}
+  CapabilitySaveDraftRequest:
+    allOf:
+      - $ref: '#/$defs/CapabilityIdentity'
+      - type: object
+        additionalProperties: false
+        required: [scope, kind, name, displayName, manifest, expectedRevision]
+        properties:
+          scope: {type: string, enum: [public, workspace_private]}
+          workspaceId: {type: string}
+          kind: {type: string, enum: [skill, mcp]}
+          name: {type: string, minLength: 1}
+          displayName: {type: string, minLength: 1}
+          manifest: {type: string, minLength: 1}
+          blobBase64: {type: string, contentEncoding: base64}
+          expectedRevision: {type: integer, minimum: 0}
+  CapabilityPublishRequest:
+    allOf:
+      - $ref: '#/$defs/CapabilityIdentity'
+      - type: object
+        additionalProperties: false
+        required: [scope, kind, name, version, expectedRevision, expectedTagRevision, updateLatest]
+        properties:
+          scope: {type: string, enum: [public, workspace_private]}
+          workspaceId: {type: string}
+          kind: {type: string, enum: [skill, mcp]}
+          name: {type: string, minLength: 1}
+          version: {type: string, minLength: 1}
+          expectedRevision: {type: integer, minimum: 0}
+          expectedTagRevision: {type: integer, minimum: 0}
+          updateLatest: {type: boolean}
+  CapabilityDeleteRequest:
+    allOf:
+      - $ref: '#/$defs/CapabilityIdentity'
+      - type: object
+        additionalProperties: false
+        required: [scope, kind, name, expectedDraftRevision, expectedTagRevision]
+        properties:
+          scope: {type: string, enum: [public, workspace_private]}
+          workspaceId: {type: string}
+          kind: {type: string, enum: [skill, mcp]}
+          name: {type: string, minLength: 1}
+          expectedDraftRevision: {type: integer, minimum: 0}
+          expectedTagRevision: {type: integer, minimum: 0}
+  CapabilityMutationRequest:
+    allOf:
+      - $ref: '#/$defs/CapabilityIdentity'
+      - type: object
+        additionalProperties: false
+        required: [scope, kind, name, version, expectedTagRevision]
+        properties:
+          scope: {type: string, enum: [public, workspace_private]}
+          workspaceId: {type: string}
+          kind: {type: string, enum: [skill, mcp]}
+          name: {type: string, minLength: 1}
+          version: {type: string, minLength: 1}
+          expectedTagRevision: {type: integer, minimum: 0}
+  CapabilityResolveRequest:
+    type: object
+    additionalProperties: false
+    required: [workspaceId, references]
+    properties:
+      workspaceId: {type: string, minLength: 1}
+      references:
+        type: array
+        minItems: 1
+        items:
+          type: object
+          additionalProperties: false
+          required: [kind, name, version, required]
+          properties:
+            kind: {type: string, enum: [skill, mcp]}
+            name: {type: string, minLength: 1}
+            version: {type: string, minLength: 1}
+            required: {type: boolean}
+            refreshSkillOnRework: {type: boolean}
+  SkillDraftCreateRequest:
+    type: object
+    additionalProperties: false
+    required: [scope, name, displayName, owner]
+    properties:
+      scope: {type: string, enum: [public, workspace_private]}
+      workspaceId: {type: string}
+      name: {type: string, minLength: 1}
+      displayName: {type: string, minLength: 1}
+      owner: {type: string, minLength: 1}
+  SkillDraftRestoreRequest:
+    type: object
+    additionalProperties: false
+    required: [workspaceId, scope, name]
+    properties:
+      workspaceId: {type: string, minLength: 1}
+      scope: {type: string, enum: [public, workspace_private]}
+      name: {type: string, minLength: 1}
+  SkillDraftDeleteRequest:
+    type: object
+    additionalProperties: false
+    required: [workspaceId, capabilityId, expectedRevision]
+    properties:
+      workspaceId: {type: string, minLength: 1}
+      capabilityId: {type: string, minLength: 1}
+      expectedRevision: {type: integer, minimum: 1}
+  SkillDraftUnpublishRequest:
+    type: object
+    additionalProperties: false
+    required: [workspaceId, scope, name, expectedTagRevision]
+    properties:
+      workspaceId: {type: string, minLength: 1}
+      scope: {type: string, enum: [public, workspace_private]}
+      name: {type: string, minLength: 1}
+      expectedTagRevision: {type: integer, minimum: 1}
+  SkillDraftSaveRequest:
+    type: object
+    additionalProperties: false
+    required: [workspaceId, capabilityId, expectedRevision, scope]
+    properties:
+      workspaceId: {type: string, minLength: 1}
+      capabilityId: {type: string, minLength: 1}
+      expectedRevision: {type: integer, minimum: 1}
+      scope: {type: string, enum: [workspace_private, public]}
+      displayName: {type: string}
+  SkillDraftSaveFileRequest:
+    type: object
+    additionalProperties: false
+    required: [workspaceId, capabilityId, path, dataBase64, expectedRevision]
+    properties:
+      workspaceId: {type: string, minLength: 1}
+      capabilityId: {type: string, minLength: 1}
+      path: {type: string, minLength: 1}
+      dataBase64: {type: string, contentEncoding: base64}
+      mediaType: {type: string}
+      expectedRevision: {type: integer, minimum: 1}
+  SkillDraftDeleteFileRequest:
+    type: object
+    additionalProperties: false
+    required: [workspaceId, capabilityId, path, expectedRevision]
+    properties:
+      workspaceId: {type: string, minLength: 1}
+      capabilityId: {type: string, minLength: 1}
+      path: {type: string, minLength: 1}
+      expectedRevision: {type: integer, minimum: 1}
+  SkillDraftUploadZIPRequest:
+    type: object
+    additionalProperties: false
+    required: [scope, name, displayName, owner, filename, archiveBase64]
+    properties:
+      scope: {type: string, enum: [public, workspace_private]}
+      workspaceId: {type: string}
+      name: {type: string, minLength: 1}
+      displayName: {type: string, minLength: 1}
+      owner: {type: string, minLength: 1}
+      filename: {type: string, minLength: 1}
+      archiveBase64: {type: string, contentEncoding: base64}
+  SkillDraftValidateRequest:
+    type: object
+    additionalProperties: false
+    required: [workspaceId, capabilityId, expectedRevision]
+    properties:
+      workspaceId: {type: string, minLength: 1}
+      capabilityId: {type: string, minLength: 1}
+      expectedRevision: {type: integer, minimum: 1}
+  SkillDraftPublishRequest:
+    type: object
+    additionalProperties: false
+    required: [workspaceId, capabilityId, expectedRevision]
+    properties:
+      workspaceId: {type: string, minLength: 1}
+      capabilityId: {type: string, minLength: 1}
+      version: {type: string, minLength: 1, description: "可省略；服务端从 Skill Bundle 读取版本，未声明时使用 1.0.0。"}
+      expectedRevision: {type: integer, minimum: 1}
+  SkillSourceSaveRequest:
+    type: object
+    additionalProperties: false
+    required: [credentialSource, scope, serviceId, repository, ref, discoveryRoot, scheduleMinutes, paused, expectedRevision]
+    properties:
+      id: {type: string}
+      workspaceId: {type: string}
+      scope: {type: string, enum: [public, workspace_private]}
+      credentialSource: {type: string, enum: [anonymous, user, workspace]}
+      serviceId: {type: string, minLength: 1}
+      repository: {type: string, minLength: 1}
+      ref: {type: string, minLength: 1}
+      discoveryRoot: {type: string}
+      owner: {type: string}
+      includePaths: {type: array, items: {type: string}}
+      excludePatterns: {type: array, items: {type: string}}
+      scheduleMinutes: {type: integer, minimum: 5, maximum: 1440}
+      paused: {type: boolean}
+      expectedRevision: {type: integer, minimum: 0}
+  SkillSourceSyncRequest:
+    type: object
+    additionalProperties: false
+    required: [workspaceId]
+    properties:
+      workspaceId: {type: string, minLength: 1}
+      sourceIds: {type: array, items: {type: string, minLength: 1}}
+  MarketplaceCreateRequest:
+    type: object
+    additionalProperties: false
+    required: [kind, name, displayName, content, workspaceId]
+    properties:
+      kind: {type: string, enum: [flow, worknode, skill, mcp, agent, cli]}
+      name: {type: string, minLength: 1}
+      displayName: {type: string, minLength: 1}
+      content: {type: object}
+      scope: {type: string, enum: [workspace, public], description: Omitted defaults to workspace. Both scopes require an authorized maintenance workspace.}
+      workspaceId: {type: string, minLength: 1, description: Authorized maintenance workspace.}
+  MarketplaceSaveRequest:
+    type: object
+    additionalProperties: false
+    required: [assetId, scope, content, expectedRevision]
+    properties:
+      displayName:
+        type: string
+      assetId: {type: string, minLength: 1}
+      scope: {type: string, enum: [workspace, public]}
+      targetScope: {type: string, enum: [workspace, public], description: Omit to retain the current scope.}
+      workspaceId: {type: string, minLength: 1}
+      content: {type: object}
+      expectedRevision: {type: integer, minimum: 1}
+  MarketplaceLifecycleRequest:
+    type: object
+    additionalProperties: false
+    required: [assetId, scope, expectedRevision]
+    properties:
+      assetId: {type: string, minLength: 1}
+      scope: {type: string, enum: [workspace, public]}
+      expectedRevision: {type: integer, minimum: 1}
+  MarketplacePromoteRequest:
+    type: object
+    additionalProperties: false
+    required: [assetId, fromScope, targetScope, version, notes, expectedRevision]
+    properties:
+      assetId: {type: string, minLength: 1}
+      fromScope: {type: string, enum: [workspace, public]}
+      targetScope: {type: string, enum: [workspace, public]}
+      workspaceId: {type: string}
+      version: {type: string, minLength: 1}
+      notes: {type: string, minLength: 1}
+      expectedRevision: {type: integer, minimum: 1}

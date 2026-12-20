@@ -1,0 +1,34 @@
+---
+title: WorkspacePathAndTenantIsolation (Lean 4 Dependency Graph)
+---
+flowchart TD
+    workspaceObjectKey["def workspaceObjectKey (VERIFIED)"]
+    casObjectKey["def casObjectKey (VERIFIED)"]
+    mintPresignedGrant["def mintPresignedGrant (VERIFIED)"]
+    isSafeSegment["def isSafeSegment (VERIFIED)"]
+    validateRelativePath["def validateRelativePath (VERIFIED)"]
+    isCredentialPath["def isCredentialPath (VERIFIED)"]
+    includeInRollbackSnapshot["def includeInRollbackSnapshot (VERIFIED)"]
+    workspace_keys_disjoint_across_tenants["theorem workspace_keys_disjoint_across_tenants (VERIFIED)"]
+    no_cross_tenant_cas_dedup["theorem no_cross_tenant_cas_dedup (VERIFIED)"]
+    presigned_grant_never_lists_bucket["theorem presigned_grant_never_lists_bucket (VERIFIED)"]
+    dotdot_traversal_always_rejected["theorem dotdot_traversal_always_rejected (VERIFIED)"]
+    empty_segment_always_rejected["theorem empty_segment_always_rejected (VERIFIED)"]
+    ssh_dir_excluded_from_rollback_snapshot["theorem ssh_dir_excluded_from_rollback_snapshot (VERIFIED)"]
+    subscriptions_dir_excluded_from_rollback_snapshot["theorem subscriptions_dir_excluded_from_rollback_snapshot (VERIFIED)"]
+    workspaceObjectKey --> casObjectKey
+    workspaceObjectKey --> mintPresignedGrant
+    isSafeSegment --> validateRelativePath
+    validateRelativePath --> includeInRollbackSnapshot
+    isCredentialPath --> includeInRollbackSnapshot
+    workspaceObjectKey --> workspace_keys_disjoint_across_tenants
+    casObjectKey --> no_cross_tenant_cas_dedup
+    workspace_keys_disjoint_across_tenants --> no_cross_tenant_cas_dedup
+    mintPresignedGrant --> presigned_grant_never_lists_bucket
+    validateRelativePath --> presigned_grant_never_lists_bucket
+    validateRelativePath --> dotdot_traversal_always_rejected
+    validateRelativePath --> empty_segment_always_rejected
+    isCredentialPath --> ssh_dir_excluded_from_rollback_snapshot
+    includeInRollbackSnapshot --> ssh_dir_excluded_from_rollback_snapshot
+    isCredentialPath --> subscriptions_dir_excluded_from_rollback_snapshot
+    includeInRollbackSnapshot --> subscriptions_dir_excluded_from_rollback_snapshot

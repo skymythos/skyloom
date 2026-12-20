@@ -1,0 +1,258 @@
+suite: 已绑定 PVC 保留卷绑定
+templates:
+  - memory.yaml
+  - embedding.yaml
+  - lightrag.yaml
+  - integrations.yaml
+  - observability.yaml
+  - maas.yaml
+  - secrets.yaml
+release:
+  name: fusion
+  namespace: fusion
+values:
+  - ../ci/test-values.yaml
+  - ../ci/components-values.yaml
+  - pvc-binding-values.yaml
+tests:
+  - it: 没有已有 PVC 时只渲染 Chart values
+    asserts:
+      - notExists:
+          path: spec.volumeName
+        documentSelector:
+          path: kind
+          value: PersistentVolumeClaim
+          matchMany: true
+          skipEmptyTemplates: true
+      - notExists:
+          path: spec.volumeMode
+        documentSelector:
+          path: kind
+          value: PersistentVolumeClaim
+          matchMany: true
+          skipEmptyTemplates: true
+      - equal:
+          path: spec.storageClassName
+          value: sc-emb
+        template: embedding.yaml
+        documentSelector: {path: metadata.name, value: fusion-embedding-models}
+      - equal:
+          path: spec.resources.requests.storage
+          value: 4Gi
+        template: embedding.yaml
+        documentSelector: {path: metadata.name, value: fusion-embedding-models}
+      - equal:
+          path: spec.storageClassName
+          value: sc-mini
+        template: integrations.yaml
+        documentSelector: {path: metadata.name, value: fusion-ministack-data}
+      - equal:
+          path: spec.resources.requests.storage
+          value: 3Gi
+        template: integrations.yaml
+        documentSelector: {path: metadata.name, value: fusion-ministack-data}
+      - equal:
+          path: spec.volumeName
+          value: pv-maas
+        template: maas.yaml
+        documentSelector: {path: metadata.name, value: fusion-maas-reports}
+      - equal:
+          path: spec.volumeMode
+          value: Filesystem
+        template: maas.yaml
+        documentSelector: {path: metadata.name, value: fusion-maas-reports}
+      - equal:
+          path: spec.storageClassName
+          value: live-maas
+        template: maas.yaml
+        documentSelector: {path: metadata.name, value: fusion-maas-reports}
+      - equal:
+          path: spec.resources.requests.storage
+          value: 16Gi
+        template: maas.yaml
+        documentSelector: {path: metadata.name, value: fusion-maas-reports}
+      - equal:
+          path: spec.storageClassName
+          value: sc-lr
+        template: lightrag.yaml
+        documentSelector: {path: metadata.name, value: lightrag-data-plane-data}
+      - equal:
+          path: spec.resources.requests.storage
+          value: 6Gi
+        template: lightrag.yaml
+        documentSelector: {path: metadata.name, value: lightrag-data-plane-data}
+      - equal:
+          path: spec.storageClassName
+          value: sc-otel
+        template: observability.yaml
+        documentSelector: {path: metadata.name, value: fusion-otel-collector-quality}
+      - equal:
+          path: spec.resources.requests.storage
+          value: 7Gi
+        template: observability.yaml
+        documentSelector: {path: metadata.name, value: fusion-otel-collector-quality}
+      - equal:
+          path: spec.storageClassName
+          value: sc-maas
+        template: maas.yaml
+        documentSelector: {path: metadata.name, value: fusion-maas-reports}
+      - equal:
+          path: spec.resources.requests.storage
+          value: 8Gi
+        template: maas.yaml
+        documentSelector: {path: metadata.name, value: fusion-maas-reports}
+
+  - it: 已绑定 PVC 保留 volumeName、volumeMode、storageClass 和容量
+    kubernetesProvider:
+      scheme:
+        v1/PersistentVolumeClaim:
+          gvr: {version: v1, resource: persistentvolumeclaims}
+          namespaced: true
+        v1/Secret:
+          gvr: {version: v1, resource: secrets}
+          namespaced: true
+      objects:
+        - apiVersion: v1
+          kind: PersistentVolumeClaim
+          metadata: {name: fusion-embedding-models, namespace: fusion}
+          spec:
+            volumeName: pv-emb
+            volumeMode: Filesystem
+            storageClassName: live-emb
+            resources: {requests: {storage: 9Gi}}
+          status: {phase: Bound}
+        - apiVersion: v1
+          kind: PersistentVolumeClaim
+          metadata: {name: lightrag-data-plane-data, namespace: fusion}
+          spec:
+            volumeName: pv-lr
+            volumeMode: Block
+            storageClassName: live-lr
+            resources: {requests: {storage: 12Gi}}
+          status: {phase: Bound}
+        - apiVersion: v1
+          kind: PersistentVolumeClaim
+          metadata: {name: fusion-otel-collector-quality, namespace: fusion}
+          spec:
+            volumeName: pv-otel
+            volumeMode: Filesystem
+            storageClassName: live-otel
+            resources: {requests: {storage: 15Gi}}
+          status: {phase: Bound}
+        - apiVersion: v1
+          kind: PersistentVolumeClaim
+          metadata: {name: fusion-ministack-data, namespace: fusion}
+          spec:
+            volumeName: pv-ignore
+            volumeMode: Filesystem
+            storageClassName: live-mini
+            resources: {requests: {storage: 8Gi}}
+          status: {phase: Pending}
+        - apiVersion: v1
+          kind: PersistentVolumeClaim
+          metadata: {name: fusion-maas-reports, namespace: fusion}
+          spec:
+            volumeName: pv-maas
+            volumeMode: Filesystem
+            storageClassName: live-maas
+            resources: {requests: {storage: 16Gi}}
+          status: {phase: Bound}
+    asserts:
+      - equal:
+          path: spec.volumeName
+          value: pv-emb
+        template: embedding.yaml
+        documentSelector: {path: metadata.name, value: fusion-embedding-models}
+      - equal:
+          path: spec.volumeMode
+          value: Filesystem
+        template: embedding.yaml
+        documentSelector: {path: metadata.name, value: fusion-embedding-models}
+      - equal:
+          path: spec.storageClassName
+          value: live-emb
+        template: embedding.yaml
+        documentSelector: {path: metadata.name, value: fusion-embedding-models}
+      - equal:
+          path: spec.resources.requests.storage
+          value: 9Gi
+        template: embedding.yaml
+        documentSelector: {path: metadata.name, value: fusion-embedding-models}
+      - equal:
+          path: spec.volumeName
+          value: pv-lr
+        template: lightrag.yaml
+        documentSelector: {path: metadata.name, value: lightrag-data-plane-data}
+      - equal:
+          path: spec.volumeMode
+          value: Block
+        template: lightrag.yaml
+        documentSelector: {path: metadata.name, value: lightrag-data-plane-data}
+      - equal:
+          path: spec.storageClassName
+          value: live-lr
+        template: lightrag.yaml
+        documentSelector: {path: metadata.name, value: lightrag-data-plane-data}
+      - equal:
+          path: spec.resources.requests.storage
+          value: 12Gi
+        template: lightrag.yaml
+        documentSelector: {path: metadata.name, value: lightrag-data-plane-data}
+      - equal:
+          path: spec.volumeName
+          value: pv-otel
+        template: observability.yaml
+        documentSelector: {path: metadata.name, value: fusion-otel-collector-quality}
+      - equal:
+          path: spec.volumeMode
+          value: Filesystem
+        template: observability.yaml
+        documentSelector: {path: metadata.name, value: fusion-otel-collector-quality}
+      - equal:
+          path: spec.storageClassName
+          value: live-otel
+        template: observability.yaml
+        documentSelector: {path: metadata.name, value: fusion-otel-collector-quality}
+      - equal:
+          path: spec.resources.requests.storage
+          value: 15Gi
+        template: observability.yaml
+        documentSelector: {path: metadata.name, value: fusion-otel-collector-quality}
+      - notExists:
+          path: spec.volumeName
+        template: integrations.yaml
+        documentSelector: {path: metadata.name, value: fusion-ministack-data}
+      - notExists:
+          path: spec.volumeMode
+        template: integrations.yaml
+        documentSelector: {path: metadata.name, value: fusion-ministack-data}
+      - equal:
+          path: spec.storageClassName
+          value: sc-mini
+        template: integrations.yaml
+        documentSelector: {path: metadata.name, value: fusion-ministack-data}
+      - equal:
+          path: spec.resources.requests.storage
+          value: 3Gi
+        template: integrations.yaml
+        documentSelector: {path: metadata.name, value: fusion-ministack-data}
+      - equal:
+          path: spec.volumeName
+          value: pv-maas
+        template: maas.yaml
+        documentSelector: {path: metadata.name, value: fusion-maas-reports}
+      - equal:
+          path: spec.volumeMode
+          value: Filesystem
+        template: maas.yaml
+        documentSelector: {path: metadata.name, value: fusion-maas-reports}
+      - equal:
+          path: spec.storageClassName
+          value: live-maas
+        template: maas.yaml
+        documentSelector: {path: metadata.name, value: fusion-maas-reports}
+      - equal:
+          path: spec.resources.requests.storage
+          value: 16Gi
+        template: maas.yaml
+        documentSelector: {path: metadata.name, value: fusion-maas-reports}

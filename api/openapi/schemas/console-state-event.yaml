@@ -1,0 +1,42 @@
+type: object
+additionalProperties: false
+required: [eventId, type, resourceId, revision, payload]
+properties:
+  eventId:
+    type: string
+    maxLength: 8192
+  type:
+    type: string
+    enum: [state.ready, state.changed, state.resync, state.mode, state.access-revoked]
+  resourceId:
+    type: string
+    description: Authorized state scope, not an additional resource grant.
+  revision:
+    type: string
+    pattern: '^[0-9]+$'
+    description: Topic generation, never a business optimistic concurrency revision.
+  payload:
+    type: object
+    additionalProperties: false
+    properties:
+      topic:
+        type: string
+      topics:
+        type: array
+        maxItems: 16
+        items:
+          type: string
+      epoch:
+        type: string
+      configEpoch:
+        type: string
+      versions:
+        type: object
+        additionalProperties:
+          type: string
+          pattern: '^[0-9]+$'
+      modes:
+        type: object
+        additionalProperties:
+          type: string
+          enum: [notification, legacy]

@@ -1,0 +1,21 @@
+---
+title: SkyBotScheduleBackend (Summary)
+---
+stateDiagram-v2
+    state "Primary Spec Verified (3416 distinct states)" as OK
+    state "Mutant auto_archive_hides_failure -> NoHiddenFailures" as M0
+    OK --> M0 : counterexample proven
+    state "Mutant idle_hibernates_active_turn -> NeverHibernateActiveTurn" as M1
+    OK --> M1 : counterexample proven
+    state "Mutant mcp_loss_drops_result -> Temporal properties were violated." as M2
+    OK --> M2 : counterexample proven
+    state "Mutant no_reconciler_deadlock -> Temporal properties were violated." as M3
+    OK --> M3 : counterexample proven
+    state "Mutant overlap_overwrites_running -> NoOverlapExecution" as M4
+    OK --> M4 : counterexample proven
+    state "Mutant reconciler_wakes_sandbox -> ReconcilerNeverWakesHibernatedSandbox" as M5
+    OK --> M5 : counterexample proven
+    state "Mutant wake_recovery_required -> RecoveryRequiredNeverAutoWakes" as M6
+    OK --> M6 : counterexample proven
+    state "Mutant wall_clock_kills_long_task -> NeverKillLiveLongRunningTask" as M7
+    OK --> M7 : counterexample proven

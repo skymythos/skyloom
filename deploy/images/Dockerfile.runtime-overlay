@@ -1,0 +1,49 @@
+# syntax=docker/dockerfile:1.19
+
+# 基于官方或本地已构建的 fusion-runtime 镜像按需叠加可选 Harness（claude / qwen）。
+# 专有或第三方扩展 CLI 由部署者在自身环境中从指定 npm registry 拉取，不随官方公开镜像再分发。
+ARG FUSION_BASE_RUNTIME_IMAGE=fusion-runtime:unset
+
+FROM ${FUSION_BASE_RUNTIME_IMAGE} AS runtime-overlay
+USER root
+ARG npm_config_registry=https://registry.npmjs.org
+ARG FUSION_ENABLE_CLAUDE=0
+ARG FUSION_ENABLE_QWEN=0
+ARG FUSION_OPTIONAL_HARNESSES=
+
+COPY libraries/harness/agentruntime/npm/overlays/claude/package.json libraries/harness/agentruntime/npm/overlays/claude/package-lock.json /opt/fusion/harness/overlays/claude/
+COPY libraries/harness/agentruntime/npm/overlays/qwen/package.json libraries/harness/agentruntime/npm/overlays/qwen/package-lock.json /opt/fusion/harness/overlays/qwen/
+COPY deploy/images/browser/claude-auth-capture.sh /tmp/fusion-overlay-assets/claude-auth-capture.sh
+COPY libraries/harness/agentruntime/npm/qwen-sandbox-settings.json /tmp/fusion-overlay-assets/qwen-sandbox-settings.json
+COPY libraries/harness/agentruntime/npm/qwen-sandbox-trusted-folders.json /tmp/fusion-overlay-assets/qwen-sandbox-trusted-folders.json
+
+RUN --mount=type=cache,id=fusion-harness-overlay-npm,target=/root/.npm \
+    set -eu; \
+    if [ "$FUSION_ENABLE_CLAUDE" = "1" ]; then \
+      cd /opt/fusion/harness/overlays/claude && \
+      npm_config_registry="$npm_config_registry" npm ci --omit=dev --ignore-scripts \
+        --fetch-retries=5 --fetch-retry-mintimeout=1000 --fetch-retry-maxtimeout=20000 && \
+      node /opt/fusion/harness/install.cjs install-overlay claude /opt/fusion/harness/overlays/claude /usr/local && \
+      FUSION_CLAUDE_ACP_ROOT=/opt/fusion/harness/overlays/claude/node_modules/@agentclientprotocol/claude-agent-acp \
+        node /opt/fusion/harness/patches/patch-acp-usage-metadata.cjs --target claude && \
+      node /opt/fusion/harness/install.cjs verify-overlay claude /opt/fusion/harness/overlays/claude && \
+      install -m 0755 /tmp/fusion-overlay-assets/claude-auth-capture.sh /opt/fusion/browser/claude-auth-capture.sh; \
+    fi; \
+    if [ "$FUSION_ENABLE_QWEN" = "1" ]; then \
+      cd /opt/fusion/harness/overlays/qwen && \
+      npm_config_registry="$npm_config_registry" npm ci --omit=dev --ignore-scripts \
+        --fetch-retries=5 --fetch-retry-mintimeout=1000 --fetch-retry-maxtimeout=20000 && \
+      node /opt/fusion/harness/install.cjs install-overlay qwen /opt/fusion/harness/overlays/qwen /usr/local && \
+      FUSION_QWEN_ROOT=/opt/fusion/harness/overlays/qwen/node_modules/@qwen-code/qwen-code \
+        node /opt/fusion/harness/patches/patch-acp-usage-metadata.cjs --target qwen && \
+      node /opt/fusion/harness/install.cjs verify-overlay qwen /opt/fusion/harness/overlays/qwen && \
+      install -m 0444 /tmp/fusion-overlay-assets/qwen-sandbox-settings.json /etc/fusion/qwen-sandbox-settings.json && \
+      install -m 0444 /tmp/fusion-overlay-assets/qwen-sandbox-trusted-folders.json /etc/fusion/qwen-sandbox-trusted-folders.json && \
+      install -d -m 0555 /opt/fusion/qwen-chat/.qwen && \
+      install -m 0444 /dev/null /opt/fusion/qwen-chat/.qwen/.env; \
+    fi; \
+    rm -rf /tmp/fusion-overlay-assets && \
+    chmod -R a+rX /opt/fusion/harness/overlays
+
+LABEL io.fusion.optional-harnesses="${FUSION_OPTIONAL_HARNESSES}"
+USER 10001:10001

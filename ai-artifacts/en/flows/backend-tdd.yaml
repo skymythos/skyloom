@@ -1,0 +1,48 @@
+apiVersion: fusion.io/v1alpha1
+kind: Flow
+metadata:
+  name: backend-tdd-en
+  version: 1.3.0
+spec:
+  title: "Backend TDD"
+  description: "Complete RED, GREEN, and REFACTOR in one implementation WorkNode. After independent review, verify acceptance in a backend E2E WorkNode. Once the output contract passes validation, the delivery WorkNode uses a Runner-controlled step to commit, push, and create or reuse a PR/MR, then records the actual result in its output."
+  worknodes:
+    - id: scope
+      title: "Understand backend requirements"
+      kind: template
+      template:
+        name: backend-requirement-analysis-en
+      outputs: [acceptance, test-plan]
+    - id: implement
+      title: "TDD implementation"
+      kind: template
+      template:
+        name: backend-tdd-implementation-en
+      dependsOn: [scope]
+      inputs: [scope.acceptance, scope.test-plan]
+      outputs: [patch, focused-test-evidence]
+      promoteChanges: true
+    - id: review
+      title: "Independent review"
+      kind: template
+      template:
+        name: backend-independent-review-en
+      dependsOn: [scope, implement]
+      inputs: [scope.acceptance, implement.patch, implement.focused-test-evidence]
+      outputs: [review-findings]
+    - id: backend-e2e
+      title: "Backend E2E verification"
+      kind: template
+      template:
+        name: backend-e2e-verification-en
+      dependsOn: [scope, implement, review]
+      inputs: [scope.acceptance, implement.patch, review.review-findings]
+      outputs: [e2e-evidence]
+    - id: delivery
+      title: "Prepare delivery and create a PR/MR"
+      kind: template
+      template:
+        name: backend-delivery-en
+      dependsOn: [scope, implement, review, backend-e2e]
+      inputs: [scope.acceptance, implement.focused-test-evidence, review.review-findings, backend-e2e.e2e-evidence]
+      outputs: [delivery-summary]

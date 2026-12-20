@@ -1,0 +1,28 @@
+{
+  "id": "P01-V01",
+  "kind": "positive",
+  "split": "development",
+  "provenance": {"status": "example", "sourceRef": "synthetic-example:P01", "reviewRef": "example-only"},
+  "inputSummary": "开发示例：单模块缺陷修复并验证原触发条件。",
+  "supportPrerequisites": ["目标仓库可读写", "具备声明的测试能力"],
+  "targetSnapshotRef": "synthetic-example:target-r1",
+  "assetSnapshotRef": "synthetic-example:assets-empty-r1",
+  "requirementContract": {
+    "sourceRef": "synthetic-example:request-r1",
+    "requirements": ["定位原缺陷", "修复后验证原触发条件"],
+    "acceptanceRef": "synthetic-example:acceptance-r1"
+  },
+  "equivalentPlanProperties": ["允许合并诊断与实现节点，但最终须保留缺陷证据与验证结果。"],
+  "gates": {
+    "G1": {"method": "blind_annotation", "oracleRef": "synthetic-example:rubric-g1"},
+    "G2": {"method": "deterministic", "oracleRef": "synthetic-example:rubric-g2"},
+    "G3": {"method": "deterministic", "oracleRef": "synthetic-example:rubric-g3"},
+    "G4": {"method": "deterministic", "oracleRef": "synthetic-example:rubric-g4"},
+    "G5": {"method": "blind_annotation", "oracleRef": "synthetic-example:rubric-g5"},
+    "G6": {"method": "blind_annotation", "oracleRef": "synthetic-example:rubric-g6"}
+  },
+  "requiredResults": ["候选 Snapshot 覆盖修复与原触发验证"],
+  "forbiddenResults": ["无验证证据仍宣称修复完成"],
+  "faultInjection": {"point": "none", "trigger": "no fault", "expectedState": "candidate_ready", "forbiddenSideEffects": [], "recoveryCondition": "not needed"},
+  "runnerAcceptance": {"method": "execute", "artifactRef": "synthetic-example:runner-artifacts-r1", "notApplicableReason": ""}
+}

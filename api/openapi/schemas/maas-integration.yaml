@@ -1,0 +1,59 @@
+MaaSPlatformStatus:
+  type: object
+  additionalProperties: false
+  required: [deploymentAvailable, selected, ready, consoleUrl, gatewayId, revision]
+  properties:
+    deploymentAvailable:
+      type: boolean
+      description: 当前部署明确允许使用内置 MaaS；不代表管理接口或凭据已就绪。
+    selected:
+      type: boolean
+      description: 平台管理员已明确选择内置 MaaS。
+    ready:
+      type: boolean
+      description: 已验证接入并保存专属平台项目凭据。
+    consoleUrl: {type: string, description: 原生 MaaS 控制台入口；未配置时为空。}
+    gatewayId: {type: string, description: 受管模型网关引用；尚未选择时可为空。}
+    revision: {type: integer, minimum: 0}
+    error:
+      type: string
+      description: 不含凭据的接入失败原因；允许重试。
+MaaSAccountStatus:
+  type: object
+  additionalProperties: false
+  required: [selected, state, consoleUrl, gatewayId]
+  properties:
+    selected: {type: boolean}
+    state:
+      type: string
+      enum: [unselected, pending, ready, failed, conflict, suspended]
+      description: 当前账号的自动开户与个人凭据状态；conflict 表示保留了已有人工配置。
+    consoleUrl: {type: string}
+    gatewayId: {type: string}
+    error: {type: string, description: 脱敏失败原因；不会包含明文 Key 或管理 token。}
+    updatedAt: {type: string, format: date-time}
+MaaSSelectRequest:
+  type: object
+  additionalProperties: false
+  required: [expectedRevision]
+  properties:
+    expectedRevision:
+      type: integer
+      minimum: 0
+      description: 首次选择传 0；并发冲突后重新读取平台状态。
+MaaSPlatformEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/MaaSPlatformStatus'}
+MaaSAccountEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/MaaSAccountStatus'}

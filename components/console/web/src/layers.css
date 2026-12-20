@@ -1,0 +1,20 @@
+/*
+ * 级联层顺序的唯一权威声明。必须在 tailwindcss 与 tdesign 的样式之前加载。
+ *
+ * 为什么不把 `@layer tdesign;` 写在 styles.css 里：Vite/Rolldown 对 CSS `@import ... layer()`
+ * 的产出会随构建入口不同而变化（实测同源样式在两个入口下分别被 emit 成分层与未分层），
+ * 因此层序不能依赖 import 先后推断，必须显式声明一次。
+ *
+ * 目标优先级（从低到高）：
+ *   properties  Tailwind 的 @property 回退，必须最先
+ *   theme       @theme 变量
+ *   base        Tailwind preflight
+ *   tdesign     TDesign 官方组件样式 ← 必须高于 preflight
+ *   components  Tailwind 组件层
+ *   utilities   业务 utility ← 最高，允许覆盖 TDesign 组件视觉
+ *
+ * preflight 里 `*,:after,:before{border:0 solid}` 与
+ * `button,input,select,optgroup,textarea{background-color:#0000;border-radius:0;font:inherit}`
+ * 是元素选择器；若 tdesign 层排在 base 之前，这些声明会抹掉 TDesign 的边框、底色、圆角与字号。
+ */
+@layer properties, theme, base, tdesign, components, utilities;

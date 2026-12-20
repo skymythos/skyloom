@@ -1,0 +1,272 @@
+EmployeeWorkNodeReference:
+  type: object
+  additionalProperties: false
+  required: [id]
+  properties:
+    id: {type: string, minLength: 1}
+EmbeddedWorkNodeSpec:
+  type: object
+  additionalProperties: false
+  required: [title, prompt, model, skills, mcp, allowSubagents, subagents, unitGate, timeout]
+  properties:
+    title: {type: string}
+    description: {type: string}
+    prompt: {type: string}
+    model: {type: string}
+    agentRuntime: {type: string}
+    skills: {type: array, items: {type: string}}
+    mcp: {type: array, items: {type: string}}
+    mcpAllowedTools:
+      type: object
+      additionalProperties:
+        type: array
+        items: {type: string, minLength: 1, maxLength: 128}
+    allowSubagents: {type: boolean}
+    subagents: {type: array, items: {type: object}}
+    unitGate: {type: string}
+    timeout: {type: string}
+    hooks: {type: array, items: {type: object}}
+    attemptBudget: {type: object}
+    interaction: {type: object}
+    environment: {type: array, items: {type: object}}
+    caches: {type: array, items: {type: object}}
+WorkflowEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {}
+WorkflowListEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data, total]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {type: array, items: {}}
+    total: {type: integer, minimum: 0}
+FlowImportDraftRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, expectedRevision, yaml]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    scope: {type: string, enum: [workspace_private, public]}
+    expectedRevision: {type: integer, minimum: 0}
+    expectedName: {type: string}
+    baseVersion: {type: string}
+    yaml: {type: string, minLength: 1}
+FlowSaveDraftRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, name, expectedRevision, spec]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    scope: {type: string, enum: [workspace_private, public]}
+    name: {type: string, minLength: 1}
+    expectedRevision: {type: integer, minimum: 0}
+    baseVersion: {type: string}
+    suggestedVersion: {type: string}
+    spec: {type: object}
+FlowDeleteRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, name, expectedDraftRevision, expectedTagRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    name: {type: string, minLength: 1}
+    expectedDraftRevision: {type: integer, minimum: 0}
+    expectedTagRevision: {type: integer, minimum: 0}
+FlowDiscardDraftRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, name, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    name: {type: string, minLength: 1}
+    expectedRevision: {type: integer, minimum: 0}
+FlowPublishRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, name, expectedRevision, expectedTagRevision, version, notes, updateLatest]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    name: {type: string, minLength: 1}
+    expectedRevision: {type: integer, minimum: 0}
+    expectedTagRevision: {type: integer, minimum: 0}
+    version: {type: string, minLength: 1}
+    notes: {type: string}
+    updateLatest: {type: boolean}
+GeneratedApproveRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId, revision, expectedSha256]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    revision: {type: integer, minimum: 0}
+    expectedSha256: {type: string, minLength: 1}
+GeneratedPromoteRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId, revision, expectedSha256, name, title, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    revision: {type: integer, minimum: 0}
+    expectedSha256: {type: string, minLength: 1}
+    name: {type: string, minLength: 1}
+    title: {type: string, minLength: 1}
+    description: {type: string}
+    expectedRevision: {type: integer, minimum: 0}
+    baseVersion: {type: string}
+InlineWorkNode:
+  type: object
+  additionalProperties: false
+  required: [id, title, kind, outputs]
+  oneOf:
+    - required: [employee]
+      properties:
+        prompt: {maxLength: 0}
+        model: {maxLength: 0}
+        agentRuntime: {maxLength: 0}
+        skills: {maxItems: 0}
+        mcp: {maxItems: 0}
+        mcpAllowedTools: {maxProperties: 0}
+        subagents: {maxItems: 0}
+        hooks: {maxItems: 0}
+        environment: {maxItems: 0}
+        caches: {maxItems: 0}
+    - required: [prompt, model]
+      not: {required: [employee]}
+      properties:
+        prompt: {minLength: 1}
+        model: {minLength: 1}
+  properties:
+    employee: {$ref: '#/EmployeeWorkNodeReference'}
+    id: {type: string, pattern: '^[a-z][a-z0-9-]{0,62}$'}
+    title: {type: string, minLength: 1}
+    kind: {type: string, const: generated}
+    prompt: {type: string}
+    model: {type: string}
+    agentRuntime: {type: string}
+    dependsOn: {type: array, uniqueItems: true, items: {type: string, pattern: '^[a-z][a-z0-9-]{0,62}$'}}
+    inputs: {type: array, uniqueItems: true, items: {type: string, pattern: '^[a-z][a-z0-9._-]{0,127}$'}}
+    outputs: {type: array, minItems: 1, uniqueItems: true, items: {type: string, pattern: '^[a-z][a-z0-9._-]{0,127}$'}}
+    promoteChanges: {type: boolean}
+    skills: {type: array, uniqueItems: true, items: {type: string}}
+    mcp: {type: array, uniqueItems: true, items: {type: string}}
+    mcpAllowedTools:
+      type: object
+      additionalProperties:
+        type: array
+        items: {type: string, minLength: 1, maxLength: 128}
+    hooks: {type: array, items: {type: object}}
+    subagents: {type: array, items: {type: object}}
+    attemptBudget: {type: object}
+    interaction: {type: object}
+    environment: {type: array, items: {type: object}}
+    caches: {type: array, items: {type: object}}
+FlowDesignOperation:
+  oneOf:
+    - {type: object, additionalProperties: false, required: [op], properties: {op: {type: string, const: flow.setMetadata}, title: {type: string, minLength: 1}, description: {type: string}}}
+    - {type: object, additionalProperties: false, required: [op, worknode], properties: {op: {type: string, const: worknode.addInline}, worknode: {$ref: '#/InlineWorkNode'}}}
+    - {type: object, additionalProperties: false, required: [op, nodeId, worknode], properties: {op: {type: string, const: worknode.replaceInline}, nodeId: {type: string}, worknode: {$ref: '#/InlineWorkNode'}}}
+    - {type: object, additionalProperties: false, required: [op, nodeId, dependsOn], properties: {op: {type: string, const: worknode.setDependencies}, nodeId: {type: string}, dependsOn: {type: array, uniqueItems: true, items: {type: string}}}}
+    - {type: object, additionalProperties: false, required: [op, nodeId], properties: {op: {type: string, const: worknode.remove}, nodeId: {type: string}}}
+WorkNodeDesignOperation:
+  oneOf:
+    - {type: object, additionalProperties: false, required: [op], properties: {op: {type: string, const: worknode.setInstructions}, title: {type: string}, prompt: {type: string}}}
+    - {type: object, additionalProperties: false, required: [op], properties: {op: {type: string, const: worknode.setRuntime}, model: {type: string}, skills: {type: array, items: {type: string}}, mcp: {type: array, items: {type: string}}, agentRuntime: {type: string}}}
+FlowDesignRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, name, baseRevision, operations]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    name: {type: string, minLength: 1}
+    baseRevision: {type: integer, minimum: 0}
+    confirmHighRisk: {type: boolean}
+    operations: {type: array, minItems: 1, maxItems: 32, items: {$ref: '#/FlowDesignOperation'}}
+WorkNodeExtractRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, flowName, baseRevision, nodeId, worknodeName]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    flowName: {type: string, minLength: 1}
+    baseRevision: {type: integer, minimum: 0}
+    nodeId: {type: string, minLength: 1}
+    worknodeName: {type: string, minLength: 1}
+WorknodeImportDraftRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, expectedRevision, yaml]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    scope: {type: string, enum: [workspace_private, public]}
+    expectedRevision: {type: integer, minimum: 0}
+    yaml: {type: string, minLength: 1}
+WorknodeSaveDraftRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, name, expectedRevision, spec]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    scope: {type: string, enum: [workspace_private, public]}
+    name: {type: string, minLength: 1}
+    expectedRevision: {type: integer, minimum: 0}
+    baseVersion: {type: string}
+    suggestedVersion: {type: string}
+    spec: {type: object}
+WorknodeDiscardDraftRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, name, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    name: {type: string, minLength: 1}
+    expectedRevision: {type: integer, minimum: 0}
+WorknodePublishRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, name, expectedRevision, expectedTagRevision, version, notes, updateLatest]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    name: {type: string, minLength: 1}
+    expectedRevision: {type: integer, minimum: 0}
+    expectedTagRevision: {type: integer, minimum: 0}
+    version: {type: string, minLength: 1}
+    notes: {type: string}
+    updateLatest: {type: boolean}
+WorknodeDeleteRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, name, expectedDraftRevision, expectedTagRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    name: {type: string, minLength: 1}
+    expectedDraftRevision: {type: integer, minimum: 0}
+    expectedTagRevision: {type: integer, minimum: 0}
+WorknodeMoveTagRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, name, tag, version, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    name: {type: string, minLength: 1}
+    tag: {type: string, minLength: 1}
+    version: {type: string, minLength: 1}
+    expectedRevision: {type: integer, minimum: 0}
+WorkNodeDesignRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, name, baseRevision, operations]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    name: {type: string, minLength: 1}
+    baseRevision: {type: integer, minimum: 0}
+    confirmHighRisk: {type: boolean}
+    operations: {type: array, minItems: 1, maxItems: 16, items: {$ref: '#/WorkNodeDesignOperation'}}

@@ -1,0 +1,27 @@
+SystemSkillSettingSaveRequest:
+  type: object
+  additionalProperties: false
+  required: [capabilityId, system, enabled, expectedRevision]
+  properties:
+    capabilityId: {type: string, minLength: 1}
+    system: {type: boolean}
+    enabled: {type: boolean}
+    expectedRevision: {type: integer, minimum: 0}
+SystemSkillSetting:
+  type: object
+  additionalProperties: false
+  required: [capabilityId, system, enabled, revision, updatedAt]
+  properties:
+    capabilityId: {type: string, minLength: 1}
+    system: {type: boolean}
+    enabled: {type: boolean}
+    revision: {type: integer, minimum: 0}
+    updatedAt: {type: [string, 'null'], format: date-time}
+SystemSkillSettingEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/SystemSkillSetting'}

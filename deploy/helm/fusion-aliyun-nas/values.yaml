@@ -1,0 +1,6 @@
+# 集群级前置资源：每集群安装一次，不依附应用 release 生命周期。
+storageClassName: fusion-nas
+# 必填：已存在的通用型 NAS NFS 挂载点和基础目录，如 mount-target.nas.aliyuncs.com:/fusion
+server: ""
+# 与 NAS 文件系统协议保持一致，支持 NFS 3 或 4.0。
+nfsVersion: "3"

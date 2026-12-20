@@ -1,0 +1,21 @@
+identityStatus:
+  get:
+    tags: [role-im]
+    operationId: roleIMIdentityStatus
+    summary: 查询当前用户在工作区所属组织中的已确认 IM 身份绑定。
+    security: [{sessionCookie: []}]
+    parameters:
+    - {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+    responses:
+      '200':
+        description: 当前用户身份绑定状态，不授予群访问权限。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMIdentityStatusEnvelope
+      default:
+        description: 身份或绑定查询失败。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope

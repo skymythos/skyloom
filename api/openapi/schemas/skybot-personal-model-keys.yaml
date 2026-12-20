@@ -1,0 +1,47 @@
+SkybotPersonalModelGatewayId:
+  type: string
+  enum: [personal-openai, personal-claude, personal-qwen, personal-qwen-beijing, personal-deepseek]
+SkybotPersonalModelKeyStatus:
+  type: object
+  additionalProperties: false
+  required: [gatewayId, configured, revision]
+  properties:
+    gatewayId: {$ref: '#/SkybotPersonalModelGatewayId'}
+    configured: {type: boolean}
+    revision: {type: integer, format: int64, minimum: 0}
+    needsReauthorization: {type: boolean}
+    updatedAt: {type: string, format: date-time}
+SkybotPersonalModelKeySetRequest:
+  type: object
+  additionalProperties: false
+  required: [gatewayId, apiKey, expectedRevision]
+  properties:
+    gatewayId: {$ref: '#/SkybotPersonalModelGatewayId'}
+    apiKey: {type: string, writeOnly: true, minLength: 1, maxLength: 16384}
+    expectedRevision: {type: integer, format: int64, minimum: 0}
+SkybotPersonalModelKeyDeleteRequest:
+  type: object
+  additionalProperties: false
+  required: [gatewayId, expectedRevision]
+  properties:
+    gatewayId: {$ref: '#/SkybotPersonalModelGatewayId'}
+    expectedRevision: {type: integer, format: int64, minimum: 1}
+SkybotPersonalModelKeyStatusEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data, total]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data:
+      type: array
+      items: {$ref: '#/SkybotPersonalModelKeyStatus'}
+    total: {type: integer, minimum: 0}
+SkybotPersonalModelKeyChangedEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/SkybotPersonalModelKeyStatus'}

@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "datasetVersion": "development-example-v1",
+  "rubricVersion": "development-example-v1",
+  "combinations": [
+    {
+      "planningModelRevision": "synthetic-example-model",
+      "protocol": "synthetic-example-protocol",
+      "executionCapabilityProfile": "synthetic-example-profile",
+      "status": "example",
+      "positiveIndependentRuns": 3,
+      "negativeRuns": 1,
+      "fixedExecutionCaseSelector": "P01-P24/V05/run-1"
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+{
+  "ok": true,
+  "spec": "ManagedSessionLifecycle.tla",
+  "config": "ManagedSessionLifecycle.cfg",
+  "primary": {
+    "ok": true,
+    "states": 126,
+    "distinct": 73,
+    "depth": 11,
+    "violation": "",
+    "violation_kind": "",
+    "trace": []
+  },
+  "mutants": [
+    {
+      "name": "cold_without_snapshot",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "ColdOrApprovalHasSnapshotAnchor",
+      "violation_kind": "invariant",
+      "states": 6,
+      "distinct": 6,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ waitKind = \"none\" /\\ staleEpoch = 0 /\\ staleCleanupPending = FALSE /\\ waitRevision = 0 /\\ snapshotRetry = FALSE /\\ hasSnapshot = FALSE /\\ sandboxState = \"none\" /\\ dbState = \"queued\" /\\ dbEpoch = 0 /\\ sandboxOwnerEpoch = 0 /\\ approvalWinners = 0"
+        },
+        {
+          "step": "2",
+          "action": "Next line 202, col 8 to line 203, col 32 of module ManagedSessionLifecycle",
+          "state": "/\\ waitKind = \"none\" /\\ staleEpoch = 0 /\\ staleCleanupPending = FALSE /\\ waitRevision = 0 /\\ snapshotRetry = FALSE /\\ hasSnapshot = FALSE /\\ sandboxState = \"alive\" /\\ dbState = \"running\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1 /\\ approvalWinners = 0"
+        },
+        {
+          "step": "3",
+          "action": "Next line 202, col 8 to line 203, col 32 of module ManagedSessionLifecycle",
+          "state": "/\\ waitKind = \"idle_warm\" /\\ staleEpoch = 1 /\\ staleCleanupPending = TRUE /\\ waitRevision = 1 /\\ snapshotRetry = FALSE /\\ hasSnapshot = FALSE /\\ sandboxState = \"alive\" /\\ dbState = \"waiting\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1 /\\ approvalWinners = 0"
+        },
+        {
+          "step": "4",
+          "action": "DemoteToIdleColdFail line 107, col 5 to line 121, col 110 of module ManagedSessionLifecycle",
+          "state": "/\\ waitKind = \"idle_cold\" /\\ staleEpoch = 1 /\\ staleCleanupPending = TRUE /\\ waitRevision = 2 /\\ snapshotRetry = TRUE /\\ hasSnapshot = FALSE /\\ sandboxState = \"destroyed\" /\\ dbState = \"waiting\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1 /\\ approvalWinners = 0"
+        }
+      ]
+    },
+    {
+      "name": "discard_on_snapshot_failure",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "SnapshotFailurePreservesWarmSession",
+      "violation_kind": "invariant",
+      "states": 6,
+      "distinct": 6,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ waitKind = \"none\" /\\ staleEpoch = 0 /\\ staleCleanupPending = FALSE /\\ waitRevision = 0 /\\ snapshotRetry = FALSE /\\ hasSnapshot = FALSE /\\ sandboxState = \"none\" /\\ dbState = \"queued\" /\\ dbEpoch = 0 /\\ sandboxOwnerEpoch = 0 /\\ approvalWinners = 0"
+        },
+        {
+          "step": "2",
+          "action": "Next line 202, col 8 to line 203, col 32 of module ManagedSessionLifecycle",
+          "state": "/\\ waitKind = \"none\" /\\ staleEpoch = 0 /\\ staleCleanupPending = FALSE /\\ waitRevision = 0 /\\ snapshotRetry = FALSE /\\ hasSnapshot = FALSE /\\ sandboxState = \"alive\" /\\ dbState = \"running\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1 /\\ approvalWinners = 0"
+        },
+        {
+          "step": "3",
+          "action": "Next line 202, col 8 to line 203, col 32 of module ManagedSessionLifecycle",
+          "state": "/\\ waitKind = \"idle_warm\" /\\ staleEpoch = 1 /\\ staleCleanupPending = TRUE /\\ waitRevision = 1 /\\ snapshotRetry = FALSE /\\ hasSnapshot = FALSE /\\ sandboxState = \"alive\" /\\ dbState = \"waiting\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1 /\\ approvalWinners = 0"
+        },
+        {
+          "step": "4",
+          "action": "DemoteToIdleColdFail line 107, col 5 to line 121, col 110 of module ManagedSessionLifecycle",
+          "state": "/\\ waitKind = \"none\" /\\ staleEpoch = 1 /\\ staleCleanupPending = TRUE /\\ waitRevision = 2 /\\ snapshotRetry = TRUE /\\ hasSnapshot = FALSE /\\ sandboxState = \"destroyed\" /\\ dbState = \"failed\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1 /\\ approvalWinners = 0"
+        }
+      ]
+    },
+    {
+      "name": "duplicate_approval_wakeup",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "AtMostOneApprovalWinner",
+      "violation_kind": "invariant",
+      "states": 22,
+      "distinct": 20,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ waitKind = \"none\" /\\ staleEpoch = 0 /\\ staleCleanupPending = FALSE /\\ waitRevision = 0 /\\ snapshotRetry = FALSE /\\ hasSnapshot = FALSE /\\ sandboxState = \"none\" /\\ dbState = \"queued\" /\\ dbEpoch = 0 /\\ sandboxOwnerEpoch = 0 /\\ approvalWinners = 0"
+        },
+        {
+          "step": "2",
+          "action": "Next line 202, col 8 to line 203, col 32 of module ManagedSessionLifecycle",
+          "state": "/\\ waitKind = \"none\" /\\ staleEpoch = 0 /\\ staleCleanupPending = FALSE /\\ waitRevision = 0 /\\ snapshotRetry = FALSE /\\ hasSnapshot = FALSE /\\ sandboxState = \"alive\" /\\ dbState = \"running\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1 /\\ approvalWinners = 0"
+        },
+        {
+          "step": "3",
+          "action": "Next line 202, col 8 to line 203, col 32 of module ManagedSessionLifecycle",
+          "state": "/\\ waitKind = \"approval\" /\\ staleEpoch = 1 /\\ staleCleanupPending = TRUE /\\ waitRevision = 1 /\\ snapshotRetry = FALSE /\\ hasSnapshot = TRUE /\\ sandboxState = \"destroyed\" /\\ dbState = \"waiting\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1 /\\ approvalWinners = 0"
+        },
+        {
+          "step": "4",
+          "action": "Next line 202, col 8 to line 203, col 32 of module ManagedSessionLifecycle",
+          "state": "/\\ waitKind = \"none\" /\\ staleEpoch = 1 /\\ staleCleanupPending = TRUE /\\ waitRevision = 2 /\\ snapshotRetry = FALSE /\\ hasSnapshot = TRUE /\\ sandboxState = \"destroyed\" /\\ dbState = \"queued\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1 /\\ approvalWinners = 1"
+        },
+        {
+          "step": "5",
+          "action": "Next line 202, col 8 to line 203, col 32 of module ManagedSessionLifecycle",
+          "state": "/\\ waitKind = \"none\" /\\ staleEpoch = 1 /\\ staleCleanupPending = TRUE /\\ waitRevision = 2 /\\ snapshotRetry = FALSE /\\ hasSnapshot = TRUE /\\ sandboxState = \"destroyed\" /\\ dbState = \"queued\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1 /\\ approvalWinners = 2"
+        }
+      ]
+    },
+    {
+      "name": "stale_cleanup_kills_warm",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NoStaleCleanupKillsActiveOrWarmSandbox",
+      "violation_kind": "invariant",
+      "states": 33,
+      "distinct": 27,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ waitKind = \"none\" /\\ staleEpoch = 0 /\\ staleCleanupPending = FALSE /\\ waitRevision = 0 /\\ snapshotRetry = FALSE /\\ hasSnapshot = FALSE /\\ sandboxState = \"none\" /\\ dbState = \"queued\" /\\ dbEpoch = 0 /\\ sandboxOwnerEpoch = 0 /\\ approvalWinners = 0"
+        },
+        {
+          "step": "2",
+          "action": "Next line 202, col 8 to line 203, col 32 of module ManagedSessionLifecycle",
+          "state": "/\\ waitKind = \"none\" /\\ staleEpoch = 0 /\\ staleCleanupPending = FALSE /\\ waitRevision = 0 /\\ snapshotRetry = FALSE /\\ hasSnapshot = FALSE /\\ sandboxState = \"alive\" /\\ dbState = \"running\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1 /\\ approvalWinners = 0"
+        },
+        {
+          "step": "3",
+          "action": "Next line 202, col 8 to line 203, col 32 of module ManagedSessionLifecycle",
+          "state": "/\\ waitKind = \"idle_warm\" /\\ staleEpoch = 1 /\\ staleCleanupPending = TRUE /\\ waitRevision = 1 /\\ snapshotRetry = FALSE /\\ hasSnapshot = FALSE /\\ sandboxState = \"alive\" /\\ dbState = \"waiting\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1 /\\ approvalWinners = 0"
+        },
+        {
+          "step": "4",
+          "action": "Next line 202, col 8 to line 203, col 32 of module ManagedSessionLifecycle",
+          "state": "/\\ waitKind = \"none\" /\\ staleEpoch = 1 /\\ staleCleanupPending = TRUE /\\ waitRevision = 1 /\\ snapshotRetry = FALSE /\\ hasSnapshot = FALSE /\\ sandboxState = \"alive\" /\\ dbState = \"queued\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1 /\\ approvalWinners = 0"
+        },
+        {
+          "step": "5",
+          "action": "Next line 202, col 8 to line 203, col 32 of module ManagedSessionLifecycle",
+          "state": "/\\ waitKind = \"none\" /\\ staleEpoch = 1 /\\ staleCleanupPending = TRUE /\\ waitRevision = 1 /\\ snapshotRetry = FALSE /\\ hasSnapshot = FALSE /\\ sandboxState = \"alive\" /\\ dbState = \"running\" /\\ dbEpoch = 2 /\\ sandboxOwnerEpoch = 2 /\\ approvalWinners = 0"
+        },
+        {
+          "step": "6",
+          "action": "Next line 202, col 8 to line 203, col 32 of module ManagedSessionLifecycle",
+          "state": "/\\ waitKind = \"none\" /\\ staleEpoch = 1 /\\ staleCleanupPending = FALSE /\\ waitRevision = 1 /\\ snapshotRetry = FALSE /\\ hasSnapshot = FALSE /\\ sandboxState = \"destroyed\" /\\ dbState = \"running\" /\\ dbEpoch = 2 /\\ sandboxOwnerEpoch = 2 /\\ approvalWinners = 0"
+        }
+      ]
+    }
+  ]
+}

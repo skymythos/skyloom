@@ -1,0 +1,78 @@
+{
+  "ok": true,
+  "spec": "ManagedPauseSnapshot.tla",
+  "config": "ManagedPauseSnapshot.cfg",
+  "primary": {
+    "ok": true,
+    "states": 39,
+    "distinct": 22,
+    "depth": 6,
+    "violation": "",
+    "violation_kind": "",
+    "trace": []
+  },
+  "mutants": [
+    {
+      "name": "skip_epoch_check",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NoActiveSandboxKilledByStaleCleanup",
+      "violation_kind": "invariant",
+      "states": 16,
+      "distinct": 13,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ staleEpoch = 0 /\\ internalPhase = \"active\" /\\ staleCleanupPending = FALSE /\\ pauseSupported = FALSE /\\ dbStatus = \"running\" /\\ hasSnapshot = FALSE /\\ sandboxState = \"alive\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1"
+        },
+        {
+          "step": "2",
+          "action": "StartParking line 62, col 5 to line 68, col 100 of module ManagedPauseSnapshot",
+          "state": "/\\ staleEpoch = 1 /\\ internalPhase = \"parking\" /\\ staleCleanupPending = TRUE /\\ pauseSupported = FALSE /\\ dbStatus = \"running\" /\\ hasSnapshot = FALSE /\\ sandboxState = \"alive\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1"
+        },
+        {
+          "step": "3",
+          "action": "ParkViaSnapshotSuccess line 82, col 5 to line 89, col 96 of module ManagedPauseSnapshot",
+          "state": "/\\ staleEpoch = 1 /\\ internalPhase = \"parked\" /\\ staleCleanupPending = TRUE /\\ pauseSupported = FALSE /\\ dbStatus = \"waiting\" /\\ hasSnapshot = TRUE /\\ sandboxState = \"destroyed\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1"
+        },
+        {
+          "step": "4",
+          "action": "ResumeRun line 108, col 5 to line 117, col 81 of module ManagedPauseSnapshot",
+          "state": "/\\ staleEpoch = 1 /\\ internalPhase = \"active\" /\\ staleCleanupPending = TRUE /\\ pauseSupported = FALSE /\\ dbStatus = \"running\" /\\ hasSnapshot = TRUE /\\ sandboxState = \"alive\" /\\ dbEpoch = 2 /\\ sandboxOwnerEpoch = 2"
+        },
+        {
+          "step": "5",
+          "action": "StaleDeferCleanup line 123, col 5 to line 131, col 121 of module ManagedPauseSnapshot",
+          "state": "/\\ staleEpoch = 1 /\\ internalPhase = \"active\" /\\ staleCleanupPending = FALSE /\\ pauseSupported = FALSE /\\ dbStatus = \"running\" /\\ hasSnapshot = TRUE /\\ sandboxState = \"destroyed\" /\\ dbEpoch = 2 /\\ sandboxOwnerEpoch = 2"
+        }
+      ]
+    },
+    {
+      "name": "swallow_snapshot_error",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "WaitingHasValidRecovery",
+      "violation_kind": "invariant",
+      "states": 8,
+      "distinct": 8,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ staleEpoch = 0 /\\ internalPhase = \"active\" /\\ staleCleanupPending = FALSE /\\ pauseSupported = FALSE /\\ dbStatus = \"running\" /\\ hasSnapshot = FALSE /\\ sandboxState = \"alive\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1"
+        },
+        {
+          "step": "2",
+          "action": "StartParking line 62, col 5 to line 68, col 100 of module ManagedPauseSnapshot",
+          "state": "/\\ staleEpoch = 1 /\\ internalPhase = \"parking\" /\\ staleCleanupPending = TRUE /\\ pauseSupported = FALSE /\\ dbStatus = \"running\" /\\ hasSnapshot = FALSE /\\ sandboxState = \"alive\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1"
+        },
+        {
+          "step": "3",
+          "action": "ParkViaSnapshotFail line 95, col 5 to line 104, col 109 of module ManagedPauseSnapshot",
+          "state": "/\\ staleEpoch = 1 /\\ internalPhase = \"parked\" /\\ staleCleanupPending = TRUE /\\ pauseSupported = FALSE /\\ dbStatus = \"waiting\" /\\ hasSnapshot = FALSE /\\ sandboxState = \"destroyed\" /\\ dbEpoch = 1 /\\ sandboxOwnerEpoch = 1"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+knowledgeQualityGet:
+  get:
+    tags: [knowledge]
+    operationId: knowledgeQualityGet
+    security: [{sessionCookie: []}]
+    parameters:
+      - {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: taskId, in: query, schema: {type: string, minLength: 1}}
+      - {name: flowId, in: query, schema: {type: string, minLength: 1}}
+      - {name: knowledgeBaseId, in: query, schema: {type: string, minLength: 1}}
+      - {name: from, in: query, schema: {type: string, format: date-time}}
+      - {name: to, in: query, schema: {type: string, format: date-time}}
+    responses:
+      '200': {description: Quality evidence and aggregate metrics for the authorized scope., content: {application/json: {schema: {$ref: ../schemas/knowledge-quality.yaml#/KnowledgeQualityViewEnvelope}}}}
+      '400': {$ref: '#/components/responses/QualityFailure'}
+      '401': {$ref: '#/components/responses/QualityFailure'}
+      '403': {$ref: '#/components/responses/QualityFailure'}
+      '503': {$ref: '#/components/responses/QualityFailure'}
+knowledgeQualityPolicy:
+  get:
+    tags: [knowledge]
+    operationId: knowledgeQualityPolicyGet
+    security: [{sessionCookie: []}]
+    parameters: [{name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}]
+    responses:
+      '200': {description: Effective Workspace quality collection policy., content: {application/json: {schema: {$ref: ../schemas/knowledge-quality.yaml#/KnowledgeQualityPolicyEnvelope}}}}
+      '401': {$ref: '#/components/responses/QualityFailure'}
+      '403': {$ref: '#/components/responses/QualityFailure'}
+      '503': {$ref: '#/components/responses/QualityFailure'}
+  post:
+    tags: [knowledge]
+    operationId: knowledgeQualityPolicySave
+    security: [{sessionCookie: []}]
+    requestBody: {$ref: '#/components/requestBodies/QualityPolicySave'}
+    responses:
+      '200': {description: Saved policy with a new revision., content: {application/json: {schema: {$ref: ../schemas/knowledge-quality.yaml#/KnowledgeQualityPolicyEnvelope}}}}
+      '400': {$ref: '#/components/responses/QualityFailure'}
+      '401': {$ref: '#/components/responses/QualityFailure'}
+      '403': {$ref: '#/components/responses/QualityFailure'}
+      '409': {$ref: '#/components/responses/QualityFailure'}
+      '503': {$ref: '#/components/responses/QualityFailure'}
+knowledgeQualityEvaluate:
+  post:
+    tags: [knowledge]
+    operationId: knowledgeQualityEvaluate
+    security: [{sessionCookie: []}]
+    requestBody: {$ref: '#/components/requestBodies/QualityEvaluate'}
+    responses:
+      '202': {description: Accepted human evaluation receipt., content: {application/json: {schema: {$ref: ../schemas/knowledge-quality.yaml#/KnowledgeQualityReceiptEnvelope}}}}
+      '400': {$ref: '#/components/responses/QualityFailure'}
+      '401': {$ref: '#/components/responses/QualityFailure'}
+      '403': {$ref: '#/components/responses/QualityFailure'}
+      '404': {$ref: '#/components/responses/QualityFailure'}
+      '409': {$ref: '#/components/responses/QualityFailure'}
+      '503': {$ref: '#/components/responses/QualityFailure'}
+components:
+  requestBodies:
+    QualityPolicySave: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge-quality.yaml#/QualityPolicySaveInput}}}}
+    QualityEvaluate: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge-quality.yaml#/QualityEvaluationInput}}}}
+  responses:
+    QualityFailure: {description: Classified knowledge-quality failure., content: {application/json: {schema: {$ref: ../schemas/error-envelope.yaml}}}}

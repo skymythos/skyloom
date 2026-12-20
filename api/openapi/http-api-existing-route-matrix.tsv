@@ -1,0 +1,12 @@
+legacy_route	disposition	target_method	target_path	notes
+GET /api/v1/workspaces/{workspaceId}/access	endpoint	GET	/api/v1/workspace-access/get	workspaceId moves to query
+POST /api/v1/workspaces/{workspaceId}/invitations	endpoint	POST	/api/v1/workspace-access/invite	workspaceId moves to body
+DELETE /api/v1/workspaces/{workspaceId}/invitations/{invitationId}	endpoint	POST	/api/v1/workspace-access/invitation-revoke	workspaceId and invitationId move to body
+PATCH /api/v1/workspaces/{workspaceId}/members/{userId}	endpoint	POST	/api/v1/workspace-access/member-update	workspaceId and userId move to body
+DELETE /api/v1/workspaces/{workspaceId}/members/{userId}	endpoint	POST	/api/v1/workspace-access/member-remove	workspaceId and userId move to body
+POST /api/v1/knowledge/documents:upload	endpoint	POST	/api/v1/knowledge-document/upload	multipart command keeps binary body
+GET /api/v1/knowledge/documents/{documentId}/content	endpoint	GET	/api/v1/knowledge-document/content	documentId moves to query; protected binary response is not JSON envelope
+POST /api/v1/skill-drafts:upload	endpoint	POST	/api/v1/capability/skill-draft-upload-zip	ZIP uses strict JSON base64 command body
+POST /api/v1/workspaces/{workspaceId}/tasks/{taskId}/sandbox-access/{app}	endpoint	POST	/api/v1/sandbox-access/issue	workspaceId taskId app and optional target move to body
+GET /api/v1/workspaces/{workspaceId}/development-environments/{environmentId}/terminal/{path...}	exception	GET	/api/v1/workspaces/{workspaceId}/development-environments/{environmentId}/terminal/{path...}	bidirectional terminal proxy remains a protocol exception
+POST /api/v1/workspaces/{workspaceId}/serverless/triggers/{triggerId}/invoke	endpoint	POST	/api/v1/serverless/trigger-invoke	workspaceId and triggerId move to body

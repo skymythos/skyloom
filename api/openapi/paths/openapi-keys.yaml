@@ -1,0 +1,249 @@
+scopeCatalog:
+  get:
+    tags: [openapi-keys]
+    operationId: openApiKeyScopeCatalog
+    summary: 获取工作区可分配的 OpenAPI Scope 目录及候选资源
+    description: 仅工作区管理员或平台管理员可读取，用于创建或编辑密钥时展示可绑定的 Automation Flow、知识同步任务与知识库。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: workspaceId
+        in: query
+        required: true
+        schema: {type: string, minLength: 1}
+    responses:
+      '200':
+        description: 当前工作区 Scope 目录与可选资源
+        content:
+          application/json:
+            schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyScopeCatalogEnvelope}
+      '401': {description: 需要登录}
+      '403': {description: 无权管理工作区密钥}
+list:
+  get:
+    tags: [openapi-keys]
+    operationId: openApiKeyList
+    summary: 查询工作区或指定资源已授权的 OpenAPI Key 列表
+    description: 仅返回不含明文或哈希的元数据。全工作区查询要求工作区管理员；传入 resourceType 与 resourceId 查询特定业务资源摘要时允许工作区成员只读查看。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: workspaceId
+        in: query
+        required: true
+        schema: {type: string, minLength: 1}
+      - name: domain
+        in: query
+        required: false
+        schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyDomain}
+      - name: resourceType
+        in: query
+        required: false
+        schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyResourceType}
+      - name: resourceId
+        in: query
+        required: false
+        schema: {type: string, minLength: 1}
+      - name: status
+        in: query
+        required: false
+        schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyStatus}
+      - name: query
+        in: query
+        required: false
+        schema: {type: string, maxLength: 100}
+    responses:
+      '200':
+        description: 匹配的 OpenAPI Key 元数据列表
+        content:
+          application/json:
+            schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyListEnvelope}
+      '401': {description: 需要登录}
+      '403': {description: 无权访问}
+get:
+  get:
+    tags: [openapi-keys]
+    operationId: openApiKeyGet
+    summary: 查询单把 OpenAPI Key 完整元数据与绑定资源解析结果
+    description: 仅工作区管理员或平台管理员可读取，绝不返回秘密明文与哈希。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: workspaceId
+        in: query
+        required: true
+        schema: {type: string, minLength: 1}
+      - name: keyId
+        in: query
+        required: true
+        schema: {type: string, minLength: 1}
+    responses:
+      '200':
+        description: 单把 OpenAPI Key 元数据
+        content:
+          application/json:
+            schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyEnvelope}
+      '401': {description: 需要登录}
+      '403': {description: 无权访问}
+      '404': {description: 密钥不存在}
+events:
+  get:
+    tags: [openapi-keys]
+    operationId: openApiKeyEvents
+    summary: 查询单把 OpenAPI Key 生命周期审计变更记录
+    description: 按时间倒序返回该密钥的创建、授权变更、续期、轮换、接管与吊销事件。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: workspaceId
+        in: query
+        required: true
+        schema: {type: string, minLength: 1}
+      - name: keyId
+        in: query
+        required: true
+        schema: {type: string, minLength: 1}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 200}
+    responses:
+      '200':
+        description: 审计事件列表
+        content:
+          application/json:
+            schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyEventListEnvelope}
+      '401': {description: 需要登录}
+      '403': {description: 无权访问}
+      '404': {description: 密钥不存在}
+create:
+  post:
+    tags: [openapi-keys]
+    operationId: openApiKeyCreate
+    summary: 在当前工作区创建一把统一 OpenAPI Key
+    description: 仅工作区管理员或平台管理员可调用；一次性明文仅在响应中返回一次，服务端豁免通用 HTTP 幂等缓存。
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyCreateRequest}
+    responses:
+      '201':
+        description: 创建成功并返回一次性密钥明文
+        content:
+          application/json:
+            schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyCreatedEnvelope}
+      '400': {description: 请求或有效期参数非法}
+      '401': {description: 需要登录}
+      '403': {description: 需要工作区管理员权限}
+      '409': {description: 工作区有效密钥已达 50 把上限}
+update:
+  post:
+    tags: [openapi-keys]
+    operationId: openApiKeyUpdate
+    summary: 编辑 OpenAPI Key 名称、用途说明与 Scope 授权范围
+    description: 采用 expectedRevision CAS 并发控制，不更换既有秘密明文与哈希。
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyUpdateRequest}
+    responses:
+      '200':
+        description: 更新后的密钥元数据
+        content:
+          application/json:
+            schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyEnvelope}
+      '400': {description: 参数非法}
+      '401': {description: 需要登录}
+      '403': {description: 需要工作区管理员权限}
+      '404': {description: 密钥不存在}
+      '409': {description: 版本冲突或已吊销}
+renew:
+  post:
+    tags: [openapi-keys]
+    operationId: openApiKeyRenew
+    summary: 原位延长 OpenAPI Key 有效期
+    description: 不更换秘密明文；支持有效、即将过期与自然到期密钥续期，拒绝已吊销密钥。
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyRenewRequest}
+    responses:
+      '200':
+        description: 续期后的密钥元数据
+        content:
+          application/json:
+            schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyEnvelope}
+      '400': {description: 有效期参数非法}
+      '401': {description: 需要登录}
+      '403': {description: 需要工作区管理员权限}
+      '404': {description: 密钥不存在}
+      '409': {description: 已吊销密钥不可续期或版本冲突}
+rotate:
+  post:
+    tags: [openapi-keys]
+    operationId: openApiKeyRotate
+    summary: 轮换 OpenAPI Key 秘密并升级为 fok_v1
+    description: 保留既有 ID 与授权范围、生成新 fok_ 明文并立即作废旧秘密；豁免通用 HTTP 幂等缓存。
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyRotateRequest}
+    responses:
+      '200':
+        description: 轮换后的密钥与新一次性明文
+        content:
+          application/json:
+            schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyCreatedEnvelope}
+      '400': {description: 参数非法}
+      '401': {description: 需要登录}
+      '403': {description: 需要工作区管理员权限}
+      '404': {description: 密钥不存在}
+      '409': {description: 版本冲突或已吊销}
+revoke:
+  post:
+    tags: [openapi-keys]
+    operationId: openApiKeyRevoke
+    summary: 立即吊销 OpenAPI Key
+    description: 吊销操作不可逆，即刻阻断后续 API 与在途运行准入。
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyRevokeRequest}
+    responses:
+      '200':
+        description: 已吊销密钥元数据
+        content:
+          application/json:
+            schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyEnvelope}
+      '401': {description: 需要登录}
+      '403': {description: 需要工作区管理员权限}
+      '404': {description: 密钥不存在}
+      '409': {description: 版本冲突或已吊销}
+rebindOwner:
+  post:
+    tags: [openapi-keys]
+    operationId: openApiKeyRebindOwner
+    summary: 接管失效委托人的 OpenAPI Key
+    description: 当前工作区管理员将密钥委托责任人更新为本人，使因原管理员离职或移出导致的 owner_inactive 密钥恢复有效。
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyRebindOwnerRequest}
+    responses:
+      '200':
+        description: 接管后的密钥元数据
+        content:
+          application/json:
+            schema: {$ref: ../schemas/openapi-keys.yaml#/OpenApiKeyEnvelope}
+      '401': {description: 需要登录}
+      '403': {description: 需要工作区管理员权限}
+      '404': {description: 密钥不存在}
+      '409': {description: 版本冲突或已吊销}

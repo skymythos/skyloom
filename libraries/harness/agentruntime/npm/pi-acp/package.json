@@ -1,0 +1,29 @@
+{
+  "name": "@fusion/pi-acp",
+  "version": "0.1.0",
+  "private": true,
+  "license": "SEE LICENSE IN ../../../../../LICENSE",
+  "type": "module",
+  "bin": { "fusion-pi-acp": "dist/src/cli.js" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test:runtime": "node --test test/runtime-smoke.test.mjs",
+    "test": "node --test --import tsx 'test/**/*.test.ts'"
+  },
+  "engines": { "node": ">=22.19.0" },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "1.4.0",
+    "@earendil-works/pi-agent-core": "1.6.1",
+    "@earendil-works/pi-ai": "1.6.1",
+    "@earendil-works/pi-coding-agent": "1.6.1",
+    "@earendil-works/pi-tui": "1.6.1",
+    "@modelcontextprotocol/sdk": "1.30.0",
+    "typebox": "1.3.27"
+  },
+  "devDependencies": {
+    "@types/node": "24.3.1",
+    "tsx": "4.20.5",
+    "typescript": "5.9.2"
+  }
+}

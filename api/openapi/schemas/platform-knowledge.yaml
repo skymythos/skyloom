@@ -1,0 +1,317 @@
+PlatformKnowledgeBaseMetadata:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - organizationId
+    - ownerWorkspaceId
+    - name
+    - scope
+    - status
+    - revision
+    - createdBy
+    - createdAt
+    - updatedAt
+  properties:
+    id:
+      type: string
+    organizationId:
+      type: string
+    ownerWorkspaceId:
+      type: string
+    name:
+      type: string
+    description:
+      type: string
+    createdBy:
+      type: string
+    updatedBy:
+      type: string
+    scope:
+      type: string
+      enum:
+        - self
+        - workspace
+        - public
+    status:
+      type: string
+      enum:
+        - active
+        - archived
+        - purged
+    revision:
+      type: integer
+      minimum: 0
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    ownerSubjectId:
+      type: string
+    projectId:
+      type: string
+PlatformKnowledgeOverview:
+  type: object
+  additionalProperties: false
+  required:
+    - knowledgeBaseCount
+    - articleCount
+    - articleBytes
+    - updatedAt
+  properties:
+    knowledgeBaseCount:
+      type: integer
+      minimum: 0
+    articleCount:
+      type: integer
+      minimum: 0
+    articleBytes:
+      type: integer
+      minimum: 0
+    updatedAt:
+      type: string
+      format: date-time
+PlatformKnowledgeBaseSummary:
+  type: object
+  additionalProperties: false
+  required:
+    - knowledgeBase
+    - workspaceName
+    - articleCount
+    - articleBytes
+    - updatedAt
+  properties:
+    knowledgeBase:
+      $ref: "#/PlatformKnowledgeBaseMetadata"
+    workspaceName:
+      type: string
+    articleCount:
+      type: integer
+      minimum: 0
+    articleBytes:
+      type: integer
+      minimum: 0
+    updatedAt:
+      type: string
+      format: date-time
+PlatformKnowledgeArticle:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - knowledgeBaseId
+    - title
+    - sourceKind
+    - contentType
+    - indexStatus
+    - updatedAt
+    - bytes
+  properties:
+    id:
+      type: string
+    knowledgeBaseId:
+      type: string
+    title:
+      type: string
+    sourceKind:
+      type: string
+    contentType:
+      type: string
+    indexStatus:
+      type: string
+    updatedAt:
+      type: string
+      format: date-time
+    bytes:
+      type: integer
+      minimum: 0
+PlatformKnowledgeArticleDetail:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - knowledgeBaseId
+    - title
+    - sourceKind
+    - contentType
+    - indexStatus
+    - updatedAt
+    - bytes
+    - content
+    - previewAvailable
+  properties:
+    id:
+      type: string
+    knowledgeBaseId:
+      type: string
+    title:
+      type: string
+    sourceKind:
+      type: string
+    contentType:
+      type: string
+    indexStatus:
+      type: string
+    updatedAt:
+      type: string
+      format: date-time
+    bytes:
+      type: integer
+      minimum: 0
+    content:
+      type: string
+    previewAvailable:
+      type: boolean
+PlatformEmbeddingService:
+  type: object
+  additionalProperties: false
+  required:
+    - builtinEnabled
+    - baseUrl
+    - headerKey
+    - configured
+    - revision
+    - credentialRevision
+  properties:
+    builtinEnabled:
+      type: boolean
+    baseUrl:
+      type: string
+    headerKey:
+      type: string
+    configured:
+      type: boolean
+    revision:
+      type: integer
+      minimum: 0
+    credentialRevision:
+      type: integer
+      minimum: 0
+SavePlatformEmbeddingServiceInput:
+  type: object
+  additionalProperties: false
+  required:
+    - baseUrl
+    - headerKey
+    - expectedRevision
+    - expectedCredentialRevision
+  properties:
+    baseUrl:
+      type: string
+      format: uri
+    headerKey:
+      type: string
+      minLength: 1
+    headerValue:
+      type: string
+      writeOnly: true
+    expectedRevision:
+      type: integer
+      minimum: 0
+    expectedCredentialRevision:
+      type: integer
+      minimum: 0
+PlatformKnowledgeOverviewEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+    - code
+    - info
+    - data
+  properties:
+    code:
+      type: string
+      const: ok
+    info:
+      type: string
+    data:
+      $ref: "#/PlatformKnowledgeOverview"
+PlatformKnowledgeBaseSummaryEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+    - code
+    - info
+    - data
+  properties:
+    code:
+      type: string
+      const: ok
+    info:
+      type: string
+    data:
+      $ref: "#/PlatformKnowledgeBaseSummary"
+PlatformKnowledgeArticleDetailEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+    - code
+    - info
+    - data
+  properties:
+    code:
+      type: string
+      const: ok
+    info:
+      type: string
+    data:
+      $ref: "#/PlatformKnowledgeArticleDetail"
+PlatformEmbeddingServiceEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+    - code
+    - info
+    - data
+  properties:
+    code:
+      type: string
+      const: ok
+    info:
+      type: string
+    data:
+      $ref: "#/PlatformEmbeddingService"
+PlatformKnowledgeBaseSummaryListEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+    - code
+    - info
+    - data
+    - total
+  properties:
+    code:
+      type: string
+      const: ok
+    info:
+      type: string
+    data:
+      type: array
+      items:
+        $ref: "#/PlatformKnowledgeBaseSummary"
+    total:
+      type: integer
+      minimum: 0
+PlatformKnowledgeArticleListEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+    - code
+    - info
+    - data
+    - total
+  properties:
+    code:
+      type: string
+      const: ok
+    info:
+      type: string
+    data:
+      type: array
+      items:
+        $ref: "#/PlatformKnowledgeArticle"
+    total:
+      type: integer
+      minimum: 0

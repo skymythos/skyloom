@@ -1,0 +1,25 @@
+# 仅用于离线渲染。开启全部 Chart PVC，并给出与“已绑定现状”不同的 StorageClass 和容量。
+environment: aliyun
+gateway: {insecureCookie: false}
+networkPolicy: {localCompatibility: false}
+publicURL: https://fusion.example.com
+service: {type: ClusterIP}
+sandbox: {publicGateway: false}
+images:
+  pullSecrets: [{name: ghcr-pull}]
+httpRoute:
+  enabled: true
+  hostnames: [fusion.example.com]
+  parentRefs: [{name: fusion-alb-gateway, sectionName: https}]
+ministack:
+  storage: {storageClass: sc-mini, size: 3Gi}
+lightrag:
+  persistence: {storageClass: sc-lr, size: 6Gi}
+embedding:
+  storage: {storageClass: sc-emb, size: 4Gi}
+observability:
+  collector:
+    queuePersistence: {storageClass: sc-otel, size: 7Gi}
+maas:
+  builtin:
+    persistence: {storageClass: sc-maas, size: 8Gi}

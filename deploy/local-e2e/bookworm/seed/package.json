@@ -1,0 +1,11 @@
+{
+  "name": "bookworm",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "dev:web": "bun --cwd apps/web dev",
+    "dev:api": "bun --cwd apps/api dev",
+    "test": "bun test",
+    "build": "bun --cwd apps/web build"
+  }
+}

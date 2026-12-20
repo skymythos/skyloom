@@ -1,0 +1,5 @@
+# 首次安装临时 bootstrap 覆盖层：仅用于创建首个 Organization 与管理员账号。
+# 取得真实 orgId 后，去掉本文件并在 site.yaml 填写 lightrag.orgId 与 lightrag.image 执行完整升级。
+lightrag:
+  required: false
+  enabled: false

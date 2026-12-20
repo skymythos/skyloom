@@ -1,0 +1,513 @@
+agentsCollection:
+  get:
+    tags: [autopilot]
+    operationId: autopilotAgentsList
+    summary: List Managed Agents in workspace
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: workspaceId
+        in: query
+        required: true
+        schema: {type: string, minLength: 1}
+    responses:
+      '200':
+        description: Managed Agents list
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotManagedAgentListEnvelope}
+      '401': {description: Authentication required}
+      '403': {description: Workspace access denied}
+  post:
+    tags: [autopilot]
+    operationId: autopilotAgentsSave
+    summary: Create or update a Managed Agent draft
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/autopilot.yaml#/AutopilotSaveAgentRequest}
+    responses:
+      '200':
+        description: Updated Managed Agent
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotManagedAgentEnvelope}
+      '201':
+        description: Created Managed Agent
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotManagedAgentEnvelope}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '403': {description: Workspace write denied}
+      '409': {description: Revision or slug conflict}
+
+agentItem:
+  get:
+    tags: [autopilot]
+    operationId: autopilotAgentsGet
+    summary: Get a Managed Agent by ID
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: agentId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1}
+      - name: workspaceId
+        in: query
+        required: true
+        schema: {type: string, minLength: 1}
+    responses:
+      '200':
+        description: Managed Agent detail
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotManagedAgentEnvelope}
+      '401': {description: Authentication required}
+      '403': {description: Workspace access denied}
+      '404': {description: Managed Agent not found}
+  delete:
+    tags: [autopilot]
+    operationId: autopilotAgentsDelete
+    summary: Delete a Managed Agent
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: agentId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1}
+      - name: workspaceId
+        in: query
+        required: true
+        schema: {type: string, minLength: 1}
+    responses:
+      '200':
+        description: Managed Agent deleted
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotManagedAgentDeleteEnvelope}
+      '401': {description: Authentication required}
+      '403': {description: Workspace delete denied}
+      '404': {description: Managed Agent not found}
+
+agentPublish:
+  post:
+    tags: [autopilot]
+    operationId: autopilotAgentsPublish
+    summary: Publish an immutable Managed Agent version
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: agentId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1}
+      - name: Idempotency-Key
+        in: header
+        schema: {type: string, minLength: 1, maxLength: 200}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/autopilot.yaml#/AutopilotPublishAgentRequest}
+    responses:
+      '200':
+        description: Published immutable Managed Agent version
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotManagedAgentVersionEnvelope}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '403': {description: Workspace write denied}
+      '404': {description: Managed Agent not found}
+      '409': {description: Draft revision or publish fingerprint conflict}
+      '503': {description: Publication dependencies unavailable}
+
+agentBindIM:
+  post:
+    tags: [autopilot]
+    operationId: autopilotAgentsBindIM
+    summary: Validate and bind an enterprise IM bot channel to a Managed Agent
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: agentId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/autopilot.yaml#/AutopilotBindIMRequest}
+    responses:
+      '200':
+        description: Updated Managed Agent with masked IM channel binding
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotManagedAgentEnvelope}
+      '400': {description: Invalid provider or credentials}
+      '401': {description: Authentication required}
+      '403': {description: Workspace write denied}
+      '404': {description: Managed Agent not found}
+      '409': {description: IM application already claimed by another Managed Agent}
+      '503': {description: IM provider verification unavailable}
+
+agentUnbindIM:
+  delete:
+    tags: [autopilot]
+    operationId: autopilotAgentsUnbindIM
+    summary: Unbind an enterprise IM bot channel from a Managed Agent and release its app claim
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: agentId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1}
+      - name: provider
+        in: path
+        required: true
+        schema: {type: string, minLength: 1}
+      - name: workspaceId
+        in: query
+        required: true
+        schema: {type: string, minLength: 1}
+    responses:
+      '200':
+        description: Updated Managed Agent after unbinding IM channel
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotManagedAgentEnvelope}
+      '400': {description: Unsupported IM provider}
+      '401': {description: Authentication required}
+      '403': {description: Workspace write denied}
+      '404': {description: Managed Agent or IM binding not found}
+
+agentSetIMState:
+  post:
+    tags: [autopilot]
+    operationId: autopilotAgentsSetIMState
+    summary: Enable or disable an enterprise IM bot channel on a Managed Agent
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: agentId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1}
+      - name: provider
+        in: path
+        required: true
+        schema: {type: string, minLength: 1}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/autopilot.yaml#/AutopilotSetIMStateRequest}
+    responses:
+      '200':
+        description: Updated Managed Agent with refreshed IM binding state
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotManagedAgentEnvelope}
+      '400': {description: Invalid request or unsupported provider}
+      '401': {description: Authentication required}
+      '403': {description: Workspace write denied}
+      '404': {description: Managed Agent or IM binding not found}
+
+agentSessionsCreate:
+  post:
+    tags: [autopilot]
+    operationId: autopilotSessionsCreate
+    summary: Create a stateful session for a published Managed Agent
+    security: [{sessionCookie: []}, {openApiKey: []}]
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: {type: string, minLength: 1}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/autopilot.yaml#/AutopilotCreateSessionRequest}
+    responses:
+      '201':
+        description: Created Autopilot session
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotSessionEnvelope}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '403': {description: Access denied}
+      '404': {description: Published Managed Agent not found}
+      '409': {description: Idempotency key conflicts with an earlier request}
+
+sessionsCollection:
+  get:
+    tags: [autopilot]
+    operationId: autopilotSessionsList
+    summary: List Autopilot sessions in workspace
+    security: [{sessionCookie: []}, {openApiKey: []}]
+    parameters:
+      - name: workspaceId
+        in: query
+        required: false
+        schema: {type: string}
+      - name: agentId
+        in: query
+        required: false
+        schema: {type: string}
+    responses:
+      '200':
+        description: Autopilot sessions list
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotSessionListEnvelope}
+      '401': {description: Authentication required}
+      '403': {description: Access denied}
+
+sessionItem:
+  get:
+    tags: [autopilot]
+    operationId: autopilotSessionsGet
+    summary: Get an Autopilot session and its event history
+    security: [{sessionCookie: []}, {openApiKey: []}]
+    parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1}
+      - name: workspaceId
+        in: query
+        required: false
+        schema: {type: string}
+    responses:
+      '200':
+        description: Autopilot session detail and events
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotSessionDetailEnvelope}
+      '401': {description: Authentication required}
+      '403': {description: Access denied}
+      '404': {description: Session not found}
+
+sessionEvents:
+  post:
+    tags: [autopilot]
+    operationId: autopilotSessionsPostEvent
+    summary: Send a message, approval resolution, or termination event to an Autopilot session
+    security: [{sessionCookie: []}, {openApiKey: []}]
+    parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/autopilot.yaml#/AutopilotPostSessionEventRequest}
+    responses:
+      '200':
+        description: Updated Autopilot session
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotSessionEnvelope}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '403': {description: Access denied}
+      '404': {description: Session not found}
+      '409': {description: Wait revision conflict or invalid session state}
+
+sessionStream:
+  get:
+    tags: [autopilot]
+    operationId: autopilotSessionsStream
+    summary: Stream live Autopilot session events over SSE
+    security: [{sessionCookie: []}, {openApiKey: []}]
+    parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1}
+      - name: workspaceId
+        in: query
+        required: false
+        schema: {type: string}
+      - name: Last-Event-ID
+        in: header
+        required: false
+        schema: {type: string}
+    responses:
+      '200':
+        description: Server-Sent Events stream of Autopilot session snapshots and live events
+        content:
+          text/event-stream:
+            schema: {type: string}
+      '401': {description: Authentication required}
+      '403': {description: Access denied}
+      '404': {description: Session not found}
+
+
+publishedAgents:
+  get:
+    tags: [autopilot]
+    operationId: autopilotPublishedAgentsList
+    summary: List published Managed Agent versions visible to the caller
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: workspaceId
+        in: query
+        required: true
+        schema: {type: string, minLength: 1}
+      - name: search
+        in: query
+        schema: {type: string}
+      - name: cursor
+        in: query
+        schema: {type: string}
+    responses:
+      '200':
+        description: Published version summaries
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotPublishedAgentListEnvelope}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '403': {description: Workspace access denied}
+      '503': {description: Publication dependencies unavailable}
+
+agentPublishPreview:
+  post:
+    tags: [autopilot]
+    operationId: autopilotAgentsPublishPreview
+    summary: Validate the current Managed Agent draft and build a publication fingerprint
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: agentId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/autopilot.yaml#/AutopilotPublishPreviewRequest}
+    responses:
+      '200':
+        description: Effective publication configuration
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotPublishPreviewEnvelope}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '403': {description: Workspace write denied}
+      '404': {description: Managed Agent draft not found}
+      '503': {description: Publication dependencies unavailable}
+
+employeeImportPreview:
+  post:
+    tags: [autopilot]
+    operationId: autopilotEmployeeImportPreview
+    summary: Preview approved Employee configuration and field changes
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/autopilot.yaml#/AutopilotEmployeeImportPreviewRequest}
+    responses:
+      '200':
+        description: Import and refresh field preview
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotEmployeeImportPreviewEnvelope}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '403': {description: Employee reuse or workspace write denied}
+      '404': {description: Employee or Managed Agent not found}
+      '409': {description: Draft revision conflict}
+      '503': {description: Employee source unavailable}
+
+employeeImportApply:
+  post:
+    tags: [autopilot]
+    operationId: autopilotEmployeeImportApply
+    summary: Confirm approved Employee fields and save a Managed Agent draft
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/autopilot.yaml#/AutopilotEmployeeImportApplyRequest}
+    responses:
+      '200':
+        description: Imported Managed Agent draft
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotManagedAgentEnvelope}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '403': {description: Employee reuse or workspace write denied}
+      '404': {description: Employee or Managed Agent not found}
+      '409': {description: Employee source or draft changed}
+      '503': {description: Employee source unavailable}
+
+agentReleaseAvailability:
+  post:
+    tags: [autopilot]
+    operationId: autopilotAgentReleaseAvailabilitySet
+    summary: Change a published version's allowance for new bindings and execution
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: agentId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1}
+      - name: version
+        in: path
+        required: true
+        schema: {type: integer, minimum: 1}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/autopilot.yaml#/AutopilotReleaseAvailabilityRequest}
+    responses:
+      '200':
+        description: Published version availability
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotReleaseAvailabilityEnvelope}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '403': {description: Release maintenance access denied}
+      '404': {description: Managed Agent or release not found}
+
+agentUsage:
+  get:
+    tags: [autopilot]
+    operationId: autopilotAgentUsageList
+    summary: List active references to a Managed Agent
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: agentId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1}
+      - name: workspaceId
+        in: query
+        required: true
+        schema: {type: string, minLength: 1}
+      - name: version
+        in: query
+        schema: {type: integer, minimum: 1}
+    responses:
+      '200':
+        description: Active Automation and session references
+        content:
+          application/json:
+            schema: {$ref: ../schemas/autopilot.yaml#/AutopilotAgentUsageListEnvelope}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '403': {description: Managed Agent maintenance access denied}
+      '404': {description: Managed Agent not found}

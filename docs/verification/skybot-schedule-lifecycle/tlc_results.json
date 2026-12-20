@@ -1,0 +1,314 @@
+{
+  "ok": true,
+  "spec": "SkyBotScheduleLifecycle.tla",
+  "config": "SkyBotScheduleLifecycle.cfg",
+  "primary": {
+    "ok": true,
+    "states": 1353,
+    "distinct": 462,
+    "depth": 23,
+    "violation": "",
+    "violation_kind": "",
+    "trace": []
+  },
+  "mutants": [
+    {
+      "name": "allow_overlap",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NoDoubleClaimOrOverlap",
+      "violation_kind": "invariant",
+      "states": 67,
+      "distinct": 36,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ collapsed_replay_count = 0 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "2",
+          "action": "AccumulateDueTick line 84, col 5 to line 93, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 0 /\\ due_backlog = 1 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "3",
+          "action": "ClaimDueRun line 97, col 5 to line 111, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"r1\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "4",
+          "action": "AccumulateDueTick line 84, col 5 to line 93, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 1 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"r1\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "5",
+          "action": "DispatchToSandbox line 137, col 5 to line 163, col 56 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 1 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"owner_sub\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = TRUE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "6",
+          "action": "ClaimDueRun line 97, col 5 to line 111, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 2 /\\ claimed_by = \"r1\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"owner_sub\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = TRUE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        }
+      ]
+    },
+    {
+      "name": "cp_dual_write_thread",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "RunnerSingleWriter",
+      "violation_kind": "invariant",
+      "states": 15,
+      "distinct": 12,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ collapsed_replay_count = 0 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "2",
+          "action": "AccumulateDueTick line 84, col 5 to line 93, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 0 /\\ due_backlog = 1 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "3",
+          "action": "ClaimDueRun line 97, col 5 to line 111, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"r1\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "4",
+          "action": "DispatchToSandbox line 137, col 5 to line 163, col 56 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"owner_sub\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = TRUE /\\ in_flight = TRUE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        }
+      ]
+    },
+    {
+      "name": "dispatch_stale_generation",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NoStaleGenerationDispatch",
+      "violation_kind": "invariant",
+      "states": 31,
+      "distinct": 21,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ collapsed_replay_count = 0 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "2",
+          "action": "AccumulateDueTick line 84, col 5 to line 93, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 0 /\\ due_backlog = 1 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "3",
+          "action": "ClaimDueRun line 97, col 5 to line 111, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"r1\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "4",
+          "action": "EditScheduleBumpGen line 115, col 5 to line 123, col 65 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 1 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"r1\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "5",
+          "action": "DispatchToSandbox line 137, col 5 to line 163, col 56 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 1 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"owner_sub\" /\\ dispatched_stale_gen = TRUE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = TRUE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        }
+      ]
+    },
+    {
+      "name": "double_claim",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NoDoubleClaimOrOverlap",
+      "violation_kind": "invariant",
+      "states": 34,
+      "distinct": 17,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ collapsed_replay_count = 0 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "2",
+          "action": "AccumulateDueTick line 84, col 5 to line 93, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 0 /\\ due_backlog = 1 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "3",
+          "action": "ClaimDueRun line 97, col 5 to line 111, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"r1\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "4",
+          "action": "AccumulateDueTick line 84, col 5 to line 93, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 1 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"r1\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "5",
+          "action": "ClaimDueRun line 97, col 5 to line 111, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 2 /\\ claimed_by = \"r2\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        }
+      ]
+    },
+    {
+      "name": "fallback_on_revoke",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NoSilentFallback",
+      "violation_kind": "invariant",
+      "states": 34,
+      "distinct": 22,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ collapsed_replay_count = 0 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "2",
+          "action": "AccumulateDueTick line 84, col 5 to line 93, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 0 /\\ due_backlog = 1 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "3",
+          "action": "ClaimDueRun line 97, col 5 to line 111, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"r1\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "4",
+          "action": "RevokeSubscription line 127, col 5 to line 133, col 65 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = FALSE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"r1\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "5",
+          "action": "DispatchToSandbox line 137, col 5 to line 163, col 56 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = FALSE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"fallback_pi\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = TRUE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        }
+      ]
+    },
+    {
+      "name": "gc_deletes_dirty_worktree",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "DirtyWorktreeProtected",
+      "violation_kind": "invariant",
+      "states": 74,
+      "distinct": 45,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ collapsed_replay_count = 0 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "2",
+          "action": "AccumulateDueTick line 84, col 5 to line 93, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 0 /\\ due_backlog = 1 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "3",
+          "action": "ClaimDueRun line 97, col 5 to line 111, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"r1\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "4",
+          "action": "DispatchToSandbox line 137, col 5 to line 163, col 56 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"owner_sub\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = TRUE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "5",
+          "action": "CompleteRunDirty line 178, col 5 to line 186, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = TRUE"
+        },
+        {
+          "step": "6",
+          "action": "CleanupWorktrees line 190, col 5 to line 201, col 41 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = TRUE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        }
+      ]
+    },
+    {
+      "name": "pollute_mem0",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NoMem0Pollution",
+      "violation_kind": "invariant",
+      "states": 15,
+      "distinct": 12,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ collapsed_replay_count = 0 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "2",
+          "action": "AccumulateDueTick line 84, col 5 to line 93, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 0 /\\ due_backlog = 1 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "3",
+          "action": "ClaimDueRun line 97, col 5 to line 111, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"r1\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "4",
+          "action": "DispatchToSandbox line 137, col 5 to line 163, col 56 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = TRUE /\\ active_runs = 1 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"owner_sub\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = TRUE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        }
+      ]
+    },
+    {
+      "name": "unbounded_replay",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "BoundedCatchUpCollapse",
+      "violation_kind": "invariant",
+      "states": 95,
+      "distinct": 55,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ collapsed_replay_count = 0 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "2",
+          "action": "AccumulateDueTick line 84, col 5 to line 93, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 0 /\\ due_backlog = 1 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "3",
+          "action": "AccumulateDueTick line 84, col 5 to line 93, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 0 /\\ due_backlog = 2 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "4",
+          "action": "ClaimDueRun line 97, col 5 to line 111, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 1 /\\ owner_sub_valid = TRUE /\\ generation = 0 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"r1\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "5",
+          "action": "EditScheduleBumpGen line 115, col 5 to line 123, col 65 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 1 /\\ owner_sub_valid = TRUE /\\ generation = 1 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"r1\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "6",
+          "action": "DispatchToSandbox line 137, col 5 to line 163, col 56 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 1 /\\ due_backlog = 1 /\\ owner_sub_valid = TRUE /\\ generation = 1 /\\ mem0_polluted = FALSE /\\ active_runs = 0 /\\ claimed_by = \"none\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 0 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        },
+        {
+          "step": "7",
+          "action": "ClaimDueRun line 97, col 5 to line 111, col 89 of module SkyBotScheduleLifecycle",
+          "state": "/\\ collapsed_replay_count = 2 /\\ due_backlog = 0 /\\ owner_sub_valid = TRUE /\\ generation = 1 /\\ mem0_polluted = FALSE /\\ active_runs = 1 /\\ claimed_by = \"r1\" /\\ dirty_worktree_deleted = FALSE /\\ active_run_gen = 1 /\\ active_provider = \"none\" /\\ dispatched_stale_gen = FALSE /\\ ro_worktrees = 0 /\\ cp_direct_thread_write = FALSE /\\ in_flight = FALSE /\\ enabled = TRUE /\\ dirty_worktree_present = FALSE"
+        }
+      ]
+    }
+  ]
+}

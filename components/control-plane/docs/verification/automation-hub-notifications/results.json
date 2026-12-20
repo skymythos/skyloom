@@ -1,0 +1,197 @@
+{
+  "supersedes": "上一版Employee方案已被用户要求替换，本模型仅允许Hub Agent节点绑定",
+  "scope": "有限域抽象模型；两个发布版本、两个调用身份、四种触发、两节点、每节点两代执行、三种能力集合",
+  "assumptions": [
+    "模型中的事务是原子的；生产实现须另验数据库事务与约束",
+    "runAs 是Automation明确授权的执行主体；与Hub作者、触发者分离",
+    "模型和工具凭据均按Automation工作区授权；不借用个人密钥",
+    "发布锁定角色与执行配置；升级通过显式重新发布生效",
+    "派发边界复核权限；不把撤权解释为可撤销已发生的外部副作用",
+    "雇佣等于节点绑定Hub固定发布；不创建Employee；删除节点只删除其绑定"
+  ],
+  "verified": {
+    "assignment": {
+      "ok": true,
+      "states": 9,
+      "transitions": 14
+    },
+    "execution": {
+      "ok": true,
+      "states": 17512,
+      "transitions": 52243
+    },
+    "workflow": {
+      "ok": true,
+      "states": 38,
+      "transitions": 43
+    }
+  },
+  "strict_schema": {
+    "ok": true,
+    "cases": 4097
+  },
+  "healthy_progress_examples": {
+    "ok": true,
+    "cases": 16,
+    "claim": "健康依赖下存在完成路径；不声称任意调度或持续故障下最终完成"
+  },
+  "mutation_counterexamples": {
+    "duplicate_assignment": {
+      "ok": false,
+      "property": "同一命令最多提交一次节点绑定",
+      "trace": [
+        "HireAndAssignHubRelease(key=K, release=1)",
+        "HireAndAssignHubRelease(key=K, release=1)"
+      ],
+      "states": 3,
+      "transitions": 3
+    },
+    "split_assignment_receipt": {
+      "ok": false,
+      "property": "节点绑定与幂等回执原子提交",
+      "trace": [
+        "HireAndAssignHubRelease(key=K, release=1)"
+      ],
+      "states": 1,
+      "transitions": 1
+    },
+    "create_employee": {
+      "ok": false,
+      "property": "雇佣分配不得创建Employee",
+      "trace": [
+        "HireAndAssignHubRelease(key=K, release=1)"
+      ],
+      "states": 1,
+      "transitions": 1
+    },
+    "allow_non_hub_source": {
+      "ok": false,
+      "property": "节点来源只能是Hub已发布Agent",
+      "trace": [
+        "HireAndAssignHubRelease(key=K, release=3)"
+      ],
+      "states": 3,
+      "transitions": 3
+    },
+    "publisher_is_executor": {
+      "ok": false,
+      "property": "触发者不能替换Automation执行身份",
+      "trace": [
+        "PublishAutomation",
+        "Admit(manual, caller=0)"
+      ],
+      "states": 46,
+      "transitions": 80
+    },
+    "use_unpublished_draft": {
+      "ok": false,
+      "property": "运行快照与发布版本一致",
+      "trace": [
+        "PublishHubRelease(v2)",
+        "PublishAutomation",
+        "HireAndAssignHubReleaseToDraft(v2)",
+        "Admit(manual, caller=0)"
+      ],
+      "states": 282,
+      "transitions": 625
+    },
+    "caller_is_executor": {
+      "ok": false,
+      "property": "触发者不能替换Automation执行身份",
+      "trace": [
+        "PublishAutomation",
+        "Admit(manual, caller=1)"
+      ],
+      "states": 47,
+      "transitions": 81
+    },
+    "follow_latest": {
+      "ok": false,
+      "property": "派发不跟随Hub最新版本",
+      "trace": [
+        "PublishHubRelease(v2)",
+        "PublishAutomation",
+        "Admit(manual, caller=0)",
+        "DispatchStep"
+      ],
+      "states": 311,
+      "transitions": 683
+    },
+    "no_dispatch_revalidation": {
+      "ok": false,
+      "property": "每次派发重新核验当前授权",
+      "trace": [
+        "PublishAutomation",
+        "Admit(manual, caller=0)",
+        "Revoke(agent_active)",
+        "DispatchStep"
+      ],
+      "states": 469,
+      "transitions": 1119
+    },
+    "inherit_all_capabilities": {
+      "ok": false,
+      "property": "环境不能增加Agent能力",
+      "trace": [
+        "ChangeEnvironmentCapabilities(7)",
+        "PublishAutomation",
+        "Admit(manual, caller=0)",
+        "DispatchStep"
+      ],
+      "states": 401,
+      "transitions": 953
+    },
+    "personal_credential_fallback": {
+      "ok": false,
+      "property": "不得回退到个人模型凭据",
+      "trace": [
+        "PublishAutomation",
+        "Admit(manual, caller=0)",
+        "Revoke(workspace_key)",
+        "DispatchStep"
+      ],
+      "states": 481,
+      "transitions": 1143
+    },
+    "ignore_dependencies": {
+      "ok": false,
+      "property": "前置节点成功后才执行下游",
+      "trace": [
+        "Start(node=1)"
+      ],
+      "states": 3,
+      "transitions": 3
+    },
+    "accept_stale_completion": {
+      "ok": false,
+      "property": "恢复后旧代次回执不能完成节点",
+      "trace": [
+        "Start(node=0)",
+        "CrashAndRecover(node=0)",
+        "Start(node=0)",
+        "Result(node=0, generation=1, status=2)"
+      ],
+      "states": 11,
+      "transitions": 13
+    },
+    "accept_completion_after_cancel": {
+      "ok": false,
+      "property": "取消后不再接纳新的完成回执",
+      "trace": [
+        "CancelRun",
+        "Result(node=0, generation=1, status=2)"
+      ],
+      "states": 3,
+      "transitions": 3
+    }
+  },
+  "not_proven": [
+    "生产代码符合模型",
+    "真实数据库和网络原子性",
+    "任意规模状态空间",
+    "持续故障下活性",
+    "外部工具副作用恰好一次",
+    "LLM输出可重复性",
+    "生产系统没有Employee调用依赖"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "agentconversation-cutover",
+  "sync_commit": "1b3917d93f4eb82789f1f6b935e5a5add7820643",
+  "specs": [
+    {
+      "engine": "tlc",
+      "spec": "AgentConversationCutover.tla",
+      "config": "AgentConversationCutover.cfg",
+      "mutants_dir": "mutants"
+    }
+  ],
+  "covered_paths": [
+    "components/control-plane/internal/conversationpg",
+    "components/control-plane/internal/conversationpg/migrator.go",
+    "components/control-plane/internal/conversationpg/postgres_store.go"
+  ],
+  "covered_sha256": {
+    "components/control-plane/internal/conversationpg/artifacts.go": "c512f40cac0b34307042d5fe4a3d06c2dfe4bbf5bb9babe2425b2ef35cf8ed75",
+    "components/control-plane/internal/conversationpg/conversation_status.go": "7bbee2f369de23d0e54d51505e1b879911d5e96efe670b3b0890c7d4c8c4f187",
+    "components/control-plane/internal/conversationpg/migrations/001_agentconversation_authority.sql": "250f15b1547aaf8bf32707db28d270553ccfe072a4cb64a548c8fe4aefe14458",
+    "components/control-plane/internal/conversationpg/migrator.go": "dd2077aa5b6d05e6d227308e338e18eb54ec4fb75d1176f97501423ec5ceb3c8",
+    "components/control-plane/internal/conversationpg/personal_creds.go": "5ff9de64de941c4a1bff7d962e8bce4c13505b6dffa928b605809667e31bed1e",
+    "components/control-plane/internal/conversationpg/postgres_store.go": "46e2ea7dcf715d1ad93ee883e3e31642b5337b0655c0a17edbd2ea9624004405",
+    "components/control-plane/internal/conversationpg/store.go": "d249c930d74d8ae8dd7ccec669704028e77d28b6d8bb4d08e91e72275bcbc9cf",
+    "components/control-plane/internal/conversationpg/types.go": "cad7887a070bd3eff9ed03b460cdb9958895cec9295db1386a77dfba58c29c3c"
+  }
+}

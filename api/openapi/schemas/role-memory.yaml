@@ -1,0 +1,290 @@
+RoleMemoryScope:
+  type: object
+  additionalProperties: false
+  required:
+  - agentId
+  - kind
+  - audience
+  properties:
+    agentId: &id001
+      type: string
+      minLength: 1
+      maxLength: 128
+    kind:
+      type: string
+      enum:
+      - preference
+      - business
+    audience:
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - id
+      properties:
+        kind:
+          type: string
+          enum:
+          - user
+          - group
+        id: *id001
+    workspaceId:
+      type: string
+    projectId:
+      type: string
+RoleMemoryEntry:
+  type: object
+  additionalProperties: false
+  required:
+  - id
+  - scope
+  - title
+  - content
+  - revision
+  - disabled
+  - deleted
+  - createdAt
+  - updatedAt
+  properties:
+    id: *id001
+    scope:
+      $ref: '#/RoleMemoryScope'
+    title:
+      type: string
+    content:
+      type: string
+    revision:
+      type: integer
+      minimum: 0
+    disabled: &id002
+      type: boolean
+    deleted: *id002
+    sourceConversationId:
+      type: string
+    sourceTurnId:
+      type: string
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+RoleMemoryEditInput:
+  type: object
+  additionalProperties: false
+  required:
+  - agentId
+  - kind
+  - entryId
+  - title
+  - content
+  - expectedRevision
+  - idempotencyKey
+  properties:
+    agentId: *id001
+    kind: &id003
+      type: string
+      enum:
+      - preference
+      - business
+    workspaceId: &id004
+      type: string
+    conversationId: &id005
+      type: string
+    entryId: *id001
+    title:
+      type: string
+      maxLength: 200
+    content:
+      type: string
+      maxLength: 65536
+    disabled: *id002
+    expectedRevision:
+      type: integer
+      minimum: 0
+    idempotencyKey: *id001
+RoleMemoryDeleteInput:
+  type: object
+  additionalProperties: false
+  required:
+  - agentId
+  - kind
+  - entryId
+  - expectedRevision
+  - idempotencyKey
+  properties:
+    agentId: *id001
+    kind: *id003
+    workspaceId: *id004
+    conversationId: *id005
+    entryId: *id001
+    expectedRevision:
+      type: integer
+      minimum: 0
+    idempotencyKey: *id001
+RoleMemorySettings:
+  type: object
+  additionalProperties: false
+  required:
+  - autoLearningPaused
+  - revision
+  properties:
+    autoLearningPaused: *id002
+    revision:
+      type: integer
+      minimum: 0
+RoleMemorySettingsInput:
+  type: object
+  additionalProperties: false
+  required:
+  - agentId
+  - autoLearningPaused
+  - expectedRevision
+  - idempotencyKey
+  properties:
+    agentId: *id001
+    autoLearningPaused: *id002
+    expectedRevision:
+      type: integer
+      minimum: 0
+    idempotencyKey: *id001
+RoleMemoryContribution:
+  type: object
+  additionalProperties: false
+  required:
+  - id
+  - sessionId
+  - invocationId
+  - conversationId
+  - turnId
+  - phase
+  - sourceDigest
+  - snapshotDigest
+  - release
+  - entryIds
+  - skipped
+  - attempts
+  - updatedAt
+  properties:
+    id: *id001
+    sessionId: *id001
+    invocationId: *id001
+    conversationId: *id001
+    turnId: *id001
+    phase:
+      type: string
+      enum:
+      - queued
+      - distilled
+      - completed
+    sourceDigest:
+      type: string
+    snapshotDigest:
+      type: string
+    release:
+      type: object
+      additionalProperties: false
+      required:
+      - releaseId
+      - releaseDigest
+      properties:
+        releaseId: *id001
+        releaseDigest: *id001
+    entryIds:
+      type: array
+      items:
+        type: string
+    skipped:
+      type: integer
+      minimum: 0
+    attempts:
+      type: integer
+      minimum: 0
+    updatedAt:
+      type: string
+      format: date-time
+RoleMemoryErrorEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+    info:
+      type: string
+    data:
+      type: object
+      additionalProperties: true
+RoleMemoryEntryEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+    info:
+      type: string
+    data:
+      $ref: '#/RoleMemoryEntry'
+RoleMemoryEntriesEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+    info:
+      type: string
+    data:
+      $ref: '#/RoleMemoryPage'
+RoleMemorySettingsEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+    info:
+      type: string
+    data:
+      $ref: '#/RoleMemorySettings'
+RoleMemoryContributionEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+    info:
+      type: string
+    data:
+      $ref: '#/RoleMemoryContribution'
+
+RoleMemoryPage:
+  type: object
+  additionalProperties: false
+  required:
+  - items
+  - nextCursor
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/RoleMemoryEntry'
+    nextCursor:
+      type: string

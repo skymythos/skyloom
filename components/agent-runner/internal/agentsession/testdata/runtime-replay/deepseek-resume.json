@@ -1,0 +1,182 @@
+{
+  "protocol": "acp-v1",
+  "provenance": "pre-refactor Manager with controlled external ACP peer",
+  "entries": [
+    {
+      "type": "expect_outbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "clientCapabilities": {
+            "_meta": {
+              "jetbrains": {
+                "air": {
+                  "capabilities": [
+                    "sessionFailure"
+                  ],
+                  "version": 1
+                }
+              }
+            },
+            "auth": {},
+            "fs": {}
+          },
+          "clientInfo": {
+            "name": "fusion-development-agent-session",
+            "version": "1"
+          },
+          "protocolVersion": 1
+        }
+      }
+    },
+    {
+      "type": "emit_inbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": 1,
+          "agentCapabilities": {
+            "loadSession": true
+          },
+          "authMethods": []
+        }
+      }
+    },
+    {
+      "type": "expect_outbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "session/load",
+        "params": {
+          "cwd": "$ROOT/sessions/ws-1/conv-1",
+          "mcpServers": [],
+          "sessionId": "native-1"
+        }
+      }
+    },
+    {
+      "type": "emit_inbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "configOptions": [
+            {
+              "id": "model",
+              "name": "Model",
+              "category": "model",
+              "type": "select",
+              "currentValue": "[\"fusion-development-gateway\",\"m\"]",
+              "options": [
+                {
+                  "value": "[\"fusion-development-gateway\",\"m\"]",
+                  "name": "Model"
+                }
+              ]
+            },
+            {
+              "id": "mode",
+              "category": "mode",
+              "type": "select",
+              "currentValue": "agent",
+              "options": [
+                {
+                  "value": "agent",
+                  "name": "Agent"
+                },
+                {
+                  "value": "read-only",
+                  "name": "Read-only"
+                },
+                {
+                  "value": "agent-full-access",
+                  "name": "Full Access"
+                },
+                {
+                  "value": "default",
+                  "name": "Default"
+                },
+                {
+                  "value": "plan",
+                  "name": "Plan"
+                },
+                {
+                  "value": "bypassPermissions",
+                  "name": "Bypass"
+                }
+              ]
+            },
+            {
+              "id": "collaboration_mode",
+              "category": "collaboration_mode",
+              "type": "select",
+              "currentValue": "default",
+              "options": [
+                {
+                  "value": "default",
+                  "name": "Default"
+                },
+                {
+                  "value": "plan",
+                  "name": "Plan"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "expect_outbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "session/prompt",
+        "params": {
+          "prompt": [
+            {
+              "text": "three",
+              "type": "text"
+            }
+          ],
+          "sessionId": "native-1",
+          "_meta": {
+            "fusion.io/turnId": "three"
+          }
+        }
+      }
+    },
+    {
+      "type": "emit_inbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "native-1",
+          "update": {
+            "sessionUpdate": "agent_message_chunk",
+            "content": {
+              "type": "text",
+              "text": "reply-1"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "emit_inbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "stopReason": "end_turn"
+        }
+      }
+    }
+  ],
+  "baselineSourceSHA256": "6ba0b00881eab5606040fa58f3cf27a2bdfb629a7df8bb4aa0f697986045d537"
+}

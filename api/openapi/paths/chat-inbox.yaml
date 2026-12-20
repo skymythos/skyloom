@@ -1,0 +1,32 @@
+get:
+  tags: [chat]
+  operationId: chatInboxList
+  summary: List owner-scoped native questions, authorizations and latest failures, or follow existing item references.
+  security: [{sessionCookie: []}]
+  parameters:
+    - {name: If-None-Match, in: header, schema: {type: string}, description: 仅用于已授权的 SkyBot 列表页，不适用于按 ID 查询。}
+    - {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+    - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+    - {name: cursor, in: query, schema: {type: string}, description: Opaque keyset cursor. Cannot be combined with itemIds.}
+    - {name: source, in: query, schema: {type: string, enum: [skybot, assistant]}}
+    - {name: kind, in: query, schema: {type: string, enum: [question, authorization, exception]}}
+    - {name: itemIds, in: query, schema: {type: string}, description: Up to 50 comma-separated item IDs. Reads resolved items and latest source Turn; ignores source/kind filters.}
+  responses:
+    '200':
+      description: Bounded cross-source observations, without a global snapshot or count. Unavailable sources remain explicit and prevent cursor advancement.
+      headers:
+        X-Fusion-Inbox-Revision: {schema: {type: string}, description: 当前授权范围的来源修订。仅在所有分页面均返回同一非空修订时可复用。}
+        ETag: {schema: {type: string}, description: 同一主体、执行环境、筛选和游标下本页的弱校验值。}
+      content:
+        application/json:
+          schema: {$ref: ../schemas/chat-inbox.yaml#/ChatInboxEnvelope}
+    '304':
+      description: 已重新授权且本页内容未变化。仍须比对来源修订。
+      headers:
+        ETag: {schema: {type: string}}
+        X-Fusion-Inbox-Revision: {schema: {type: string}}
+    default:
+      description: Authentication, validation or dependency error.
+      content:
+        application/json:
+          schema: {$ref: ../schemas/interaction.yaml#/InteractionErrorEnvelope}

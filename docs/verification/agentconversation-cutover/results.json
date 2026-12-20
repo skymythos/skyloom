@@ -1,0 +1,73 @@
+{
+  "ok": true,
+  "spec": "AgentConversationCutover.tla",
+  "config": "AgentConversationCutover.cfg",
+  "primary": {
+    "ok": true,
+    "states": 48,
+    "distinct": 38,
+    "depth": 6,
+    "violation": "",
+    "violation_kind": "",
+    "trace": []
+  },
+  "mutants": [
+    {
+      "name": "allow_write_during_maintenance",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NoSplitBrainWrite",
+      "violation_kind": "invariant",
+      "states": 14,
+      "distinct": 14,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ pgReplicaLock = \"none\" /\\ journalPending = 0 /\\ turnState = \"idle\" /\\ replayedUnsettledTurn = FALSE /\\ splitBrainWrite = FALSE /\\ pgImportedCount = 0 /\\ phase = \"pre_sqlite\" /\\ sqliteCommitted = 1"
+        },
+        {
+          "step": "2",
+          "action": "StartMaintenanceWindow line 61, col 5 to line 63, col 135 of module AgentConversationCutover",
+          "state": "/\\ pgReplicaLock = \"none\" /\\ journalPending = 0 /\\ turnState = \"idle\" /\\ replayedUnsettledTurn = FALSE /\\ splitBrainWrite = FALSE /\\ pgImportedCount = 0 /\\ phase = \"maintenance_frozen\" /\\ sqliteCommitted = 1"
+        },
+        {
+          "step": "3",
+          "action": "LateWriteDuringMaintenance line 94, col 5 to line 97, col 125 of module AgentConversationCutover",
+          "state": "/\\ pgReplicaLock = \"none\" /\\ journalPending = 0 /\\ turnState = \"idle\" /\\ replayedUnsettledTurn = FALSE /\\ splitBrainWrite = TRUE /\\ pgImportedCount = 0 /\\ phase = \"maintenance_frozen\" /\\ sqliteCommitted = 1"
+        }
+      ]
+    },
+    {
+      "name": "skip_journal_replay",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NoDataLossAfterCutover",
+      "violation_kind": "invariant",
+      "states": 22,
+      "distinct": 22,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ pgReplicaLock = \"none\" /\\ journalPending = 1 /\\ turnState = \"idle\" /\\ replayedUnsettledTurn = FALSE /\\ splitBrainWrite = FALSE /\\ pgImportedCount = 0 /\\ phase = \"pre_sqlite\" /\\ sqliteCommitted = 1"
+        },
+        {
+          "step": "2",
+          "action": "StartMaintenanceWindow line 61, col 5 to line 63, col 135 of module AgentConversationCutover",
+          "state": "/\\ pgReplicaLock = \"none\" /\\ journalPending = 1 /\\ turnState = \"idle\" /\\ replayedUnsettledTurn = FALSE /\\ splitBrainWrite = FALSE /\\ pgImportedCount = 0 /\\ phase = \"maintenance_frozen\" /\\ sqliteCommitted = 1"
+        },
+        {
+          "step": "3",
+          "action": "ImportToPostgres line 79, col 5 to line 84, col 118 of module AgentConversationCutover",
+          "state": "/\\ pgReplicaLock = \"none\" /\\ journalPending = 1 /\\ turnState = \"idle\" /\\ replayedUnsettledTurn = FALSE /\\ splitBrainWrite = FALSE /\\ pgImportedCount = 1 /\\ phase = \"pg_imported\" /\\ sqliteCommitted = 1"
+        },
+        {
+          "step": "4",
+          "action": "CutoverToPG line 88, col 5 to line 90, col 135 of module AgentConversationCutover",
+          "state": "/\\ pgReplicaLock = \"none\" /\\ journalPending = 1 /\\ turnState = \"idle\" /\\ replayedUnsettledTurn = FALSE /\\ splitBrainWrite = FALSE /\\ pgImportedCount = 1 /\\ phase = \"pg_authoritative\" /\\ sqliteCommitted = 1"
+        }
+      ]
+    }
+  ]
+}

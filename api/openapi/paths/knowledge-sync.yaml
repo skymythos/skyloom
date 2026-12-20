@@ -1,0 +1,162 @@
+catalog:
+  get:
+    tags: [knowledge-sync]
+    operationId: knowledgeSyncCatalog
+    summary: 获取当前工作区可用来源、个人授权状态及目标知识库。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/KnowledgeSyncWorkspaceID'}]
+    responses:
+      '200': {description: 当前身份可见的知识同步目录。, content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncCatalogEnvelope}}}}
+      default: {$ref: '#/components/responses/KnowledgeSyncFailure'}
+list:
+  get:
+    tags: [knowledge-sync]
+    operationId: knowledgeSyncList
+    summary: 工作区成员读取同步任务及状态，不授予来源个人凭据。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/KnowledgeSyncWorkspaceID'}]
+    responses:
+      '200': {description: 当前工作区同步任务。, content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncTaskListEnvelope}}}}
+      default: {$ref: '#/components/responses/KnowledgeSyncFailure'}
+get:
+  get:
+    tags: [knowledge-sync]
+    operationId: knowledgeSyncGet
+    summary: 工作区成员读取指定任务配置及当前状态。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/KnowledgeSyncWorkspaceID'}, {$ref: '#/components/parameters/KnowledgeSyncTaskID'}]
+    responses:
+      '200': {description: 任务详情与当前身份管理权限。, content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncTaskEnvelope}}}}
+      default: {$ref: '#/components/responses/KnowledgeSyncFailure'}
+runs:
+  get:
+    tags: [knowledge-sync]
+    operationId: knowledgeSyncRuns
+    summary: 工作区成员读取指定任务的运行记录和逐文档结果。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/KnowledgeSyncWorkspaceID'}, {$ref: '#/components/parameters/KnowledgeSyncTaskID'}]
+    responses:
+      '200': {description: 同步运行记录，尚未运行时为空数组。, content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncRunListEnvelope}}}}
+      default: {$ref: '#/components/responses/KnowledgeSyncFailure'}
+sources:
+  get:
+    tags: [knowledge-sync]
+    operationId: knowledgeSyncSources
+    summary: 使用当前个人授权浏览已开放来源的知识空间、目录或 Wiki 页面。
+    security: [{sessionCookie: []}]
+    parameters:
+      - $ref: '#/components/parameters/KnowledgeSyncWorkspaceID'
+      - $ref: '#/components/parameters/KnowledgeSyncConnectorID'
+      - {name: authorizationId, in: query, schema: {type: string}}
+      - {name: repository, in: query, schema: {type: string}}
+      - {name: parentId, in: query, schema: {type: string}}
+      - {name: cursor, in: query, schema: {type: string}}
+    responses:
+      '200': {description: 当前层级来源节点及可选续页游标。, content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncSourcePageEnvelope}}}}
+      default: {$ref: '#/components/responses/KnowledgeSyncFailure'}
+resolve:
+  post:
+    tags: [knowledge-sync]
+    operationId: knowledgeSyncResolve
+    summary: 核验来源链接并返回当前个人授权可读取的单个节点。
+    description: 沿用会话与 CSRF 保护；重试使用相同 Idempotency-Key，不创建新的授权或知识内容。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/KnowledgeSyncIdempotencyKey'}]
+    requestBody:
+      required: true
+      content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncResolveInput}}}
+    responses:
+      '200': {description: 已核验的单个来源节点。, content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncNodeEnvelope}}}}
+      default: {$ref: '#/components/responses/KnowledgeSyncFailure'}
+save:
+  post:
+    tags: [knowledge-sync]
+    operationId: knowledgeSyncSave
+    summary: 工作区管理员创建或按 revision 编辑同步任务。
+    description: 核验来源许可、当前个人授权和目标知识库写入权；沿用会话、CSRF 与幂等保护，失败保留现有任务和知识。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/KnowledgeSyncIdempotencyKey'}]
+    requestBody:
+      required: true
+      content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncSaveInput}}}
+    responses:
+      '200': {description: 已保存任务及新 revision。, content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncTaskEnvelope}}}}
+      default: {$ref: '#/components/responses/KnowledgeSyncFailure'}
+control:
+  post:
+    tags: [knowledge-sync]
+    operationId: knowledgeSyncControl
+    summary: 工作区管理员暂停或手动恢复任务。
+    description: 暂停不删除已导入知识；恢复需重新核验来源许可与个人授权。沿用会话、CSRF 与幂等保护。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/KnowledgeSyncIdempotencyKey'}]
+    requestBody:
+      required: true
+      content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncControlInput}}}
+    responses:
+      '200': {description: 操作后的任务和新 revision。, content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncTaskEnvelope}}}}
+      default: {$ref: '#/components/responses/KnowledgeSyncFailure'}
+delete:
+  post:
+    tags: [knowledge-sync]
+    operationId: knowledgeSyncDelete
+    summary: 工作区管理员删除同步任务并保留已导入知识。
+    description: 比较 expectedRevision；沿用会话、CSRF 与幂等保护，不撤销个人授权。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/KnowledgeSyncIdempotencyKey'}]
+    requestBody:
+      required: true
+      content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncTargetInput}}}
+    responses:
+      '200': {description: 任务已删除，知识内容继续保留。, content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncDeleteEnvelope}}}}
+      default: {$ref: '#/components/responses/KnowledgeSyncFailure'}
+run:
+  post:
+    tags: [knowledge-sync]
+    operationId: knowledgeSyncRun
+    summary: 工作区管理员手动执行来源同步并读取本次运行结果。
+    description: 运行前及内容写入前核验任务、来源和授权；沿用会话、CSRF 与幂等保护，暂停或停用的来源不运行。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/KnowledgeSyncIdempotencyKey'}]
+    requestBody:
+      required: true
+      content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncTargetInput}}}
+    responses:
+      '200': {description: 本次同步运行及逐文档结果。, content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncRunEnvelope}}}}
+      default: {$ref: '#/components/responses/KnowledgeSyncFailure'}
+import:
+  post:
+    tags: [knowledge-sync]
+    operationId: knowledgeSyncImport
+    summary: 向业务 API 类型任务推送一篇知识正文。
+    description: 首选 Bearer OpenAPI Key Authorization，无需 Cookie；按密钥绑定的 knowledge:sync:import Scope 与同步任务资源范围授权，并兼容存量 ksk_ 密钥。每次实时核验状态、委托人和权限；任务暂停、删除或密钥过期、撤销时拒绝。没有 Authorization 时兼容管理员会话；提供错误 Authorization 时不回退会话。Idempotency-Key 按密钥 ID 隔离；来源文档标识用于更新同一内容。
+    security: [{openApiKey: []}, {sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/KnowledgeSyncIdempotencyKey'}]
+    requestBody:
+      required: true
+      content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncImportInput}}}
+    responses:
+      '200': {description: 本次导入的运行结果。, content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncRunEnvelope}}}}
+      default: {$ref: '#/components/responses/KnowledgeSyncFailure'}
+capabilitySave:
+  post:
+    tags: [knowledge-sync]
+    operationId: knowledgeSyncCapabilitySave
+    summary: 平台管理员设置 Connector 的全局文档同步许可。
+    description: 许可独立于 Connector 启用、工作区开放和个人授权；关闭暂停对应任务并保留知识，重新开启不自动恢复。沿用会话、CSRF 与幂等保护。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/KnowledgeSyncIdempotencyKey'}]
+    requestBody:
+      required: true
+      content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncCapabilityInput}}}
+    responses:
+      '200': {description: 已保存许可及当前工作区的安全来源投影。, content: {application/json: {schema: {$ref: ../schemas/knowledge-sync.yaml#/KnowledgeSyncCapabilityEnvelope}}}}
+      default: {$ref: '#/components/responses/KnowledgeSyncFailure'}
+components:
+  parameters:
+    KnowledgeSyncWorkspaceID: {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+    KnowledgeSyncTaskID: {name: taskId, in: query, required: true, schema: {type: string, minLength: 1}}
+    KnowledgeSyncConnectorID: {name: connectorId, in: query, required: true, schema: {type: string, minLength: 1}}
+    KnowledgeSyncIdempotencyKey: {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1, maxLength: 128}}
+  responses:
+    KnowledgeSyncFailure: {description: 稳定错误码；不把授权失败、来源停用或依赖故障伪装为空成功。, content: {application/json: {schema: {$ref: ../schemas/error-envelope.yaml}}}}

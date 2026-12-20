@@ -1,0 +1,49 @@
+{
+  "id": "skybot-schedule-lifecycle",
+  "sync_commit": "1b3917d93f4eb82789f1f6b935e5a5add7820643",
+  "specs": [
+    {
+      "engine": "tlc",
+      "spec": "SkyBotScheduleLifecycle.tla",
+      "config": "SkyBotScheduleLifecycle.cfg",
+      "mutants_dir": "mutants"
+    },
+    {
+      "engine": "lean4",
+      "spec": "SchedulePolicyAlgebra.lean",
+      "mutants_dir": "lean_mutants"
+    }
+  ],
+  "covered_paths": [
+    "components/agent-runner/internal/workdir/project/thread_workspace_retention.go",
+    "components/agent-runner/internal/workdir/project/thread_workspace_retention_test.go",
+    "components/console/web/src/components/skybot-schedule-detail-panel.tsx",
+    "components/console/web/src/pages/skybot-schedules-page.tsx",
+    "components/control-plane/internal/bootstrap/skybot/schedules.go",
+    "components/control-plane/internal/bot/chat/migrations/052_skybot_schedules.sql",
+    "components/control-plane/internal/bot/chat/migrations/057_skybot_schedule_run_recovery.sql",
+    "components/control-plane/internal/bot/chat/schedule_policy.go",
+    "components/control-plane/internal/bot/chat/schedule_poller.go",
+    "components/control-plane/internal/bot/chat/schedule_recovery_postgres_test.go",
+    "components/control-plane/internal/bot/chat/schedule_store_postgres.go",
+    "components/control-plane/internal/bot/chat/schedule_store_postgres_triage.go",
+    "components/control-plane/internal/bot/chat/schedule_test.go",
+    "components/control-plane/internal/bot/schedule/recovery.go"
+  ],
+  "covered_sha256": {
+    "components/agent-runner/internal/workdir/project/thread_workspace_retention.go": "edec2761b85f3ddecea2a0c7afeaa90c9fc74e3d54c1bbcd5cb9a4e675a39915",
+    "components/agent-runner/internal/workdir/project/thread_workspace_retention_test.go": "3bcee4ba12001e3032816cf0990de822c23706007715d5047397aeff7f8acad7",
+    "components/console/web/src/components/skybot-schedule-detail-panel.tsx": "dbb918b6dc08b5f7ae85b7fdcbc6ff9c6e1e1660580344b54cebf239fc0742dd",
+    "components/console/web/src/pages/skybot-schedules-page.tsx": "149ab7a115fee4fd9349dc4e1740b8cd48152684ade9863d47e7c10b57519110",
+    "components/control-plane/internal/bootstrap/skybot/schedules.go": "ea7e4a0102811604f57487f8cc4bde95be1e725154c3c405e131dce2563eec7a",
+    "components/control-plane/internal/bot/chat/migrations/052_skybot_schedules.sql": "dd1d47a96050c008b593b7baac850f0ada96233955681a697fc351b4035ec4b7",
+    "components/control-plane/internal/bot/chat/migrations/057_skybot_schedule_run_recovery.sql": "5ced2edf98b3f1119fc6ef315eae000965e923315a91882fbd655ccebc3b4269",
+    "components/control-plane/internal/bot/chat/schedule_policy.go": "a82a43cf814cd538fd63fff9169000d4a806916cd8a938e01a9f539cff078cef",
+    "components/control-plane/internal/bot/chat/schedule_poller.go": "408b6d8ce2cbb9ccad2c775274b18ade9c796effaceee24d14ca38df460b64fa",
+    "components/control-plane/internal/bot/chat/schedule_recovery_postgres_test.go": "dea839154ec56fb29b8ab44ba6a97625bb4297e92d02cc67d9c063f507143be5",
+    "components/control-plane/internal/bot/chat/schedule_store_postgres.go": "2272aebd5c173c9b155f5653becff66945173c23a3e91d07bd0cf986662c687c",
+    "components/control-plane/internal/bot/chat/schedule_store_postgres_triage.go": "7cae94d2087bba735545884521f511e5c976100e9bf20a74a6387e36751e0a7a",
+    "components/control-plane/internal/bot/chat/schedule_test.go": "41e08681b913ea8bd71a5316c65c4565a11de096197ce3a314b5d8099fb0dbee",
+    "components/control-plane/internal/bot/schedule/recovery.go": "bcd91718c8112fca359e2d9c0de09bc48dc3503788420b12e0ebea4e4194e5b7"
+  }
+}

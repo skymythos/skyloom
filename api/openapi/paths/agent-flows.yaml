@@ -1,0 +1,89 @@
+{
+  "runCreate": {
+    "post": {
+      "tags": ["agent-flows"],
+      "operationId": "agentFlowsRunCreate",
+      "summary": "Request a flow run",
+      "security": [{ "sessionCookie": [] }, { "openApiKey": [] }],
+      "parameters": [
+        { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string", "minLength": 1, "maxLength": 200 } }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentFlowRunCreateRequest" } } }
+      },
+      "responses": {
+        "202": {
+          "description": "Flow run request accepted",
+          "headers": { "Idempotency-Replayed": { "schema": { "type": "boolean" } } },
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentFlowRunReceiptEnvelope" } } }
+        },
+        "400": { "description": "Invalid request or inputs" },
+        "401": { "description": "Authentication required" },
+        "403": { "description": "Flow run access denied" },
+        "404": { "description": "Published flow not found" },
+        "409": { "description": "Idempotency conflict (agent_flows.idempotency_conflict) or paused flow (agent_flows.flow_paused)" }
+      }
+    }
+  },
+  "runReceipt": {
+    "get": {
+      "tags": ["agent-flows"],
+      "operationId": "agentFlowsRunReceipt",
+      "summary": "Read the caller's flow run receipt",
+      "security": [{ "sessionCookie": [] }, { "openApiKey": [] }],
+      "parameters": [
+        { "name": "workspaceId", "in": "query", "required": true, "schema": { "type": "string" } },
+        { "name": "requestId", "in": "query", "required": true, "schema": { "type": "string" } }
+      ],
+      "responses": {
+        "200": {
+          "description": "Current flow run receipt",
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentFlowRunReceiptEnvelope" } } }
+        },
+        "401": { "description": "Authentication required" },
+        "403": { "description": "Flow run access denied" },
+        "404": { "description": "Receipt not found" }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AgentFlowRunCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": { "type": "string" },
+          "definitionId": { "type": "string" },
+          "revision": { "type": "integer", "minimum": 0 },
+          "inputs": { "type": "object", "additionalProperties": true }
+        },
+        "required": ["workspaceId", "definitionId"]
+      },
+      "AgentFlowRunReceipt": {
+        "type": "object",
+        "properties": {
+          "requestId": { "type": "string" },
+          "workspaceId": { "type": "string" },
+          "definitionId": { "type": "string" },
+          "revision": { "type": "integer", "minimum": 1 },
+          "trigger": { "type": "string", "enum": ["api", "manual"] },
+          "status": { "type": "string", "enum": ["accepted", "routed", "pending", "admitted", "rejected", "skipped", "canceled", "expired"] },
+          "reason": { "type": "string" },
+          "runId": { "type": "string" },
+          "receiptUrl": { "type": "string" }
+        },
+        "required": ["requestId", "workspaceId", "definitionId", "revision", "trigger", "status", "reason", "runId", "receiptUrl"]
+      },
+      "AgentFlowRunReceiptEnvelope": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string" },
+          "info": { "type": "string" },
+          "data": { "$ref": "#/components/schemas/AgentFlowRunReceipt" }
+        },
+        "required": ["code", "info", "data"]
+      }
+    }
+  }
+}

@@ -1,0 +1,109 @@
+RecallEvidenceSource:
+  type: object
+  additionalProperties: false
+  required: [workspaceId]
+  properties:
+    workspaceId: {type: string}
+    projectId: {type: string}
+    conversationId: {type: string}
+    turnId: {type: string}
+    taskId: {type: string}
+    delegationId: {type: string}
+    workNodeId: {type: string}
+    attempt: {type: integer, minimum: 0}
+    generation: {type: integer, minimum: 0}
+    taskSnapshotGeneration: {type: integer, minimum: 0}
+    audienceKind: {type: string}
+    audienceId: {type: string}
+RecallEvidence:
+  type: object
+  additionalProperties: false
+  required: [id, source, role]
+  properties:
+    id: {type: string}
+    workId: {type: string}
+    source: {$ref: '#/RecallEvidenceSource'}
+    outcome: {type: string}
+    testsExecuted: {type: boolean}
+    capturedAt: {type: string, format: date-time}
+    role: {type: string, enum: [source, validation]}
+RecallVerification:
+  type: object
+  additionalProperties: false
+  required: [state]
+  properties:
+    state: {type: string, enum: [validated, pending, instruction, not_recorded]}
+    validationWorkIds: {type: array, items: {type: string}}
+RecallMemorySelection:
+  type: object
+  additionalProperties: false
+  required: [kind, id, revision, title]
+  properties:
+    kind: {type: string, enum: [memory]}
+    id: {type: string}
+    revision: {type: integer, minimum: 0}
+    title: {type: string}
+    content: {type: string}
+    reason: {type: string}
+    layer: {type: string}
+    source: {type: object, additionalProperties: true}
+RecallExperienceSelection:
+  type: object
+  additionalProperties: false
+  required: [kind, id, revision, title, sourceState, verification, sources]
+  properties:
+    kind: {type: string, enum: [experience]}
+    id: {type: string}
+    revision: {type: integer, minimum: 0}
+    title: {type: string}
+    content: {type: string}
+    reason: {type: string}
+    experienceKind: {type: string}
+    state: {type: string}
+    sourceState: {type: string, enum: [available, not_recorded, unavailable]}
+    verification: {$ref: '#/RecallVerification'}
+    sources: {type: array, items: {$ref: '#/RecallEvidence'}}
+EmployeeRecallSelection:
+  oneOf:
+  - $ref: '#/RecallMemorySelection'
+  - $ref: '#/RecallExperienceSelection'
+  discriminator:
+    propertyName: kind
+    mapping:
+      memory: '#/RecallMemorySelection'
+      experience: '#/RecallExperienceSelection'
+EmployeeRecallEvent:
+  type: object
+  additionalProperties: false
+  required: [id, employeeId, workspaceId, conversationId, turnId, query, createdAt, memoryStatus, experienceStatus, selected]
+  properties:
+    id: {type: string}
+    employeeId: {type: string}
+    workspaceId: {type: string}
+    projectId: {type: string}
+    conversationId: {type: string}
+    turnId: {type: string}
+    threadId: {type: string}
+    query: {type: string}
+    createdAt: {type: string, format: date-time}
+    personalRecallEventId: {type: string}
+    memoryStatus: {type: string, enum: [recorded, paused, not_recorded]}
+    experienceStatus: {type: string, enum: [recorded, not_recorded, unavailable]}
+    selected: {type: array, items: {$ref: '#/EmployeeRecallSelection'}}
+    retrievalBackend: {type: string}
+EmployeeRecallPage:
+  type: object
+  additionalProperties: false
+  required: [items, hasMore]
+  properties:
+    items: {type: array, items: {$ref: '#/EmployeeRecallEvent'}}
+    hasMore: {type: boolean}
+    nextCursor: {type: string}
+EmployeeRecallPageEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/EmployeeRecallPage'}

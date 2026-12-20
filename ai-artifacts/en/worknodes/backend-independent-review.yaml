@@ -1,0 +1,16 @@
+apiVersion: fusion.io/v1alpha1
+kind: WorkNode
+metadata:
+  name: backend-independent-review-en
+  version: 1.1.0
+spec:
+  title: "Independent review"
+  model: task-default
+  skills: [skymythos-code-review@latest]
+  mcp: []
+  allowSubagents: false
+  subagents: []
+  unitGate: contract-check
+  timeout: 45 min
+  prompt: Review the implemented backend behavior independently for correctness, compatibility, security, failure semantics, and missing tests. Return actionable findings with evidence.
+  agentRuntime: codex

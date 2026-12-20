@@ -1,0 +1,6 @@
+# 集群级前置资源，需为每集群安装一次。
+storageClassName: fusion-node-local
+# 每个目录必须由管理员预先在对应 ACK 节点创建；Chart 不创建目录。
+rootPath: /var/lib/fusion/server-data
+# 安装前为每个已存在的节点目录填写一项，数组不能为空。
+volumes: []

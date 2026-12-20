@@ -1,0 +1,16 @@
+apiVersion: fusion.io/v1alpha1
+kind: WorkNode
+metadata:
+  name: backend-technical-design
+  version: 2.0.0
+spec:
+  title: 生成后台技术方案
+  model: task-default
+  skills: [skymythos-product-spec@latest, skymythos-codegraph@latest]
+  mcp: []
+  allowSubagents: false
+  subagents: []
+  unitGate: contract-check
+  timeout: 45 min
+  prompt: Turn the frozen requirement contract into an implementable backend technical design. Cover public seams, data and API changes, compatibility, failure semantics, security, migration risks, file-level change plan, and acceptance-to-test mapping. Write technical-design-json with its declared JSON Schema, the common artifact envelope (schemaVersion, schemaDigest, taskId, workNodeId, attempt, generatedAt, inputDigests), and payload.changePlan. Do not implement code.
+  agentRuntime: codex

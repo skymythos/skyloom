@@ -1,0 +1,209 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fusion-anthropic-messages-multi-fixture
+  namespace: fusion
+data:
+  server.py: |
+    import json
+    import re
+    import shlex
+    import threading
+    import time
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from urllib.parse import urlparse
+
+    MODEL = "claude-sonnet-4-5-20250929"
+    REQUESTS = {}
+    REQUESTS_LOCK = threading.Lock()
+    USAGE = [
+        (10, 5, 1, 2),
+        (12, 6, 2, 3),
+        (14, 7, 3, 4),
+        (16, 8, 4, 5),
+        (18, 9, 5, 6),
+    ]
+
+    def usage(request_number, output_tokens=None):
+        input_tokens, expected_output, cache_read, cache_write = USAGE[min(request_number - 1, len(USAGE) - 1)]
+        return {
+            "input_tokens": input_tokens,
+            "output_tokens": expected_output if output_tokens is None else output_tokens,
+            "cache_creation_input_tokens": cache_write,
+            "cache_read_input_tokens": cache_read,
+        }
+
+    def message(request_number, content, stop_reason, output_tokens=None):
+        return {
+            "id": f"msg_fusion_claude_multi_{request_number}",
+            "type": "message",
+            "role": "assistant",
+            "model": MODEL,
+            "content": content,
+            "stop_reason": stop_reason,
+            "stop_sequence": None,
+            "usage": usage(request_number, output_tokens),
+        }
+
+    def tool_content(request_number, runtime_path):
+        runtime_dir = shlex.quote(runtime_path)
+        if request_number == 1:
+            command = f"set -eu; mkdir -p {runtime_dir}/outputs; printf 'tool-1\\n' > {runtime_dir}/outputs/claude-multi.trace.txt"
+        elif request_number == 2:
+            command = f"set -eu; test \"$(sed -n '1p' {runtime_dir}/outputs/claude-multi.trace.txt)\" = tool-1; printf 'tool-2\\n' >> {runtime_dir}/outputs/claude-multi.trace.txt"
+        else:
+            command = (
+                "set -eu; first_line=$(sed -n '1p' README); "
+                f"test \"$(wc -l < {runtime_dir}/outputs/claude-multi.trace.txt | tr -d ' ')\" = 2; "
+                f"printf 'tool-3\\n' >> {runtime_dir}/outputs/claude-multi.trace.txt; "
+                f"printf '# Claude multi-round verification\\n\\n%s\\n' \"$first_line\" > {runtime_dir}/outputs/verify.verification.md; "
+                f"printf '%s\\n' '{{\"artifacts\":[{{\"name\":\"verify.verification.md\",\"path\":\"verify.verification.md\"}}]}}' > {runtime_dir}/artifacts.json; "
+                f"printf '# Result\\n\\nCompleted two Agent turns, five model requests and three tools with Claude.\\n' > {runtime_dir}/result.md"
+            )
+        return [{
+            "type": "tool_use",
+            "id": f"toolu_fusion_claude_multi_{request_number}",
+            "name": "Bash",
+            "input": {"command": command},
+        }]
+
+    def text_content(request_number):
+        return [{
+            "type": "text",
+            "text": f"Fusion deterministic Claude multi-round response {request_number} completed.",
+        }]
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self):
+            if urlparse(self.path).path == "/healthz":
+                self.send_response(200)
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"ok")
+                return
+            self.send_error(404)
+
+        def do_POST(self):
+            path = urlparse(self.path).path.rstrip("/")
+            length = int(self.headers.get("Content-Length", "0"))
+            request = json.loads(self.rfile.read(length) or b"{}")
+            if path == "/v1/messages/count_tokens":
+                self.write_json({"input_tokens": 20})
+                return
+            if path != "/v1/messages":
+                self.send_error(404)
+                return
+
+            messages = request.get("messages", [])
+            prompt_json = json.dumps(messages)
+            runtime_match = re.search(r"(/workspace/tasks/task-[^/\\s]+/runtime/worknodes/verify/attempt-1)", prompt_json)
+            task_match = re.search(r"task-[0-9a-f]+", prompt_json)
+            task_key = task_match.group(0) if task_match else self.client_address[0]
+            with REQUESTS_LOCK:
+                request_number = REQUESTS.get(task_key, 0) + 1
+                REQUESTS[task_key] = request_number
+
+            if request_number in (1, 2, 4) and runtime_match:
+                content = tool_content(request_number, runtime_match.group(1))
+                stop_reason = "tool_use"
+            else:
+                if request_number == 3:
+                    time.sleep(30)
+                content = text_content(request_number)
+                stop_reason = "end_turn"
+
+            print(json.dumps({
+                "task": task_key,
+                "request_number": request_number,
+                "model": request.get("model"),
+                "stream": request.get("stream"),
+                "stop_reason": stop_reason,
+            }), flush=True)
+            if not request.get("stream"):
+                self.write_json(message(request_number, content, stop_reason))
+                return
+            self.write_stream(request_number, content[0], stop_reason)
+
+        def write_stream(self, request_number, block, stop_reason):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            events = [("message_start", {
+                "type": "message_start",
+                "message": message(request_number, [], None, 0),
+            })]
+            if block["type"] == "tool_use":
+                events.extend([
+                    ("content_block_start", {"type": "content_block_start", "index": 0, "content_block": {"type": "tool_use", "id": block["id"], "name": block["name"], "input": {}}}),
+                    ("content_block_delta", {"type": "content_block_delta", "index": 0, "delta": {"type": "input_json_delta", "partial_json": json.dumps(block["input"], separators=(",", ":"))}}),
+                    ("content_block_stop", {"type": "content_block_stop", "index": 0}),
+                ])
+            else:
+                events.extend([
+                    ("content_block_start", {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}),
+                    ("content_block_delta", {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": block["text"]}}),
+                    ("content_block_stop", {"type": "content_block_stop", "index": 0}),
+                ])
+            events.extend([
+                ("message_delta", {"type": "message_delta", "delta": {"stop_reason": stop_reason, "stop_sequence": None}, "usage": {"output_tokens": usage(request_number)["output_tokens"]}}),
+                ("message_stop", {"type": "message_stop"}),
+            ])
+            for kind, event in events:
+                self.wfile.write(f"event: {kind}\ndata: {json.dumps(event, separators=(',', ':'))}\n\n".encode())
+                self.wfile.flush()
+            self.close_connection = True
+
+        def write_json(self, value):
+            payload = json.dumps(value).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, fmt, *args):
+            print(fmt % args, flush=True)
+
+    ThreadingHTTPServer(("0.0.0.0", 18084), Handler).serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fusion-anthropic-messages-multi-fixture
+  namespace: fusion
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: fusion-anthropic-messages-multi-fixture }
+  template:
+    metadata:
+      labels: { app: fusion-anthropic-messages-multi-fixture }
+    spec:
+      containers:
+        - name: fixture
+          image: fusion-control-plane:local
+          imagePullPolicy: Never
+          command: ["python3", "/fixture/server.py"]
+          ports:
+            - { name: http, containerPort: 18084 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          volumeMounts:
+            - { name: fixture, mountPath: /fixture, readOnly: true }
+      volumes:
+        - name: fixture
+          configMap: { name: fusion-anthropic-messages-multi-fixture }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fusion-anthropic-messages-multi-fixture
+  namespace: fusion
+spec:
+  selector: { app: fusion-anthropic-messages-multi-fixture }
+  ports:
+    - { name: http, port: 18084, targetPort: http }

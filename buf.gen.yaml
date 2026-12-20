@@ -1,0 +1,14 @@
+version: v2
+clean: true
+plugins:
+  - local: protoc-gen-go
+    out: contracts/gen/go
+    opt:
+      - paths=source_relative
+  - local: protoc-gen-go-grpc
+    out: contracts/gen/go
+    opt:
+      - paths=source_relative
+      - require_unimplemented_servers=true
+inputs:
+  - directory: contracts/proto

@@ -1,0 +1,440 @@
+{
+  "protocol": "acp-v1",
+  "provenance": "pre-refactor Manager with controlled external ACP peer",
+  "entries": [
+    {
+      "type": "expect_outbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "clientCapabilities": {
+            "_meta": {
+              "jetbrains": {
+                "air": {
+                  "capabilities": [
+                    "sessionFailure"
+                  ],
+                  "version": 1
+                }
+              }
+            },
+            "auth": {},
+            "fs": {}
+          },
+          "clientInfo": {
+            "name": "fusion-development-agent-session",
+            "version": "1"
+          },
+          "protocolVersion": 1
+        }
+      }
+    },
+    {
+      "type": "emit_inbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": 1,
+          "agentCapabilities": {
+            "loadSession": true
+          },
+          "authMethods": []
+        }
+      }
+    },
+    {
+      "type": "expect_outbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "authenticate",
+        "params": {
+          "_meta": {
+            "gateway": {
+              "baseUrl": "http://gateway.invalid/v1",
+              "headers": {
+                "Authorization": "Bearer replay-secret"
+              },
+              "providerName": "fusion-development-gateway"
+            }
+          },
+          "methodId": "gateway"
+        }
+      }
+    },
+    {
+      "type": "emit_inbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {}
+      }
+    },
+    {
+      "type": "expect_outbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "session/new",
+        "params": {
+          "cwd": "$ROOT/sessions/ws-1/conv-1",
+          "mcpServers": []
+        }
+      }
+    },
+    {
+      "type": "emit_inbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "sessionId": "native-1",
+          "configOptions": [
+            {
+              "id": "model",
+              "name": "Model",
+              "category": "model",
+              "type": "select",
+              "currentValue": "m",
+              "options": [
+                {
+                  "value": "m",
+                  "name": "Model"
+                }
+              ]
+            },
+            {
+              "id": "mode",
+              "category": "mode",
+              "type": "select",
+              "currentValue": "agent",
+              "options": [
+                {
+                  "value": "agent",
+                  "name": "Agent"
+                },
+                {
+                  "value": "read-only",
+                  "name": "Read-only"
+                },
+                {
+                  "value": "agent-full-access",
+                  "name": "Full Access"
+                },
+                {
+                  "value": "default",
+                  "name": "Default"
+                },
+                {
+                  "value": "plan",
+                  "name": "Plan"
+                },
+                {
+                  "value": "bypassPermissions",
+                  "name": "Bypass"
+                }
+              ]
+            },
+            {
+              "id": "collaboration_mode",
+              "category": "collaboration_mode",
+              "type": "select",
+              "currentValue": "default",
+              "options": [
+                {
+                  "value": "default",
+                  "name": "Default"
+                },
+                {
+                  "value": "plan",
+                  "name": "Plan"
+                }
+              ]
+            }
+          ],
+          "modes": {
+            "currentModeId": "default",
+            "availableModes": [
+              {
+                "id": "default",
+                "name": "Default"
+              },
+              {
+                "id": "plan",
+                "name": "Plan"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "expect_outbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "method": "session/set_config_option",
+        "params": {
+          "configId": "model",
+          "sessionId": "native-1",
+          "value": "m"
+        }
+      }
+    },
+    {
+      "type": "emit_inbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "result": {
+          "configOptions": [
+            {
+              "id": "model",
+              "name": "Model",
+              "category": "model",
+              "type": "select",
+              "currentValue": "m",
+              "options": [
+                {
+                  "value": "m",
+                  "name": "Model"
+                }
+              ]
+            },
+            {
+              "id": "mode",
+              "category": "mode",
+              "type": "select",
+              "currentValue": "m",
+              "options": [
+                {
+                  "value": "agent",
+                  "name": "Agent"
+                },
+                {
+                  "value": "read-only",
+                  "name": "Read-only"
+                },
+                {
+                  "value": "agent-full-access",
+                  "name": "Full Access"
+                },
+                {
+                  "value": "default",
+                  "name": "Default"
+                },
+                {
+                  "value": "plan",
+                  "name": "Plan"
+                },
+                {
+                  "value": "bypassPermissions",
+                  "name": "Bypass"
+                }
+              ]
+            },
+            {
+              "id": "collaboration_mode",
+              "category": "collaboration_mode",
+              "type": "select",
+              "currentValue": "default",
+              "options": [
+                {
+                  "value": "default",
+                  "name": "Default"
+                },
+                {
+                  "value": "plan",
+                  "name": "Plan"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "expect_outbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "method": "session/set_config_option",
+        "params": {
+          "configId": "mode",
+          "sessionId": "native-1",
+          "value": "default"
+        }
+      }
+    },
+    {
+      "type": "emit_inbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "result": {
+          "configOptions": [
+            {
+              "id": "model",
+              "name": "Model",
+              "category": "model",
+              "type": "select",
+              "currentValue": "m",
+              "options": [
+                {
+                  "value": "m",
+                  "name": "Model"
+                }
+              ]
+            },
+            {
+              "id": "mode",
+              "category": "mode",
+              "type": "select",
+              "currentValue": "default",
+              "options": [
+                {
+                  "value": "agent",
+                  "name": "Agent"
+                },
+                {
+                  "value": "read-only",
+                  "name": "Read-only"
+                },
+                {
+                  "value": "agent-full-access",
+                  "name": "Full Access"
+                },
+                {
+                  "value": "default",
+                  "name": "Default"
+                },
+                {
+                  "value": "plan",
+                  "name": "Plan"
+                },
+                {
+                  "value": "bypassPermissions",
+                  "name": "Bypass"
+                }
+              ]
+            },
+            {
+              "id": "collaboration_mode",
+              "category": "collaboration_mode",
+              "type": "select",
+              "currentValue": "default",
+              "options": [
+                {
+                  "value": "default",
+                  "name": "Default"
+                },
+                {
+                  "value": "plan",
+                  "name": "Plan"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "expect_outbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "method": "session/prompt",
+        "params": {
+          "prompt": [
+            {
+              "text": "one",
+              "type": "text"
+            }
+          ],
+          "sessionId": "native-1",
+          "_meta": {
+            "fusion.io/turnId": "one"
+          }
+        }
+      }
+    },
+    {
+      "type": "emit_inbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "native-1",
+          "update": {
+            "sessionUpdate": "agent_message_chunk",
+            "content": {
+              "type": "text",
+              "text": "reply-1"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "emit_inbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "result": {
+          "stopReason": "end_turn"
+        }
+      }
+    },
+    {
+      "type": "expect_outbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "method": "session/prompt",
+        "params": {
+          "prompt": [
+            {
+              "text": "two",
+              "type": "text"
+            }
+          ],
+          "sessionId": "native-1",
+          "_meta": {
+            "fusion.io/turnId": "two"
+          }
+        }
+      }
+    },
+    {
+      "type": "emit_inbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "native-1",
+          "update": {
+            "sessionUpdate": "agent_message_chunk",
+            "content": {
+              "type": "text",
+              "text": "reply-2"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "emit_inbound",
+      "frame": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "result": {
+          "stopReason": "end_turn"
+        }
+      }
+    }
+  ],
+  "baselineSourceSHA256": "6ba0b00881eab5606040fa58f3cf27a2bdfb629a7df8bb4aa0f697986045d537"
+}

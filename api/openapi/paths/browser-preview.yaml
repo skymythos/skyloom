@@ -1,0 +1,46 @@
+status:
+  get:
+    tags: [browser-preview]
+    operationId: browserPreviewStatus
+    summary: 查询本人 Sandbox 的独立人工预览浏览器
+    description: 只读取状态，不启动 Sandbox、浏览器或下载。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/EnvironmentID'}]
+    responses:
+      '200': {$ref: '#/components/responses/BrowserPreviewResponse'}
+      '400': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '401': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '403': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '404': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '409': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '503': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+control:
+  post:
+    tags: [browser-preview]
+    operationId: browserPreviewControl
+    summary: 开启、关闭或操作本人独立预览浏览器
+    description: start 可显式安装固定浏览器制品并启动；stop 回收预览资源。运行中的操作绑定当前 sessionId 和 revision；file 校验会话文件权限。agent-enable 绑定 workspaceId 和 conversationId；agent-disable 撤销当前浏览器的控制。画面通过状态返回的同源 viewUrl 打开。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/EnvironmentID'}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '../schemas/browser-preview.yaml#/BrowserPreviewCommand'}
+    responses:
+      '200': {$ref: '#/components/responses/BrowserPreviewResponse'}
+      '400': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '401': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '403': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '404': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '409': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '503': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+components:
+  parameters:
+    EnvironmentID: {name: environmentId, in: path, required: true, schema: {type: string, minLength: 1}}
+  responses:
+    BrowserPreviewResponse:
+      description: 独立预览浏览器当前状态；命令受理不等于启动完成。
+      content:
+        application/json:
+          schema: {$ref: '../schemas/browser-preview.yaml#/BrowserPreviewEnvelope'}

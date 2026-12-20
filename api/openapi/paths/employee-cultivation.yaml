@@ -1,0 +1,232 @@
+get:
+  get:
+    tags:
+    - employee-cultivation
+    operationId: employeeCultivationGet
+    summary: 读取当前可维护员工的培养资料、带教说明和待审阅改进。
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: employeeId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    - name: workspaceId
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: projectId
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: audienceKind
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: audienceId
+      in: query
+      required: false
+      schema:
+        type: string
+    responses:
+      '200':
+        description: 当前授权的培养草稿和在线资料可用性。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee-cultivation.yaml#/EmployeeCultivationEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+
+save:
+  post:
+    tags:
+    - employee-cultivation
+    operationId: employeeCultivationSave
+    summary: 以 CAS 整批保存培养资料与带教说明。
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/IdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee-cultivation.yaml#/EmployeeCultivationSaveRequest
+    responses:
+      '200':
+        description: 保存后的培养草稿。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee-cultivation.yaml#/EmployeeCultivationEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+
+prepare:
+  post:
+    tags:
+    - employee-cultivation
+    operationId: employeeCultivationPrepare
+    summary: 重新读取授权资料并准备角色与 Skill 改进候选。
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/IdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee-cultivation.yaml#/EmployeeCultivationPrepareRequest
+    responses:
+      '200':
+        description: 新的待审阅改进；未采用的既有草稿保留。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee-cultivation.yaml#/EmployeeCultivationEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+
+edit:
+  post:
+    tags:
+    - employee-cultivation
+    operationId: employeeCultivationEdit
+    summary: 按 id 编辑建议并清除旧校验结果。
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/IdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee-cultivation.yaml#/EmployeeCultivationEditRequest
+    responses:
+      '200':
+        description: 编辑后的培养草稿。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee-cultivation.yaml#/EmployeeCultivationEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+
+propose:
+  post:
+    tags:
+    - employee-cultivation
+    operationId: employeeCultivationPropose
+    summary: 直接提出角色 Prompt 或 Skill 引用建议，仍须经过检查和应用。
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/IdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee-cultivation.yaml#/EmployeeCultivationProposeRequest
+    responses:
+      '200':
+        description: 追加新建议后的培养草稿；同内容建议保持幂等。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee-cultivation.yaml#/EmployeeCultivationEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+
+verify:
+  post:
+    tags:
+    - employee-cultivation
+    operationId: employeeCultivationVerify
+    summary: 对已选改进执行确定性格式、基础配置和依赖检查。
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/IdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee-cultivation.yaml#/EmployeeCultivationVerifyRequest
+    responses:
+      '200':
+        description: 更新后的校验结果；不声称质量或试跑通过。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee-cultivation.yaml#/EmployeeCultivationEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+
+apply:
+  post:
+    tags:
+    - employee-cultivation
+    operationId: employeeCultivationApply
+    summary: 只应用已选且已校验的改进，未选项保持待处理。
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/IdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee-cultivation.yaml#/EmployeeCultivationApplyRequest
+    responses:
+      '200':
+        description: 应用后的培养草稿和新的员工基础 revision。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee-cultivation.yaml#/EmployeeCultivationEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+
+components:
+  parameters:
+    IdempotencyKey: {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1}}

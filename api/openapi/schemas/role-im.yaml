@@ -1,0 +1,28 @@
+RoleIMErrorEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  properties:
+    code:
+      type: string
+    info:
+      type: string
+    data:
+      type: object
+      additionalProperties: true
+
+RoleIMIdentityStatusEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: object
+      additionalProperties: false
+      required: [bound]
+      properties:
+        bound: {type: boolean}

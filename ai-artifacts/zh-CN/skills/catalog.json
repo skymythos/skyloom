@@ -1,0 +1,16 @@
+{
+  "language": "zh-CN",
+  "versions": {
+    "skymythos-docx": "1.0.0",
+    "skymythos-pdf": "1.0.0",
+    "skymythos-pptx": "1.0.0",
+    "skymythos-xlsx": "1.0.0"
+  },
+  "archives": {
+    "skymythos-docx": "zips/skymythos-docx.zip",
+    "skymythos-pdf": "zips/skymythos-pdf.zip",
+    "skymythos-pptx": "zips/skymythos-pptx.zip",
+    "skymythos-xlsx": "zips/skymythos-xlsx.zip"
+  },
+  "defaults": []
+}

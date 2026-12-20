@@ -1,0 +1,61 @@
+x-query: &query
+  tags: [observability]
+  security: [{sessionCookie: []}]
+  parameters:
+    - {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+    - {name: from, in: query, schema: {type: string, format: date-time}}
+    - {name: to, in: query, schema: {type: string, format: date-time}}
+    - {name: timezone, in: query, schema: {type: string, default: UTC}, description: IANA timezone used only for heatmap bucket boundaries.}
+    - {name: bucket, in: query, schema: {type: string, enum: [hour, day], default: day}}
+    - {name: scope, in: query, schema: {type: string, enum: [all, team, workflow, managed_agent, development_machine, serverless_agent_bot], default: all}}
+    - {name: search, in: query, schema: {type: string}, description: 'Case-insensitive literal substring search across the authorized Run index title, Run ID, Task ID, model ID and Trace ID; SQL wildcard characters are treated literally.'}
+    - {name: traceId, in: query, schema: {type: string}, description: 'Exact Trace ID filter within the authorized Run index; combined with other filters.'}
+    - {name: projectId, in: query, schema: {type: string}, description: Exact persisted Task project association; unassigned Runs are excluded.}
+    - {name: workloadId, in: query, schema: {type: string}, description: Exact Flow or Managed Agent workload ID filter.}
+    - {name: modelId, in: query, schema: {type: string}}
+    - {name: status, in: query, schema: {type: string, enum: [running, completed, failed, canceled]}}
+    - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+    - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+  responses:
+    '200': {description: Authorized observability result.}
+    '400': {description: Invalid filter or time range.}
+    '401': {description: Authentication required.}
+    '403': {description: Workspace access denied.}
+
+workspaceOverview:
+  get: {<<: *query, operationId: observabilityWorkspaceOverview, responses: {'200': {description: Workspace overview, content: {application/json: {schema: {$ref: ../schemas/observability.yaml#/WorkspaceReportEnvelope}}}}}}
+workspaceHeatmap:
+  get: {<<: *query, operationId: observabilityWorkspaceHeatmap, responses: {'200': {description: Zero-filled time buckets, content: {application/json: {schema: {$ref: ../schemas/observability.yaml#/HeatmapEnvelope}}}}}}
+workspaceModelCost:
+  get: {<<: *query, operationId: observabilityWorkspaceModelCost, responses: {'200': {description: Model usage and cost evidence, content: {application/json: {schema: {$ref: ../schemas/observability.yaml#/ModelCostEnvelope}}}}}}
+runsList:
+  get: {<<: *query, operationId: observabilityRunsList}
+sessionsList:
+  get: {<<: *query, operationId: observabilitySessionsList, responses: {'200': {description: Owner-only persistent Agent Sessions, content: {application/json: {schema: {$ref: ../schemas/observability.yaml#/SessionListEnvelope}}}}}}
+sessionsGet:
+  get:
+    <<: *query
+    operationId: observabilitySessionsGet
+    parameters:
+      - {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: sessionId, in: query, required: true, schema: {type: string, minLength: 1}, description: Persistent Conversation ID; never inferred from timestamps.}
+      - {name: from, in: query, schema: {type: string, format: date-time}}
+      - {name: to, in: query, schema: {type: string, format: date-time}}
+      - {name: timezone, in: query, schema: {type: string, default: UTC}}
+      - {name: bucket, in: query, schema: {type: string, enum: [hour, day], default: day}}
+      - {name: scope, in: query, schema: {type: string, enum: [all, team, workflow, managed_agent, development_machine, serverless_agent_bot]}}
+      - {name: search, in: query, schema: {type: string}, description: 'Case-insensitive literal substring search across the authorized Run index title, Run ID, Task ID, model ID and Trace ID; SQL wildcard characters are treated literally.'}
+      - {name: traceId, in: query, schema: {type: string}, description: 'Exact Trace ID filter within the authorized Run index; combined with other filters.'}
+      - {name: workloadId, in: query, schema: {type: string}, description: Exact Flow or Managed Agent workload ID filter.}
+      - {name: modelId, in: query, schema: {type: string}}
+      - {name: status, in: query, schema: {type: string, enum: [running, completed, failed, canceled]}}
+      - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+      - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+    responses: {'200': {description: Owner-only Session detail, content: {application/json: {schema: {$ref: ../schemas/observability.yaml#/SessionDetailEnvelope}}}}, '404': {description: Session not found for the current owner.}}
+status:
+  get:
+    tags: [observability]
+    security: [{sessionCookie: []}]
+    operationId: observabilityStatus
+    parameters: [{name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}]
+    responses: {'200': {description: Separate Run-index and trace-detail evidence, content: {application/json: {schema: {$ref: ../schemas/observability.yaml#/StatusEnvelope}}}}}

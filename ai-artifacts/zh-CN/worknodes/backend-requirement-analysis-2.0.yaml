@@ -1,0 +1,16 @@
+apiVersion: fusion.io/v1alpha1
+kind: WorkNode
+metadata:
+  name: backend-requirement-analysis
+  version: 2.0.0
+spec:
+  title: 分析后台需求文档
+  model: task-default
+  skills: [skymythos-product-spec@latest, skymythos-codegraph@latest]
+  mcp: []
+  allowSubagents: false
+  subagents: []
+  unitGate: contract-check
+  timeout: 45 min
+  prompt: Read every frozen requirement document and repository seam. Produce an explicit requirement contract, acceptance criteria, non-goals, source conflicts, and a focused test strategy. Write requirements-contract-json with the declared JSON Schema, common envelope (schemaVersion, schemaDigest, taskId, workNodeId, attempt, generatedAt, inputDigests), and payload.acceptanceCriteria. Fail the contract when the required primary document is unreadable, empty, or materially conflicting. Do not implement code.
+  agentRuntime: codex

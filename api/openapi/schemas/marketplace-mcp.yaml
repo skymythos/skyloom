@@ -1,0 +1,103 @@
+MarketplaceAssetPublishRequest:
+  type: object
+  additionalProperties: false
+  required: [assetId, scope, version, notes, expectedRevision]
+  properties:
+    assetId: {type: string, minLength: 1}
+    scope: {type: string, enum: [workspace, public], description: "当前作用域，用于 CAS。"}
+    version: {type: string, minLength: 1}
+    notes: {type: string, minLength: 1}
+    expectedRevision: {type: integer, minimum: 1}
+MarketplaceAsset:
+  type: object
+  description: 市场资产摘要。官方内置标识由平台可信目录生成。
+  properties:
+    id: {type: string}
+    kind: {type: string}
+    name: {type: string}
+    displayName: {type: string}
+    scope: {type: string, enum: [workspace, public]}
+    status: {type: string}
+    authorUserId: {type: string}
+    registryCapabilityId: {type: string, readOnly: true, description: 能力注册表中该 Skill 的原始标识，仅在目录投影中提供。}
+    builtin: {type: boolean, readOnly: true, description: "仅平台拥有的内置资产为 true。"}
+    releases: {type: array, items: {type: object, additionalProperties: true}}
+MCPAssetContent:
+  type: object
+  additionalProperties: false
+  required: [mcpServers]
+  properties:
+    description: {type: string, description: "资产用途说明；不参与 MCP 连接配置或凭据模板解析。"}
+    mcpServers:
+      type: object
+      minProperties: 1
+      maxProperties: 1
+      additionalProperties:
+        $ref: '#/MCPSource'
+MCPSource:
+  type: object
+  additionalProperties: false
+  description: "单个 MCP 来源。本地命令由使用者沙箱执行，远程与 OpenAPI 由 Gateway 执行。新参数使用显式 literal/envRef；旧个人参数引用保持兼容。"
+  properties:
+    type: {type: string, enum: [local_mcp, remote_mcp, openapi], description: "缺省兼容远程 MCP。"}
+    url: {type: string, description: "远程 MCP URL 或显式 OpenAPI 请求基础地址；本地为空。"}
+    transport: {type: string, enum: ['', auto, streamable-http, sse], description: "仅适用于远程 MCP。"}
+    command: {type: string, description: "本地可执行文件名，不包含参数或 shell 表达式。"}
+    args: {type: array, items: {type: string}}
+    env: {type: object, additionalProperties: {type: string}, description: "本地环境变量，市场定义中仅接受完整的个人参数引用。"}
+    document: {type: string, description: "上传的 OpenAPI 3.0/3.1 JSON 或 YAML 原文，与 documentUrl 二选一。"}
+    documentUrl: {type: string, description: "OpenAPI 文档地址；Gateway 按受控网络策略读取并冻结。"}
+    headers: {type: object, additionalProperties: {type: string}, description: "市场定义使用非敏感常量或个人参数引用。预览中的临时值不保存。"}
+    query:
+      type: object
+      maxProperties: 64
+      additionalProperties: {type: string, maxLength: 8192}
+      description: "认证查询参数，仅在 auth.type=query 时使用。市场定义只接受完整的个人参数引用；运行时由 Gateway 注入实际请求，不写入 URL、日志、错误或预览地址。"
+    parameterBindings:
+      type: object
+      additionalProperties: false
+      description: 'Explicit new parameters. Legacy string parameters remain compatible; duplicate keys between the two representations are rejected. envRef keys must use the uppercased stable server name followed by underscore and a nonempty suffix.'
+      properties:
+        headers: {type: object, maxProperties: 64, additionalProperties: {$ref: ./value-binding.yaml}}
+        query: {type: object, maxProperties: 64, additionalProperties: {$ref: ./value-binding.yaml}}
+        env: {type: object, maxProperties: 64, additionalProperties: {$ref: ./value-binding.yaml}}
+        args: {type: array, items: {$ref: ./value-binding.yaml}}
+    auth:
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type: {type: string, enum: [none, header, query, oauth]}
+        oauth:
+          type: object
+          additionalProperties: false
+          properties:
+            clientId: {type: string}
+            clientSecret: {type: string, writeOnly: true, description: "OAuth 应用密钥加密保存，公共响应只返回 configured 状态。"}
+            clientSecretConfigured: {type: boolean, readOnly: true, description: "应用密钥已配置；读取不会返回原文。"}
+            clientSecretAction: {type: string, enum: [keep, replace, clear], writeOnly: true, description: "keep 保留原配置，replace 提交新 clientSecret，clear 显式清除。"}
+            scopes: {type: array, items: {type: string}}
+            authorizationUrl: {type: string}
+            tokenUrl: {type: string}
+    allowedTools: {type: [array, 'null'], items: {type: string}, description: "null 为全部，空数组为禁用全部。"}
+MCPTool:
+  type: object
+  additionalProperties: false
+  required: [name, inputSchema]
+  properties:
+    name: {type: string}
+    title: {type: string}
+    description: {type: string}
+    inputSchema: {type: object, additionalProperties: true}
+    outputSchema: {type: object, additionalProperties: true}
+    annotations: {type: object, additionalProperties: true}
+    execution:
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type: {type: string}
+        method: {type: string}
+        path: {type: string}
+        baseURL: {type: string}
+        toolName: {type: string}

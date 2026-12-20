@@ -1,0 +1,71 @@
+{
+  "ok": true,
+  "file": "ScheduleBackendAlgebra.lean",
+  "primary": {
+    "ok": true,
+    "exit_code": 0,
+    "theorems": [
+      "live_long_task_never_timed_out_unbounded",
+      "dead_sandbox_reclaimed_once_heartbeat_expired",
+      "optional_cap_enforced_iff_exceeded",
+      "hibernated_and_stopped_auto_wake",
+      "damaged_sandboxes_fail_closed",
+      "failed_or_canceled_never_auto_archives",
+      "mcp_loss_fallback_preserves_succeeded_result",
+      "no_update_archives_iff_flag",
+      "effective_action_mode_within_workspace_limit",
+      "read_sync_idempotent_and_clears_unread",
+      "read_sync_never_unarchives"
+    ],
+    "axioms": {
+      "live_long_task_never_timed_out_unbounded": [
+        "propext"
+      ],
+      "dead_sandbox_reclaimed_once_heartbeat_expired": [
+        "propext"
+      ],
+      "optional_cap_enforced_iff_exceeded": [
+        "propext"
+      ],
+      "hibernated_and_stopped_auto_wake": [
+        "propext"
+      ],
+      "damaged_sandboxes_fail_closed": [
+        "propext"
+      ],
+      "failed_or_canceled_never_auto_archives": [
+        "propext"
+      ],
+      "mcp_loss_fallback_preserves_succeeded_result": [],
+      "no_update_archives_iff_flag": [
+        "propext"
+      ],
+      "effective_action_mode_within_workspace_limit": [
+        "propext"
+      ],
+      "read_sync_idempotent_and_clears_unread": [
+        "propext"
+      ],
+      "read_sync_never_unarchives": []
+    },
+    "forbidden_axioms": [],
+    "errors": [],
+    "reason": ""
+  },
+  "mutants": [
+    {
+      "name": "custom_axiom",
+      "caught": true,
+      "reason": "declared_axiom:fake_timeout_axiom",
+      "forbidden_axioms": [
+        "declared_axiom:fake_timeout_axiom"
+      ]
+    },
+    {
+      "name": "uses_sorry",
+      "caught": true,
+      "reason": "lean_exit_1",
+      "forbidden_axioms": []
+    }
+  ]
+}

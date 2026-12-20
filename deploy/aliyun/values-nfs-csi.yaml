@@ -1,0 +1,8 @@
+# 备选极低成本存储覆盖层：在节点数据盘搭建 NFS Server + 标准 nfs.csi.k8s.io 替代阿里云商业 NAS。
+# 叠加在 values-base.yaml 之后，可与 values-server-node-local.yaml 组合使用。
+sandbox:
+  storageClass: fusion-nfs
+controlPlane:
+  workspaceSource:
+    csiDrivers:
+      - nfs.csi.k8s.io

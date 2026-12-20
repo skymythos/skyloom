@@ -1,0 +1,100 @@
+--- a/lightrag/pipeline.py
++++ b/lightrag/pipeline.py
+@@ -907,12 +907,25 @@
+                 raise ValueError("Number of IDs must match the number of documents")
+             if len(ids) != len(set(ids)):
+                 raise ValueError("IDs must be unique")
++
++        # Fusion owns document identity outside LightRAG. Its immutable build
++        # id is the idempotency key, while file_path is the private source
++        # object locator and must retain its full path. Keep this opt-in and
++        # restricted to explicit-id ingestion so ordinary LightRAG upload/text
++        # callers preserve upstream basename/body dedup semantics.
++        fusion_document_identity = (
++            ids is not None
++            and self.addon_params.get("fusion_document_identity") is True
++        )
+ 
+         # Canonicalize every input filename once: the stored ``file_path``
+         # is hint-stripped and serves UI display, filename dedup, and the
+         # deterministic doc_id seed in one go.
+         file_paths_canonical = [
+-            normalize_document_file_path(path) for path in file_paths
++            (str(path).strip() or "unknown_source")
++            if fusion_document_identity
++            else normalize_document_file_path(path)
++            for path in file_paths
+         ]
+         contents: dict[str, dict[str, Any]] = {}
+         source_to_doc_id: dict[str, str] = {}
+@@ -945,7 +958,11 @@
+                     f"{file_path_canonical}-{track_id}-{index}", prefix="doc-"
+                 )
+ 
+-            if known_source and file_path_canonical in source_to_doc_id:
++            if (
++                not fusion_document_identity
++                and known_source
++                and file_path_canonical in source_to_doc_id
++            ):
+                 duplicate_attempts.append(
+                     {
+                         "doc_id": doc_id,
+@@ -959,7 +976,11 @@
+                 )
+                 return
+ 
+-            if content_hash and content_hash in content_hash_to_doc_id:
++            if (
++                not fusion_document_identity
++                and content_hash
++                and content_hash in content_hash_to_doc_id
++            ):
+                 duplicate_attempts.append(
+                     {
+                         "doc_id": doc_id,
+@@ -973,9 +994,9 @@
+                 )
+                 return
+ 
+-            if known_source:
++            if not fusion_document_identity and known_source:
+                 source_to_doc_id[file_path_canonical] = doc_id
+-            if content_hash:
++            if not fusion_document_identity and content_hash:
+                 content_hash_to_doc_id[content_hash] = doc_id
+ 
+             content_data: dict[str, Any] = {
+@@ -1126,8 +1147,12 @@
+                 # than reporting "no match", which this branch would read as
+                 # "not a duplicate" and admit a second row for a filename that
+                 # already exists.
+-                resolution = await resolve_existing_doc_source(
+-                    self.doc_status, content_data["file_path"]
++                resolution = (
++                    None
++                    if fusion_document_identity
++                    else await resolve_existing_doc_source(
++                        self.doc_status, content_data["file_path"]
++                    )
+                 )
+                 if isinstance(resolution, SourceConflict):
+                     # Several primaries already share this basename (a historical
+@@ -1173,7 +1198,7 @@
+ 
+                 # 3b. Content-hash dedup: different filename but same body still dupes.
+                 content_hash = content_data.get("content_hash")
+-                if not content_hash:
++                if fusion_document_identity or not content_hash:
+                     continue
+                 hash_match = await get_existing_doc_by_content_hash(
+                     self.doc_status,
+@@ -5974,6 +5999,8 @@
+         as cheap as before: no keyed lock is acquired for a document that has no
+         content twin.
+         """
++        if self.addon_params.get("fusion_document_identity") is True:
++            return False
+         if not content_hash:
+             return False
+ 

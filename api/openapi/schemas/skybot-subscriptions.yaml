@@ -1,0 +1,40 @@
+SkybotSubscriptionCallbackRequest:
+  type: object
+  additionalProperties: false
+  required: [callbackUrl]
+  properties:
+    callbackUrl:
+      type: string
+      minLength: 1
+      maxLength: 4096
+      description: 宿主机浏览器完成授权后跳转的本地回环回调 URL。
+SkybotSubscriptionStatusEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/SkybotSubscriptionStatus'}
+SkybotSubscriptionStatus:
+  type: object
+  additionalProperties: false
+  description: 个人 Sandbox 原生客户端报告的状态。等待授权时可返回短期登录信息，OpenAI 与 Qwen 已连接时可返回模型和订阅版本。
+  required: [provider, state]
+  properties:
+    provider: {type: string, enum: [qwen, claude, openai, agy]}
+    state: {type: string, enum: [unavailable, signed_out, pending, connected, failed]}
+    revision: {type: string, maxLength: 128, description: 已连接订阅的非秘密版本。}
+    authorizationUrl: {type: string, format: uri, maxLength: 4096, description: 等待授权时的短期官方登录链接。}
+    userCode: {type: string, maxLength: 64, description: 等待授权时的短期用户码。}
+    models:
+      type: array
+      maxItems: 128
+      items: {$ref: '#/SkybotSubscriptionModel'}
+SkybotSubscriptionModel:
+  type: object
+  additionalProperties: false
+  required: [id, displayName]
+  properties:
+    id: {type: string, minLength: 1, maxLength: 256}
+    displayName: {type: string, minLength: 1, maxLength: 256}

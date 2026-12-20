@@ -1,0 +1,105 @@
+[
+  { "name": "no nodes", "nodes": [], "conclusion": null },
+  {
+    "name": "no node has a result",
+    "nodes": [
+      { "id": "a", "status": "succeeded", "attempt": 1, "finishedAt": "2026-10-09T08:00:01Z" },
+      { "id": "b", "status": "succeeded", "attempt": 1, "output": { "summary": "no result key" }, "finishedAt": "2026-10-09T08:00:02Z" },
+      { "id": "c", "status": "succeeded", "attempt": 1, "output": { "result": 42 }, "finishedAt": "2026-10-09T08:00:03Z" },
+      { "id": "d", "status": "succeeded", "attempt": 1, "output": { "result": null }, "finishedAt": "2026-10-09T08:00:04Z" },
+      { "id": "e", "status": "succeeded", "attempt": 1, "output": { "result": { "text": "object" } }, "finishedAt": "2026-10-09T08:00:05Z" }
+    ],
+    "conclusion": null
+  },
+  {
+    "name": "the latest succeeded node wins",
+    "nodes": [
+      { "id": "z", "status": "succeeded", "attempt": 1, "output": { "result": "early" }, "finishedAt": "2026-10-09T08:00:01Z" },
+      { "id": "a", "status": "succeeded", "attempt": 1, "output": { "result": "late" }, "finishedAt": "2026-10-09T08:00:09Z" },
+      { "id": "m", "status": "succeeded", "attempt": 1, "output": { "result": "middle" }, "finishedAt": "2026-10-09T08:00:05Z" }
+    ],
+    "conclusion": "late"
+  },
+  {
+    "name": "the larger id wins at the same time",
+    "nodes": [
+      { "id": "c", "status": "succeeded", "attempt": 1, "output": { "result": "c" }, "finishedAt": "2026-10-09T08:00:05Z" },
+      { "id": "d", "status": "succeeded", "attempt": 1, "output": { "result": "d" }, "finishedAt": "2026-10-09T08:00:05Z" },
+      { "id": "b", "status": "succeeded", "attempt": 1, "output": { "result": "b" }, "finishedAt": "2026-10-09T08:00:05Z" }
+    ],
+    "conclusion": "d"
+  },
+  {
+    "name": "the first node wins when id and time are the same",
+    "nodes": [
+      { "id": "a", "status": "succeeded", "attempt": 1, "output": { "result": "first" }, "finishedAt": "2026-10-09T08:00:05Z" },
+      { "id": "a", "status": "succeeded", "attempt": 2, "output": { "result": "second" }, "finishedAt": "2026-10-09T08:00:05Z" }
+    ],
+    "conclusion": "first"
+  },
+  {
+    "name": "a zero time is the same as no time",
+    "nodes": [
+      { "id": "b", "status": "succeeded", "attempt": 1, "output": { "result": "zero time" }, "finishedAt": "0001-01-01T00:00:00Z" },
+      { "id": "c", "status": "succeeded", "attempt": 1, "output": { "result": "no time" } },
+      { "id": "a", "status": "succeeded", "attempt": 1, "output": { "result": "empty time" }, "finishedAt": "" }
+    ],
+    "conclusion": "no time"
+  },
+  {
+    "name": "a real time wins over a zero time",
+    "nodes": [
+      { "id": "z", "status": "succeeded", "attempt": 1, "output": { "result": "zero time" }, "finishedAt": "0001-01-01T00:00:00Z" },
+      { "id": "a", "status": "succeeded", "attempt": 1, "output": { "result": "real time" }, "finishedAt": "2026-10-09T08:00:00Z" }
+    ],
+    "conclusion": "real time"
+  },
+  {
+    "name": "nodes that did not succeed do not count",
+    "nodes": [
+      { "id": "a", "status": "succeeded", "attempt": 1, "output": { "result": "succeeded" }, "finishedAt": "2026-10-09T08:00:01Z" },
+      { "id": "f", "status": "failed", "attempt": 1, "output": { "result": "failed" }, "error": "boom", "finishedAt": "2026-10-09T09:00:00Z" },
+      { "id": "w", "status": "waiting", "attempt": 1, "output": { "result": "waiting" }, "finishedAt": "2026-10-09T09:00:00Z" },
+      { "id": "x", "status": "canceled", "attempt": 1, "output": { "result": "canceled" }, "finishedAt": "2026-10-09T09:00:00Z" }
+    ],
+    "conclusion": "succeeded"
+  },
+  {
+    "name": "a failed node with output only gives no conclusion",
+    "nodes": [{ "id": "f", "status": "failed", "attempt": 1, "output": { "result": "partial" }, "finishedAt": "2026-10-09T09:00:00Z" }],
+    "conclusion": null
+  },
+  {
+    "name": "an empty result is a conclusion",
+    "nodes": [
+      { "id": "a", "status": "succeeded", "attempt": 1, "output": { "result": "older" }, "finishedAt": "2026-10-09T08:00:01Z" },
+      { "id": "b", "status": "succeeded", "attempt": 1, "output": { "result": "" }, "finishedAt": "2026-10-09T08:00:02Z" }
+    ],
+    "conclusion": ""
+  },
+  {
+    "name": "times compare as instants across offsets",
+    "nodes": [
+      { "id": "z", "status": "succeeded", "attempt": 1, "output": { "result": "09:30 UTC" }, "finishedAt": "2026-10-09T09:30:00Z" },
+      { "id": "a", "status": "succeeded", "attempt": 1, "output": { "result": "10:00 UTC" }, "finishedAt": "2026-10-09T18:00:00+08:00" }
+    ],
+    "conclusion": "10:00 UTC"
+  },
+  {
+    "name": "times compare in milliseconds and extra digits are cut",
+    "nodes": [
+      { "id": "a", "status": "succeeded", "attempt": 1, "output": { "result": "later nanoseconds" }, "finishedAt": "2026-10-09T08:00:00.123999999Z" },
+      { "id": "b", "status": "succeeded", "attempt": 1, "output": { "result": "larger id" }, "finishedAt": "2026-10-09T08:00:00.1230001Z" },
+      { "id": "c", "status": "succeeded", "attempt": 1, "output": { "result": "earlier millisecond" }, "finishedAt": "2026-10-09T08:00:00.122999Z" }
+    ],
+    "conclusion": "larger id"
+  },
+  {
+    "name": "a short fraction is a full millisecond value",
+    "nodes": [
+      { "id": "z", "status": "succeeded", "attempt": 1, "output": { "result": "0.45 s" }, "finishedAt": "2026-10-09T08:00:00.45Z" },
+      { "id": "a", "status": "succeeded", "attempt": 1, "output": { "result": "0.5 s" }, "finishedAt": "2026-10-09T08:00:00.5Z" }
+    ],
+    "conclusion": "0.5 s"
+  }
+]

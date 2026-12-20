@@ -1,0 +1,49 @@
+# A real Agent Sandbox CR, not a direct Pod. The controller must create the
+# backing Pod and that Pod must run with RuntimeClass gvisor/runsc.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fusion-agent-sandbox-smoke
+  labels:
+    app.kubernetes.io/part-of: fusion-agent-sandbox
+---
+apiVersion: agents.x-k8s.io/v1beta1
+kind: Sandbox
+metadata:
+  name: gvisor-smoke
+  namespace: fusion-agent-sandbox-smoke
+  labels:
+    app.kubernetes.io/part-of: fusion-agent-sandbox
+spec:
+  podTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gvisor-smoke
+    spec:
+      runtimeClassName: gvisor
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: smoke
+          # Kind v1.34.0 preloads this multi-architecture pause manifest.
+          # Keeping the digest fixed makes the smoke independent of public pulls.
+          image: registry.k8s.io/pause:3.10@sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi

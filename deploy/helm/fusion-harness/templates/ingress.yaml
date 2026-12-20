@@ -1,0 +1,37 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fusion-http
+  namespace: {{ .Release.Namespace }}
+  {{- $annotations := deepCopy (.Values.ingress.annotations | default dict) }}
+  {{- if and .Values.ingress.maxBodySize (not (hasKey $annotations "nginx.ingress.kubernetes.io/proxy-body-size")) }}
+  {{- $_ := set $annotations "nginx.ingress.kubernetes.io/proxy-body-size" .Values.ingress.maxBodySize }}
+  {{- end }}
+  {{- if and .Values.ingress.proxyReadTimeout (not (hasKey $annotations "nginx.ingress.kubernetes.io/proxy-read-timeout")) }}
+  {{- $_ := set $annotations "nginx.ingress.kubernetes.io/proxy-read-timeout" (.Values.ingress.proxyReadTimeout | toString) }}
+  {{- end }}
+  {{- if and .Values.ingress.proxySendTimeout (not (hasKey $annotations "nginx.ingress.kubernetes.io/proxy-send-timeout")) }}
+  {{- $_ := set $annotations "nginx.ingress.kubernetes.io/proxy-send-timeout" (.Values.ingress.proxySendTimeout | toString) }}
+  {{- end }}
+  annotations:
+    {{- toYaml $annotations | nindent 4 }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.ingress.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ default "fusion-http" .Values.service.name | quote }}
+                port: {number: 8080}
+{{- end }}

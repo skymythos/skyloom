@@ -1,0 +1,35 @@
+---
+title: SchedulePolicyAlgebra (Lean 4 Dependency Graph)
+---
+flowchart TD
+    subscriptionMinIntervalSec["def subscriptionMinIntervalSec (VERIFIED)"]
+    apiKeyMinIntervalSec["def apiKeyMinIntervalSec (VERIFIED)"]
+    minGraceWindowSec["def minGraceWindowSec (VERIFIED)"]
+    effectiveIntervalSec["def effectiveIntervalSec (VERIFIED)"]
+    effectiveGraceSec["def effectiveGraceSec (VERIFIED)"]
+    catchupDispatches["def catchupDispatches (VERIFIED)"]
+    collapsedCount["def collapsedCount (VERIFIED)"]
+    eligibleForAutoGC["def eligibleForAutoGC (VERIFIED)"]
+    subscription_min_interval_enforced["theorem subscription_min_interval_enforced (VERIFIED)"]
+    api_key_min_interval_enforced["theorem api_key_min_interval_enforced (VERIFIED)"]
+    grace_window_floor_enforced["theorem grace_window_floor_enforced (VERIFIED)"]
+    catchup_dispatches_at_most_one["theorem catchup_dispatches_at_most_one (VERIFIED)"]
+    catchup_accounting_conserved["theorem catchup_accounting_conserved (VERIFIED)"]
+    dirty_worktree_never_gc_eligible["theorem dirty_worktree_never_gc_eligible (VERIFIED)"]
+    effective_interval_idempotent["theorem effective_interval_idempotent (VERIFIED)"]
+    subscriptionMinIntervalSec --> effectiveIntervalSec
+    apiKeyMinIntervalSec --> effectiveIntervalSec
+    minGraceWindowSec --> effectiveGraceSec
+    subscriptionMinIntervalSec --> subscription_min_interval_enforced
+    effectiveIntervalSec --> subscription_min_interval_enforced
+    apiKeyMinIntervalSec --> api_key_min_interval_enforced
+    effectiveIntervalSec --> api_key_min_interval_enforced
+    minGraceWindowSec --> grace_window_floor_enforced
+    effectiveGraceSec --> grace_window_floor_enforced
+    catchupDispatches --> catchup_dispatches_at_most_one
+    catchupDispatches --> catchup_accounting_conserved
+    collapsedCount --> catchup_accounting_conserved
+    eligibleForAutoGC --> dirty_worktree_never_gc_eligible
+    subscriptionMinIntervalSec --> effective_interval_idempotent
+    apiKeyMinIntervalSec --> effective_interval_idempotent
+    effectiveIntervalSec --> effective_interval_idempotent

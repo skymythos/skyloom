@@ -1,0 +1,168 @@
+flowList:
+  get:
+    tags: [workflow]
+    operationId: flowList
+    security: [{sessionCookie: []}]
+    parameters:
+      - {$ref: '#/components/parameters/workflowWorkspaceId'}
+      - {$ref: '#/components/parameters/workflowPage'}
+      - {$ref: '#/components/parameters/workflowSize'}
+    responses: {'200': {$ref: '#/components/responses/workflowList'}, '400': {$ref: '#/components/responses/error'}, '401': {$ref: '#/components/responses/error'}, '403': {$ref: '#/components/responses/error'}}
+flowGet:
+  get:
+    tags: [workflow]
+    operationId: flowGet
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/workflowWorkspaceId'}, {$ref: '#/components/parameters/workflowName'}]
+    responses: {'200': {$ref: '#/components/responses/workflow'}, '400': {$ref: '#/components/responses/error'}, '401': {$ref: '#/components/responses/error'}, '403': {$ref: '#/components/responses/error'}, '404': {$ref: '#/components/responses/error'}}
+flowImportDraft:
+  post: {$ref: '#/components/x-operations/flowImportDraft'}
+flowSaveDraft:
+  post: {$ref: '#/components/x-operations/flowSaveDraft'}
+flowDelete:
+  post: {$ref: '#/components/x-operations/commandFlowDelete'}
+flowDiscardDraft:
+  post: {$ref: '#/components/x-operations/flowDiscardDraft'}
+flowPublish:
+  post: {$ref: '#/components/x-operations/flowPublish'}
+flowGeneratedGet:
+  get:
+    tags: [workflow]
+    operationId: flowGeneratedGet
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/workflowWorkspaceId'}, {$ref: '#/components/parameters/workflowTaskId'}, {$ref: '#/components/parameters/workflowRevision'}]
+    responses: {'200': {$ref: '#/components/responses/workflow'}, '400': {$ref: '#/components/responses/error'}, '401': {$ref: '#/components/responses/error'}, '403': {$ref: '#/components/responses/error'}, '404': {$ref: '#/components/responses/error'}}
+flowGeneratedApprove:
+  post: {$ref: '#/components/x-operations/flowGeneratedApprove'}
+flowGeneratedPromote:
+  post: {$ref: '#/components/x-operations/flowGeneratedPromote'}
+flowDesignApplyChanges:
+  post: {$ref: '#/components/x-operations/flowDesignApplyChanges'}
+flowWorknodeExtract:
+  post: {$ref: '#/components/x-operations/flowWorknodeExtract'}
+worknodeList:
+  get:
+    tags: [workflow]
+    operationId: worknodeList
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/workflowWorkspaceId'}, {$ref: '#/components/parameters/workflowPage'}, {$ref: '#/components/parameters/workflowSize'}]
+    responses: {'200': {$ref: '#/components/responses/workflowList'}, '400': {$ref: '#/components/responses/error'}, '401': {$ref: '#/components/responses/error'}, '403': {$ref: '#/components/responses/error'}}
+worknodeImportDraft:
+  post: {$ref: '#/components/x-operations/worknodeImportDraft'}
+worknodeSaveDraft:
+  post: {$ref: '#/components/x-operations/worknodeSaveDraft'}
+worknodeDiscardDraft:
+  post: {$ref: '#/components/x-operations/worknodeDiscardDraft'}
+worknodePublish:
+  post: {$ref: '#/components/x-operations/worknodePublish'}
+worknodeDelete:
+  post: {$ref: '#/components/x-operations/worknodeDelete'}
+worknodeMoveTag:
+  post: {$ref: '#/components/x-operations/worknodeMoveTag'}
+worknodeDesignApplyChanges:
+  post: {$ref: '#/components/x-operations/worknodeDesignApplyChanges'}
+components:
+  parameters:
+    workflowWorkspaceId: {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+    workflowName: {name: name, in: query, required: true, schema: {type: string, minLength: 1}}
+    workflowTaskId: {name: taskId, in: query, required: true, schema: {type: string, minLength: 1}}
+    workflowRevision: {name: revision, in: query, required: true, schema: {type: integer, minimum: 0}}
+    workflowPage: {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+    workflowSize: {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+  responses:
+    workflow:
+      description: Successful workflow operation.
+      content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/WorkflowEnvelope}}}
+    workflowList:
+      description: Successful paginated workflow query.
+      content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/WorkflowListEnvelope}}}
+    error:
+      description: Request failure.
+      content: {application/json: {schema: {$ref: ../schemas/error-envelope.yaml}}}
+  x-operations:
+    flowImportDraft: {$ref: '#/components/x-operations/commandFlowImportDraft'}
+    flowSaveDraft: {$ref: '#/components/x-operations/commandFlowSaveDraft'}
+    flowDiscardDraft: {$ref: '#/components/x-operations/commandFlowDiscardDraft'}
+    flowPublish: {$ref: '#/components/x-operations/commandFlowPublish'}
+    flowGeneratedApprove: {$ref: '#/components/x-operations/commandGeneratedApprove'}
+    flowGeneratedPromote: {$ref: '#/components/x-operations/commandGeneratedPromote'}
+    flowDesignApplyChanges: {$ref: '#/components/x-operations/commandFlowDesign'}
+    flowWorknodeExtract: {$ref: '#/components/x-operations/commandWorknodeExtract'}
+    worknodeImportDraft: {$ref: '#/components/x-operations/commandWorknodeImportDraft'}
+    worknodeSaveDraft: {$ref: '#/components/x-operations/commandWorknodeSaveDraft'}
+    worknodeDiscardDraft: {$ref: '#/components/x-operations/commandWorknodeDiscardDraft'}
+    worknodePublish: {$ref: '#/components/x-operations/commandWorknodePublish'}
+    worknodeDelete: {$ref: '#/components/x-operations/commandWorknodeDelete'}
+    worknodeMoveTag: {$ref: '#/components/x-operations/commandWorknodeMoveTag'}
+    worknodeDesignApplyChanges: {$ref: '#/components/x-operations/commandWorknodeDesign'}
+    commandFlowImportDraft: &flowImport
+      tags: [workflow]
+      operationId: flowImportDraft
+      security: [{sessionCookie: []}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/FlowImportDraftRequest}}}}
+      responses: {'200': {$ref: '#/components/responses/workflow'}, '400': {$ref: '#/components/responses/error'}, '401': {$ref: '#/components/responses/error'}, '403': {$ref: '#/components/responses/error'}, '409': {$ref: '#/components/responses/error'}}
+    commandFlowSaveDraft:
+      <<: *flowImport
+      operationId: flowSaveDraft
+      requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/FlowSaveDraftRequest}}}}
+    commandFlowDelete:
+      <<: *flowImport
+      operationId: flowDelete
+      requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/FlowDeleteRequest}}}}
+    commandFlowDiscardDraft:
+      <<: *flowImport
+      operationId: flowDiscardDraft
+      requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/FlowDiscardDraftRequest}}}}
+    commandFlowPublish:
+      <<: *flowImport
+      operationId: flowPublish
+      requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/FlowPublishRequest}}}}
+    commandGeneratedApprove:
+      <<: *flowImport
+      operationId: flowGeneratedApprove
+      requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/GeneratedApproveRequest}}}}
+    commandGeneratedPromote:
+      <<: *flowImport
+      operationId: flowGeneratedPromote
+      requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/GeneratedPromoteRequest}}}}
+      responses: {'201': {$ref: '#/components/responses/workflow'}, '400': {$ref: '#/components/responses/error'}, '401': {$ref: '#/components/responses/error'}, '403': {$ref: '#/components/responses/error'}, '409': {$ref: '#/components/responses/error'}}
+    commandFlowDesign:
+      <<: *flowImport
+      operationId: flowDesignApplyChanges
+      parameters: [{name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/FlowDesignRequest}}}}
+    commandWorknodeExtract:
+      <<: *flowImport
+      operationId: flowWorknodeExtract
+      parameters: [{name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/WorkNodeExtractRequest}}}}
+      responses: {'201': {$ref: '#/components/responses/workflow'}, '400': {$ref: '#/components/responses/error'}, '401': {$ref: '#/components/responses/error'}, '403': {$ref: '#/components/responses/error'}, '409': {$ref: '#/components/responses/error'}}
+    commandWorknodeImportDraft:
+      <<: *flowImport
+      operationId: worknodeImportDraft
+      requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/WorknodeImportDraftRequest}}}}
+    commandWorknodeSaveDraft:
+      <<: *flowImport
+      operationId: worknodeSaveDraft
+      requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/WorknodeSaveDraftRequest}}}}
+    commandWorknodeDiscardDraft:
+      <<: *flowImport
+      operationId: worknodeDiscardDraft
+      requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/WorknodeDiscardDraftRequest}}}}
+    commandWorknodePublish:
+      <<: *flowImport
+      operationId: worknodePublish
+      requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/WorknodePublishRequest}}}}
+    commandWorknodeDelete:
+      <<: *flowImport
+      operationId: worknodeDelete
+      requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/WorknodeDeleteRequest}}}}
+    commandWorknodeMoveTag:
+      <<: *flowImport
+      operationId: worknodeMoveTag
+      requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/WorknodeMoveTagRequest}}}}
+    commandWorknodeDesign:
+      <<: *flowImport
+      operationId: worknodeDesignApplyChanges
+      parameters: [{name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/workflow-envelopes.yaml#/WorkNodeDesignRequest}}}}

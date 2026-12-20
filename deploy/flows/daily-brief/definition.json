@@ -1,0 +1,62 @@
+{
+  "id": "daily-brief",
+  "name": "每日简报",
+  "description": "每个工作日早晨汇总 Claude/Anthropic、OpenAI、Grok/xAI、agent 基础设施与 RSI 相关资讯，并投递到绑定的飞书群。",
+  "revision": 0,
+  "executionClass": "job",
+  "activation": "event",
+  "environmentId": "__ENVIRONMENT_ID__",
+  "policy": {
+    "timeoutMinutes": 20,
+    "whenBusy": "queue"
+  },
+  "trigger": {
+    "kind": "schedule",
+    "cron": "30 8 * * *",
+    "timezone": "Asia/Shanghai"
+  },
+  "deliverTo": {
+    "externalChatId": "__DELIVER_TO__"
+  },
+  "state": {
+    "from": "worknode:brief:state",
+    "input": "previous_state"
+  },
+  "workGraph": {
+    "workNodes": [
+      {
+        "id": "brief",
+        "name": "简报",
+        "prompt": "__PROMPT__",
+        "inputs": [
+          {
+            "name": "previous_state",
+            "type": "object",
+            "required": false,
+            "source": "task:previous_state"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "state",
+            "type": "object",
+            "required": true
+          }
+        ],
+        "skills": [],
+        "mcps": [],
+        "capabilities": ["__CAPABILITY__"],
+        "model": "__MODEL__",
+        "modelMode": "fixed",
+        "timeout": "20m",
+        "retries": "0"
+      }
+    ],
+    "edges": []
+  }
+}

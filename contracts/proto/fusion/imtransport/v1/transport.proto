@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package fusion.imtransport.v1;
+
+option go_package = "github.com/SkyMythos-ai/fusion-harness/contracts/gen/go/fusion/imtransport/v1;imtransportv1";
+
+// IMTransportService 在单个受认证会话内双向调用。CP 保有业务与持久化权威；
+// Gateway 仅运行协议插件。断流使会话终止，不表示在途副作用已撤销。
+service IMTransportService {
+  rpc Connect(stream ConnectRequest) returns (stream ConnectResponse);
+}
+
+// 首帧必须为 open，服务端首帧必须为 ready；之后只允许 RPC 帧。
+message ConnectRequest {
+  oneof body {
+    Open open = 1;
+    Rpc rpc = 2;
+  }
+}
+message ConnectResponse {
+  oneof body {
+    Ready ready = 1;
+    Rpc rpc = 2;
+  }
+}
+
+// Rpc 的双向帧形状一致，业务方向由 Operation 与首帧能力声明约束。
+message Rpc {
+  oneof body {
+    Request request = 1;
+    Response response = 2;
+    Cancel cancel = 3;
+  }
+}
+
+message Open {
+  // schema_version=1 的 bytes 是 imgateway 中性 JSON 投影；严格解码，最大 2 MiB。
+  uint32 schema_version = 1;
+  string session_id = 2;
+  AdapterConfig config = 3;
+  repeated Operation callbacks = 4;
+}
+message AdapterConfig {
+  string provider = 1;
+  string tenant_id = 2;
+  string app_id = 3;
+  string app_secret = 4;
+  string domain = 5;
+}
+message Ready {
+  string session_id = 1;
+  uint32 schema_version = 2;
+  bool acknowledgement = 3;
+}
+
+// 双方分别分配单调递增的非零 id。接收循环不得等待 handler，以允许发送中回调。
+message Request {
+  uint64 id = 1;
+  Operation operation = 2;
+  int64 deadline_unix_nano = 3;
+  bytes projection_json = 4;
+}
+message Response {
+  uint64 id = 1;
+  bytes projection_json = 2;
+  Error error = 3;
+}
+message Cancel {
+  uint64 id = 1;
+}
+
+// 每个 operation 的 JSON 输入/输出绑定 libraries/imgateway/transport 的 v1 类型。
+// OUTBOX 的 Payload、Reply.Delivery 和 Schema 等仍是原合同中的原始 JSON。
+enum Operation {
+  OPERATION_UNSPECIFIED = 0;
+  OPERATION_START = 1;
+  OPERATION_STOP = 2;
+  OPERATION_SEND_OUTBOX = 3;
+  OPERATION_SEND_BOT_REPLY = 4;
+  OPERATION_ACKNOWLEDGE = 5;
+  OPERATION_HANDLE_INBOUND = 6;
+  OPERATION_INBOUND_HOOK = 7;
+  OPERATION_AUTHORIZE_DELIVERY = 8;
+  OPERATION_THREAD_POLICY = 9;
+  OPERATION_STATE = 10;
+  OPERATION_CARD_MESSAGE_ID = 11;
+  OPERATION_RECORD_CARD_MESSAGE_ID = 12;
+  OPERATION_CARD_ACTION = 13;
+  OPERATION_SAVE_REPLY_DELIVERY = 14;
+  OPERATION_GROUP_LIFECYCLE = 15;
+}
+message Error {
+  ErrorCode code = 1;
+  // 只有 ACTION_REJECTION 携带经过业务确认的可展示文案；依赖错误不传原始诊断。
+  string rejection_message = 2;
+}
+enum ErrorCode {
+  ERROR_CODE_UNSPECIFIED = 0;
+  ERROR_CODE_INVALID = 1;
+  ERROR_CODE_NOT_FOUND = 2;
+  ERROR_CODE_FORBIDDEN = 3;
+  ERROR_CODE_CONFLICT = 4;
+  ERROR_CODE_UNAVAILABLE = 5;
+  ERROR_CODE_LEASE_LOST = 6;
+  ERROR_CODE_THREAD_REBOUND = 7;
+  ERROR_CODE_IDENTITY_UNVERIFIED = 8;
+  ERROR_CODE_CANCELED = 9;
+  ERROR_CODE_DEADLINE_EXCEEDED = 10;
+  ERROR_CODE_ACTION_REJECTION = 11;
+}

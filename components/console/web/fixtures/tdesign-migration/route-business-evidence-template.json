@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "evidenceLayer": "real-browser-deployed",
+  "deployment": {
+    "baseUrl": "https://fusion.localhost",
+    "sourceRelation": "当前部署尚未证明包含main新代码；此证据只描述现有部署行为",
+    "revision": "unknown"
+  },
+  "actions": []
+}

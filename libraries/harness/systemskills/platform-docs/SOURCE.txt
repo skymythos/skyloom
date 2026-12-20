@@ -1,0 +1,6 @@
+version: 0.6.1
+source_repo: fusion-website
+source_commit: 6755887
+docs_zh: 46
+docs_en: 46
+sync_command: python3 scripts/sync-platform-docs.py

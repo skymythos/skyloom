@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["storageClassName", "rootPath", "volumes"],
+  "properties": {
+    "storageClassName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 253,
+      "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
+    },
+    "rootPath": {
+      "type": "string",
+      "minLength": 2,
+      "pattern": "^/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+$",
+      "description": "绝对路径，路径段只允许字母、数字、下划线和连字符"
+    },
+    "volumes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "claimName", "nodeHostname", "directory", "size"],
+        "properties": {
+          "name": {"$ref": "#/definitions/dnsLabel"},
+          "claimName": {"$ref": "#/definitions/dnsLabel"},
+          "nodeHostname": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63,
+            "pattern": "^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)$",
+            "description": "Kubernetes 节点 hostname 标签值"
+          },
+          "directory": {"$ref": "#/definitions/dnsLabel"},
+          "size": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[1-9][0-9]*(Ki|Mi|Gi|Ti|Pi|Ei)$"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "dnsLabel": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+    }
+  }
+}

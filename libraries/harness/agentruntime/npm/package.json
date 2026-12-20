@@ -1,0 +1,19 @@
+{
+  "name": "@fusion/harnesses",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "postinstall": "node install.cjs prepare"
+  },
+  "workspaces": [
+    "pi-acp"
+  ],
+  "dependencies": {
+    "@agentclientprotocol/codex-acp": "2.12.1",
+    "@deepseek-ai/dsh": "0.2.2-rc.5"
+  },
+  "overrides": {
+    "@openai/codex": "0.172.0",
+    "@earendil-works/pi-ai": "1.6.1"
+  }
+}

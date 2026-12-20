@@ -1,0 +1,25 @@
+ARG IDE_BASE_IMAGE=ghcr.io/coder/code-server:4.121.0@sha256:ea5f42d99998e2ba44297eca9b8a38a101e718ef54caaa41d649f6c6f1c8c71e
+
+FROM golang:1.27.2-bookworm AS build
+WORKDIR /src
+COPY contracts ./contracts
+COPY libraries ./libraries
+COPY components/agent-runner ./components/agent-runner
+WORKDIR /src/components/agent-runner
+RUN GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/fusion-ide-host ./cmd/ide-host
+RUN GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/fusion-agent-bridge ./cmd/agent-bridge
+
+FROM ${IDE_BASE_IMAGE}
+USER root
+COPY --from=build /out/fusion-ide-host /app/fusion-ide-host
+COPY --from=build /out/fusion-agent-bridge /app/fusion-agent-bridge
+COPY --chown=10001:10001 components/agent-runner/extensions/fusion-workspace /opt/fusion/code-server/extensions/skymythos.fusion-workspace-0.1.0
+RUN mkdir -p /var/lib/fusion-ide /var/run/fusion-agent /opt/fusion/code-server/extensions \
+    && test -f /opt/fusion/code-server/extensions/skymythos.fusion-workspace-0.1.0/package.json \
+    && groupadd --gid 10001 fusion \
+    && useradd --uid 10001 --gid 10001 --create-home --home-dir /home/fusion --shell /bin/sh fusion \
+    && chown -R 10001:10001 /var/lib/fusion-ide /var/run/fusion-agent /opt/fusion/code-server/extensions /app/fusion-ide-host /app/fusion-agent-bridge /home/fusion
+USER 10001:10001
+EXPOSE 8082
+ENTRYPOINT ["/app/fusion-ide-host"]
+CMD ["--address=:8082", "--binding-root=/var/run/fusion-agent", "--runtime-root=/var/lib/fusion-ide", "--worktree-root=/var/lib/fusion", "--extensions-dir=/opt/fusion/code-server/extensions"]

@@ -1,0 +1,7 @@
+FROM fusion/agent-ide:local
+USER root
+COPY --from=idebin fusion-ide-host /app/fusion-ide-host
+COPY --from=idebin fusion-agent-bridge /app/fusion-agent-bridge
+RUN chown coder:coder /app/fusion-ide-host /app/fusion-agent-bridge
+USER coder
+ENTRYPOINT ["/app/fusion-ide-host"]

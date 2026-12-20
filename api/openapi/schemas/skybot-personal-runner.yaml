@@ -1,0 +1,241 @@
+RunnerModel:
+  type: object
+  additionalProperties: false
+  required: [id, displayName, runtimes]
+  properties:
+    id: {type: string}
+    displayName: {type: string}
+    resourceId: {type: string}
+    runtimes:
+      type: array
+      items: {type: string, enum: [pi, codex, claude, qwen, deepseek]}
+RunnerStatus:
+  type: object
+  additionalProperties: false
+  required: [enabled, paired, online, connected, pending, models]
+  properties:
+    enabled: {type: boolean}
+    paired: {type: boolean}
+    online: {type: boolean}
+    connected: {type: boolean}
+    pending: {type: boolean}
+    models:
+      type: array
+      items: {$ref: '#/RunnerModel'}
+    error: {type: string}
+    resources:
+      type: array
+      items: {$ref: '#/RunnerResource'}
+RunnerPairing:
+  type: object
+  additionalProperties: false
+  required: [code, expiresAt]
+  properties:
+    code: {type: string}
+    expiresAt: {type: string, format: date-time}
+RunnerDevice:
+  type: object
+  additionalProperties: false
+  required: [deviceId, token]
+  properties:
+    deviceId: {type: string}
+    token: {type: string}
+RunnerJob:
+  type: object
+  additionalProperties: false
+  required: [id, kind]
+  properties:
+    id: {type: string}
+    kind: {type: string, enum: [connect, disconnect, refresh, inference]}
+    usage: {type: string, enum: [skybot-chat, skybot-task]}
+    runtime: {type: string, enum: [pi, codex, claude, qwen, deepseek]}
+    model: {type: string}
+    prompt: {type: string}
+RunnerClaim:
+  type: object
+  additionalProperties: false
+  required: [job]
+  properties:
+    job:
+      oneOf:
+        - {$ref: '#/RunnerJob'}
+        - {type: 'null'}
+    cancelActive: {type: boolean}
+RunnerCompletion:
+  type: object
+  additionalProperties: false
+  required: [ok]
+  properties:
+    ok: {type: boolean}
+    reply: {type: string}
+    error: {type: string}
+    resources:
+      type: array
+      items: {$ref: '#/RunnerResource'}
+    connected: {type: boolean}
+    models:
+      type: array
+      items: {$ref: '#/RunnerModel'}
+RunnerResult:
+  type: object
+  additionalProperties: false
+  required: [state, ok]
+  properties:
+    state: {type: string}
+    ok: {type: boolean}
+    reply: {type: string}
+    error: {type: string}
+    resources:
+      type: array
+      items: {$ref: '#/RunnerResource'}
+    connected: {type: boolean}
+    models:
+      type: array
+      items: {$ref: '#/RunnerModel'}
+RunnerInferenceRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, model, prompt]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    runtime: {type: string, enum: [pi, codex, claude, qwen, deepseek]}
+    model: {type: string, minLength: 1}
+    prompt: {type: string, minLength: 1}
+RunnerJobReference:
+  type: object
+  additionalProperties: false
+  required: [jobId]
+  properties:
+    jobId: {type: string}
+RunnerCancelRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, jobId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    jobId: {type: string, minLength: 1}
+RunnerPairRequest:
+  type: object
+  additionalProperties: false
+  required: [code]
+  properties:
+    code: {type: string, minLength: 1}
+RunnerClaimRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    activeJobId: {type: string}
+RunnerCompleteRequest:
+  type: object
+  additionalProperties: false
+  required: [jobId, ok]
+  properties:
+    jobId: {type: string, minLength: 1}
+    ok: {type: boolean}
+    reply: {type: string}
+    error: {type: string}
+    resources:
+      type: array
+      items: {$ref: '#/RunnerResource'}
+    connected: {type: boolean}
+    models:
+      type: array
+      items: {$ref: '#/RunnerModel'}
+RunnerEmpty:
+  type: object
+  additionalProperties: false
+RunnerStatusEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/RunnerStatus'}
+RunnerPairingEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/RunnerPairing'}
+RunnerDeviceEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/RunnerDevice'}
+RunnerJobEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/RunnerJob'}
+RunnerJobReferenceEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/RunnerJobReference'}
+RunnerClaimEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/RunnerClaim'}
+RunnerResultEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/RunnerResult'}
+RunnerEmptyEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/RunnerEmpty'}
+RunnerResource:
+  type: object
+  additionalProperties: false
+  required: [id, provider, authMode, state, usage]
+  properties:
+    id: {type: string}
+    provider: {type: string, enum: [chatgpt, claude, qwen, deepseek]}
+    authMode: {type: string, enum: [subscription, api-key]}
+    state: {type: string, enum: [configured, connected, authorization_required, runtime_unavailable]}
+    usage: {$ref: '#/RunnerResourceUsage'}
+RunnerResourceUsage:
+  type: object
+  additionalProperties: false
+  required: [state]
+  properties:
+    state: {type: string, enum: [available, unsupported, unknown, error]}
+    source: {type: string, enum: [claude-code, deepseek-api]}
+    updatedAt: {type: string, format: date-time}
+    windows:
+      type: array
+      items: {$ref: '#/RunnerUsageWindow'}
+    balances:
+      type: array
+      items: {$ref: '#/RunnerResourceBalance'}
+RunnerUsageWindow:
+  type: object
+  additionalProperties: false
+  required: [id, usedPercentage, resetsAt]
+  properties:
+    id: {type: string, enum: [five_hour, seven_day, seven_day_opus, seven_day_sonnet]}
+    usedPercentage: {type: number, minimum: 0, maximum: 100}
+    resetsAt: {type: string, format: date-time}
+RunnerResourceBalance:
+  type: object
+  additionalProperties: false
+  required: [currency, total]
+  properties:
+    currency: {type: string, enum: [CNY, USD]}
+    total: {type: string}

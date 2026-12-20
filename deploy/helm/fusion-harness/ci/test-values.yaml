@@ -1,0 +1,62 @@
+# 仅用于渲染测试，禁止真实安装。
+secrets:
+  encryptionKeyBase64: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+  namespaceAssertionKey: test-only-namespace-assertion-key-123456
+  sandboxTokenKey: test-only-sandbox-token-key-1234567890
+  agentBotToken: test-only-agent-token
+  setupToken: test-only-setup
+  sandboxAccessKey: test-only-access-key
+  gatewayResolverToken: test-only-resolver
+postgresql:
+  auth:
+    password: test-only-password
+memory:
+  existingSecret: test-only-memory-secret
+ministack:
+  credentials:
+    accessKey: test-only-access
+    secretKey: test-only-secret
+managedAgents:
+  e2b:
+    apiURL: http://sandbox-manager.sandbox-system.svc.cluster.local:8080
+    existingSecret: test-only-e2b-secret
+
+# 虚构摘要仅用于离线渲染，不能用于部署。
+images:
+  controlPlane: registry.example/fusion@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  runtime: registry.example/fusion-runtime@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+# 虚构 LightRAG 凭据只用于覆盖本地完整交付的渲染路径。
+lightrag:
+  image: registry.example/fusion-lightrag:v1.5.6-namespace.3@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  orgId: org-chart-test
+  apiKey: test-only-lightrag-api-key-123456789
+  modelBridgeToken: test-only-bridge-token-1234567890
+  operatorAuthAccounts: operator:test-only-password
+  operatorTokenSecret: test-only-operator-token-1234567890
+  postgresql:
+    password: test-only-pg-password
+  embedding:
+    baseURL: https://embedding.example/v1
+    apiKey: test-only-embedding-key
+maas:
+  consoleURL: https://maas.example.test
+  controlPlaneURL: https://maas.example.test
+  gatewayURL: https://models.example.test/v1
+  issuer: https://fusion.example.test/oidc
+  builtin:
+    images:
+      controlPlane: registry.example/maas-control-plane@sha256:1111111111111111111111111111111111111111111111111111111111111111
+      gateway: registry.example/maas-gateway@sha256:2222222222222222222222222222222222222222222222222222222222222222
+      migrations: registry.example/maas-migrations@sha256:3333333333333333333333333333333333333333333333333333333333333333
+    secrets:
+      postgresPassword: test-only-maas-pg-password
+      redisPassword: test-only-maas-redis-password
+      jwtSecret: test-only-maas-jwt-secret-0123456789abcdef
+      internalApiToken: test-only-maas-internal-api-token-012345
+      encryptionKey: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      gatewayCallbackToken: test-only-maas-gateway-callback-token
+      lyraEngineToken: test-only-maas-lyra-engine-token-01234
+      lyraGatewayToken: test-only-maas-lyra-gateway-token-0123
+      lyraDelegationKey: test-only-maas-lyra-delegation-key-01
+      integrationToken: test-only-maas-integration-token-0123456789
+      oidcClientSecret: test-only-maas-oidc-client-secret-0123456789

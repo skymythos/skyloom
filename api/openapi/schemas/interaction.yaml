@@ -1,0 +1,250 @@
+InteractionSourceRef:
+  type: object
+  additionalProperties: false
+  required:
+  - resourceId
+  - requestId
+  - workNodeId
+  - executionGeneration
+  - artifactDigest
+  properties:
+    resourceId:
+      type: string
+    requestId:
+      type: string
+    workNodeId:
+      type: string
+    executionGeneration:
+      type: integer
+      minimum: 1
+    artifactDigest:
+      type: string
+InteractionAction:
+  type: object
+  additionalProperties: false
+  required:
+  - actionId
+  - label
+  - requiresReason
+  properties:
+    actionId:
+      type: string
+    label:
+      type: string
+    requiresReason:
+      type: boolean
+InteractionEvidence:
+  type: object
+  additionalProperties: false
+  required:
+  - name
+  - path
+  - digest
+  properties:
+    name:
+      type: string
+    path:
+      type: string
+    digest:
+      type: string
+InteractionItem:
+  type: object
+  additionalProperties: false
+  required:
+  - itemId
+  - workspaceId
+  - sourceKind
+  - sourceRef
+  - requestVersion
+  - viewRevision
+  - title
+  - state
+  - requestedAt
+  - observedAt
+  - freshness
+  - actions
+  - evidence
+  properties:
+    itemId:
+      type: string
+    workspaceId:
+      type: string
+    sourceKind:
+      type: string
+    sourceRef:
+      $ref: '#/InteractionSourceRef'
+    requestVersion:
+      type: string
+    viewRevision:
+      type: string
+    title:
+      type: string
+    state:
+      type: string
+      enum:
+      - pending
+      - resolved
+      - invalidated
+    requestedAt: &id001
+      type: string
+      format: date-time
+    expiresAt: *id001
+    observedAt: *id001
+    freshness:
+      type: string
+      enum:
+      - fresh
+      - stale
+    actions:
+      type: array
+      items:
+        $ref: '#/InteractionAction'
+    evidence:
+      $ref: '#/InteractionEvidence'
+    domainOutcome:
+      type: object
+      additionalProperties: true
+InteractionItemPage:
+  type: object
+  additionalProperties: false
+  required:
+  - items
+  - count
+  - knownCount
+  - coverage
+  - asOf
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/InteractionItem'
+    nextCursor:
+      type: string
+    count:
+      type:
+      - integer
+      - 'null'
+    knownCount:
+      type: integer
+    coverage:
+      type: string
+    asOf: *id001
+InteractionReceipt:
+  type: object
+  additionalProperties: false
+  required:
+  - operationId
+  - itemId
+  - requestVersion
+  - actionId
+  - state
+  - acceptedAt
+  properties:
+    operationId:
+      type: string
+    itemId:
+      type: string
+    requestVersion:
+      type: string
+    actionId:
+      type: string
+    state:
+      type: string
+      enum:
+      - accepted
+      - executing
+      - reconciling
+      - confirmed
+      - rejected
+    domainOutcome:
+      type: object
+      additionalProperties: true
+    failureCode:
+      type: string
+    acceptedAt: *id001
+    resolvedAt: *id001
+    nextPollAfterMs:
+      type: integer
+InteractionSubmitInput:
+  type: object
+  additionalProperties: false
+  required:
+  - workspaceId
+  - itemId
+  - expectedRequestVersion
+  - actionId
+  properties:
+    workspaceId:
+      type: string
+      minLength: 1
+    itemId:
+      type: string
+      minLength: 1
+    expectedRequestVersion:
+      type: string
+      minLength: 1
+    actionId:
+      type: string
+      minLength: 1
+    inputs:
+      type: object
+      additionalProperties:
+        type: string
+      maxProperties: 32
+InteractionItemEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+    info:
+      type: string
+    data:
+      $ref: '#/InteractionItem'
+InteractionItemPageEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+    info:
+      type: string
+    data:
+      $ref: '#/InteractionItemPage'
+InteractionReceiptEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+    info:
+      type: string
+    data:
+      $ref: '#/InteractionReceipt'
+InteractionErrorEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+    info:
+      type: string
+    data:
+      type: object
+      additionalProperties: true

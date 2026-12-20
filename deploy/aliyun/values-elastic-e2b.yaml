@@ -1,0 +1,17 @@
+# Task Flow & Automation 按量付费弹性节点池覆盖层：
+# 将 E2B 沙箱调度到按量弹性 amd64 节点池（默认允许空闲缩容至 0 台，按需弹出）。
+# 若希望即使按量节点池也始终保留 1 个热备沙箱，可将 taskReplicas / agentsReplicas 改回 1。
+managedAgents:
+  e2b:
+    warmPools:
+      enabled: true
+      taskReplicas: 0
+      agentsReplicas: 0
+      nodeSelector:
+        kubernetes.io/arch: amd64
+        fusion.io/node-pool: elastic-e2b
+      tolerations:
+        - key: fusion.io/workload
+          operator: Equal
+          value: elastic-e2b
+          effect: NoSchedule

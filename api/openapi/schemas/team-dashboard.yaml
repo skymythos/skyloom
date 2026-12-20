@@ -1,0 +1,175 @@
+DashboardMergeRequest:
+  type: object
+  required:
+  - id
+  - url
+  - provider
+  - number
+  - title
+  - state
+  - stale
+  - sourceTaskIds
+  properties:
+    id: &id001
+      type: string
+    url:
+      type: string
+      format: uri
+    provider:
+      type: string
+      enum:
+      - github
+      - gitlab
+    number:
+      type: integer
+      minimum: 1
+    title: *id001
+    state:
+      type: string
+      enum:
+      - draft
+      - open
+      - closed
+      - merged
+      - unknown
+    createdAt: &id002
+      type: string
+      format: date-time
+    mergedAt: *id002
+    observedAt: *id002
+    stale:
+      type: boolean
+    sourceTaskIds:
+      type: array
+      items: *id001
+    errorCode: *id001
+DashboardMergeRequests:
+  type: object
+  required:
+  - from
+  - to
+  - asOf
+  - coverage
+  - total
+  - known
+  - stale
+  - unknown
+  - knownCreatedInPeriod
+  - knownMergedInPeriod
+  - createdInPeriod
+  - mergedInPeriod
+  - counts
+  - items
+  properties:
+    from: *id002
+    to: *id002
+    asOf: *id002
+    coverage:
+      type: string
+      enum:
+      - readable_task_publications
+    total: &id003
+      type: integer
+      minimum: 0
+    known: *id003
+    stale: *id003
+    unknown: *id003
+    knownCreatedInPeriod: *id003
+    knownMergedInPeriod: *id003
+    createdInPeriod: &id004
+      type:
+      - integer
+      - 'null'
+      minimum: 0
+    mergedInPeriod: *id004
+    counts:
+      type: object
+      additionalProperties: *id003
+    items:
+      type: array
+      items:
+        $ref: '#/DashboardMergeRequest'
+DashboardMergeRequestsEnvelope:
+  type: object
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+      enum:
+      - ok
+    info: *id001
+    data:
+      $ref: '#/DashboardMergeRequests'
+DashboardEmployee:
+  type: object
+  required:
+  - employeeId
+  - name
+  - role
+  - records
+  - succeeded
+  - failed
+  - cancelled
+  - unknown
+  - partial
+  - unavailable
+  - sourceTaskIds
+  properties:
+    employeeId: *id001
+    name: *id001
+    role: *id001
+    records: *id004
+    succeeded: *id004
+    failed: *id004
+    cancelled: *id004
+    unknown: *id004
+    partial:
+      type: boolean
+    unavailable:
+      type: boolean
+    latestAt: *id002
+    sourceTaskIds:
+      type: array
+      items: *id001
+DashboardEmployees:
+  type: object
+  required:
+  - from
+  - to
+  - asOf
+  - coverage
+  - partial
+  - employeeTotal
+  - items
+  properties:
+    from: *id002
+    to: *id002
+    asOf: *id002
+    coverage:
+      type: string
+      enum:
+      - authorized_employee_evidence
+    partial:
+      type: boolean
+    employeeTotal: *id003
+    items:
+      type: array
+      items:
+        $ref: '#/DashboardEmployee'
+DashboardEmployeesEnvelope:
+  type: object
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+      enum:
+      - ok
+    info: *id001
+    data:
+      $ref: '#/DashboardEmployees'

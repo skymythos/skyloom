@@ -1,0 +1,55 @@
+BuiltinMCPPolicyView:
+  type: object
+  additionalProperties: false
+  required: [assetId, builtin, name, displayName, description, enabled, allowedTools, tools, revision]
+  properties:
+    assetId: {type: string, format: uuid}
+    builtin: {type: boolean, const: true}
+    name: {type: string}
+    displayName: {type: string}
+    description: {type: string}
+    enabled: {type: boolean, description: 无策略记录时为 false}
+    allowedTools:
+      type: [array, 'null']
+      description: null 沿用发布范围，空数组禁用所有工具；企业限制只能收窄发布范围
+      items: {type: string}
+    tools:
+      type: array
+      description: 保留发布版本冻结的工具名并集；未声明有限工具目录时为空
+      items: {type: string}
+    revision: {type: integer, format: int64, minimum: 0}
+    updatedBy: {type: string}
+    updatedAt: {type: string, format: date-time}
+BuiltinMCPPolicySaveRequest:
+  type: object
+  additionalProperties: false
+  required: [assetId, enabled, expectedRevision]
+  properties:
+    assetId: {type: string, format: uuid}
+    enabled: {type: boolean}
+    allowedTools:
+      type: [array, 'null']
+      maxItems: 1000
+      uniqueItems: true
+      description: 缺省或 null 沿用发布范围，空数组禁用全部；只接受冻结目录中的工具名
+      items: {type: string, minLength: 1, maxLength: 128}
+    expectedRevision: {type: integer, format: int64, minimum: 0}
+BuiltinMCPPolicyEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/BuiltinMCPPolicyView'}
+BuiltinMCPPolicyListEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/BuiltinMCPPolicyView'}}

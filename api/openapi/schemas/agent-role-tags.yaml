@@ -1,0 +1,71 @@
+AgentRoleTag:
+  type: object
+  additionalProperties: false
+  required: [id, label, builtin, customized, sortOrder, revision, updatedBy, createdAt, updatedAt]
+  properties:
+    id: {type: string}
+    label: {type: string}
+    builtin: {type: boolean}
+    customized: {type: boolean}
+    sortOrder: {type: integer}
+    revision: {type: integer, format: int64, minimum: 1}
+    updatedBy: {type: string}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+AgentRoleTagCreateRequest:
+  type: object
+  additionalProperties: false
+  required: [label]
+  properties:
+    workspaceId: {type: string}
+    id: {type: string, maxLength: 64}
+    label: {type: string, minLength: 1, maxLength: 64}
+AgentRoleTagSaveRequest:
+  type: object
+  additionalProperties: false
+  required: [id, label, expectedRevision]
+  properties:
+    workspaceId: {type: string}
+    id: {type: string, minLength: 1, maxLength: 64}
+    label: {type: string, minLength: 1, maxLength: 64}
+    expectedRevision: {type: integer, format: int64, minimum: 1}
+AgentRoleTagDeleteRequest:
+  type: object
+  additionalProperties: false
+  required: [id]
+  properties:
+    workspaceId: {type: string}
+    id: {type: string, minLength: 1, maxLength: 64}
+    expectedRevision: {type: integer, format: int64, minimum: 0}
+AgentRoleTagEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/AgentRoleTag'}
+AgentRoleTagListEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/AgentRoleTag'}}
+AgentRoleTagDeleteEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: object
+      additionalProperties: false
+      required: [deleted, id]
+      properties:
+        deleted: {type: boolean}
+        id: {type: string}

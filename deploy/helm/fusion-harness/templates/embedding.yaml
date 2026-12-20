@@ -1,0 +1,208 @@
+{{- $embedding := default (dict) .Values.embedding -}}
+{{- if $embedding.enabled -}}
+{{- $maxInputTokens := include "fusion.embeddingMaxInputTokens" . -}}
+{{- $model := default (dict) $embedding.model -}}
+{{- $storage := default (dict) $embedding.storage -}}
+{{- $fetcher := default (dict) $embedding.fetcher -}}
+{{- $resources := default (dict) $embedding.resources -}}
+{{- $initResources := default (dict) $embedding.initResources -}}
+{{- $networkPolicy := default (dict) $embedding.networkPolicy -}}
+{{- $aiGateway := default (dict) $networkPolicy.aiGateway -}}
+{{- $modelClaim := default "fusion-embedding-models" $storage.existingClaim -}}
+{{- $modelFile := required "embedding.model.file is required when embedding.enabled=true" $model.file -}}
+{{- $modelURL := required "embedding.model.url is required when embedding.enabled=true" $model.url -}}
+{{- $modelSHA256 := required "embedding.model.sha256 is required when embedding.enabled=true" $model.sha256 -}}
+{{- $fetcherImage := required "embedding.fetcher.image is required when embedding.enabled=true" $fetcher.image -}}
+{{- if not (regexMatch "^[A-Za-z0-9._-]+$" $modelFile) -}}{{ fail "embedding.model.file 只能包含字母、数字、点、下划线和连字符" }}{{- end -}}
+{{- if not (hasPrefix "https://" $modelURL) -}}{{ fail "embedding.model.url 必须使用 HTTPS" }}{{- end -}}
+{{- if not (regexMatch "^[a-f0-9]{64}$" $modelSHA256) -}}{{ fail "embedding.model.sha256 必须是 64 位小写 SHA-256" }}{{- end -}}
+{{- if not (regexMatch "@sha256:[a-f0-9]{64}$" $fetcherImage) -}}{{ fail "embedding.fetcher.image 必须使用 digest 固定" }}{{- end -}}
+{{- if and (ne .Values.environment "local") (not (regexMatch "@sha256:[a-f0-9]{64}$" $embedding.image)) -}}{{ fail "云环境 embedding.image 必须使用 digest 固定" }}{{- end -}}
+{{- if and $embedding.existingSecret $embedding.apiKey -}}{{ fail "embedding.existingSecret 与 embedding.apiKey 不能同时设置" }}{{- end -}}
+{{- if and $aiGateway.enabled (empty $aiGateway.namespaceSelector) (empty $aiGateway.podSelector) -}}{{ fail "embedding.networkPolicy.aiGateway 启用时必须至少设置 namespaceSelector 或 podSelector，避免向所有工作负载开放" }}{{- end -}}
+{{- if not $embedding.existingSecret }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "fusion.embeddingSecretName" . }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "fusion.embeddingSelectorLabels" . | nindent 4 }}
+type: Opaque
+stringData:
+  api-key: {{ required "embedding.enabled=true 时必须提供 embedding.apiKey 或 embedding.existingSecret" $embedding.apiKey | quote }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fusion-embedding-model-seed
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "fusion.embeddingSelectorLabels" . | nindent 4 }}
+data:
+  seed-model.sh: |
+{{ .Files.Get "files/embedding/seed-model.sh" | nindent 4 }}
+{{- if not $storage.existingClaim }}
+{{- $embeddingBoundPVC := include "fusion.existingBoundPVC" (list . $modelClaim ($storage.size | default "")) | fromYaml }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $modelClaim }}
+  namespace: {{ .Release.Namespace | quote }}
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    {{- include "fusion.embeddingSelectorLabels" . | nindent 4 }}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  {{- if $embeddingBoundPVC.bound }}
+  {{- include "fusion.boundPVCFields" $embeddingBoundPVC | nindent 2 }}
+  {{- else }}
+  {{- with $storage.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ required "embedding.storage.size is required when embedding.enabled=true 且未使用 storage.existingClaim" $storage.size | quote }}
+  {{- end }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "fusion.embeddingName" . }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "fusion.embeddingSelectorLabels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "fusion.embeddingSelectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "fusion.embeddingName" . }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "fusion.embeddingSelectorLabels" . | nindent 4 }}
+    ai.fusion.io/model: bge-m3
+spec:
+  replicas: 1
+  progressDeadlineSeconds: 1800
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      {{- include "fusion.embeddingSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "fusion.embeddingSelectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/fusion-embedding-runtime: {{ printf "%s\n%s\n%s\n%s\n%s\n%s" (default "" $embedding.apiKey) (default "" $embedding.existingSecret) $modelFile $modelURL $modelSHA256 (.Files.Get "files/embedding/seed-model.sh") | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with $embedding.runtimeClassName }}
+      runtimeClassName: {{ . | quote }}
+      {{- end }}
+      {{- with .Values.images.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: {fsGroup: 1000, fsGroupChangePolicy: OnRootMismatch}
+      {{- with $embedding.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $embedding.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $embedding.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        - name: seed-bge-m3
+          image: {{ $fetcherImage | quote }}
+          imagePullPolicy: {{ default "IfNotPresent" $fetcher.imagePullPolicy | quote }}
+          command: ["/bin/sh", "/scripts/seed-model.sh"]
+          env:
+            - name: MODEL_FILE
+              value: {{ $modelFile | quote }}
+            - name: MODEL_URL
+              value: {{ $modelURL | quote }}
+            - name: MODEL_SHA256
+              value: {{ $modelSHA256 | quote }}
+          resources: {{ toYaml $initResources | nindent 12 }}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}, runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
+          volumeMounts:
+            - {name: models, mountPath: /models}
+            - {name: model-seed, mountPath: /scripts, readOnly: true}
+      containers:
+        - name: bge-m3-openai-embeddings
+          image: {{ required "embedding.image is required when embedding.enabled=true" $embedding.image | quote }}
+          imagePullPolicy: {{ default .Values.images.pullPolicy $embedding.imagePullPolicy | quote }}
+          args: {{ concat (list "--model" (printf "/models/%s" $modelFile) "--alias" "BAAI/bge-m3" "--host" "0.0.0.0" "--port" "8080" "--embeddings" "--pooling" "cls" "--ctx-size" $maxInputTokens "--batch-size" $maxInputTokens "--ubatch-size" $maxInputTokens "--parallel" "1" "--api-key" "$(EMBEDDING_API_KEY)") (default (list) $embedding.extraArgs) | toJson }}
+          env:
+            - name: EMBEDDING_API_KEY
+              valueFrom: {secretKeyRef: {name: {{ include "fusion.embeddingSecretName" . | quote }}, key: api-key}}
+          ports: [{name: http, containerPort: 8080}]
+          startupProbe: {httpGet: {path: /health, port: http}, periodSeconds: 2, timeoutSeconds: 2, failureThreshold: 180}
+          readinessProbe: {httpGet: {path: /health, port: http}, periodSeconds: 5, timeoutSeconds: 2}
+          livenessProbe: {httpGet: {path: /health, port: http}, periodSeconds: 15, timeoutSeconds: 2, failureThreshold: 4}
+          resources: {{ toYaml $resources | nindent 12 }}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}, readOnlyRootFilesystem: true, runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
+          volumeMounts:
+            - {name: models, mountPath: /models, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: models
+          persistentVolumeClaim: {claimName: {{ $modelClaim | quote }}}
+        - name: model-seed
+          configMap: {name: fusion-embedding-model-seed, defaultMode: 0555}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "fusion.embeddingName" . }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "fusion.embeddingSelectorLabels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "fusion.embeddingSelectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: lightrag-data-plane}
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: fusion-control-plane}
+      ports:
+        - {protocol: TCP, port: 8080}
+    {{- if $aiGateway.enabled }}
+    - from:
+        - {{- if $aiGateway.namespaceSelector }}
+          namespaceSelector:
+            {{- toYaml $aiGateway.namespaceSelector | nindent 12 }}
+          {{- end }}
+          {{- if $aiGateway.podSelector }}
+          podSelector:
+            {{- toYaml $aiGateway.podSelector | nindent 12 }}
+          {{- end }}
+      ports:
+        - {protocol: TCP, port: 8080}
+    {{- end }}
+{{- end }}

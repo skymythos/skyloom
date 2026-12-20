@@ -1,0 +1,17 @@
+export const assetPublishMessages = {
+  "chat.publish.title": { "zh-CN": "资产发布确认", en: "Confirm asset publication" },
+  "chat.publish.pending": { "zh-CN": "尚未执行。请核对资源、版本和目标范围。", en: "Not executed. Review the resource, version and target scope." },
+  "chat.publish.public": { "zh-CN": "此操作会发布到公开市场，请确认内容可以公开。", en: "This publishes to the organization-wide public Capability Library. Confirm that the content can be shared publicly." },
+  "chat.publish.confirm": { "zh-CN": "确认发布", en: "Confirm publication" },
+  "chat.publish.reject": { "zh-CN": "取消", en: "Cancel" },
+  "chat.publish.rejected": { "zh-CN": "已取消，未执行发布。", en: "Cancelled. No publication was executed." },
+  "chat.publish.completed": { "zh-CN": "发布操作已完成，结果以回执中的范围和资源为准。", en: "Publication completed. The receipt identifies the resulting scope and resource." },
+  "chat.publish.accepted": { "zh-CN": "已受理，尚不能确认发布完成。请查询资源状态。", en: "Accepted, but publication is not yet confirmed. Query the resource status." },
+  "chat.publish.failed": { "zh-CN": "发布未完成。请检查回执中的错误码，修正后重新准备确认。", en: "Publication did not complete. Check the receipt error code and prepare a new confirmation after correcting the issue." },
+  "chat.publish.unknown": { "zh-CN": "发布结果尚未确认。请刷新回执或查询资源状态，不要重新发起发布。", en: "The publication outcome is unconfirmed. Refresh the receipt or query the resource; do not start another publication." },
+  "chat.publish.error": { "zh-CN": "未取得执行回执；请刷新状态。若内容或确认已过期，需要重新准备确认。", en: "No execution receipt was obtained. Refresh the status. Changed content or an expired confirmation requires a new confirmation." },
+  "chat.publish.parameters": { "zh-CN": "确认参数", en: "Confirmed parameters" },
+  "chat.publish.receipt": { "zh-CN": "执行回执", en: "Execution receipt" },
+  "chat.publish.refresh": { "zh-CN": "刷新状态", en: "Refresh status" },
+  "chat.publish.recover": { "zh-CN": "恢复原操作回执", en: "Recover original receipt" },
+} as const;

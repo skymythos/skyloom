@@ -1,0 +1,48 @@
+get:
+  get:
+    tags: [marketplace]
+    operationId: marketplaceMcpAssetPolicyGet
+    summary: 读取 Marketplace MCP 资产的统一执行策略与工具级别规则
+    description: 返回全量 Marketplace MCP 资产的启用状态、默认执行策略与单工具 allow/ask/deny 配置；未配置时返回默认基线（revision=0）。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: assetId
+        in: query
+        required: true
+        schema: {type: string, format: uuid}
+    responses:
+      '200':
+        description: MCP 资产当前策略
+        content:
+          application/json:
+            schema: {$ref: ../schemas/mcp-asset-policy.yaml#/MCPAssetPolicyEnvelope}
+      '400': {description: 参数无效}
+      '401': {description: 需要登录}
+      '403': {description: 无权读取该 MCP 资产}
+      '404': {description: MCP 资产不存在}
+      '503': {description: 市场服务不可用}
+save:
+  post:
+    tags: [marketplace]
+    operationId: marketplaceMcpAssetPolicySave
+    summary: 保存 Marketplace MCP 资产的统一执行策略与工具级别规则
+    description: 独立于不可变发布版本保存策略；内置 MCP 仅允许企业管理员保存且保留原有开放开关状态，非内置 MCP 允许维护者或平台管理员保存。旧版本修订号拒绝覆盖。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: ./mcp-connection.yaml#/idempotency}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/mcp-asset-policy.yaml#/MCPAssetPolicySaveRequest}
+    responses:
+      '200':
+        description: 已保存的策略与新修订号
+        content:
+          application/json:
+            schema: {$ref: ../schemas/mcp-asset-policy.yaml#/MCPAssetPolicyEnvelope}
+      '400': {description: 输入格式或策略值无效}
+      '401': {description: 需要登录}
+      '403': {description: 无权修改该 MCP 资产策略}
+      '404': {description: MCP 资产不存在}
+      '409': {description: 策略已被其他用户更新，需要重新读取}
+      '503': {description: 市场服务不可用}

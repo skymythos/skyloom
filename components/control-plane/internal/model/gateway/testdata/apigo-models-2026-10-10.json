@@ -1,0 +1,1030 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "apigo/lyra-auto",
+      "object": "model",
+      "billing_unit": null,
+      "pricing_headline": null,
+      "price_items": null,
+      "time_range_prices": null
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "object": "model",
+      "billing_unit": "per_1m_tokens",
+      "pricing_headline": {
+        "above_threshold": {
+          "cache_write_usd_per_1m": 0.625,
+          "cached_input_usd_per_1m": 0.05,
+          "input_audio_usd_per_1m": 0.5,
+          "input_usd_per_1m": 0.5,
+          "output_usd_per_1m": 2.5,
+          "threshold_tokens": 100000
+        },
+        "cache_write_1h_usd_per_1m": 0.2,
+        "cache_write_5m_usd_per_1m": 0.125,
+        "cache_write_usd_per_1m": 0.125,
+        "cached_input_usd_per_1m": 0.01,
+        "effective_input_usd_per_1m": 0.1,
+        "effective_output_usd_per_1m": 0.5,
+        "input_usd_per_1m": 0.1,
+        "output_usd_per_1m": 0.5
+      },
+      "price_items": [
+        {
+          "id": "input",
+          "price": 0.1,
+          "tags": [
+            "input",
+            "required"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "output",
+          "price": 0.5,
+          "tags": [
+            "output",
+            "required"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cache_read",
+          "price": 0.01,
+          "tags": [
+            "cache_read",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cached_input",
+          "price": 0.01,
+          "tags": [
+            "cached_input",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cache_write_5m",
+          "price": 0.125,
+          "tags": [
+            "cache_write",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cache_write_1h",
+          "price": 0.2,
+          "tags": [
+            "cache_write",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cache_write",
+          "price": 0.125,
+          "tags": [
+            "cache_write",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "input_audio",
+          "price": 0.1,
+          "tags": [
+            "input",
+            "audio",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "output_audio",
+          "price": 0.5,
+          "tags": [
+            "output",
+            "audio",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 100000",
+          "id": "input_above_threshold",
+          "price": 0.5,
+          "tags": [
+            "input",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 100000",
+          "id": "cached_input_above_threshold",
+          "price": 0.05,
+          "tags": [
+            "cached_input",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 100000",
+          "id": "output_above_threshold",
+          "price": 2.5,
+          "tags": [
+            "output",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 100000",
+          "id": "input_audio_above_threshold",
+          "price": 0.5,
+          "tags": [
+            "input",
+            "audio",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 100000",
+          "id": "cache_write_above_threshold",
+          "price": 0.625,
+          "tags": [
+            "cache_write",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        }
+      ],
+      "time_range_prices": []
+    },
+    {
+      "id": "claude-opus-4-6",
+      "object": "model",
+      "billing_unit": "per_1m_tokens",
+      "pricing_headline": {
+        "above_threshold": {
+          "threshold_tokens": 200000
+        },
+        "cache_write_1h_usd_per_1m": 10,
+        "cache_write_5m_usd_per_1m": 6.25,
+        "cached_input_usd_per_1m": 0.5,
+        "effective_input_usd_per_1m": 5,
+        "effective_output_usd_per_1m": 25,
+        "input_usd_per_1m": 5,
+        "output_usd_per_1m": 25,
+        "reasoning_usd_per_1m": 25
+      },
+      "price_items": [
+        {
+          "id": "input",
+          "price": 5,
+          "tags": [
+            "input",
+            "required"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "output",
+          "price": 25,
+          "tags": [
+            "output",
+            "required"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cache_read",
+          "price": 0.5,
+          "tags": [
+            "cache_read",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cached_input",
+          "price": 0.5,
+          "tags": [
+            "cached_input",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cache_write_5m",
+          "price": 6.25,
+          "tags": [
+            "cache_write",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cache_write_1h",
+          "price": 10,
+          "tags": [
+            "cache_write",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "thoughts",
+          "price": 25,
+          "tags": [
+            "reasoning",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "input_text",
+          "price": 5,
+          "tags": [
+            "input",
+            "text",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "output_text",
+          "price": 25,
+          "tags": [
+            "output",
+            "text",
+            "optional"
+          ],
+          "unit": "/1M"
+        }
+      ],
+      "time_range_prices": []
+    },
+    {
+      "id": "deepseek-v4-flash-0731",
+      "object": "model",
+      "billing_unit": "per_1m_tokens",
+      "pricing_headline": {
+        "above_threshold": {
+          "threshold_tokens": 200000
+        },
+        "cached_input_usd_per_1m": 0.014,
+        "effective_input_usd_per_1m": 0.44,
+        "effective_output_usd_per_1m": 1.32,
+        "input_usd_per_1m": 0.44,
+        "output_usd_per_1m": 1.32
+      },
+      "price_items": [
+        {
+          "id": "input",
+          "price": 0.44,
+          "tags": [
+            "input",
+            "required"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "output",
+          "price": 1.32,
+          "tags": [
+            "output",
+            "required"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cache_read",
+          "price": 0.014,
+          "tags": [
+            "cache_read",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cached_input",
+          "price": 0.014,
+          "tags": [
+            "cached_input",
+            "optional"
+          ],
+          "unit": "/1M"
+        }
+      ],
+      "time_range_prices": [
+        {
+          "end_minute": 1320,
+          "name": "时间段1",
+          "price_items": [
+            {
+              "id": "input",
+              "price": 0.44,
+              "tags": [
+                "input",
+                "required"
+              ],
+              "unit": "/1M"
+            },
+            {
+              "id": "output",
+              "price": 1.32,
+              "tags": [
+                "output",
+                "required"
+              ],
+              "unit": "/1M"
+            },
+            {
+              "id": "cache_read",
+              "price": 0.014,
+              "tags": [
+                "cache_read",
+                "optional"
+              ],
+              "unit": "/1M"
+            },
+            {
+              "id": "cached_input",
+              "price": 0.014,
+              "tags": [
+                "cached_input",
+                "optional"
+              ],
+              "unit": "/1M"
+            }
+          ],
+          "pricing_headline": {
+            "above_threshold": {
+              "threshold_tokens": 200000
+            },
+            "cached_input_usd_per_1m": 0.014,
+            "effective_input_usd_per_1m": 0.44,
+            "effective_output_usd_per_1m": 1.32,
+            "input_usd_per_1m": 0.44,
+            "output_usd_per_1m": 1.32
+          },
+          "range_group_id": "772c2e04624d4ba8860ee5b97d1e5ac9",
+          "start_minute": 480,
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "end_minute": 480,
+          "name": "时间段2",
+          "price_items": [
+            {
+              "id": "input",
+              "price": 0.22,
+              "tags": [
+                "input",
+                "required"
+              ],
+              "unit": "/1M"
+            },
+            {
+              "id": "output",
+              "price": 0.66,
+              "tags": [
+                "output",
+                "required"
+              ],
+              "unit": "/1M"
+            },
+            {
+              "id": "cache_read",
+              "price": 0.007,
+              "tags": [
+                "cache_read",
+                "optional"
+              ],
+              "unit": "/1M"
+            },
+            {
+              "id": "cached_input",
+              "price": 0.007,
+              "tags": [
+                "cached_input",
+                "optional"
+              ],
+              "unit": "/1M"
+            }
+          ],
+          "pricing_headline": {
+            "above_threshold": {
+              "threshold_tokens": 200000
+            },
+            "cached_input_usd_per_1m": 0.007,
+            "effective_input_usd_per_1m": 0.22,
+            "effective_output_usd_per_1m": 0.66,
+            "input_usd_per_1m": 0.22,
+            "output_usd_per_1m": 0.66
+          },
+          "range_group_id": "624cea822ee54093a05e51002e68f527",
+          "start_minute": 1320,
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gemini-3.1-pro-preview",
+      "object": "model",
+      "billing_unit": "per_1m_tokens",
+      "pricing_headline": {
+        "above_threshold": {
+          "cached_input_usd_per_1m": 0.4,
+          "input_audio_usd_per_1m": 4,
+          "input_image_usd_per_1m": 4,
+          "input_usd_per_1m": 4,
+          "output_usd_per_1m": 18,
+          "threshold_tokens": 200000
+        },
+        "cached_input_usd_per_1m": 0.2,
+        "effective_input_usd_per_1m": 2,
+        "effective_output_usd_per_1m": 12,
+        "input_usd_per_1m": 2,
+        "output_usd_per_1m": 12,
+        "reasoning_usd_per_1m": 12
+      },
+      "price_items": [
+        {
+          "id": "input",
+          "price": 2,
+          "tags": [
+            "input",
+            "required"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "output",
+          "price": 12,
+          "tags": [
+            "output",
+            "required"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cached_input",
+          "price": 0.2,
+          "tags": [
+            "cached_input",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cached_output",
+          "price": 12,
+          "tags": [
+            "cached_output",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "input_audio",
+          "price": 2,
+          "tags": [
+            "input",
+            "audio",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "output_audio",
+          "price": 12,
+          "tags": [
+            "output",
+            "audio",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "thoughts",
+          "price": 12,
+          "tags": [
+            "reasoning",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "input_text",
+          "price": 2,
+          "tags": [
+            "input",
+            "text",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "image",
+          "price": 2,
+          "tags": [
+            "image",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "output_text",
+          "price": 12,
+          "tags": [
+            "output",
+            "text",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "output_image",
+          "price": 2,
+          "tags": [
+            "output",
+            "image",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 200000",
+          "id": "input_above_threshold",
+          "price": 4,
+          "tags": [
+            "input",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 200000",
+          "id": "cached_input_above_threshold",
+          "price": 0.4,
+          "tags": [
+            "cached_input",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 200000",
+          "id": "output_above_threshold",
+          "price": 18,
+          "tags": [
+            "output",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 200000",
+          "id": "input_image_above_threshold",
+          "price": 4,
+          "tags": [
+            "input",
+            "image",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 200000",
+          "id": "input_audio_above_threshold",
+          "price": 4,
+          "tags": [
+            "input",
+            "audio",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        }
+      ],
+      "time_range_prices": []
+    },
+    {
+      "id": "gpt-5.6-sol",
+      "object": "model",
+      "billing_unit": "per_1m_tokens",
+      "pricing_headline": {
+        "above_threshold": {
+          "cache_write_usd_per_1m": 10,
+          "cached_input_usd_per_1m": 0.8,
+          "input_image_usd_per_1m": 8,
+          "input_usd_per_1m": 8,
+          "output_usd_per_1m": 30,
+          "threshold_tokens": 272000
+        },
+        "cache_write_usd_per_1m": 5,
+        "cached_input_usd_per_1m": 0.4,
+        "effective_input_usd_per_1m": 4,
+        "effective_output_usd_per_1m": 20,
+        "input_usd_per_1m": 4,
+        "output_usd_per_1m": 20,
+        "reasoning_usd_per_1m": 20
+      },
+      "price_items": [
+        {
+          "id": "input",
+          "price": 4,
+          "tags": [
+            "input",
+            "required"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "output",
+          "price": 20,
+          "tags": [
+            "output",
+            "required"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cache_read",
+          "price": 0.4,
+          "tags": [
+            "cache_read",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cached_input",
+          "price": 0.4,
+          "tags": [
+            "cached_input",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cache_write",
+          "price": 5,
+          "tags": [
+            "cache_write",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "thoughts",
+          "price": 20,
+          "tags": [
+            "reasoning",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "input_text",
+          "price": 4,
+          "tags": [
+            "input",
+            "text",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "image",
+          "price": 4,
+          "tags": [
+            "image",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "output_text",
+          "price": 20,
+          "tags": [
+            "output",
+            "text",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 272000",
+          "id": "input_above_threshold",
+          "price": 8,
+          "tags": [
+            "input",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 272000",
+          "id": "cached_input_above_threshold",
+          "price": 0.8,
+          "tags": [
+            "cached_input",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 272000",
+          "id": "output_above_threshold",
+          "price": 30,
+          "tags": [
+            "output",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 272000",
+          "id": "input_image_above_threshold",
+          "price": 8,
+          "tags": [
+            "input",
+            "image",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 272000",
+          "id": "cache_write_above_threshold",
+          "price": 10,
+          "tags": [
+            "cache_write",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        }
+      ],
+      "time_range_prices": []
+    },
+    {
+      "id": "gpt-6-luna",
+      "object": "model",
+      "billing_unit": "per_1m_tokens",
+      "pricing_headline": {
+        "above_threshold": {
+          "cache_write_usd_per_1m": 0.25,
+          "cached_input_usd_per_1m": 0.02,
+          "input_image_usd_per_1m": 0.2,
+          "input_usd_per_1m": 0.2,
+          "output_usd_per_1m": 0.75,
+          "threshold_tokens": 272000
+        },
+        "cache_write_usd_per_1m": 0.125,
+        "cached_input_usd_per_1m": 0.1,
+        "effective_input_usd_per_1m": 0.1,
+        "effective_output_usd_per_1m": 0.5,
+        "input_usd_per_1m": 0.1,
+        "output_usd_per_1m": 0.5,
+        "reasoning_usd_per_1m": 0.5
+      },
+      "price_items": [
+        {
+          "id": "input",
+          "price": 0.1,
+          "tags": [
+            "input",
+            "required"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "output",
+          "price": 0.5,
+          "tags": [
+            "output",
+            "required"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cache_read",
+          "price": 0.1,
+          "tags": [
+            "cache_read",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cached_input",
+          "price": 0.01,
+          "tags": [
+            "cached_input",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cache_write",
+          "price": 0.125,
+          "tags": [
+            "cache_write",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "thoughts",
+          "price": 0.5,
+          "tags": [
+            "reasoning",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "input_text",
+          "price": 0.2,
+          "tags": [
+            "input",
+            "text",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "image",
+          "price": 0.2,
+          "tags": [
+            "image",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "output_text",
+          "price": 0.5,
+          "tags": [
+            "output",
+            "text",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 272000",
+          "id": "input_above_threshold",
+          "price": 0.2,
+          "tags": [
+            "input",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 272000",
+          "id": "cached_input_above_threshold",
+          "price": 0.02,
+          "tags": [
+            "cached_input",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 272000",
+          "id": "output_above_threshold",
+          "price": 0.75,
+          "tags": [
+            "output",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 272000",
+          "id": "input_image_above_threshold",
+          "price": 0.2,
+          "tags": [
+            "input",
+            "image",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "condition": "input_tokens > 272000",
+          "id": "cache_write_above_threshold",
+          "price": 0.25,
+          "tags": [
+            "cache_write",
+            "long_context",
+            "optional"
+          ],
+          "unit": "/1M"
+        }
+      ],
+      "time_range_prices": []
+    },
+    {
+      "id": "kimi-k3",
+      "object": "model",
+      "billing_unit": "per_1m_tokens",
+      "pricing_headline": {
+        "above_threshold": {
+          "threshold_tokens": 200000
+        },
+        "cached_input_usd_per_1m": 0.3,
+        "effective_input_usd_per_1m": 3,
+        "effective_output_usd_per_1m": 15,
+        "input_usd_per_1m": 3,
+        "output_usd_per_1m": 15
+      },
+      "price_items": [
+        {
+          "id": "input",
+          "price": 3,
+          "tags": [
+            "input",
+            "required"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "output",
+          "price": 15,
+          "tags": [
+            "output",
+            "required"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cache_read",
+          "price": 0.3,
+          "tags": [
+            "cache_read",
+            "optional"
+          ],
+          "unit": "/1M"
+        },
+        {
+          "id": "cached_input",
+          "price": 0.3,
+          "tags": [
+            "cached_input",
+            "optional"
+          ],
+          "unit": "/1M"
+        }
+      ],
+      "time_range_prices": []
+    }
+  ]
+}

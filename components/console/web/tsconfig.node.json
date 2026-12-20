@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "composite": true,
+    "tsBuildInfoFile": "./node_modules/.cache/tsc/node.tsbuildinfo",
+    "skipLibCheck": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true
+  },
+  "include": ["vite.config.ts", "scripts/tdesign-style-boundary.ts", "scripts/locale-catalog.ts", "scripts/operation-map-prune.ts", "scripts/precompress-assets.ts", "scripts/shiki-lang-subset.ts"]
+}

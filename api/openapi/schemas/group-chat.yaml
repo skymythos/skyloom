@@ -1,0 +1,924 @@
+GroupChatMember:
+  type: object
+  additionalProperties: false
+  required:
+  - userId
+  - workspaceId
+  - read
+  - write
+  - historyFrom
+  properties:
+    userId: &id001
+      type: string
+      minLength: 1
+      maxLength: 256
+    workspaceId: *id001
+    read: &id002
+      type: boolean
+    write: *id002
+    historyFrom: &id004
+      type: integer
+      minimum: 0
+GroupChatChannel:
+  type: object
+  additionalProperties: false
+  required:
+  - provider
+  - installationId
+  - externalGroupId
+  properties:
+    provider: &id003
+      type: string
+    installationId: *id001
+    externalGroupId: *id001
+    namespaceId: *id001
+    channelKind: {type: string}
+    connectionId: {type: string}
+    agentId: {type: string}
+    isPrimaryCollector: {type: boolean}
+    groupAllMsgVerified: {type: boolean}
+    explicitLink: {type: boolean}
+GroupChatTopic:
+  type: object
+  additionalProperties: false
+  required:
+  - topicId
+  - generation
+  - committedSeq
+  - groupChatId
+  properties:
+    topicId: *id001
+    externalThreadId: *id003
+    generation: *id003
+    committedSeq: *id004
+    groupChatId:
+      type: string
+      minLength: 1
+GroupChat:
+  type: object
+  additionalProperties: false
+  required:
+  - groupChatId
+  - topicId
+  - name
+  - ownerId
+  - audienceRevision
+  - generation
+  - committedSeq
+  - projectionScope
+  - membership
+  - members
+  properties:
+    groupChatId: *id001
+    topicId: *id001
+    canonicalGroupChatId: *id001
+    canonicalTopicId: *id001
+    boundWorkspaceId: {type: string}
+    sharedSandboxEnabled: {type: boolean}
+    topics:
+      type: array
+      items:
+        $ref: '#/GroupChatTopic'
+    name: *id003
+    ownerId: *id001
+    audienceRevision: *id004
+    generation: *id003
+    committedSeq: *id004
+    projectionScope: *id003
+    membership:
+      $ref: '#/GroupChatMember'
+    members:
+      type: array
+      items:
+        $ref: '#/GroupChatMember'
+    channel:
+      $ref: '#/GroupChatChannel'
+GenerativeUIArtifact:
+  type: object
+  additionalProperties: false
+  required: [toolCallId, candidate]
+  properties:
+    toolCallId: {type: string, minLength: 1, maxLength: 128}
+    candidate: {type: object, additionalProperties: true, description: '完整显式 fusion.ui/1 候选，序列化后最多 64 KiB；宿主绑定来源身份。'}
+GroupChatEvent:
+  type: object
+  additionalProperties: false
+  required:
+  - messageId
+  - seq
+  - revision
+  - senderId
+  - source
+  - deleted
+  - text
+  - digest
+  properties:
+    uiArtifacts:
+      type: array
+      maxItems: 8
+      items: {$ref: "#/GenerativeUIArtifact"}
+    messageId: *id001
+    seq: *id004
+    revision: *id004
+    senderId:
+      type: string
+      description: Fusion 用户身份；外部群成员发言为空，作者见 externalAuthor。
+    actorId: *id003
+    targetActorId: *id003
+    replyTo: *id003
+    source: *id003
+    deleted: *id002
+    text: *id003
+    content: {$ref: './chat-message-content.yaml#/ChatMessageContent'}
+    contentRevision: {type: integer, format: int64, minimum: 0, description: 正文版本，与群消息 revision 一致。}
+    digest: *id003
+    unsupportedContent: {type: boolean}
+    externalAuthor:
+      type: object
+      additionalProperties: false
+      required: [provider, tenantId, appId, subject]
+      properties:
+        provider: {type: string}
+        tenantId: {type: string}
+        appId: {type: string}
+        subject: {type: string}
+    attachments:
+      type: array
+      maxItems: 20
+      items:
+        type: object
+        additionalProperties: false
+        required: [id, messageId, resourceKey, name, kind]
+        properties:
+          id: {type: string}
+          messageId: {type: string}
+          resourceKey: {type: string}
+          name: {type: string}
+          kind: {type: string, enum: [file, image]}
+GroupChatPage:
+  type: object
+  additionalProperties: false
+  required:
+  - groupChatId
+  - topicId
+  - generation
+  - audienceRevision
+  - projectionScope
+  - afterSeq
+  - coveredThrough
+  - committedSeq
+  - events
+  - deliveryStates
+  properties:
+    groupChatId: *id001
+    topicId: *id001
+    generation: *id003
+    audienceRevision: *id004
+    projectionScope: *id003
+    afterSeq: *id004
+    coveredThrough: *id004
+    committedSeq: *id004
+    events:
+      type: array
+      items:
+        $ref: '#/GroupChatEvent'
+    deliveryStates:
+      type: object
+      additionalProperties:
+        type: string
+        enum:
+        - pending
+        - delivered
+        - failed
+        - unknown
+    authors:
+      type: object
+      description: 当前已授权历史覆盖范围中的消息身份展示目录，空增量页也会刷新；不授予员工调用权限。
+      additionalProperties:
+        $ref: '#/GroupChatAuthor'
+GroupChatAuthor:
+  type: object
+  additionalProperties: false
+  required:
+  - id
+  - name
+  - kind
+  properties:
+    id: *id001
+    name: *id003
+    kind:
+      type: string
+      enum:
+      - human
+      - agent
+      - unknown
+    role:
+      type: string
+      enum:
+      - root
+      - professional
+GroupChatMessageReference:
+  type: object
+  additionalProperties: false
+  required:
+  - messageId
+  - revision
+  - seq
+  - digest
+  properties:
+    messageId: *id001
+    revision: *id004
+    seq: *id004
+    digest: *id003
+GroupChatSnapshot:
+  type: object
+  additionalProperties: false
+  required:
+  - snapshotId
+  - groupChatId
+  - topicId
+  - generation
+  - audienceRevision
+  - projectionScope
+  - cutoffSeq
+  - historyFrom
+  - summaryThrough
+  - messages
+  - digest
+  properties:
+    summary: *id003
+    summaryPolicy: *id003
+    summaryReferences:
+      type: array
+      items:
+        $ref: '#/GroupChatMessageReference'
+    snapshotId: *id001
+    groupChatId: *id001
+    topicId: *id001
+    generation: *id003
+    audienceRevision: *id004
+    projectionScope: *id003
+    cutoffSeq: *id004
+    historyFrom: *id004
+    summaryThrough: *id004
+    messages:
+      type: array
+      items:
+        $ref: '#/GroupChatEvent'
+    digest: *id003
+GroupChatCreateRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - name
+  - workspaceId
+  properties:
+    name: *id003
+    workspaceId: *id001
+GroupChatMemberRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - groupChatId
+  - expectedRevision
+  - member
+  properties:
+    groupChatId: *id001
+    expectedRevision: *id004
+    member:
+      $ref: '#/GroupChatMember'
+GroupChatSendRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - groupChatId
+  - topicId
+  - text
+  properties:
+    groupChatId: *id001
+    topicId: *id001
+    text: *id003
+    replyTo: *id003
+    actorId: *id003
+GroupChatReviseRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - groupChatId
+  - topicId
+  - messageId
+  - expectedRevision
+  - deleted
+  - text
+  properties:
+    groupChatId: *id001
+    topicId: *id001
+    text: *id003
+    replyTo: *id003
+    actorId: *id003
+    messageId: *id001
+    expectedRevision: *id004
+    deleted: *id002
+GroupChatSendResult:
+  type: object
+  additionalProperties: false
+  required:
+  - message
+  - deliveryState
+  - replayed
+  properties:
+    message:
+      $ref: '#/GroupChatEvent'
+    deliveryState: *id003
+    replayed: *id002
+GroupChatExecuteRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - groupChatId
+  - topicId
+  - messageId
+  - snapshotId
+  - cutoffSeq
+  - employeeId
+  properties:
+    workspaceId: *id003
+    groupChatId: *id001
+    topicId: *id001
+    messageId: *id001
+    snapshotId: *id001
+    cutoffSeq: *id004
+    employeeId: *id001
+    conversationId: *id003
+    projectId: *id003
+    runtimeId:
+      type: string
+      enum:
+      - codex
+      - claude
+      - pi
+    modelRef:
+      type: object
+      additionalProperties: false
+      required:
+      - gatewayId
+      - model
+      properties:
+        gatewayId: *id001
+        model: *id001
+    actionMode:
+      type: string
+      enum:
+      - confirm_each
+      - smart_approval
+      - automatic
+    workMode:
+      type: string
+      enum:
+      - default
+      - plan
+    skillReferences:
+      type: array
+      maxItems: 8
+      items:
+        type: object
+        additionalProperties: false
+        required:
+        - capabilityId
+        - releaseVersion
+        properties:
+          capabilityId:
+            type: string
+            minLength: 1
+          releaseVersion:
+            type: string
+            minLength: 1
+    workingRepository:
+      type: string
+      maxLength: 1024
+    materials:
+      type: array
+      maxItems: 32
+      items:
+        type: string
+        maxLength: 1024
+GroupChatExecuteResult:
+  type: object
+  additionalProperties: false
+  required:
+  - state
+  - executionId
+  - conversationId
+  - turnId
+  - snapshotId
+  - cutoffSeq
+  properties:
+    state:
+      type: string
+      enum:
+      - admitted
+    executionId: *id001
+    conversationId: *id001
+    turnId: *id001
+    snapshotId: *id001
+    cutoffSeq: *id004
+GroupChatEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code: *id003
+    info: *id003
+    data:
+      $ref: '#/GroupChat'
+GroupChatPageEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code: *id003
+    info: *id003
+    data:
+      $ref: '#/GroupChatPage'
+GroupChatSnapshotEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code: *id003
+    info: *id003
+    data:
+      $ref: '#/GroupChatSnapshot'
+GroupChatEventEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code: *id003
+    info: *id003
+    data:
+      $ref: '#/GroupChatEvent'
+GroupChatSendResultEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code: *id003
+    info: *id003
+    data:
+      $ref: '#/GroupChatSendResult'
+GroupChatExecuteResultEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code: *id003
+    info: *id003
+    data:
+      $ref: '#/GroupChatExecuteResult'
+GroupChatListEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  - total
+  properties:
+    code: *id003
+    info: *id003
+    data:
+      type: array
+      items:
+        $ref: '#/GroupChat'
+    total: *id004
+
+GroupMemorySource:
+  type: object
+  additionalProperties: false
+  required: [messageId, topicId, revision, seq, digest]
+  properties:
+    messageId: {type: string}
+    topicId: {type: string}
+    revision: {type: integer, format: int64, minimum: 1}
+    seq: {type: integer, format: int64, minimum: 1}
+    digest: {type: string}
+GroupMemory:
+  type: object
+  additionalProperties: false
+  required: [id, groupChatId, title, body, revision, updatedAt, source]
+  properties:
+    id: {type: string}
+    groupChatId: {type: string}
+    title: {type: string, maxLength: 240}
+    body: {type: string, maxLength: 32768}
+    revision: {type: integer, format: int64, minimum: 1}
+    updatedAt: {type: string, format: date-time}
+    source: {$ref: '#/GroupMemorySource'}
+GroupSandboxWork:
+  type: object
+  additionalProperties: false
+  required: [id, ownerId, state]
+  properties:
+    id: {type: string}
+    ownerId: {type: string}
+    state: {type: string, description: 原执行回执的受理状态，不代表实时任务终态。}
+    title: {type: string}
+    workspaceId: {type: string, description: 仅工作所有者返回。}
+    conversationId: {type: string, description: 仅工作所有者返回。}
+    turnId: {type: string, description: 仅工作所有者返回。}
+GroupSandbox:
+  type: object
+  additionalProperties: false
+  required: [group, memories, works, members, names, worksUnavailable]
+  properties:
+    group: {$ref: '#/GroupChat'}
+    memories:
+      type: array
+      maxItems: 200
+      items: {$ref: '#/GroupMemory'}
+    works:
+      type: array
+      maxItems: 100
+      items: {$ref: '#/GroupSandboxWork'}
+    members:
+      type: array
+      items: {$ref: '#/GroupChatMember'}
+    names:
+      type: object
+      additionalProperties: {type: string}
+    worksUnavailable: {type: boolean}
+GroupSandboxEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/GroupSandbox'}
+
+GroupChatSettingsPatchRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    boundWorkspaceId: {type: string, maxLength: 256}
+    sharedSandboxEnabled: {type: boolean}
+
+GroupResidentAgent:
+  type: object
+  additionalProperties: false
+  required: [id, groupChatId, workspaceId, agentKind, agentId, displayName, status, historyFrom, allowDelegationIn, allowDelegationOut, createdAt, updatedAt]
+  properties:
+    id: {type: string}
+    groupChatId: {type: string}
+    workspaceId: {type: string}
+    agentKind: {type: string, enum: [managed_agent, platform_bot]}
+    agentId: {type: string}
+    connectionId: {type: string}
+    displayName: {type: string}
+    roleSummary: {type: string}
+    status: {type: string, enum: [active, paused, degraded, revoked]}
+    historyFrom: {type: integer, format: int64, minimum: 1}
+    isPrimaryCollector: {type: boolean}
+    allowDelegationIn: {type: boolean}
+    allowDelegationOut: {type: boolean}
+    createdBy: {type: string}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+
+GroupResidentAgentUpsertRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, agentId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    agentKind: {type: string, enum: [managed_agent, platform_bot]}
+    agentId: {type: string, minLength: 1}
+    connectionId: {type: string}
+    displayName: {type: string}
+    roleSummary: {type: string}
+    allowDelegationIn: {type: boolean}
+    allowDelegationOut: {type: boolean}
+
+GroupResidentAgentEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/GroupResidentAgent'}
+
+GroupResidentAgentListEnvelope:
+  type: object
+  required: [code, info, data, total]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: array
+      items: {$ref: '#/GroupResidentAgent'}
+    total: {type: integer}
+
+GroupResidentAgentRevokeEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: object
+      required: [revoked]
+      properties:
+        revoked: {type: boolean}
+
+GroupSchedule:
+  type: object
+  additionalProperties: false
+  required: [id, groupChatId, workspaceId, targetAgentKind, targetAgentId, name, cronExpr, timezone, prompt, enabled, status, sessionMode, overlapPolicy, graceSeconds, allowMemoryWrite, revision, createdAt, updatedAt]
+  properties:
+    id: {type: string}
+    groupChatId: {type: string}
+    workspaceId: {type: string}
+    targetAgentKind: {type: string, enum: [managed_agent, platform_bot]}
+    targetAgentId: {type: string}
+    name: {type: string}
+    cronExpr: {type: string}
+    timezone: {type: string}
+    prompt: {type: string}
+    enabled: {type: boolean}
+    status: {type: string, enum: [active, paused]}
+    pauseReason: {type: string}
+    sessionMode: {type: string, enum: [fresh, thread]}
+    activeSessionId: {type: string}
+    activeThreadKey: {type: string}
+    overlapPolicy: {type: string, enum: [skip, queue_one]}
+    graceSeconds: {type: integer}
+    allowMemoryWrite: {type: boolean}
+    nextFireAt: {type: string, format: date-time}
+    lastFiredAt: {type: string, format: date-time}
+    revision: {type: integer, format: int64}
+    createdBy: {type: string}
+    updatedBy: {type: string}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+
+GroupScheduleUpsertRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    workspaceId: {type: string}
+    targetAgentKind: {type: string, enum: [managed_agent, platform_bot]}
+    targetAgentId: {type: string}
+    name: {type: string, maxLength: 200}
+    cronExpr: {type: string}
+    timezone: {type: string}
+    prompt: {type: string, maxLength: 32768}
+    enabled: {type: boolean}
+    sessionMode: {type: string, enum: [fresh, thread]}
+    overlapPolicy: {type: string, enum: [skip, queue_one]}
+    graceSeconds: {type: integer, minimum: 0, maximum: 600}
+    allowMemoryWrite: {type: boolean}
+    expectedRevision: {type: integer, format: int64}
+
+GroupScheduleEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/GroupSchedule'}
+
+GroupScheduleListEnvelope:
+  type: object
+  required: [code, info, data, total]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: array
+      items: {$ref: '#/GroupSchedule'}
+    total: {type: integer}
+
+GroupScheduleDeleteEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: object
+      required: [deleted]
+      properties:
+        deleted: {type: boolean}
+
+GroupStagedMemoryItem:
+  type: object
+  additionalProperties: false
+  required: [title, body, idempotencyKey]
+  properties:
+    title: {type: string}
+    body: {type: string}
+    idempotencyKey: {type: string}
+
+GroupScheduleRun:
+  type: object
+  additionalProperties: false
+  required: [id, scheduleId, groupChatId, workspaceId, status, scheduledFor]
+  properties:
+    id: {type: string}
+    scheduleId: {type: string}
+    groupChatId: {type: string}
+    workspaceId: {type: string}
+    connectionId: {type: string}
+    sessionId: {type: string}
+    managedRunId: {type: string}
+    status: {type: string, enum: [running, succeeded, failed, skipped_running]}
+    scheduledFor: {type: string, format: date-time}
+    startedAt: {type: string, format: date-time}
+    completedAt: {type: string, format: date-time}
+    errorMessage: {type: string}
+    deliveredMessageId: {type: string}
+    stagedMemories:
+      type: array
+      items: {$ref: '#/GroupStagedMemoryItem'}
+
+GroupScheduleRunEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/GroupScheduleRun'}
+
+GroupScheduleRunListEnvelope:
+  type: object
+  required: [code, info, data, total]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: array
+      items: {$ref: '#/GroupScheduleRun'}
+    total: {type: integer}
+
+GroupScheduleProposal:
+  type: object
+  additionalProperties: false
+  required: [id, groupChatId, workspaceId, targetAgentKind, targetAgentId, operation, payload, status, expiresAt, createdAt]
+  properties:
+    id: {type: string}
+    groupChatId: {type: string}
+    workspaceId: {type: string}
+    proposerUserId: {type: string}
+    targetAgentKind: {type: string}
+    targetAgentId: {type: string}
+    operation: {type: string, enum: [create, update, pause, resume, delete]}
+    targetScheduleId: {type: string}
+    payload:
+      type: object
+      additionalProperties: true
+    status: {type: string, enum: [pending, confirmed, rejected, expired]}
+    cardMessageId: {type: string}
+    decidedBy: {type: string}
+    decidedAt: {type: string, format: date-time}
+    expiresAt: {type: string, format: date-time}
+    createdAt: {type: string, format: date-time}
+
+GroupScheduleProposalDecideRequest:
+  type: object
+  additionalProperties: false
+  required: [approve]
+  properties:
+    approve: {type: boolean}
+
+GroupScheduleProposalDecideEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: object
+      required: [proposal]
+      properties:
+        proposal: {$ref: '#/GroupScheduleProposal'}
+        schedule: {$ref: '#/GroupSchedule'}
+
+GroupDelegation:
+  type: object
+  additionalProperties: false
+  required: [id, groupChatId, traceId, parentRunId, fromWorkspaceId, fromAgentId, toWorkspaceId, toAgentId, depth, taskSummary, status, createdAt]
+  properties:
+    id: {type: string}
+    groupChatId: {type: string}
+    traceId: {type: string}
+    parentRunId: {type: string}
+    fromWorkspaceId: {type: string}
+    fromAgentId: {type: string}
+    toWorkspaceId: {type: string}
+    toAgentId: {type: string}
+    childSessionId: {type: string}
+    childRunId: {type: string}
+    depth: {type: integer}
+    taskSummary: {type: string}
+    contextMessageSeqs:
+      type: array
+      items: {type: integer, format: int64}
+    status: {type: string, enum: [queued, running, succeeded, failed, timed_out]}
+    resultSummary: {type: string}
+    createdAt: {type: string, format: date-time}
+    completedAt: {type: string, format: date-time}
+
+GroupDelegationListEnvelope:
+  type: object
+  required: [code, info, data, total]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: array
+      items: {$ref: '#/GroupDelegation'}
+    total: {type: integer}
+
+GroupQuotaUsageSummary:
+  type: object
+  additionalProperties: false
+  required: [windowKind, windowKey, usedTurns, usedTokens, usedCostMicros]
+  properties:
+    windowKind: {type: string, enum: [daily, monthly]}
+    windowKey: {type: string}
+    usedTurns: {type: integer, format: int64, minimum: 0}
+    usedTokens: {type: integer, format: int64, minimum: 0}
+    usedCostMicros: {type: integer, format: int64, minimum: 0}
+
+GroupMessagePolicy:
+  type: object
+  additionalProperties: false
+  required: [groupChatId, workspaceId, handlerAgentKind, replyMode, contextMode, recentMessageLimit, accessMode, costAttribution, quotaEnabled, quotaWindow, quotaTimezone, quotaMaxTurns, quotaMaxTokens, quotaMaxCostMicros, channelSupportsAllMessages, revision]
+  properties:
+    groupChatId: {type: string}
+    workspaceId: {type: string}
+    handlerAgentKind: {type: string, enum: [platform_bot, managed_agent]}
+    handlerAgentId: {type: string}
+    replyMode: {type: string, enum: [mention_only, mention_or_new_topic, all_messages]}
+    contextMode: {type: string, enum: [none, current_thread, thread_and_recent_group]}
+    recentMessageLimit: {type: integer, minimum: 1, maximum: 100}
+    accessMode: {type: string, enum: [authenticated, open]}
+    costAttribution: {type: string, enum: [prefer_member, bot_only]}
+    quotaEnabled: {type: boolean}
+    quotaWindow: {type: string, enum: [daily, monthly]}
+    quotaTimezone: {type: string}
+    quotaMaxTurns: {type: integer, format: int64, minimum: 0}
+    quotaMaxTokens: {type: integer, format: int64, minimum: 0}
+    quotaMaxCostMicros: {type: integer, format: int64, minimum: 0}
+    quotaUsage: {$ref: '#/GroupQuotaUsageSummary'}
+    channelSupportsAllMessages: {type: boolean}
+    revision: {type: integer, format: int64, minimum: 0}
+    updatedBy: {type: string}
+    updatedAt: {type: string, format: date-time}
+
+GroupMessagePolicyUpsertRequest:
+  type: object
+  additionalProperties: false
+  required: [handlerAgentKind, replyMode, contextMode, accessMode, costAttribution]
+  properties:
+    workspaceId: {type: string, maxLength: 256}
+    handlerAgentKind: {type: string, enum: [platform_bot, managed_agent]}
+    handlerAgentId: {type: string, maxLength: 256}
+    replyMode: {type: string, enum: [mention_only, mention_or_new_topic, all_messages]}
+    contextMode: {type: string, enum: [none, current_thread, thread_and_recent_group]}
+    recentMessageLimit: {type: integer, minimum: 1, maximum: 100}
+    accessMode: {type: string, enum: [authenticated, open]}
+    costAttribution: {type: string, enum: [prefer_member, bot_only]}
+    quotaEnabled: {type: boolean}
+    quotaWindow: {type: string, enum: [daily, monthly]}
+    quotaTimezone: {type: string, maxLength: 64}
+    quotaMaxTurns: {type: integer, format: int64, minimum: 0}
+    quotaMaxTokens: {type: integer, format: int64, minimum: 0}
+    quotaMaxCostMicros: {type: integer, format: int64, minimum: 0}
+    expectedRevision: {type: integer, format: int64, minimum: 0}
+
+GroupMessagePolicyEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/GroupMessagePolicy'}

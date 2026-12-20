@@ -1,0 +1,377 @@
+EmployeeCultivationMaterial:
+  type: object
+  additionalProperties: false
+  required:
+  - id
+  - kind
+  - name
+  properties:
+    id:
+      type: string
+      minLength: 1
+      maxLength: 256
+    kind:
+      type: string
+      enum:
+      - markdown
+      - lark
+      - knowledge
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+    content:
+      type: string
+      description: 仅 markdown 正文回传；在线资料正文只在服务端读取。
+    url:
+      type: string
+    knowledgeBaseId:
+      type: string
+    documentId:
+      type: string
+    available:
+      type: boolean
+    unavailableReason:
+      type: string
+
+EmployeeCultivationChange:
+  type: object
+  additionalProperties: false
+  required:
+  - id
+  - target
+  - title
+  - before
+  - after
+  - sources
+  - selected
+  - verified
+  properties:
+    id:
+      type: string
+      minLength: 1
+      maxLength: 256
+    target:
+      type: string
+      enum:
+      - role
+      - skill
+    title:
+      type: string
+      minLength: 1
+      maxLength: 120
+    before:
+      type: string
+    after:
+      type: string
+      minLength: 1
+    skillId:
+      type: string
+    skill:
+      $ref: ../schemas/employee.yaml#/EmployeeCapabilityRef
+    remove:
+      type: boolean
+      description: 仅 Skill 引用建议使用；true 表示取消该引用绑定。
+    tools:
+      type: array
+      maxItems: 20
+      items:
+        type: string
+    sources:
+      type: array
+      maxItems: 20
+      items:
+        type: string
+    selected:
+      type: boolean
+    verified:
+      type: boolean
+    validationErrors:
+      type: array
+      items:
+        type: string
+
+EmployeeCultivation:
+  type: object
+  additionalProperties: false
+  required:
+  - employeeId
+  - revision
+  - baseEmployeeRevision
+  - materials
+  - guidance
+  - changes
+  properties:
+    employeeId:
+      type: string
+      minLength: 1
+      maxLength: 256
+    revision:
+      type: integer
+      minimum: 0
+    baseEmployeeRevision:
+      type: integer
+      minimum: 0
+    materials:
+      type: array
+      maxItems: 40
+      items:
+        $ref: '#/EmployeeCultivationMaterial'
+    guidance:
+      type: string
+    changes:
+      type: array
+      items:
+        $ref: '#/EmployeeCultivationChange'
+
+EmployeeCultivationEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+    info:
+      type: string
+    data:
+      $ref: '#/EmployeeCultivation'
+
+EmployeeCultivationSaveRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - employeeId
+  - expectedRevision
+  - materials
+  - guidance
+  properties:
+    employeeId:
+      type: string
+      minLength: 1
+      maxLength: 256
+    workspaceId:
+      type: string
+    projectId:
+      type: string
+    audienceKind:
+      type: string
+    audienceId:
+      type: string
+    expectedRevision:
+      type: integer
+      minimum: 0
+    materials:
+      type: array
+      maxItems: 40
+      items:
+        $ref: '#/EmployeeCultivationMaterial'
+    guidance:
+      type: string
+      maxLength: 16384
+
+EmployeeCultivationPrepareRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - employeeId
+  - expectedRevision
+  - expectedEmployeeRevision
+  properties:
+    employeeId:
+      type: string
+      minLength: 1
+      maxLength: 256
+    workspaceId:
+      type: string
+    projectId:
+      type: string
+    audienceKind:
+      type: string
+    audienceId:
+      type: string
+    expectedRevision:
+      type: integer
+      minimum: 0
+    expectedEmployeeRevision:
+      type: integer
+      minimum: 1
+
+EmployeeCultivationChangeEdit:
+  type: object
+  additionalProperties: false
+  required:
+  - id
+  properties:
+    id:
+      type: string
+      minLength: 1
+      maxLength: 256
+    title:
+      type: string
+      maxLength: 120
+    after:
+      type: string
+    tools:
+      type: array
+      maxItems: 20
+      items:
+        type: string
+    selected:
+      type: boolean
+
+EmployeeCultivationProposal:
+  type: object
+  additionalProperties: false
+  required:
+  - target
+  properties:
+    target:
+      type: string
+      enum:
+      - role
+      - skill
+    title:
+      type: string
+      maxLength: 120
+    after:
+      type: string
+      description: target=role 或 Skill 正文建议时必填；引入/取消 Skill 引用时留空，由服务端生成说明。
+    skill:
+      $ref: ../schemas/employee.yaml#/EmployeeCapabilityRef
+      description: 精确 Skill 引用；引入或取消引用时必填，需携带固定版本和摘要。
+    skillId:
+      type: string
+      description: Skill 正文建议关联的现有能力名称；仅 target=skill 且未提供 skill 时使用。
+    remove:
+      type: boolean
+      description: 仅 target=skill 且提供 skill 时有效；true 表示取消该引用绑定。
+    tools:
+      type: array
+      maxItems: 20
+      items:
+        type: string
+      description: 仅作为来源记录，不进入员工配置，也不校验 MCP 是否存在。
+    sources:
+      type: array
+      maxItems: 20
+      items:
+        type: string
+    selected:
+      type: boolean
+      description: 省略时默认加入已选建议。
+
+EmployeeCultivationProposeRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - employeeId
+  - expectedRevision
+  - expectedEmployeeRevision
+  - changes
+  properties:
+    employeeId:
+      type: string
+      minLength: 1
+      maxLength: 256
+    workspaceId:
+      type: string
+    projectId:
+      type: string
+    audienceKind:
+      type: string
+    audienceId:
+      type: string
+    expectedRevision:
+      type: integer
+      minimum: 0
+    expectedEmployeeRevision:
+      type: integer
+      minimum: 1
+    changes:
+      type: array
+      minItems: 1
+      maxItems: 64
+      items:
+        $ref: '#/EmployeeCultivationProposal'
+
+EmployeeCultivationEditRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - employeeId
+  - expectedRevision
+  - changes
+  properties:
+    employeeId:
+      type: string
+      minLength: 1
+      maxLength: 256
+    workspaceId:
+      type: string
+    projectId:
+      type: string
+    audienceKind:
+      type: string
+    audienceId:
+      type: string
+    expectedRevision:
+      type: integer
+      minimum: 0
+    changes:
+      type: array
+      maxItems: 64
+      items:
+        $ref: '#/EmployeeCultivationChangeEdit'
+
+EmployeeCultivationVerifyRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - employeeId
+  - expectedRevision
+  properties:
+    employeeId:
+      type: string
+      minLength: 1
+      maxLength: 256
+    workspaceId:
+      type: string
+    projectId:
+      type: string
+    audienceKind:
+      type: string
+    audienceId:
+      type: string
+    expectedRevision:
+      type: integer
+      minimum: 0
+
+EmployeeCultivationApplyRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - employeeId
+  - expectedRevision
+  - expectedEmployeeRevision
+  properties:
+    employeeId:
+      type: string
+      minLength: 1
+      maxLength: 256
+    workspaceId:
+      type: string
+    projectId:
+      type: string
+    audienceKind:
+      type: string
+    audienceId:
+      type: string
+    expectedRevision:
+      type: integer
+      minimum: 0
+    expectedEmployeeRevision:
+      type: integer
+      minimum: 1

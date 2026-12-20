@@ -1,0 +1,25 @@
+marketplaceAssetUploadPackage:
+  post:
+    tags: [marketplace]
+    operationId: marketplaceAssetUploadPackage
+    summary: Upload the ZIP package of a Skill or CLI asset.
+    description: >-
+      The Control Plane compiles the ZIP into a deterministic package, stores it by SHA-256 in the
+      capability blob store and replaces the asset draft with the package metadata. The same files
+      always give the same digest. A failed check returns code marketplace.package.invalid and
+      lists each problem in data.issues.
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: ./capability.yaml#/components/parameters/CapabilityIdempotencyKey}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/marketplace-package.yaml#/MarketplaceUploadPackageRequest}
+    responses:
+      '200': {$ref: ./capability.yaml#/components/responses/CapabilityEnvelopeResponse}
+      '400': {$ref: ./capability.yaml#/components/responses/CapabilityErrorResponse}
+      '401': {$ref: ./capability.yaml#/components/responses/CapabilityErrorResponse}
+      '403': {$ref: ./capability.yaml#/components/responses/CapabilityErrorResponse}
+      '404': {$ref: ./capability.yaml#/components/responses/CapabilityErrorResponse}
+      '409': {$ref: ./capability.yaml#/components/responses/CapabilityErrorResponse}
+      '503': {$ref: ./capability.yaml#/components/responses/CapabilityErrorResponse}

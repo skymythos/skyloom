@@ -1,0 +1,158 @@
+KnowledgeQualityViewEnvelope: { $ref: '#/$defs/KnowledgeQualityViewEnvelope' }
+KnowledgeQualityPolicyEnvelope: { $ref: '#/$defs/KnowledgeQualityPolicyEnvelope' }
+KnowledgeQualityReceiptEnvelope: { $ref: '#/$defs/KnowledgeQualityReceiptEnvelope' }
+QualityPolicySaveInput: { $ref: '#/$defs/QualityPolicySaveInput' }
+QualityEvaluationInput: { $ref: '#/$defs/QualityEvaluationInput' }
+$defs:
+  KnowledgeQualityEnvelope:
+    type: object
+    additionalProperties: false
+    required: [code, info, data]
+    properties:
+      code: {type: string, const: ok}
+      info: {type: string}
+  Ratio:
+    type: object
+    additionalProperties: false
+    required: [numerator, denominator, value]
+    properties:
+      numerator: {type: integer, minimum: 0}
+      denominator: {type: integer, minimum: 0}
+      value: {type: [number, 'null'], minimum: 0, maximum: 1, description: Null means the metric has no valid evaluation denominator and must not be presented as zero.}
+  Hit:
+    type: object
+    additionalProperties: false
+    required: [knowledgeBaseId, documentId, revisionId, rank, score]
+    properties:
+      knowledgeBaseId: {type: string}
+      documentId: {type: string}
+      revisionId: {type: string}
+      chunkId: {type: string}
+      rank: {type: integer, minimum: 0}
+      score: {type: number}
+      usage: {type: string, enum: [used, cited, rejected]}
+  Evaluation:
+    type: object
+    additionalProperties: false
+    required: [source, version, k, relevantRetrieved, retrievedJudged]
+    properties:
+      source: {type: string}
+      version: {type: string}
+      datasetVersion: {type: string}
+      k: {type: integer, minimum: 0}
+      relevantRetrieved: {type: integer, minimum: 0}
+      relevantTotal: {type: integer, minimum: 0}
+      retrievedJudged: {type: integer, minimum: 0}
+      answerCorrect: {type: boolean}
+  Event:
+    type: object
+    additionalProperties: false
+    required: [policyRevision, id, version, name, at, organizationId, workspaceId, taskId, runId, source, outcome, durationMs, knowledgeBaseIds, hits]
+    properties:
+      phase: {type: string}
+      policyRevision: {type: integer, minimum: 0}
+      contextSource: {type: string}
+      id: {type: string}
+      version: {type: integer, minimum: 1}
+      name: {type: string}
+      at: {type: string, format: date-time}
+      organizationId: {type: string}
+      workspaceId: {type: string}
+      taskId: {type: string}
+      runId: {type: string}
+      flowId: {type: string}
+      flowVersion: {type: string}
+      workNodeId: {type: string}
+      attempt: {type: integer, minimum: 0}
+      evidenceId: {type: string}
+      reportId: {type: string}
+      skill: {type: string}
+      source: {type: string}
+      outcome: {type: string}
+      errorCode: {type: string}
+      durationMs: {type: integer, minimum: 0}
+      knowledgeBaseIds: {type: array, items: {type: string}}
+      hits: {type: array, items: {$ref: '#/$defs/Hit'}}
+      helpfulness: {type: string, enum: [helpful, partial, unhelpful, unknown]}
+      issueCodes: {type: array, items: {type: string}}
+      evaluation: {$ref: '#/$defs/Evaluation'}
+      traceId: {type: string}
+      spanId: {type: string}
+  Metrics:
+    type: object
+    additionalProperties: false
+    required: [queries, failures, noResults, reportCoverage, recall, precision, answerAccuracy, evaluationCoverage]
+    properties:
+      queries: {type: integer, minimum: 0}
+      failures: {type: integer, minimum: 0}
+      noResults: {$ref: '#/$defs/Ratio'}
+      reportCoverage: {$ref: '#/$defs/Ratio'}
+      recall: {$ref: '#/$defs/Ratio'}
+      precision: {$ref: '#/$defs/Ratio'}
+      answerAccuracy: {$ref: '#/$defs/Ratio'}
+      evaluationCoverage: {$ref: '#/$defs/Ratio'}
+  View:
+    type: object
+    additionalProperties: false
+    required: [availability, source, updatedAt, events, metrics, warnings, truncated]
+    properties:
+      availability: {type: string, enum: [available, unavailable, partial]}
+      source: {type: string, enum: [greptimedb, control_plane]}
+      updatedAt: {type: string, format: date-time}
+      events: {type: array, items: {$ref: '#/$defs/Event'}}
+      metrics: {$ref: '#/$defs/Metrics'}
+      warnings: {type: array, items: {type: string}}
+      truncated: {type: boolean}
+  QualityHook:
+    type: object
+    additionalProperties: false
+    required: [phase, enabled]
+    properties:
+      phase: {type: string, enum: [retrieval.after, retrieval.error, skill.complete, worknode.complete, worknode.error]}
+      enabled: {type: boolean}
+  QualityPolicy:
+    type: object
+    additionalProperties: false
+    required: [workspaceId, revision, enabled, analysisEnabled, hooks]
+    properties:
+      workspaceId: {type: string, minLength: 1}
+      revision: {type: integer, minimum: 0}
+      enabled: {type: boolean}
+      analysisEnabled: {type: boolean}
+      hooks: {type: array, maxItems: 5, items: {$ref: '#/$defs/QualityHook'}}
+  QualityPolicySaveInput:
+    type: object
+    additionalProperties: false
+    required: [workspaceId, expectedRevision, enabled, analysisEnabled, hooks]
+    properties:
+      workspaceId: {type: string, minLength: 1}
+      expectedRevision: {type: integer, minimum: 0}
+      enabled: {type: boolean}
+      analysisEnabled: {type: boolean}
+      hooks: {type: array, maxItems: 5, items: {$ref: '#/$defs/QualityHook'}}
+  QualityEvaluationInput:
+    type: object
+    additionalProperties: false
+    required: [workspaceId, evidenceId, evaluationId, datasetVersion, relevantDocumentIds]
+    properties:
+      workspaceId: {type: string, minLength: 1}
+      evidenceId: {type: string, minLength: 1}
+      evaluationId: {type: string, minLength: 1, maxLength: 200}
+      datasetVersion: {type: string, minLength: 1, maxLength: 100}
+      relevantDocumentIds: {type: array, maxItems: 1000, items: {type: string, minLength: 1}}
+      answerCorrect: {type: boolean}
+  Receipt:
+    type: object
+    additionalProperties: false
+    required: [id, status, duplicate]
+    properties:
+      eventId: {type: string}
+      id: {type: string}
+      status: {type: string}
+      duplicate: {type: boolean}
+  KnowledgeQualityViewEnvelope:
+    allOf: [{$ref: '#/$defs/KnowledgeQualityEnvelope'}, {type: object, properties: {data: {$ref: '#/$defs/View'}}}]
+  KnowledgeQualityPolicyEnvelope:
+    allOf: [{$ref: '#/$defs/KnowledgeQualityEnvelope'}, {type: object, properties: {data: {$ref: '#/$defs/QualityPolicy'}}}]
+  KnowledgeQualityReceiptEnvelope:
+    allOf: [{$ref: '#/$defs/KnowledgeQualityEnvelope'}, {type: object, properties: {data: {$ref: '#/$defs/Receipt'}}}]

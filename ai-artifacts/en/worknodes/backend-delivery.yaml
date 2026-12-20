@@ -1,0 +1,16 @@
+apiVersion: fusion.io/v1alpha1
+kind: WorkNode
+metadata:
+  name: backend-delivery-en
+  version: 1.2.0
+spec:
+  title: "Prepare delivery and create a PR/MR"
+  model: task-default
+  skills: [skymythos-mr-delivery@latest]
+  mcp: []
+  allowSubagents: false
+  subagents: []
+  unitGate: contract-check
+  timeout: 30 min
+  prompt: Summarize the backend behavior change, RED/GREEN evidence, independent review outcome, final E2E evidence, artifacts, and remaining verification boundaries. Include a concise proposed PR/MR title and body in the delivery summary. Do not request or handle Git credentials. After this WorkNode validates its declared outputs, its Runner-controlled publication step pushes the branch, creates or resolves the PR/MR, and appends the real provider, number, branch, and URL to this WorkNode result before completion.
+  agentRuntime: codex

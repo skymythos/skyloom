@@ -1,0 +1,720 @@
+trackerConnectorListAvailable:
+  get:
+    tags: [tracker-connectors]
+    operationId: trackerConnectorListAvailable
+    summary: List enabled tracker connectors
+    description: 返回登录用户可用的 enabled 部署级 tracker connector，不含个人凭据或密文。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: Enabled tracker connectors visible to the current user.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackerConnectorListEnvelope'
+      '401':
+        description: Authentication required.
+      '503':
+        description: Tracker connector service is unavailable.
+trackerConnectorCredentialStatus:
+  get:
+    tags: [tracker-connectors]
+    operationId: trackerConnectorCredentialStatus
+    summary: Read the current user's tracker credential state
+    description: 返回当前用户在 enabled connector 上的凭据状态；connectorId 为空时返回全部。响应只有 configured/revision/updatedAt/needsReauthorization，绝不包含 token 或密文；定义变化后 needsReauthorization=true 且 configured=false。
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '#/components/parameters/TrackerConnectorIDQuery'
+    responses:
+      '200':
+        description: Credential status projection for the current user.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackerCredentialStatusListEnvelope'
+      '400':
+        description: Unknown or malformed query parameter.
+      '401':
+        description: Authentication required.
+      '404':
+        description: The filtered connector is unknown or disabled.
+      '503':
+        description: Tracker connector service is unavailable.
+trackerConnectorCredentialSet:
+  post:
+    tags: [tracker-connectors]
+    operationId: trackerConnectorCredentialSet
+    summary: Set or rotate the current user's tracker token
+    description: 以 revision CAS 写入个人 token；token 只写不读，响应只返回状态投影。connector 必须已启用；定义变化后旧密文不可用，需要重新提交。
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '#/components/parameters/TrackerIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TrackerCredentialSetRequest'
+    responses:
+      '200':
+        description: Credential status after the successful write.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackerCredentialStatusEnvelope'
+      '400':
+        description: Invalid credential payload or token format.
+      '401':
+        description: Authentication required.
+      '404':
+        description: The connector is unknown or disabled.
+      '409':
+        description: The expected credential revision is stale.
+      '412':
+        description: The credential encryption subsystem is unavailable.
+      '503':
+        description: Tracker connector service is unavailable.
+trackerConnectorCredentialDelete:
+  post:
+    tags: [tracker-connectors]
+    operationId: trackerConnectorCredentialDelete
+    summary: Delete the current user's tracker token
+    description: 以 revision CAS 删除个人 token；删除后返回 configured=false 的状态投影，旧密文不可复用。
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '#/components/parameters/TrackerIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TrackerCredentialDeleteRequest'
+    responses:
+      '200':
+        description: Credential status after the successful delete.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackerCredentialStatusEnvelope'
+      '400':
+        description: Invalid delete payload.
+      '401':
+        description: Authentication required.
+      '409':
+        description: The expected credential revision is stale.
+      '503':
+        description: Tracker connector service is unavailable.
+trackerConnectorGetIssue:
+  get:
+    tags: [tracker-connectors]
+    operationId: trackerConnectorGetIssue
+    summary: Read tracker issue metadata
+    description: 读取 Issue 元数据。Linear 使用个人 API Key，可省略 workspaceId（旧行为）；Jira 使用按工作区归属的 OAuth 授权，必须提供 workspaceId，缺失时返回 400。issue URL 必须属于 connector 站点（Linear 默认 linear.app 的 /<workspace>/issue/<KEY-N>[/<slug>]；Jira 的 /browse/<KEY-N>）；非 https、外部 host、userinfo/query/fragment 一律 400。provider 拒绝授权返回 401，provider 故障返回 502，Issue 不存在返回 404，需要重新授权返回 412。
+    security:
+      - sessionCookie: []
+    parameters:
+      - name: connectorId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 63
+      - name: uri
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2048
+      - name: workspaceId
+        in: query
+        required: false
+        description: Jira 必填：OAuth 授权按工作区归属；Linear 可省略以保持旧行为。
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+    responses:
+      '200':
+        description: Read-only tracker issue metadata.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackerIssueEnvelope'
+      '400':
+        description: Invalid connector, issue URL or query parameters.
+      '401':
+        description: Authentication required, or the provider rejected the user's token.
+      '404':
+        description: The connector or the tracker issue was not found.
+      '412':
+        description: The user must configure or reauthorize the connector credential.
+      '502':
+        description: The tracker provider is unavailable or returned an invalid response.
+      '503':
+        description: Tracker connector service is unavailable.
+trackerConnectorAdminList:
+  get:
+    tags: [tracker-connectors]
+    operationId: trackerConnectorAdminList
+    summary: List tracker connector definitions (system administrator)
+    description: 返回全部部署级 tracker connector 定义（含 disabled）。只有 system admin 可以调用；非管理员返回 403。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: All deployment-level tracker connector definitions.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackerConnectorListEnvelope'
+      '401':
+        description: Authentication required.
+      '403':
+        description: System administrator access is required.
+      '503':
+        description: Tracker connector service is unavailable.
+trackerConnectorAdminSave:
+  post:
+    tags: [tracker-connectors]
+    operationId: trackerConnectorAdminSave
+    summary: Create or update a tracker connector definition (system administrator)
+    description: 创建（expectedRevision=0 → 201）或更新（expectedRevision=当前 revision → 200）部署级定义。BaseURL/APIBaseURL 必须是 canonical https；空值回退 provider 默认（Linear 站点 linear.app、API api.linear.app/graphql）。只有 system admin 可以调用。
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '#/components/parameters/TrackerIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TrackerConnectorSaveRequest'
+    responses:
+      '200':
+        description: Updated tracker connector definition.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackerConnectorEnvelope'
+      '201':
+        description: Created tracker connector definition.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackerConnectorEnvelope'
+      '400':
+        description: Invalid connector definition or payload.
+      '401':
+        description: Authentication required.
+      '403':
+        description: System administrator access is required.
+      '409':
+        description: The expected connector revision is stale.
+      '503':
+        description: Tracker connector service is unavailable.
+trackerConnectorOAuthBegin:
+  post:
+    tags: [tracker-connectors]
+    operationId: trackerConnectorOAuthBegin
+    summary: Begin Jira OAuth 2.0 (3LO) authorization
+    description: 为当前用户发起 Jira 授权，返回浏览器应打开的 Atlassian authorize URL。workspaceId 必须由调用方有权访问；state 是一次性事务并绑定 connector/用户/工作区，10 分钟后过期。部署未配置 callback 地址或 Jira OAuth app 时返回 503。
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/TrackerOAuthBeginRequest'}
+    responses:
+      '200':
+        description: Authorization URL and transaction expiry.
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrackerOAuthBeginEnvelope'}
+      '400': {description: 'Invalid connector, workspace or returnTo.'}
+      '401': {description: Authentication required.}
+      '403': {description: The caller cannot access the workspace.}
+      '404': {description: 'The connector is unknown, disabled or not a Jira connector.'}
+      '503': {description: Jira OAuth is not configured for this deployment.}
+trackerConnectorOAuthStatus:
+  get:
+    tags: [tracker-connectors]
+    operationId: trackerConnectorOAuthStatus
+    summary: Read the current user's Jira authorization state
+    description: 返回当前用户在指定 connector/workspace 的 Jira 授权状态。未授权不是错误（authorized=false）；响应不含任何 token。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: connectorId
+        in: query
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 63}
+      - name: workspaceId
+        in: query
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 100}
+    responses:
+      '200':
+        description: Authorization status projection.
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrackerOAuthGrantStatusEnvelope'}
+      '400': {description: Invalid or missing query parameters.}
+      '401': {description: Authentication required.}
+      '403': {description: The caller cannot access the workspace.}
+      '404': {description: 'The connector is unknown, disabled or not a Jira connector.'}
+      '503': {description: Tracker connector service is unavailable.}
+trackerConnectorOAuthRefresh:
+  post:
+    tags: [tracker-connectors]
+    operationId: trackerConnectorOAuthRefresh
+    summary: Refresh the current user's Jira authorization
+    description: 用 refresh token 立即轮换授权。Atlassian 轮换 refresh token，成功后旧值失效；provider 拒绝时返回 401，提示重新授权。
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/TrackerOAuthWorkspaceRequest'}
+    responses:
+      '200':
+        description: Authorization status after refresh.
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrackerOAuthGrantStatusEnvelope'}
+      '400': {description: Invalid request payload.}
+      '401': {description: 'Authentication required, or the provider rejected the grant; reauthorize.'}
+      '403': {description: The caller cannot access the workspace.}
+      '404': {description: 'The connector is unknown, disabled or not a Jira connector.'}
+      '409': {description: The authorization changed concurrently; reload and retry.}
+      '502': {description: The Jira provider is unavailable.}
+      '503': {description: Tracker connector service is unavailable.}
+trackerConnectorOAuthRevoke:
+  post:
+    tags: [tracker-connectors]
+    operationId: trackerConnectorOAuthRevoke
+    summary: Revoke the current user's Jira authorization
+    description: 以 revision CAS 删除当前用户的 Jira 授权；之后 issue 查询返回 412，需要重新授权。expectedRevision 必须等于当前授权 revision。
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/TrackerOAuthRevokeRequest'}
+    responses:
+      '200':
+        description: Authorization revoked.
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrackerOAuthRevokedEnvelope'}
+      '400': {description: Invalid request payload or expectedRevision.}
+      '401': {description: Authentication required.}
+      '403': {description: The caller cannot access the workspace.}
+      '404': {description: 'The connector is unknown, disabled or has no authorization to revoke.'}
+      '409': {description: The expected authorization revision is stale.}
+      '503': {description: Tracker connector service is unavailable.}
+trackerConnectorOAuthCallback:
+  get:
+    tags: [tracker-connectors]
+    operationId: trackerConnectorOAuthCallback
+    summary: Complete Jira OAuth authorization (public callback)
+    description: Atlassian 浏览器回跳入口，不需要登录会话：授权凭据是 state 一次性事务（绑定发起用户与工作区）。成功或可定位的失败都 302 返回发起页，并附加 trackerAuthorization=ok|error 与 connectorId；state 缺失/未知/已消费时返回 401 中立信封，不泄露内部错误。
+    security: []
+    parameters:
+      - name: state
+        in: query
+        required: true
+        schema: {type: string, minLength: 16, maxLength: 512}
+      - name: code
+        in: query
+        required: false
+        schema: {type: string, maxLength: 4096}
+      - name: error
+        in: query
+        required: false
+        schema: {type: string, maxLength: 256}
+    responses:
+      '302':
+        description: Redirect back to the initiating page with the trackerAuthorization result.
+        headers:
+          Location: {schema: {type: string}}
+      '401': {description: 'The authorization state is missing, unknown, expired or already consumed.'}
+      '503': {description: Tracker connector service is unavailable.}
+trackerConnectorAdminOAuthConfig:
+  get:
+    tags: [tracker-connectors]
+    operationId: trackerConnectorAdminOAuthConfig
+    summary: Read Jira OAuth app configuration status (system administrator)
+    description: 返回部署级 Jira OAuth app 配置状态（clientId/secretConfigured/revision/updatedAt）；client secret 只写不读。非系统管理员返回 403，未配置返回 404。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: connectorId
+        in: query
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 63}
+    responses:
+      '200':
+        description: Jira OAuth app configuration status (no secret).
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrackerOAuthConfigStatusEnvelope'}
+      '400': {description: Invalid or missing connectorId.}
+      '401': {description: Authentication required.}
+      '403': {description: System administrator access is required.}
+      '404': {description: The connector or its OAuth app configuration was not found.}
+      '503': {description: Tracker connector service is unavailable.}
+trackerConnectorAdminOAuthConfigSave:
+  post:
+    tags: [tracker-connectors]
+    operationId: trackerConnectorAdminOAuthConfigSave
+    summary: Save or rotate Jira OAuth app configuration (system administrator)
+    description: 保存（expectedRevision=0）或轮换（expectedRevision=当前 revision）部署级 Jira OAuth app 的 client id/secret；secret 立即加密且接口不回传明文。revision 过期返回 409。
+    security: [{sessionCookie: []}]
+    parameters:
+      - $ref: '#/components/parameters/TrackerIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/TrackerOAuthConfigSaveRequest'}
+    responses:
+      '200':
+        description: Jira OAuth app configuration status after the write (no secret).
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrackerOAuthConfigStatusEnvelope'}
+      '400': {description: 'Invalid connector, client id/secret or payload.'}
+      '401': {description: Authentication required.}
+      '403': {description: System administrator access is required.}
+      '404': {description: The connector was not found.}
+      '409': {description: The expected OAuth configuration revision is stale.}
+      '503': {description: Tracker connector service or credential encryption is unavailable.}
+
+components:
+  parameters:
+    TrackerIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: 可选。相同 key 与相同请求体会重放首次回执；Console 的 POST 命令建议携带。
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    TrackerConnectorIDQuery:
+      name: connectorId
+      in: query
+      required: false
+      description: 可选过滤；为空时返回全部 enabled connector 的凭据状态。
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 63
+  schemas:
+    TrackerOAuthBeginRequest:
+      type: object
+      additionalProperties: false
+      required: [connectorId, workspaceId]
+      properties:
+        connectorId: {type: string, minLength: 1, maxLength: 63}
+        workspaceId: {type: string, minLength: 1, maxLength: 100}
+        returnTo:
+          type: string
+          maxLength: 512
+          description: Optional in-app absolute path the browser returns to after authorization; protocol-relative or cross-site values are rejected.
+    TrackerOAuthWorkspaceRequest:
+      type: object
+      additionalProperties: false
+      required: [connectorId, workspaceId]
+      properties:
+        connectorId: {type: string, minLength: 1, maxLength: 63}
+        workspaceId: {type: string, minLength: 1, maxLength: 100}
+    TrackerOAuthRevokeRequest:
+      type: object
+      additionalProperties: false
+      required: [connectorId, workspaceId, expectedRevision]
+      properties:
+        connectorId: {type: string, minLength: 1, maxLength: 63}
+        workspaceId: {type: string, minLength: 1, maxLength: 100}
+        expectedRevision: {type: integer, minimum: 1, description: Must equal the current authorization revision.}
+    TrackerOAuthBegin:
+      type: object
+      additionalProperties: false
+      required: [authorizationUrl, expiresAt]
+      properties:
+        authorizationUrl:
+          type: string
+          format: uri
+          description: Atlassian authorize URL including state, PKCE challenge and the deployment callback.
+        expiresAt:
+          type: string
+          format: date-time
+          description: After this instant the one-time state is rejected; begin a new authorization.
+    TrackerOAuthGrantStatus:
+      type: object
+      additionalProperties: false
+      description: Per-user Jira authorization status; contains no token material.
+      required: [connectorId, workspaceId, authorized, revision]
+      properties:
+        connectorId: {type: string}
+        workspaceId: {type: string}
+        authorized: {type: boolean, description: false when the user has not authorized the Jira site yet.}
+        cloudId: {type: string}
+        accountId: {type: string}
+        scopes:
+          type: array
+          items: {type: string}
+        expiresAt: {type: string, format: date-time}
+        revision: {type: integer, minimum: 0}
+        updatedAt: {type: string, format: date-time}
+    TrackerOAuthConfigStatus:
+      type: object
+      additionalProperties: false
+      description: Deployment-level Jira OAuth app status; never includes the client secret.
+      required: [connectorId, clientId, secretConfigured, revision]
+      properties:
+        connectorId: {type: string}
+        clientId: {type: string}
+        secretConfigured: {type: boolean}
+        revision: {type: integer, minimum: 0}
+        updatedAt: {type: string, format: date-time}
+    TrackerOAuthConfigSaveRequest:
+      type: object
+      additionalProperties: false
+      required: [connectorId, clientId, clientSecret, expectedRevision]
+      properties:
+        connectorId: {type: string, minLength: 1, maxLength: 63}
+        clientId: {type: string, minLength: 1, maxLength: 256}
+        clientSecret:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 4096
+          description: Jira OAuth app client secret; only write, never returned.
+        expectedRevision: {type: integer, minimum: 0, description: 0 creates the configuration; otherwise must equal the current revision.}
+    TrackerOAuthBeginEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, info, data]
+      properties:
+        code: {type: string, const: ok}
+        info: {type: string}
+        data: {$ref: '#/components/schemas/TrackerOAuthBegin'}
+    TrackerOAuthGrantStatusEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, info, data]
+      properties:
+        code: {type: string, const: ok}
+        info: {type: string}
+        data: {$ref: '#/components/schemas/TrackerOAuthGrantStatus'}
+    TrackerOAuthConfigStatusEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, info, data]
+      properties:
+        code: {type: string, const: ok}
+        info: {type: string}
+        data: {$ref: '#/components/schemas/TrackerOAuthConfigStatus'}
+    TrackerOAuthRevokedEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, info, data]
+      properties:
+        code: {type: string, const: ok}
+        info: {type: string}
+        data:
+          type: object
+          additionalProperties: false
+          required: [revoked]
+          properties:
+            revoked: {type: boolean, const: true}
+    TrackerConnector:
+      type: object
+      additionalProperties: false
+      description: 部署级 tracker connector 定义；不含任何用户秘密。
+      required: [id, name, provider, baseUrl, apiBaseUrl, enabled, revision]
+      properties:
+        id:
+          type: string
+          description: 小写 ID，例如 linear。
+          pattern: '^[a-z][a-z0-9-]{0,62}$'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        provider:
+          type: string
+          description: 当前支持 linear；Jira 在后续版本加入。
+        baseUrl:
+          type: string
+          format: uri
+          description: web 站点地址，issue URL 必须与它同 authority。
+        apiBaseUrl:
+          type: string
+          format: uri
+          description: provider API 端点；Linear 默认 https://api.linear.app/graphql。
+        enabled:
+          type: boolean
+        revision:
+          type: integer
+          minimum: 1
+    TrackerConnectorSaveRequest:
+      type: object
+      additionalProperties: false
+      required: [connector, expectedRevision]
+      properties:
+        connector:
+          $ref: '#/components/schemas/TrackerConnector'
+        expectedRevision:
+          type: integer
+          minimum: 0
+          description: 0 表示新建；大于 0 时必须等于当前 revision。
+    TrackerCredentialStatus:
+      type: object
+      additionalProperties: false
+      description: 个人凭据状态投影；不包含 token、密文或密钥版本。
+      required: [connectorId, configured, revision]
+      properties:
+        connectorId:
+          type: string
+        configured:
+          type: boolean
+        revision:
+          type: integer
+          minimum: 0
+        updatedAt:
+          type: string
+          format: date-time
+        needsReauthorization:
+          type: boolean
+          description: connector 定义（provider/地址）变化后为 true，且 configured=false。
+    TrackerCredentialSetRequest:
+      type: object
+      additionalProperties: false
+      required: [connectorId, token, expectedRevision]
+      properties:
+        connectorId:
+          type: string
+          minLength: 1
+          maxLength: 63
+        token:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 16384
+          description: provider 个人 token（只写不读）；首尾空白、控制字符与超过 16KiB 会被拒绝。
+        expectedRevision:
+          type: integer
+          minimum: 0
+          description: 0 表示首次配置；大于 0 时必须等于当前凭据 revision。
+    TrackerCredentialDeleteRequest:
+      type: object
+      additionalProperties: false
+      required: [connectorId, expectedRevision]
+      properties:
+        connectorId:
+          type: string
+          minLength: 1
+          maxLength: 63
+        expectedRevision:
+          type: integer
+          minimum: 1
+          description: 必须等于当前凭据 revision。
+    TrackerIssue:
+      type: object
+      additionalProperties: false
+      description: tracker Issue 的只读元数据；不含凭据与正文。
+      required: [connectorId, provider, repository, key, title, webUrl, state]
+      properties:
+        connectorId:
+          type: string
+        provider:
+          type: string
+        repository:
+          type: string
+          description: Linear team key；未返回时回退 workspace 段。
+        key:
+          type: string
+          description: issue identifier，例如 ENG-123。
+        title:
+          type: string
+        webUrl:
+          type: string
+          format: uri
+        state:
+          type: string
+    TrackerConnectorListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, info, data, total]
+      properties:
+        code:
+          type: string
+          const: ok
+        info:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrackerConnector'
+        total:
+          type: integer
+          minimum: 0
+    TrackerCredentialStatusListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, info, data, total]
+      properties:
+        code:
+          type: string
+          const: ok
+        info:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrackerCredentialStatus'
+        total:
+          type: integer
+          minimum: 0
+    TrackerCredentialStatusEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, info, data]
+      properties:
+        code:
+          type: string
+          const: ok
+        info:
+          type: string
+        data:
+          $ref: '#/components/schemas/TrackerCredentialStatus'
+    TrackerConnectorEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, info, data]
+      properties:
+        code:
+          type: string
+          const: ok
+        info:
+          type: string
+        data:
+          $ref: '#/components/schemas/TrackerConnector'
+    TrackerIssueEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, info, data]
+      properties:
+        code:
+          type: string
+          const: ok
+        info:
+          type: string
+        data:
+          $ref: '#/components/schemas/TrackerIssue'

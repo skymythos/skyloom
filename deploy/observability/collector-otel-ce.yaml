@@ -1,0 +1,47 @@
+# SkyMythos Community Edition (CE) — Stateless OpenTelemetry Collector Example
+# Receives standard OTLP from Control Plane & Agent Runner and exports:
+#   - Metrics -> Prometheus scrape endpoint (:8889/metrics)
+#   - Traces  -> Any standard OTLP Trace backend (Grafana Tempo / Jaeger)
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+    spike_limit_mib: 128
+  batch:
+    send_batch_size: 1024
+    timeout: 5s
+
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    resource_to_telemetry_conversion:
+      enabled: true
+  otlp/traces:
+    endpoint: ${env:OTEL_TRACES_BACKEND_ENDPOINT:-tempo:4317}
+    tls:
+      insecure: true
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [prometheus]
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp/traces]

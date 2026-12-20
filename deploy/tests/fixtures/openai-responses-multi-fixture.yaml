@@ -1,0 +1,208 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fusion-openai-responses-multi-fixture
+  namespace: fusion
+data:
+  server.py: |
+    import json
+    import re
+    import shlex
+    import threading
+    import time
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    REQUESTS = {}
+    REQUESTS_LOCK = threading.Lock()
+    USAGE = [
+        (11, 5, 0, 0),
+        (13, 6, 2, 0),
+        (17, 7, 3, 3),
+        (19, 8, 4, 2),
+        (23, 9, 5, 1),
+    ]
+
+    def response_object(request_number, status="completed", output=None):
+        input_tokens, output_tokens, cached_tokens, reasoning_tokens = USAGE[min(request_number - 1, len(USAGE) - 1)]
+        return {
+            "id": f"resp_fusion_multi_{request_number}",
+            "object": "response",
+            "created_at": int(time.time()),
+            "status": status,
+            "background": False,
+            "error": None,
+            "incomplete_details": None,
+            "instructions": None,
+            "max_output_tokens": None,
+            "model": "fusion-fixture-1",
+            "output": output or [],
+            "parallel_tool_calls": True,
+            "previous_response_id": None,
+            "reasoning": {"effort": None, "summary": None},
+            "service_tier": "default",
+            "store": False,
+            "temperature": 1.0,
+            "text": {"format": {"type": "text"}},
+            "tool_choice": "auto",
+            "tools": [],
+            "top_p": 1.0,
+            "truncation": "disabled",
+            "usage": {
+                "input_tokens": input_tokens,
+                "input_tokens_details": {"cached_tokens": cached_tokens},
+                "output_tokens": output_tokens,
+                "output_tokens_details": {"reasoning_tokens": reasoning_tokens},
+                "total_tokens": input_tokens + output_tokens,
+            },
+            "user": None,
+            "metadata": {},
+        }
+
+    def send_events(handler, events):
+        handler.send_response(200)
+        handler.send_header("Content-Type", "text/event-stream")
+        handler.send_header("Cache-Control", "no-cache")
+        handler.send_header("Connection", "close")
+        handler.end_headers()
+        for event in events:
+            payload = json.dumps(event, separators=(",", ":"))
+            handler.wfile.write(f"event: {event['type']}\ndata: {payload}\n\n".encode())
+            handler.wfile.flush()
+        handler.close_connection = True
+
+    def tool_events(request_number, command):
+        call = {
+            "id": f"fc_fusion_multi_{request_number}",
+            "type": "function_call",
+            "status": "completed",
+            "arguments": json.dumps({"cmd": command}),
+            "call_id": f"call_fusion_multi_{request_number}",
+            "name": "exec_command",
+        }
+        return [
+            {"type": "response.created", "sequence_number": 0, "response": response_object(request_number, status="in_progress")},
+            {"type": "response.in_progress", "sequence_number": 1, "response": response_object(request_number, status="in_progress")},
+            {"type": "response.output_item.added", "sequence_number": 2, "output_index": 0, "item": {**call, "status": "in_progress", "arguments": ""}},
+            {"type": "response.function_call_arguments.delta", "sequence_number": 3, "item_id": call["id"], "output_index": 0, "delta": call["arguments"]},
+            {"type": "response.function_call_arguments.done", "sequence_number": 4, "item_id": call["id"], "output_index": 0, "name": call["name"], "arguments": call["arguments"]},
+            {"type": "response.output_item.done", "sequence_number": 5, "output_index": 0, "item": call},
+            {"type": "response.completed", "sequence_number": 6, "response": response_object(request_number, output=[call])},
+        ]
+
+    def text_events(request_number):
+        text = f"Fusion deterministic multi-round response {request_number} completed."
+        message = {
+            "id": f"msg_fusion_multi_{request_number}",
+            "type": "message",
+            "status": "completed",
+            "role": "assistant",
+            "content": [{"type": "output_text", "annotations": [], "logprobs": [], "text": text}],
+        }
+        return [
+            {"type": "response.created", "sequence_number": 0, "response": response_object(request_number, status="in_progress")},
+            {"type": "response.in_progress", "sequence_number": 1, "response": response_object(request_number, status="in_progress")},
+            {"type": "response.output_item.added", "sequence_number": 2, "output_index": 0, "item": {**message, "status": "in_progress", "content": []}},
+            {"type": "response.content_part.added", "sequence_number": 3, "item_id": message["id"], "output_index": 0, "content_index": 0, "part": {"type": "output_text", "annotations": [], "logprobs": [], "text": ""}},
+            {"type": "response.output_text.delta", "sequence_number": 4, "item_id": message["id"], "output_index": 0, "content_index": 0, "delta": text, "logprobs": []},
+            {"type": "response.output_text.done", "sequence_number": 5, "item_id": message["id"], "output_index": 0, "content_index": 0, "text": text, "logprobs": []},
+            {"type": "response.content_part.done", "sequence_number": 6, "item_id": message["id"], "output_index": 0, "content_index": 0, "part": message["content"][0]},
+            {"type": "response.output_item.done", "sequence_number": 7, "output_index": 0, "item": message},
+            {"type": "response.completed", "sequence_number": 8, "response": response_object(request_number, output=[message])},
+        ]
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self):
+            if self.path == "/healthz":
+                self.send_response(200)
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"ok")
+                return
+            self.send_error(404)
+
+        def do_POST(self):
+            if self.path.rstrip("/") != "/v1/responses":
+                self.send_error(404)
+                return
+            length = int(self.headers.get("Content-Length", "0"))
+            request = json.loads(self.rfile.read(length) or b"{}")
+            input_items = request.get("input", [])
+            prompt_json = json.dumps(input_items)
+            runtime_match = re.search(r"(/workspace/tasks/task-[^/\\s]+/runtime/worknodes/verify/attempt-1)", prompt_json)
+            task_match = re.search(r"task-[0-9a-f]+", prompt_json)
+            task_key = task_match.group(0) if task_match else self.client_address[0]
+            with REQUESTS_LOCK:
+                request_number = REQUESTS.get(task_key, 0) + 1
+                REQUESTS[task_key] = request_number
+            print(json.dumps({
+                "task": task_key,
+                "request_number": request_number,
+                "input_types": [item.get("type") for item in input_items if isinstance(item, dict)],
+            }), flush=True)
+
+            if request_number in (1, 2, 4) and runtime_match:
+                runtime_dir = shlex.quote(runtime_match.group(1))
+                if request_number == 1:
+                    command = f"set -eu; mkdir -p {runtime_dir}/outputs; printf 'tool-1\\n' > {runtime_dir}/outputs/multi-round.trace.txt"
+                elif request_number == 2:
+                    command = f"set -eu; test \"$(sed -n '1p' {runtime_dir}/outputs/multi-round.trace.txt)\" = tool-1; printf 'tool-2\\n' >> {runtime_dir}/outputs/multi-round.trace.txt"
+                else:
+                    command = (
+                        "set -eu; first_line=$(sed -n '1p' README); "
+                        f"test \"$(wc -l < {runtime_dir}/outputs/multi-round.trace.txt | tr -d ' ')\" = 2; "
+                        f"printf 'tool-3\\n' >> {runtime_dir}/outputs/multi-round.trace.txt; "
+                        f"printf '# Multi-round verification\\n\\n%s\\n' \"$first_line\" > {runtime_dir}/outputs/verify.verification.md; "
+                        f"printf '%s\\n' '{{\"artifacts\":[{{\"name\":\"verify.verification.md\",\"path\":\"verify.verification.md\"}}]}}' > {runtime_dir}/artifacts.json; "
+                        f"printf '# Result\\n\\nCompleted two Agent turns, five model requests and three tools.\\n' > {runtime_dir}/result.md"
+                    )
+                send_events(self, tool_events(request_number, command))
+                return
+
+            if request_number == 3:
+                time.sleep(12)
+            send_events(self, text_events(request_number))
+
+        def log_message(self, fmt, *args):
+            print(fmt % args, flush=True)
+
+    ThreadingHTTPServer(("0.0.0.0", 18083), Handler).serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fusion-openai-responses-multi-fixture
+  namespace: fusion
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: fusion-openai-responses-multi-fixture }
+  template:
+    metadata:
+      labels: { app: fusion-openai-responses-multi-fixture }
+    spec:
+      containers:
+        - name: fixture
+          image: fusion-control-plane:local
+          imagePullPolicy: Never
+          command: ["python3", "/fixture/server.py"]
+          ports:
+            - { name: http, containerPort: 18083 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          volumeMounts:
+            - { name: fixture, mountPath: /fixture, readOnly: true }
+      volumes:
+        - name: fixture
+          configMap: { name: fusion-openai-responses-multi-fixture }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fusion-openai-responses-multi-fixture
+  namespace: fusion
+spec:
+  selector: { app: fusion-openai-responses-multi-fixture }
+  ports:
+    - { name: http, port: 18083, targetPort: http }

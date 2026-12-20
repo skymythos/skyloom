@@ -1,0 +1,31 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: fusion-clickhouse-core-init
+  namespace: fusion
+  labels:
+    app.kubernetes.io/name: fusion-clickhouse-core-init
+    app.kubernetes.io/part-of: fusion
+spec:
+  backoffLimit: 12
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: fusion-clickhouse-core-init
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      containers:
+        - name: schema
+          image: clickhouse/clickhouse-server:25.8-alpine@sha256:1719fc741a47bdb3827e7a28c1104561efbef6e5e0fbd8a7b023bc5ccd035542
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              until clickhouse-client --host fusion-clickhouse --query "EXISTS TABLE otel.otel_traces" | grep -q 1; do sleep 2; done
+              clickhouse-client --host fusion-clickhouse --multiquery < /schema/observation-core.sql
+          volumeMounts:
+            - {name: schema, mountPath: /schema, readOnly: true}
+      volumes:
+        - name: schema
+          configMap:
+            name: fusion-clickhouse-core-schema

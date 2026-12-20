@@ -1,0 +1,35 @@
+CREATE TABLE IF NOT EXISTS interaction_operations (
+ id text PRIMARY KEY,
+ workspace_id text NOT NULL CHECK (workspace_id <> ''),
+ actor_user_id text NOT NULL CHECK (actor_user_id <> ''),
+ idempotency_key text NOT NULL CHECK (idempotency_key <> ''),
+ item_id text NOT NULL,
+ source_kind text NOT NULL,
+ request_version text NOT NULL,
+ action_id text NOT NULL,
+ inputs jsonb NOT NULL CHECK (jsonb_typeof(inputs) = 'object'),
+ canonical_fingerprint text NOT NULL,
+ canonical_version integer NOT NULL CHECK (canonical_version = 1),
+ schema_version integer NOT NULL CHECK (schema_version > 0),
+ source_payload jsonb NOT NULL CHECK (source_payload <> 'null'::jsonb),
+ source_command_key text NOT NULL UNIQUE,
+ dispatch_phase text NOT NULL DEFAULT 'unattempted' CHECK (dispatch_phase IN ('unattempted','may_have_been_sent')),
+ state text NOT NULL DEFAULT 'accepted' CHECK (state IN ('accepted','executing','reconciling','confirmed','rejected')),
+ outcome jsonb,
+ failure_code text NOT NULL DEFAULT '',
+ lease_token text NOT NULL DEFAULT '',
+ lease_until timestamptz,
+ attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+ available_at timestamptz NOT NULL DEFAULT now(),
+ accepted_at timestamptz NOT NULL DEFAULT now(),
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ resolved_at timestamptz,
+ UNIQUE(workspace_id,actor_user_id,idempotency_key),
+ CHECK ((lease_token = '') = (lease_until IS NULL)),
+ CHECK ((state IN ('confirmed','rejected')) = (resolved_at IS NOT NULL)),
+ CHECK (state <> 'confirmed' OR (dispatch_phase = 'may_have_been_sent' AND outcome IS NOT NULL AND outcome <> 'null'::jsonb)),
+ CHECK (state <> 'rejected' OR failure_code <> '')
+);
+CREATE INDEX IF NOT EXISTS interaction_operations_pending
+ ON interaction_operations(available_at,accepted_at,id)
+ WHERE state IN ('accepted','executing','reconciling');

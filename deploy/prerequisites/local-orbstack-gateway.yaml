@@ -1,0 +1,133 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: ReferenceGrant
+metadata:
+  name: allow-tidemind-fusion-console
+  namespace: fusion
+  labels:
+    app.kubernetes.io/name: fusion-control-plane
+    app.kubernetes.io/part-of: fusion
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: tidemind
+  to:
+    - group: ""
+      kind: Service
+      name: fusion-control-plane
+    - group: ""
+      kind: Service
+      name: fusion-sandbox-gateway
+    - group: ""
+      kind: Service
+      name: lightrag-data-plane
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fusion-console
+  namespace: tidemind
+  labels:
+    app.kubernetes.io/name: fusion-control-plane
+    app.kubernetes.io/part-of: fusion
+spec:
+  hostnames:
+    - fusion.localhost
+    # Compose callers cannot reliably resolve a *.localhost name away from
+    # their own loopback. This local-only alias preserves Gateway host routing.
+    - fusion-gateway.internal
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: tidemind-gateway
+      sectionName: http
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: tidemind-gateway
+      sectionName: fusion-https
+  rules:
+    # 注册连接由 Relay 的心跳和租约管理；网关不按普通请求时限截断 WSS。
+    - matches:
+        - path:
+            type: Exact
+            value: /api/v1/machines/connect
+      timeouts:
+        request: 0s
+        backendRequest: 0s
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: fusion-control-plane
+          namespace: fusion
+          port: 8080
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      timeouts:
+        request: 3600s
+        backendRequest: 3600s
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: fusion-control-plane
+          namespace: fusion
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fusion-sandbox-gateway
+  namespace: tidemind
+  labels:
+    app.kubernetes.io/name: fusion-sandbox-gateway
+    app.kubernetes.io/part-of: fusion
+spec:
+  hostnames: [sandbox.fusion.localhost]
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: tidemind-gateway
+      sectionName: http
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: / }
+      timeouts:
+        request: 3600s
+        backendRequest: 3600s
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: fusion-sandbox-gateway
+          namespace: fusion
+          port: 8083
+---
+# Operator-only break-glass surface. It is deliberately absent from Fusion
+# product navigation and keeps LightRAG's independent native login boundary.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: lightrag-operator-console
+  namespace: tidemind
+  labels:
+    app.kubernetes.io/name: lightrag-data-plane
+    app.kubernetes.io/part-of: fusion
+spec:
+  hostnames: [lightrag.fusion.localhost]
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: tidemind-gateway
+      sectionName: http
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: / }
+      timeouts:
+        request: 300s
+        backendRequest: 300s
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: lightrag-data-plane
+          namespace: fusion
+          port: 9621

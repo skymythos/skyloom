@@ -1,0 +1,25 @@
+import type { MessageCatalog } from "../i18n-types";
+
+export const coreFeatureTourMessages = {
+  "shell.coreFeatureTour.title": { "zh-CN": "认识 SkyMythos 的核心功能", en: "Explore SkyMythos's core features" },
+  "shell.coreFeatureTour.stepCount": { "zh-CN": "第 {{current}} 步，共 {{total}} 步", en: "Step {{current}} of {{total}}" },
+  "shell.coreFeatureTour.assistantTitle": { "zh-CN": "助手与任务协作", en: "Assistant and task collaboration" },
+  "shell.coreFeatureTour.assistantDescription": { "zh-CN": "从顶部进入 SkyBot；在左侧协作区切换对话与任务，继续处理工作。", en: "Open SkyBot from the top bar. Use the collaboration area on the left to switch between conversations and tasks." },
+  "shell.coreFeatureTour.knowledgeTitle": { "zh-CN": "知识库", en: "Knowledge" },
+  "shell.coreFeatureTour.knowledgeDescription": { "zh-CN": "从顶部知识库入口查找、整理和复用个人与工作区知识。", en: "Open Knowledge from the top bar to find, organize, and reuse personal and workspace knowledge." },
+  "shell.coreFeatureTour.marketplaceTitle": { "zh-CN": "能力市场", en: "Capability Library" },
+  "shell.coreFeatureTour.marketplaceDescription": { "zh-CN": "在能力市场发现助手、MCP、技能、流程模板和 Task Node。", en: "Discover assistants, MCPs, skills, flow templates, and Task Nodes in your organization's Capability Library." },
+  "shell.coreFeatureTour.connectorsTitle": { "zh-CN": "Connector 连接器", en: "Connectors" },
+  "shell.coreFeatureTour.connectorsDescription": { "zh-CN": "从左侧快捷入口管理外部服务授权，供助手和任务按权限使用。", en: "Manage external service authorizations from the left quick links so assistants and tasks can use them with permission." },
+  "shell.coreFeatureTour.sandboxTitle": { "zh-CN": "个人云电脑", en: "Sandbox development environment" },
+  "shell.coreFeatureTour.sandboxDescription": { "zh-CN": "从左侧云电脑入口管理个人专属云电脑；当前运行状态会显示在入口旁。", en: "Manage your personal Cloud Computer from the left Cloud Computer link. The current status appears beside it." },
+  "shell.coreFeatureTour.targetUnavailable": { "zh-CN": "当前页面没有显示这个入口。你仍可阅读介绍，之后可从导航栏或左侧快捷入口打开。", en: "This entry is not visible on the current page. You can continue reading and open it later from the navigation or left quick links." },
+  "shell.coreFeatureTour.previous": { "zh-CN": "上一步", en: "Previous" },
+  "shell.coreFeatureTour.next": { "zh-CN": "下一步", en: "Next" },
+  "shell.coreFeatureTour.complete": { "zh-CN": "完成指引", en: "Finish guide" },
+  "shell.coreFeatureTour.skip": { "zh-CN": "跳过", en: "Skip" },
+  "shell.coreFeatureTour.retry": { "zh-CN": "重试", en: "Retry" },
+  "shell.coreFeatureTour.saveFailed": { "zh-CN": "暂时无法保存进度。指引仍会保留，可以重试。", en: "Progress could not be saved. The guide is still open; you can retry." },
+  "shell.coreFeatureTour.revisionChanged": { "zh-CN": "进度已在其他页面更新。已载入最新状态，请重试当前操作。", en: "Progress changed in another page. The latest state is loaded; retry this action." },
+  "shell.coreFeatureTour.restart": { "zh-CN": "功能导览", en: "Feature tour" },
+} as const satisfies MessageCatalog;

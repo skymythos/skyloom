@@ -1,0 +1,221 @@
+---
+title: WorkspaceSyncAndSleep
+---
+stateDiagram-v2
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S0
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S1
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S2
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S3
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S4
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S5
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S6
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S7
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S8
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S9
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> TRUE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifest" as S10
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S11
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S12
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S13
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> TRUE] | envGen = 1 | activePod = 'podB' | dbManifest" as S14
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> TRUE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifest" as S15
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S16
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S17
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> TRUE] | envGen = 1 | activePod = 'podB' | dbManifest" as S18
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S19
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S20
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S21
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S22
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> TRUE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifest" as S23
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S24
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S25
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S26
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S27
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S28
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S29
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> TRUE] | envGen = 1 | activePod = 'podB' | dbManifest" as S30
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S31
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S32
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S33
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S34
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> TRUE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifest" as S35
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S36
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S37
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> TRUE] | envGen = 1 | activePod = 'podB' | dbManifest" as S38
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> TRUE] | envGen = 1 | activePod = 'podB' | dbManifest" as S39
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S40
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S41
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S42
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> TRUE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifest" as S43
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S44
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S45
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S46
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S47
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S48
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S49
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S50
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S51
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S52
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S53
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S54
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S55
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S56
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S57
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S58
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S59
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S60
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S61
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S62
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S63
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S64
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S65
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S66
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifes" as S67
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S68
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> TRUE, podB |-> FALSE] | envGen = 1 | activePod = 'podA' | dbManifest" as S69
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'podB' | dbManifes" as S70
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> FALSE] | envGen = 1 | activePod = 'none' | dbManifes" as S71
+    state "s3HasCredsInSnapshot = FALSE | podDirty = [podA |-> FALSE, podB |-> TRUE] | envGen = 1 | activePod = 'podB' | dbManifest" as S72
+    S4 --> S45 : ClaimFromWarmPool
+    S4 --> S1 : ClaimFromWarmPool
+    S45 --> S35 : WriteLocalNVMe
+    S45 --> S58 : ShortIdlePause
+    S45 --> S32 : LongIdleOrUpgradeDestroy
+    S45 --> S62 : PartitionToZombie
+    S1 --> S39 : WriteLocalNVMe
+    S1 --> S9 : ShortIdlePause
+    S1 --> S31 : LongIdleOrUpgradeDestroy
+    S1 --> S27 : PartitionToZombie
+    S35 --> S34 : SyncToS3
+    S58 --> S45 : ResumeFromPause
+    S58 --> S32 : LongIdleOrUpgradeDestroy
+    S32 --> S64 : ClaimFromWarmPool
+    S62 --> S50 : ClaimFromWarmPool
+    S39 --> S56 : SyncToS3
+    S9 --> S1 : ResumeFromPause
+    S9 --> S31 : LongIdleOrUpgradeDestroy
+    S31 --> S41 : ClaimFromWarmPool
+    S27 --> S52 : ClaimFromWarmPool
+    S34 --> S23 : WriteLocalNVMe
+    S34 --> S8 : ShortIdlePause
+    S34 --> S47 : LongIdleOrUpgradeDestroy
+    S34 --> S19 : PartitionToZombie
+    S64 --> S18 : WriteLocalNVMe
+    S64 --> S20 : ShortIdlePause
+    S64 --> S13 : LongIdleOrUpgradeDestroy
+    S50 --> S72 : WriteLocalNVMe
+    S50 --> S55 : ShortIdlePause
+    S50 --> S17 : LongIdleOrUpgradeDestroy
+    S50 --> S64 : ZombieAttemptsCommit
+    S56 --> S30 : WriteLocalNVMe
+    S56 --> S57 : ShortIdlePause
+    S56 --> S49 : LongIdleOrUpgradeDestroy
+    S56 --> S37 : PartitionToZombie
+    S41 --> S43 : WriteLocalNVMe
+    S41 --> S54 : ShortIdlePause
+    S41 --> S51 : LongIdleOrUpgradeDestroy
+    S52 --> S10 : WriteLocalNVMe
+    S52 --> S36 : ShortIdlePause
+    S52 --> S65 : LongIdleOrUpgradeDestroy
+    S52 --> S41 : ZombieAttemptsCommit
+    S23 --> S67 : SyncToS3
+    S8 --> S34 : ResumeFromPause
+    S8 --> S47 : LongIdleOrUpgradeDestroy
+    S47 --> S5 : ClaimFromWarmPool
+    S19 --> S25 : ClaimFromWarmPool
+    S18 --> S5 : SyncToS3
+    S20 --> S64 : ResumeFromPause
+    S20 --> S13 : LongIdleOrUpgradeDestroy
+    S13 --> S13 : DoneStutter
+    S72 --> S25 : SyncToS3
+    S72 --> S18 : ZombieAttemptsCommit
+    S55 --> S50 : ResumeFromPause
+    S55 --> S17 : LongIdleOrUpgradeDestroy
+    S55 --> S20 : ZombieAttemptsCommit
+    S17 --> S13 : ZombieAttemptsCommit
+    S30 --> S22 : SyncToS3
+    S57 --> S56 : ResumeFromPause
+    S57 --> S49 : LongIdleOrUpgradeDestroy
+    S49 --> S28 : ClaimFromWarmPool
+    S37 --> S24 : ClaimFromWarmPool
+    S43 --> S28 : SyncToS3
+    S54 --> S41 : ResumeFromPause
+    S54 --> S51 : LongIdleOrUpgradeDestroy
+    S51 --> S51 : DoneStutter
+    S10 --> S24 : SyncToS3
+    S10 --> S43 : ZombieAttemptsCommit
+    S36 --> S52 : ResumeFromPause
+    S36 --> S65 : LongIdleOrUpgradeDestroy
+    S36 --> S54 : ZombieAttemptsCommit
+    S65 --> S51 : ZombieAttemptsCommit
+    S67 --> S59 : ShortIdlePause
+    S67 --> S12 : LongIdleOrUpgradeDestroy
+    S67 --> S61 : PartitionToZombie
+    S5 --> S38 : WriteLocalNVMe
+    S5 --> S48 : ShortIdlePause
+    S5 --> S68 : LongIdleOrUpgradeDestroy
+    S25 --> S14 : WriteLocalNVMe
+    S25 --> S3 : ShortIdlePause
+    S25 --> S40 : LongIdleOrUpgradeDestroy
+    S25 --> S5 : ZombieAttemptsCommit
+    S22 --> S7 : ShortIdlePause
+    S22 --> S11 : LongIdleOrUpgradeDestroy
+    S22 --> S29 : PartitionToZombie
+    S28 --> S15 : WriteLocalNVMe
+    S28 --> S6 : ShortIdlePause
+    S28 --> S0 : LongIdleOrUpgradeDestroy
+    S24 --> S69 : WriteLocalNVMe
+    S24 --> S26 : ShortIdlePause
+    S24 --> S2 : LongIdleOrUpgradeDestroy
+    S24 --> S28 : ZombieAttemptsCommit
+    S59 --> S67 : ResumeFromPause
+    S59 --> S12 : LongIdleOrUpgradeDestroy
+    S12 --> S42 : ClaimFromWarmPool
+    S61 --> S70 : ClaimFromWarmPool
+    S38 --> S42 : SyncToS3
+    S48 --> S5 : ResumeFromPause
+    S48 --> S68 : LongIdleOrUpgradeDestroy
+    S68 --> S68 : DoneStutter
+    S14 --> S70 : SyncToS3
+    S14 --> S38 : ZombieAttemptsCommit
+    S3 --> S25 : ResumeFromPause
+    S3 --> S40 : LongIdleOrUpgradeDestroy
+    S3 --> S48 : ZombieAttemptsCommit
+    S40 --> S68 : ZombieAttemptsCommit
+    S7 --> S22 : ResumeFromPause
+    S7 --> S11 : LongIdleOrUpgradeDestroy
+    S11 --> S60 : ClaimFromWarmPool
+    S29 --> S46 : ClaimFromWarmPool
+    S15 --> S60 : SyncToS3
+    S6 --> S28 : ResumeFromPause
+    S6 --> S0 : LongIdleOrUpgradeDestroy
+    S0 --> S0 : DoneStutter
+    S69 --> S46 : SyncToS3
+    S69 --> S15 : ZombieAttemptsCommit
+    S26 --> S24 : ResumeFromPause
+    S26 --> S2 : LongIdleOrUpgradeDestroy
+    S26 --> S6 : ZombieAttemptsCommit
+    S2 --> S0 : ZombieAttemptsCommit
+    S42 --> S21 : ShortIdlePause
+    S42 --> S33 : LongIdleOrUpgradeDestroy
+    S70 --> S63 : ShortIdlePause
+    S70 --> S16 : LongIdleOrUpgradeDestroy
+    S70 --> S42 : ZombieAttemptsCommit
+    S60 --> S53 : ShortIdlePause
+    S60 --> S71 : LongIdleOrUpgradeDestroy
+    S46 --> S44 : ShortIdlePause
+    S46 --> S66 : LongIdleOrUpgradeDestroy
+    S46 --> S60 : ZombieAttemptsCommit
+    S21 --> S42 : ResumeFromPause
+    S21 --> S33 : LongIdleOrUpgradeDestroy
+    S33 --> S33 : DoneStutter
+    S63 --> S70 : ResumeFromPause
+    S63 --> S16 : LongIdleOrUpgradeDestroy
+    S63 --> S21 : ZombieAttemptsCommit
+    S16 --> S33 : ZombieAttemptsCommit
+    S53 --> S60 : ResumeFromPause
+    S53 --> S71 : LongIdleOrUpgradeDestroy
+    S71 --> S71 : DoneStutter
+    S44 --> S46 : ResumeFromPause
+    S44 --> S66 : LongIdleOrUpgradeDestroy
+    S44 --> S53 : ZombieAttemptsCommit
+    S66 --> S71 : ZombieAttemptsCommit

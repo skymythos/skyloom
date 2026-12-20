@@ -1,0 +1,236 @@
+SkybotScheduleInput:
+  type: object
+  additionalProperties: false
+  required: [name, timezone, prompt, enabled]
+  properties:
+    projectId: {type: string, maxLength: 200}
+    conversationId: {type: string, maxLength: 200}
+    machineId: {type: string, maxLength: 200}
+    name: {type: string, minLength: 1, maxLength: 120}
+    scheduleKind: {type: string, enum: [once, recurring]}
+    cronExpr: {type: string, maxLength: 120}
+    runAt: {type: string, format: date-time}
+    untilAt: {type: string, format: date-time}
+    scheduleSpec:
+      type: object
+      additionalProperties: true
+    timezone: {type: string, minLength: 1, maxLength: 120}
+    prompt: {type: string, minLength: 1, maxLength: 16384}
+    sessionMode: {type: string, enum: [thread, fresh]}
+    autoArchive: {type: boolean}
+    actionMode: {type: string, enum: [automatic, smart_approval, confirm_each]}
+    maxDurationSeconds: {type: integer, minimum: 60}
+    modelAuthoredPrompt: {type: boolean}
+    runtimeId: {type: string, maxLength: 64}
+    modelGatewayId: {type: string, maxLength: 200}
+    modelId: {type: string, maxLength: 256}
+    enabled: {type: boolean}
+    graceSeconds: {type: integer, minimum: 60}
+    retentionKeepRuns: {type: integer, minimum: 1}
+    captureMemory: {type: boolean}
+SkybotSchedule:
+  type: object
+  additionalProperties: false
+  required: [id, userId, workspaceId, name, scheduleKind, status, timezone, prompt, sessionMode, autoArchive, actionMode, enabled, generation, graceSeconds, retentionKeepRuns, captureMemory, unreadCount, createdAt, updatedAt]
+  properties:
+    id: {type: string}
+    userId: {type: string}
+    workspaceId: {type: string}
+    projectId: {type: string}
+    conversationId: {type: string}
+    name: {type: string}
+    scheduleKind: {type: string, enum: [once, recurring]}
+    status: {type: string, enum: [active, paused, completed, deleted]}
+    cronExpr: {type: string}
+    runAt: {type: string, format: date-time}
+    untilAt: {type: string, format: date-time}
+    scheduleSpec:
+      type: object
+      additionalProperties: true
+    timezone: {type: string}
+    prompt: {type: string}
+    sessionMode: {type: string, enum: [thread, fresh]}
+    autoArchive: {type: boolean}
+    actionMode: {type: string, enum: [automatic, smart_approval, confirm_each]}
+    maxDurationSeconds: {type: integer, minimum: 60}
+    modelAuthoredPrompt: {type: boolean}
+    completedReason: {type: string}
+    runtimeId: {type: string}
+    modelGatewayId: {type: string}
+    modelId: {type: string}
+    enabled: {type: boolean}
+    generation: {type: integer, format: int64, minimum: 1}
+    graceSeconds: {type: integer, minimum: 60}
+    retentionKeepRuns: {type: integer, minimum: 1}
+    captureMemory: {type: boolean}
+    nextRunAt: {type: string, format: date-time}
+    lastRunAt: {type: string, format: date-time}
+    lastStatus: {type: string}
+    lastError: {type: string}
+    unreadCount: {type: integer, minimum: 0}
+    activeRunId: {type: string}
+    latestRunTitle: {type: string}
+    latestRunSummary: {type: string}
+    latestRunOutcome: {type: string, enum: [none, finding, no_update, failed]}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+SkybotScheduleRun:
+  type: object
+  additionalProperties: false
+  required: [id, scheduleId, userId, workspaceId, generation, idempotencyKey, scheduledFor, collapsedCount, status, outcome, triageState, startedAt]
+  properties:
+    id: {type: string}
+    scheduleId: {type: string}
+    userId: {type: string}
+    workspaceId: {type: string}
+    generation: {type: integer, format: int64, minimum: 1}
+    idempotencyKey: {type: string}
+    scheduledFor: {type: string, format: date-time}
+    collapsedCount: {type: integer, minimum: 0}
+    status: {type: string, enum: [claimed, waking, running, completed, failed, skipped_running, skipped_stale]}
+    conversationId: {type: string}
+    turnId: {type: string}
+    sandboxGeneration: {type: integer, format: int64, minimum: 0}
+    lastHeartbeatAt: {type: string, format: date-time}
+    outcome: {type: string, enum: [none, finding, no_update, failed]}
+    triageState: {type: string, enum: [none, pending_review, read, archived]}
+    inboxTitle: {type: string}
+    inboxSummary: {type: string}
+    readAt: {type: string, format: date-time}
+    archivedAt: {type: string, format: date-time}
+    errorCode: {type: string}
+    errorMessage: {type: string}
+    startedAt: {type: string, format: date-time}
+    finishedAt: {type: string, format: date-time}
+SkybotScheduleTriageItem:
+  type: object
+  additionalProperties: false
+  required: [run, scheduleName, sessionMode]
+  properties:
+    run: {$ref: '#/SkybotScheduleRun'}
+    scheduleName: {type: string}
+    sessionMode: {type: string, enum: [thread, fresh]}
+SkybotScheduleTriageData:
+  type: object
+  additionalProperties: false
+  required: [items, unreadCount]
+  properties:
+    items:
+      type: array
+      items: {$ref: '#/SkybotScheduleTriageItem'}
+    unreadCount: {type: integer, minimum: 0}
+SkybotScheduleRunReadRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    read: {type: boolean}
+SkybotScheduleTriageBatchRequest:
+  type: object
+  additionalProperties: false
+  required: [action]
+  properties:
+    action: {type: string, enum: [mark_read, archive]}
+    runIds:
+      type: array
+      maxItems: 200
+      items: {type: string}
+SkybotScheduleListData:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items:
+      type: array
+      items: {$ref: '#/SkybotSchedule'}
+SkybotScheduleRunListData:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items:
+      type: array
+      items: {$ref: '#/SkybotScheduleRun'}
+SkybotScheduleDeleteData:
+  type: object
+  additionalProperties: false
+  required: [deleted, id]
+  properties:
+    deleted: {type: boolean}
+    id: {type: string}
+SkybotScheduleCancelRunData:
+  type: object
+  additionalProperties: false
+  required: [canceled, runId]
+  properties:
+    canceled: {type: boolean}
+    runId: {type: string}
+SkybotScheduleConversationReadData:
+  type: object
+  additionalProperties: false
+  required: [updated]
+  properties:
+    updated: {type: integer, minimum: 0}
+SkybotScheduleEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/SkybotSchedule'}
+SkybotScheduleListEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/SkybotScheduleListData'}
+SkybotScheduleRunEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/SkybotScheduleRun'}
+SkybotScheduleRunListEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/SkybotScheduleRunListData'}
+SkybotScheduleTriageEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/SkybotScheduleTriageData'}
+SkybotScheduleDeleteEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/SkybotScheduleDeleteData'}
+SkybotScheduleCancelRunEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/SkybotScheduleCancelRunData'}
+SkybotScheduleConversationReadEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/SkybotScheduleConversationReadData'}

@@ -1,0 +1,36 @@
+{
+  "id": "managed-pause-snapshot",
+  "sync_commit": "1b3917d93f4eb82789f1f6b935e5a5add7820643",
+  "specs": [
+    {
+      "engine": "tlc",
+      "spec": "ManagedPauseSnapshot.tla",
+      "config": "ManagedPauseSnapshot.cfg",
+      "mutants_dir": "mutants"
+    }
+  ],
+  "covered_paths": [
+    "components/control-plane/internal/execution/managed/child_dispatch.go",
+    "components/control-plane/internal/execution/managed/migrations/007_managed_sandbox_retirements.sql",
+    "components/control-plane/internal/execution/managed/migrations/008_managed_child_wait_reconciliation.sql",
+    "components/control-plane/internal/execution/managed/node_gate.go",
+    "components/control-plane/internal/execution/managed/orchestrator.go",
+    "components/control-plane/internal/execution/managed/orchestrator_exec.go",
+    "components/control-plane/internal/execution/managed/postgres_store_session.go",
+    "components/control-plane/internal/execution/managed/run_progress.go",
+    "components/control-plane/internal/execution/managed/sandbox_exec.go",
+    "components/control-plane/internal/execution/managed/workspace_sync.go"
+  ],
+  "covered_sha256": {
+    "components/control-plane/internal/execution/managed/child_dispatch.go": "3e63ea85138885d646877beafdfb2e54a321b42600e8916d43a16f7cc8ac3499",
+    "components/control-plane/internal/execution/managed/migrations/007_managed_sandbox_retirements.sql": "fd8b40e58fb4720d388182d3ed3900812bb2e53d2fa61ed7681f3f2095505ce3",
+    "components/control-plane/internal/execution/managed/migrations/008_managed_child_wait_reconciliation.sql": "ab40fd6afe8e15812b17aa8c725566d2fd5f07c3240685ff33b32717b84b561a",
+    "components/control-plane/internal/execution/managed/node_gate.go": "d0cf2f607486887fd37b18689430462185ff770592f028c1f37b0adb057ce0d3",
+    "components/control-plane/internal/execution/managed/orchestrator.go": "e41492a1a5114e7fe7f85035e47aadd6eba7fb623d185a770bae5d1ba03d1130",
+    "components/control-plane/internal/execution/managed/orchestrator_exec.go": "ae8af5551aac4f5f13e962be75d199dc6861df930239044e6be337808bc6fc28",
+    "components/control-plane/internal/execution/managed/postgres_store_session.go": "97128621cff9ae13eee3543eb8ef3bb1c0eb1108d4890402d79c2c9a44051951",
+    "components/control-plane/internal/execution/managed/run_progress.go": "ab74ffdfaca1a913c178979fa5057fd6f5592650fb052572f10fd2b1f2081433",
+    "components/control-plane/internal/execution/managed/sandbox_exec.go": "a1c2bbfe9d3ab0ae01e6a4dfb5c564f40fb4c067d8e0f1c97b59ed6169a7e4c0",
+    "components/control-plane/internal/execution/managed/workspace_sync.go": "4ff017ddf11c03aa927ca4fdd49d250328cd20af832a72c94d470b12bf96e10c"
+  }
+}

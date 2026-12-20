@@ -1,0 +1,33 @@
+# 阿里云站点个性化参数样例：请复制到仓库外受限目录（权限 0600）并替换占位值后使用。
+# 公网入口使用标准 Kubernetes Gateway API（deploy/aliyun/alb-gateway.example.yaml），
+# 全集群仅 1 个共享 ALB 实例（开放 80/443），所有业务 Service 保持 ClusterIP（0 个业务 CLB）。
+# 真实密钥、AccessKey 与数据库密码均放在独立 Kubernetes Secret 或 helm-private.yaml 中，不要提交到 Git。
+publicURL: https://fusion.example.com
+
+httpRoute:
+  hostnames:
+    - fusion.example.com
+  # 如需向外部平台（GitHub/第三方回调）暴露 8081 Webhook 端点，可取消下方注释，
+  # 继续复用同一个 fusion-alb-gateway 的 443 端口（不新增 ALB/CLB/EIP）：
+  # webhook:
+  #   enabled: true
+  #   hostnames:
+  #     - webhook.fusion.example.com
+
+# 平台已固定单组织 ID（00000000-0000-4000-8000-000000000001），并由 values-base.yaml 默认提供，
+# 支持首次直接一步到位部署（含 LightRAG 与可选内置 Embedding）；仅在跳过知识库排障时才需叠加 values-bootstrap.yaml。
+# LightRAG 镜像与私有仓库 pullSecret（fusion-swr-pull）同样已由 values-base.yaml 默认提供。
+# 默认留空 lightrag.embedding.baseURL 时，LightRAG 自动走控制面内部模型桥并复用 Console 配置的平台向量服务
+# （如百炼 text-embedding-v4 / text-embedding-v3），无需在 fusion-lightrag-auth 额外提供 embedding-api-key；
+# 仅在需要让 LightRAG 容器直连独立兼容网关时，取消下方注释：
+# lightrag:
+#   embedding:
+#     useBuiltin: false
+#     baseURL: https://dashscope.aliyuncs.com/compatible-mode/v1
+#     model: text-embedding-v4
+#     dimensions: 1024
+
+# 如需替换镜像拉取 Secret 名称，或使用自定义 SWR/ACR 组织地址，可取消下方注释覆盖：
+# images:
+#   pullSecrets:
+#     - name: fusion-swr-pull

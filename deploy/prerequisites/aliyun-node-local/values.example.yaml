@@ -1,0 +1,13 @@
+# 将 nodeHostname 替换为 kubectl get nodes 显示的 kubernetes.io/hostname 标签。
+# 下面的名称与 environments/aliyun-node-local.yaml 一致；容量按安装点调整。
+storageClassName: fusion-node-local
+rootPath: /var/lib/fusion/server-data
+volumes:
+  - {name: fusion-aliyun-server-postgresql, claimName: fusion-local-postgresql, nodeHostname: replace-with-node-b, directory: postgresql, size: 20Gi}
+  - {name: fusion-aliyun-server-greptimedb, claimName: fusion-local-greptimedb, nodeHostname: replace-with-node-a, directory: greptimedb, size: 20Gi}
+  - {name: fusion-aliyun-server-memory, claimName: fusion-local-memory, nodeHostname: replace-with-node-a, directory: memory, size: 20Gi}
+  - {name: fusion-aliyun-server-edge, claimName: fusion-local-edge, nodeHostname: replace-with-node-b, directory: edge, size: 20Gi}
+  - {name: fusion-aliyun-server-embedding, claimName: fusion-local-embedding, nodeHostname: replace-with-node-b, directory: embedding, size: 20Gi}
+  - {name: fusion-aliyun-server-ministack, claimName: fusion-local-ministack, nodeHostname: replace-with-node-a, directory: ministack, size: 20Gi}
+  - {name: fusion-aliyun-server-otel-queue, claimName: fusion-local-otel-queue, nodeHostname: replace-with-node-a, directory: otel-queue, size: 20Gi}
+  - {name: fusion-aliyun-server-lightrag, claimName: fusion-local-lightrag, nodeHostname: replace-with-node-b, directory: lightrag, size: 20Gi}

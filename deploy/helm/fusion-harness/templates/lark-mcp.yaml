@@ -1,0 +1,80 @@
+{{- if and .Values.mcpGateway.enabled .Values.larkMcp.enabled }}
+{{- $secret := required "mcpGateway.existingSecret is required" .Values.mcpGateway.existingSecret }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fusion-lark-mcp
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  replicas: {{ .Values.larkMcp.replicas }}
+  selector:
+    matchLabels: {app.kubernetes.io/name: fusion-lark-mcp}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: fusion-lark-mcp
+        app.kubernetes.io/part-of: fusion
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532}
+      {{- with .Values.images.pullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.larkMcp.nodeSelector }}
+      nodeSelector: {{ . | toJson }}
+      {{- end }}
+      {{- with .Values.larkMcp.tolerations }}
+      tolerations: {{ . | toJson }}
+      {{- end }}
+      containers:
+        - name: lark-mcp
+          image: {{ default .Values.mcpGateway.image .Values.larkMcp.image | quote }}
+          imagePullPolicy: {{ .Values.images.pullPolicy | quote }}
+          command: ["/fusion-lark-mcp"]
+          args: ["serve", "--listen", ":8094"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          ports: [{name: http, containerPort: 8094}]
+          env:
+            - name: FUSION_MCP_GATEWAY_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ $secret | quote }}, key: management-token}}
+{{- if .Values.larkMcp.goMemLimit }}
+            - name: GOMEMLIMIT
+              value: {{ .Values.larkMcp.goMemLimit | quote }}
+{{- end }}
+          readinessProbe: {httpGet: {path: /readyz, port: http}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 10}
+          resources: {{ toYaml .Values.larkMcp.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 64Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fusion-lark-mcp
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  selector: {app.kubernetes.io/name: fusion-lark-mcp}
+  ports: [{name: http, port: 8094, targetPort: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fusion-lark-mcp
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: fusion-lark-mcp}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: fusion-mcp-gateway}
+      ports:
+        - protocol: TCP
+          port: 8094
+{{- end }}

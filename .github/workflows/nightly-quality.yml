@@ -1,0 +1,174 @@
+name: nightly-quality
+
+# 流派 A 异步兜底：每日凌晨（仅过去 24h 有新提交时）集中运行全量重型回归。
+# 覆盖：门禁自测 + 全仓可达性、全模块 Go 竞态测试与构建（含 Postgres）、前端构建与单测、每周内核变异测试。
+# 若 Nightly 失败，次日第一优先级直接 git revert 引入问题的原子提交或定点修绿。
+on:
+  schedule:
+    - cron: '0 19 * * *' # UTC 19:00 = 北京时间 03:00
+  workflow_dispatch:
+    inputs:
+      run_mutation:
+        description: '是否同时运行内核包变异测试（gremlins）'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# 夜间检查不取消正在进行的运行。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  activity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      has_changes: ${{ steps.check.outputs.has_changes }}
+      is_sunday: ${{ steps.check.outputs.is_sunday }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: check
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$(git log --since='24 hours ago' --oneline -n 1)" ]; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "过去 24 小时 main 无新提交，跳过本次 Nightly 重型检查。"
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$(date -u +%u)" = "7" ]; then
+            echo "is_sunday=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_sunday=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  billing:
+    needs: activity
+    if: needs.activity.outputs.has_changes == 'true'
+    uses: ./.github/workflows/billing-gate.yml
+    secrets:
+      billing_token: ${{ secrets.ACTIONS_BILLING_TOKEN }}
+
+  # 门禁自测 + 全仓死代码/API 合同可达性检测。
+  gate-and-reachability:
+    needs: [activity, billing]
+    if: needs.activity.outputs.has_changes == 'true' && needs.billing.outputs.proceed != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c38621538b1 # v7.0.0
+        with:
+          python-version: '3.13'
+      - run: pnpm install --frozen-lockfile
+      - run: GOWORK=off go install "golang.org/x/tools/cmd/deadcode@$(cat tools/deadcode.version)"
+      - run: make quality-python
+      - run: make check-quality-gates
+      - run: make check-reachability
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reachability
+          path: output/quality/reachability/
+          if-no-files-found: error
+          retention-days: 14
+
+  # 全部 Go 模块的竞态测试与构建（带 Postgres 服务覆盖 pgtest）。
+  race:
+    needs: [activity, billing]
+    if: needs.activity.outputs.has_changes == 'true' && needs.billing.outputs.proceed != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      FUSION_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache-dependency-path: |
+            contracts/go.sum
+            libraries/go.sum
+            components/agent-runner/go.sum
+            components/control-plane/go.sum
+            components/helpers/go.sum
+            components/sandbox-gateway/go.sum
+            components/sandbox/agent-sandbox/go.sum
+      - name: 全量竞态测试与构建
+        run: |
+          failed=0
+          while IFS= read -r module; do
+            [ -n "$module" ] || continue
+            echo "竞态测试与构建 $module"
+            (cd "$module" && go test -race -trimpath ./... && go build -trimpath ./...) || failed=1
+          done < <(go list -m -f '{{.Dir}}' | sed "s|^$PWD/||" | sort)
+          exit "$failed"
+
+  # 前端全量构建与单测回归。
+  web:
+    needs: [activity, billing]
+    if: needs.activity.outputs.has_changes == 'true' && needs.billing.outputs.proceed != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir components/console/web test:i18n-check
+      - run: pnpm build:web
+      - working-directory: components/console/web
+        run: pnpm exec vitest run
+
+  # 内核包的变异测试有效率不低于 80%（默认每周日或手动开启时运行，控制托管分钟消耗）。
+  mutation:
+    needs: [activity, billing]
+    if: needs.activity.outputs.has_changes == 'true' && needs.billing.outputs.proceed != 'false' && (needs.activity.outputs.is_sunday == 'true' || inputs.run_mutation == true)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache-dependency-path: components/agent-runner/go.sum
+      - run: GOWORK=off go install "github.com/go-gremlins/gremlins/cmd/gremlins@$(cat tools/gremlins.version)"
+      - run: scripts/quality/mutation.sh "$RUNNER_TEMP/mutation"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation
+          path: ${{ runner.temp }}/mutation
+          retention-days: 14

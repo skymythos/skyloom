@@ -1,0 +1,186 @@
+developmentEnvironmentList:
+  get: {tags: [runtime-admin], operationId: developmentEnvironmentList, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/RuntimeAdminPage'}, {$ref: '#/components/parameters/RuntimeAdminSize'}], responses: {'200': {$ref: '#/components/responses/DevelopmentEnvironmentListResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}
+developmentEnvironmentGet:
+  get: {tags: [runtime-admin], operationId: developmentEnvironmentGet, security: [{sessionCookie: []}], responses: {'200': {$ref: '#/components/responses/DevelopmentEnvironmentResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}
+developmentEnvironmentCreate: {$ref: '#/components/x-commands/developmentEnvironmentCreate'}
+developmentEnvironmentDelete:
+  post: {tags: [runtime-admin], operationId: developmentEnvironmentDelete, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/EnvironmentControl'}, responses: {'200': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}
+developmentEnvironmentStart:
+  post: {tags: [runtime-admin], operationId: developmentEnvironmentStart, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/EnvironmentControl'}, responses: {'200': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '202': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}
+developmentEnvironmentStop:
+  post: {tags: [runtime-admin], operationId: developmentEnvironmentStop, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/EnvironmentControl'}, responses: {'200': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '202': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}
+developmentEnvironmentResourceUpgradePlan:
+  get:
+    tags: [runtime-admin]
+    operationId: developmentEnvironmentResourceUpgradePlan
+    summary: 查询当前用户个人开发机的 CPU/MEM 升配计划
+    security: [{sessionCookie: []}]
+    responses:
+      '200': {$ref: '#/components/responses/DevelopmentEnvironmentResourceUpgradePlanResponse'}
+      '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '500': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '503': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+developmentEnvironmentResourceUpgrade:
+  post:
+    tags: [runtime-admin]
+    operationId: developmentEnvironmentResourceUpgrade
+    summary: 升级已停止个人开发机的 CPU/MEM 规格
+    description: CPU/MEM requests 和 limits 均不得降低，至少一项 requests 增加。按确认的目录版本执行，未完成操作接续冻结目标；保留镜像与 PVC，成功后保持停止。启动时按新规格检查资源配额。
+    security: [{sessionCookie: []}]
+    requestBody: {$ref: '#/components/requestBodies/EnvironmentResourceUpgrade'}
+    responses:
+      '200': {$ref: '#/components/responses/DevelopmentEnvironmentResponse'}
+      '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '500': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '503': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+developmentEnvironmentUpgradePlan:
+  get:
+    tags: [runtime-admin]
+    operationId: developmentEnvironmentUpgradePlan
+    summary: 查询当前用户开发机的受管镜像升级计划
+    security: [{sessionCookie: []}]
+    responses:
+      '200': {$ref: '#/components/responses/DevelopmentEnvironmentUpgradePlanResponse'}
+      '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '503': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+developmentEnvironmentUpgrade:
+  post:
+    tags: [runtime-admin]
+    operationId: developmentEnvironmentUpgrade
+    summary: 按用户确认的目标自动停机、升级个人开发机镜像并重新启动
+    description: 只接受受管目录或持久升级记录中的目标镜像。目标镜像或版本已变化时在停机前返回 409，要求刷新计划后重新确认。运行中实例自动停机等待旧计算实例退出，替换镜像后自动重新启动，全程保留个人持久卷。
+    security: [{sessionCookie: []}]
+    requestBody: {$ref: '#/components/requestBodies/EnvironmentUpgrade'}
+    responses:
+      '200': {$ref: '#/components/responses/DevelopmentEnvironmentResponse'}
+      '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+      '503': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}
+developmentEnvironmentRestore:
+  post: {tags: [runtime-admin], operationId: developmentEnvironmentRestore, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/EnvironmentControl'}, responses: {'202': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}
+developmentEnvironmentPurge:
+  post: {tags: [runtime-admin], operationId: developmentEnvironmentPurge, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/EnvironmentPurge'}, responses: {'200': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}
+developmentEnvironmentIdlePolicy:
+  post: {tags: [runtime-admin], operationId: developmentEnvironmentIdlePolicy, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/EnvironmentIdlePolicy'}, responses: {'200': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}
+developmentEnvironmentServiceHealthRecheck:
+  post: {tags: [runtime-admin], operationId: developmentEnvironmentServiceHealthRecheck, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/EnvironmentControl'}, responses: {'200': {$ref: '#/components/responses/DevelopmentEnvironmentResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}
+developmentEnvironmentArtifactInstallations:
+  get: {tags: [runtime-admin], operationId: developmentEnvironmentArtifactInstallations, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/DevelopmentEnvironmentID'}], responses: {'200': {$ref: '#/components/responses/ArtifactInstallationListResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '503': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}
+developmentEnvironmentArtifactInstall:
+  post: {tags: [runtime-admin], operationId: developmentEnvironmentArtifactInstall, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/ArtifactInstall'}, responses: {'200': {$ref: '#/components/responses/ArtifactInstallationResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '422': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '503': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}
+serverlessFunctionList:
+  get: {tags: [runtime-admin], operationId: serverlessFunctionList, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/RuntimeAdminWorkspaceID'}, {$ref: '#/components/parameters/RuntimeAdminPage'}, {$ref: '#/components/parameters/RuntimeAdminSize'}], responses: {'200': {$ref: '#/components/responses/RuntimeAdminListResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}
+serverlessFunctionSave: {$ref: '#/components/x-commands/serverlessFunctionSave'}
+serverlessFunctionDelete: {$ref: '#/components/x-commands/serverlessFunctionDelete'}
+serverlessTriggerList:
+  get: {tags: [runtime-admin], operationId: serverlessTriggerList, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/RuntimeAdminWorkspaceID'}, {$ref: '#/components/parameters/RuntimeAdminPage'}, {$ref: '#/components/parameters/RuntimeAdminSize'}], responses: {'200': {$ref: '#/components/responses/RuntimeAdminListResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}
+serverlessTriggerSave: {$ref: '#/components/x-commands/serverlessTriggerSave'}
+serverlessTriggerDelete: {$ref: '#/components/x-commands/serverlessTriggerDelete'}
+serverlessInvoke: {$ref: '#/components/x-commands/serverlessInvoke'}
+serverlessInvocationList:
+  get: {tags: [runtime-admin], operationId: serverlessInvocationList, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/RuntimeAdminWorkspaceID'}, {$ref: '#/components/parameters/RuntimeAdminPage'}, {$ref: '#/components/parameters/RuntimeAdminSize'}], responses: {'200': {$ref: '#/components/responses/RuntimeAdminListResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}
+serverlessTriggerInvoke: {$ref: '#/components/x-commands/serverlessTriggerInvoke'}
+agentRuntimeList:
+  get: {tags: [runtime-admin], operationId: agentRuntimeList, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/RuntimeAdminWorkspaceID'}, {$ref: '#/components/parameters/RuntimeAdminPage'}, {$ref: '#/components/parameters/RuntimeAdminSize'}], responses: {'200': {$ref: '#/components/responses/RuntimeAdminListResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}
+agentRuntimeCatalog:
+  get:
+    tags: [runtime-admin]
+    operationId: agentRuntimeCatalog
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/RuntimeAdminWorkspaceIDOptional'}]
+    responses: {'200': {$ref: '#/components/responses/RuntimeAdminListResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}
+agentRuntimeGet:
+  get:
+    tags: [runtime-admin]
+    operationId: agentRuntimeGet
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/RuntimeAdminWorkspaceID'}, {$ref: '#/components/parameters/RuntimeAdminTaskID'}]
+    responses: {'200': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}
+sandboxAccessIssue: {$ref: '#/components/x-commands/sandboxAccessIssue'}
+components:
+  parameters:
+    RuntimeAdminWorkspaceID: {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+    RuntimeAdminWorkspaceIDOptional: {name: workspaceId, in: query, schema: {type: string, minLength: 1}}
+    RuntimeAdminTaskID: {name: taskId, in: query, required: true, schema: {type: string, minLength: 1}}
+    DevelopmentEnvironmentID: {name: id, in: query, required: true, schema: {type: string, minLength: 1}}
+    RuntimeAdminPage: {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+    RuntimeAdminSize: {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+    RuntimeAdminIdempotencyKey: {name: Idempotency-Key, in: header, schema: {type: string, minLength: 1, maxLength: 128}}
+  requestBodies:
+    EnvironmentCreate: {required: true, content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/DevelopmentEnvironmentCreateRequest}}}}
+    EnvironmentResourceUpgrade: {required: true, content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/DevelopmentEnvironmentResourceUpgradeRequest}}}}
+    EnvironmentUpgrade: {required: true, content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/DevelopmentEnvironmentUpgradeRequest}}}}
+    EnvironmentControl: {required: true, content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/EnvironmentRefRequest}}}}
+    EnvironmentPurge: {required: true, content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/PurgeRequest}}}}
+    EnvironmentIdlePolicy: {required: true, content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/IdlePolicyRequest}}}}
+    FunctionSave: {required: true, content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/ServerlessFunctionSaveRequest}}}}
+    FunctionDelete: {required: true, content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/FunctionRefRequest}}}}
+    TriggerSave: {required: true, content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/ServerlessTriggerSaveRequest}}}}
+    TriggerDelete: {required: true, content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/TriggerRefRequest}}}}
+    Invoke: {required: true, content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/ServerlessInvokeRequest}}}}
+    TriggerInvoke: {required: true, content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/ServerlessTriggerInvokeRequest}}}}
+    SandboxAccess: {required: true, content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/SandboxAccessRequest}}}}
+    ArtifactInstall: {required: true, content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/ArtifactInstallRequest}}}}
+  responses:
+    DevelopmentEnvironmentResourceUpgradePlanResponse: {description: 当前用户个人开发机的 CPU/MEM 升配计划。, content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/DevelopmentEnvironmentResourceUpgradePlanEnvelope}}}}
+    DevelopmentEnvironmentUpgradePlanResponse: {description: 当前用户开发机镜像升级计划。, content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/DevelopmentEnvironmentUpgradePlanEnvelope}}}}
+    DevelopmentEnvironmentResponse: {description: Personal Development Environment., content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/DevelopmentEnvironmentEnvelope}}}}
+    DevelopmentEnvironmentListResponse: {description: Personal Development Environment list., content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/DevelopmentEnvironmentListEnvelope}}}}
+    ArtifactInstallationResponse: {description: Installed artifact result., content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/ArtifactInstallationEnvelope}}}}
+    ArtifactInstallationListResponse: {description: Installed artifact results., content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/ArtifactInstallationListEnvelope}}}}
+    RuntimeAdminEnvelopeResponse: {description: Successful operation., content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/RuntimeAdminEnvelope}}}}
+    RuntimeAdminListResponse: {description: Successful exact-total page., content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/RuntimeAdminListEnvelope}}}}
+    RuntimeAdminErrorResponse: {description: Classified failure., content: {application/json: {schema: {$ref: ../schemas/runtime-admin.yaml#/RuntimeAdminErrorEnvelope}}}}
+  x-queries:
+    workspaceQuery: &workspaceQuery
+      get:
+        tags: [runtime-admin]
+        operationId: runtimeAdminWorkspaceQuery
+        security: [{sessionCookie: []}]
+        parameters: [{$ref: '#/components/parameters/RuntimeAdminWorkspaceID'}]
+        responses: {'200': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}
+    workspaceList:
+      get:
+        tags: [runtime-admin]
+        operationId: runtimeAdminWorkspaceList
+        security: [{sessionCookie: []}]
+        parameters: [{$ref: '#/components/parameters/RuntimeAdminWorkspaceID'}, {$ref: '#/components/parameters/RuntimeAdminPage'}, {$ref: '#/components/parameters/RuntimeAdminSize'}]
+        responses: {'200': {$ref: '#/components/responses/RuntimeAdminListResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}
+  x-commands:
+    developmentEnvironmentCreate: {post: {tags: [runtime-admin], operationId: developmentEnvironmentCreate, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/RuntimeAdminIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/EnvironmentCreate'}, responses: {'201': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}}
+    serverlessFunctionSave: {post: {tags: [runtime-admin], operationId: serverlessFunctionSave, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/FunctionSave'}, responses: {'200': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '201': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}}
+    serverlessFunctionDelete: {post: {tags: [runtime-admin], operationId: serverlessFunctionDelete, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/FunctionDelete'}, responses: {'200': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}}
+    serverlessTriggerSave: {post: {tags: [runtime-admin], operationId: serverlessTriggerSave, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/TriggerSave'}, responses: {'200': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '201': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}}
+    serverlessTriggerDelete: {post: {tags: [runtime-admin], operationId: serverlessTriggerDelete, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/TriggerDelete'}, responses: {'200': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}}
+    serverlessInvoke: {post: {tags: [runtime-admin], operationId: serverlessInvoke, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/RuntimeAdminIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/Invoke'}, responses: {'202': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}}
+    serverlessTriggerInvoke: {post: {tags: [runtime-admin], operationId: serverlessTriggerInvoke, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/RuntimeAdminIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/TriggerInvoke'}, responses: {'202': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '404': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}}
+    sandboxAccessIssue: {post: {tags: [runtime-admin], operationId: sandboxAccessIssue, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/SandboxAccess'}, responses: {'200': {$ref: '#/components/responses/RuntimeAdminEnvelopeResponse'}, '400': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '401': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '403': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}, '409': {$ref: '#/components/responses/RuntimeAdminErrorResponse'}}}}
+x-protocol-exceptions:
+  developmentEnvironmentTerminalProxy:
+    path: /api/v1/workspaces/{workspaceId}/development-environments/{environmentId}/terminal/{path}
+    transport: websocket-or-streaming-http-proxy
+    reason: Bidirectional terminal protocol; it is not part of Query/Command JSON API.
+    subpaths:
+      claude-code/ws:
+        method: GET
+        auth: browser session cookie and same-origin Origin
+        description: 本人 Sandbox 内由官方 Claude Code 提供的原生终端。登录和退出在终端内完成。无命令或选项查询参数。
+      codex/ws:
+        method: GET
+        auth: browser session cookie and same-origin Origin
+        description: 本人 Sandbox 内由官方 Codex CLI 提供的原生终端。登录和对话在同一进程完成，登录凭据保存在当次进程内存中。无命令或选项查询参数。

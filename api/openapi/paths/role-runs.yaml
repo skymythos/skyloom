@@ -1,0 +1,55 @@
+runs:
+  get:
+    tags: [role-runs]
+    operationId: roleRunsList
+    summary: 读取本人原会话最近十个自动协作任务的状态。
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: workspaceId
+      in: query
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 200}
+    - name: conversationId
+      in: query
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 200}
+    responses:
+      '200':
+        description: 无任务正文与凭据的授权状态。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-runs.yaml#/RoleRunsEnvelope
+      default:
+        description: 固定错误码。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+control:
+  post:
+    tags: [role-runs]
+    operationId: roleRunsControl
+    summary: 本人暂停、复核授权后恢复或取消原协作任务。
+    security:
+    - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/role-runs.yaml#/RoleRunControl
+    responses:
+      '200':
+        description: 请求已持久受理；取消仍需等原目标真实退出。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-runs.yaml#/RoleRunsEnvelope
+      default:
+        description: 固定错误码。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope

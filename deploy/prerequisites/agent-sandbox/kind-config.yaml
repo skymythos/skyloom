@@ -1,0 +1,33 @@
+# This configuration is intentionally independent from OrbStack's built-in
+# Kubernetes cluster. Kind runs inside OrbStack Docker, where the node-level
+# containerd runtime can safely register gVisor's runsc handler.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.34.0@sha256:7416a61b42b1662ca6ca89f02028ac133a309a2a30ba309614e8ec94d976dc5a
+    # Fusion Console and Sandbox Gateway use dedicated NodePorts. Bind both to
+    # loopback so the development surfaces are not exposed on the LAN.
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8080
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+      - containerPort: 30083
+        hostPort: 8083
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+containerdConfigPatches:
+  # kindest/node v1.34 uses containerd 2.x. The v3 plugin name is required;
+  # the install script places containerd-shim-runsc-v1 on the node PATH before
+  # any gVisor workload is admitted.
+  - |-
+    [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc]
+      runtime_type = "io.containerd.runsc.v1"
+    [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc.options]
+      TypeUrl = "io.containerd.runsc.v1.options"
+  # Make image references such as localhost:5000/fusion-control-plane resolve
+  # through the pre-existing Docker registry container on the kind network.
+  - |-
+    [plugins."io.containerd.cri.v1.images".registry]
+      config_path = "/etc/containerd/certs.d"

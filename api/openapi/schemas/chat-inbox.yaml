@@ -1,0 +1,129 @@
+ChatInboxEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/ChatInboxPage'}
+ChatInboxPage:
+  type: object
+  additionalProperties: false
+  required: [items, count, coverage, asOf, sources, missingItemIds]
+  properties:
+    items: {type: array, items: {$ref: '#/ChatInboxItem'}}
+    count: {type: [integer, 'null'], description: Always null; no cross-store snapshot count is claimed.}
+    coverage: {type: string, enum: [partial]}
+    asOf: {type: string, format: date-time}
+    nextCursor: {type: string, description: Only advanced when every requested source was read successfully.}
+    sources:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [source, status, hasMore]
+        properties:
+          source: {type: string, enum: [skybot, assistant]}
+          status: {type: string, enum: [ready, unavailable]}
+          reason:
+            type: string
+            enum: [sandbox_stopped, sandbox_starting]
+            description: Present when status is unavailable because the personal Cloud Computer is stopped or starting rather than faulted.
+          hasMore: {type: boolean}
+    missingItemIds: {type: array, items: {type: string}, description: Requested references absent from a successfully read source. Absence does not mean execution completed.}
+ChatInboxSourceRef:
+  type: object
+  additionalProperties: false
+  required: [resourceId, conversationId, turnId]
+  properties:
+    resourceId: {type: string}
+    conversationId: {type: string}
+    turnId: {type: string}
+ChatInboxFollowup:
+  type: object
+  additionalProperties: false
+  required: [turnId, status, revision]
+  properties:
+    turnId: {type: string}
+    status: {type: string}
+    revision: {type: integer}
+    failureCode: {type: string}
+    failureMessage: {type: string}
+ChatInboxNativeQuestion:
+  type: object
+  additionalProperties: false
+  required: [id, message]
+  properties:
+    id: {type: string}
+    message: {type: string}
+    options: {type: array, items: {type: string}}
+ChatInboxPermission:
+  type: object
+  additionalProperties: false
+  required: [id, title, options]
+  properties:
+    id: {type: string}
+    title: {type: string}
+    kind: {type: string}
+    toolCallId: {type: string}
+    toolName: {type: string}
+    input: {type: string}
+    reason: {type: string}
+    inputSha256: {type: string}
+    options:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [id, name, kind]
+        properties:
+          id: {type: string}
+          name: {type: string}
+          kind: {type: string}
+ChatInboxProposal:
+  type: object
+  additionalProperties: false
+  required: [id, conversationId, turnId, workspaceId, userId, kind, summary, payload, status, revision, createdAt, updatedAt]
+  properties:
+    id: {type: string}
+    conversationId: {type: string}
+    turnId: {type: string}
+    workspaceId: {type: string}
+    userId: {type: string}
+    kind: {type: string, enum: [task.create, development_environment.create, employee.create, asset.publish, resource.create, skybot_schedule.upsert]}
+    summary: {type: string}
+    payload: {type: object, additionalProperties: true}
+    status: {type: string, enum: [pending, approved, rejected, applied]}
+    revision: {type: integer}
+    decision: {type: [string, 'null'], enum: [approve, reject, null]}
+    result:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [resourceKind, resourceId]
+      properties:
+        resourceKind: {type: string}
+        resourceId: {type: string}
+        link: {type: string}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+    decidedAt: {type: [string, 'null'], format: date-time}
+    appliedAt: {type: [string, 'null'], format: date-time}
+ChatInboxItem:
+  type: object
+  additionalProperties: false
+  required: [id, source, kind, state, title, summary, createdAt, sourceStatus, sourceRef, followup]
+  properties:
+    id: {type: string}
+    source: {type: string, enum: [skybot, assistant]}
+    kind: {type: string, enum: [question, authorization, exception]}
+    state: {type: string, enum: [pending, resolved]}
+    title: {type: string}
+    summary: {type: string}
+    createdAt: {type: string, format: date-time}
+    sourceStatus: {type: string}
+    sourceRef: {$ref: '#/ChatInboxSourceRef'}
+    followup: {$ref: '#/ChatInboxFollowup'}
+    question: {$ref: ./task-runtime.yaml#/ChatUserQuestion}
+    nativeQuestion: {$ref: '#/ChatInboxNativeQuestion'}
+    proposal: {$ref: '#/ChatInboxProposal'}
+    permission: {$ref: '#/ChatInboxPermission'}

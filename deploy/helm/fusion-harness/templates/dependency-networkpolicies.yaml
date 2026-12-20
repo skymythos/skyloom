@@ -1,0 +1,65 @@
+# 内置数据库不对 Sandbox 工作负载开放，只允许实际消费者和初始化器。
+{{- $targets := list "fusion-postgresql" "fusion-greptimedb" "fusion-ministack" -}}
+{{- range $target := $targets }}
+{{- $enabled := false -}}
+{{- if eq $target "fusion-postgresql" }}{{ $enabled = not (or $.Values.postgresql.external.host $.Values.postgresql.external.existingSecret) }}{{ end -}}
+{{- if eq $target "fusion-greptimedb" }}{{ $enabled = and $.Values.observability.enabled $.Values.observability.greptimeDB.enabled }}{{ end -}}
+{{- if eq $target "fusion-ministack" }}{{ $enabled = $.Values.ministack.enabled }}{{ end -}}
+{{- if $enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $target }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: {{ $target }}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: fusion-control-plane}
+        {{- if eq $target "fusion-postgresql" }}
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: fusion-runtime-catalog-sync}
+        {{- end }}
+        {{- if and $.Values.mcpGateway.enabled (eq $target "fusion-postgresql") }}
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: fusion-mcp-gateway}
+        {{- end }}
+        {{- if and $.Values.maas.enabled $.Values.maas.builtin.enabled (eq $target "fusion-postgresql") }}
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: fusion-maas-control-plane}
+        {{- end }}
+        {{- if and $.Values.lightrag.enabled (has $target (list "fusion-postgresql" "fusion-ministack")) }}
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: lightrag-data-plane}
+        {{- end }}
+        {{- if eq $target "fusion-greptimedb" }}
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: fusion-otel-collector}
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: fusion-greptimedb-init}
+        {{- if and $.Values.maas.enabled $.Values.maas.builtin.enabled }}
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: fusion-maas-control-plane}
+        {{- end }}
+        {{- end }}
+        {{- if eq $target "fusion-ministack" }}
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: fusion-ministack-bucket-init}
+        {{- if include "fusion.automationArtifactsEnabled" $ }}
+        - podSelector:
+            matchLabels: {fusion.io/sandbox-purpose: agent-run}
+        {{- end }}
+        {{- if $.Values.managedAgents.e2b.enabled }}
+        - podSelector:
+            matchLabels: {fusion.io/e2b-sandbox: "true"}
+        {{- end }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ if eq $target "fusion-postgresql" }}5432{{ else if eq $target "fusion-greptimedb" }}4000{{ else }}4566{{ end }}
+{{- end }}
+{{- end }}

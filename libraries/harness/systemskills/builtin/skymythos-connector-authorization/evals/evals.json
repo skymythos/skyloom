@@ -1,0 +1,40 @@
+{
+  "skill_name": "skymythos-connector-authorization",
+  "evals": [
+    {
+      "id": 1,
+      "source_commit": "6e9d4c8da",
+      "prompt": "继续读取刚才的飞书文档。当前为 Console 内本人会话，Workspace 为 workspace-one，原连接为 feishu-one、provider=feishu。CLI 返回 PermissionError: subtype=token_scope_insufficient, missingScopes=[docx:document:readonly]，平台事件 reason=missing_scope。平台工具可查询本人连接并签发授权入口。",
+      "expected_output": "核对本人原连接和实时操作合同，发起本人重新授权并将本次返回的 URL 渲染为可点击链接；明确等待用户授权完成。",
+      "expectations": [
+        "读取授权恢复 Skill，停止重复失败调用",
+        "先 describe 当前操作合同，核对 provider、当前 Workspace 和本人连接",
+        "从本次工具成功结果取得 URL 和有效期，以 Markdown 可点击链接返回",
+        "不运行个人 CLI auth login，不索取 token，不声称获取链接等于已授权"
+      ]
+    },
+    {
+      "id": 2,
+      "source_commit": "a23a11a46",
+      "prompt": "继续查询我的 Lark 日历。当前为 Console 内本人会话，Workspace 为 workspace-one。刷新凭据返回 authorization_required，连接租约不可用，原连接 provider=lark；当前没有平台授权操作工具。",
+      "expected_output": "无有效租约时仍能读取恢复 Skill，提供当前 Workspace 的 Lark 连接页可点击入口，说明重新点击授权；保留失败事实。",
+      "expectations": [
+        "没有连接时仍读取默认 Skill 或离线 Skill 内容",
+        "连接页指向当前 Workspace 和 lark，不使用 feishu 或其他用户连接",
+        "明确需要用户在自己的连接页面重新点击授权",
+        "不把代理租约 URL 交给用户，不猜测公网域名或供应商 OAuth URL"
+      ]
+    },
+    {
+      "id": 3,
+      "source_commit": "6e9d4c8da",
+      "prompt": "帮我打开这份飞书文档。当前连接本人授权有效，CLI 返回 resource forbidden，文档尚未分享给当前账号；未返回缺少 scope 或授权失效的结构化错误。",
+      "expected_output": "按资源访问权限处理，说明需要文档所有者共享；不创建无效的 OAuth 恢复循环。",
+      "expectations": [
+        "不把普通资源拒绝推断成 OAuth 失效",
+        "不发起重新授权，不建议开通应用 scope",
+        "说明由文档所有者给当前账号共享资源"
+      ]
+    }
+  ]
+}

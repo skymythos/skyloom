@@ -1,0 +1,22 @@
+{
+  "sources": [
+    {
+      "repository": "https://github.com/coder/acp-go-sdk",
+      "ref": "0845a3bb9eddda5bfc22a94dd3598c90cb842451",
+      "sha256": {
+        "schema/meta.json": "9a33a0049faec80db5e1fb11524e38ebbccb0811c60682272d4aefcf6d2af029",
+        "schema/schema.json": "0da9fe718746ccc2e8ef789efa6687e64a252dea3a8789faae9a1acbe60e0d3b",
+        "schema/meta.unstable.json": "6e17db561428dda78dc1812a737f8ab529544da282a8302dba876a9908630278",
+        "schema/schema.unstable.json": "9e1a31a28775e2a4194a60912278d6b34a03f3ab7e95d63aa4bab6e5618390e2"
+      }
+    },
+    {
+      "repository": "https://github.com/agentclientprotocol/agent-client-protocol",
+      "ref": "schema-v1.25.0",
+      "sha256": {
+        "schema/experimental/meta.unstable.json": "2c85c87aeedbd10bdac671b2f9274666e2833d38b8835decb741ca19a9d7fc5f",
+        "schema/experimental/schema.unstable.json": "5d89e96761e4312d9043ecd41d5be1ba9adc81d02c402bb774b79ef38bc32d91"
+      }
+    }
+  ]
+}

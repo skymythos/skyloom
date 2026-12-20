@@ -1,0 +1,182 @@
+KnowledgeBaseDetailEnvelope: {$ref: '#/$defs/KnowledgeBaseDetailEnvelopeDef'}
+KnowledgeValueEnvelope: {$ref: '#/$defs/KnowledgeValueEnvelopeDef'}
+KnowledgeListEnvelope: {$ref: '#/$defs/KnowledgeListEnvelopeDef'}
+KnowledgeGraphEnvelope: {$ref: '#/$defs/KnowledgeGraphEnvelopeDef'}
+KnowledgeDocumentEnvelope: {$ref: '#/$defs/KnowledgeDocumentEnvelopeDef'}
+KnowledgeDocumentListEnvelope: {$ref: '#/$defs/KnowledgeDocumentListEnvelopeDef'}
+SearchInput: {$ref: '#/$defs/SearchInput'}
+KnowledgeGraphInput: {$ref: '#/$defs/KnowledgeGraphInput'}
+CreateKnowledgeBaseInput: {$ref: '#/$defs/CreateKnowledgeBaseInput'}
+KnowledgeBaseTarget: {$ref: '#/$defs/KnowledgeBaseTarget'}
+FolderCreateInput: {$ref: '#/$defs/FolderCreateInput'}
+FolderMoveInput: {$ref: '#/$defs/FolderMoveInput'}
+FolderArchiveInput: {$ref: '#/$defs/FolderArchiveInput'}
+SaveDocumentInput: {$ref: '#/$defs/SaveDocumentInput'}
+SaveDraftInput: {$ref: '#/$defs/SaveDraftInput'}
+DocumentMoveInput: {$ref: '#/$defs/DocumentMoveInput'}
+DocumentArchiveInput: {$ref: '#/$defs/DocumentArchiveInput'}
+DocumentPublishInput: {$ref: '#/$defs/DocumentPublishInput'}
+DocumentRetryIndexInput: {$ref: '#/$defs/DocumentRetryIndexInput'}
+DocumentRestoreInput: {$ref: '#/$defs/DocumentRestoreInput'}
+ManualDocumentInput: {$ref: '#/$defs/ManualDocumentInput'}
+UploadInput: {$ref: '#/$defs/UploadInput'}
+GrantSaveInput: {$ref: '#/$defs/GrantSaveInput'}
+GrantRevokeInput: {$ref: '#/$defs/GrantRevokeInput'}
+ProjectCreateInput: {$ref: '#/$defs/ProjectCreateInput'}
+MemorySaveInput: {$ref: '#/$defs/MemorySaveInput'}
+MemorySetStateInput: {$ref: '#/$defs/MemorySetStateInput'}
+MemoryDeleteInput: {$ref: '#/$defs/MemoryDeleteInput'}
+MemoryRestoreInput: {$ref: '#/$defs/MemoryRestoreInput'}
+MemorySettingsInput: {$ref: '#/$defs/MemorySettingsInput'}
+MemoryProfileInput: {$ref: '#/$defs/MemoryProfileInput'}
+RecallInput: {$ref: '#/$defs/RecallInput'}
+$defs:
+  KnowledgeBaseDetailEnvelopeDef:
+    type: object
+    additionalProperties: false
+    required: [code, info, data]
+    properties:
+      code: {type: string, const: ok}
+      info: {type: string}
+      data: {$ref: '#/$defs/KnowledgeBaseDetail'}
+  KnowledgeBaseDetail:
+    type: object
+    additionalProperties: false
+    required: [knowledgeBase, grants, canManage]
+    properties:
+      knowledgeBase: {type: object}
+      grants: {type: [array, 'null'], items: {type: object}}
+      canManage: {type: boolean}
+      canDelete: {type: boolean}
+      indexProgress: {$ref: '#/$defs/KnowledgeIndexProgress'}
+  KnowledgeIndexProgress:
+    type: object
+    description: 所属工作区成员可见的全库聚合，不包含草稿标题或正文，也不授予编辑权限。缺失表示当前读者仅可查看已授权文档的状态。
+    additionalProperties: false
+    required: [total, ready, pending, processing, failed, unknown, unpublished]
+    properties:
+      total: {type: integer, minimum: 0}
+      ready: {type: integer, minimum: 0}
+      pending: {type: integer, minimum: 0}
+      processing: {type: integer, minimum: 0}
+      failed: {type: integer, minimum: 0}
+      unknown: {type: integer, minimum: 0}
+      unpublished: {type: integer, minimum: 0}
+      checkedAt:
+        type: string
+        format: date-time
+        description: 所有需观察版本均有有效数据面核验时取最早核验时间；缺失或未知时省略，不能解释为请求时间。
+  KnowledgeValueEnvelopeDef: {type: object, additionalProperties: false, required: [code, info, data], properties: {code: {type: string, const: ok}, info: {type: string}, data: {type: object}}}
+  KnowledgeListEnvelopeDef: {type: object, additionalProperties: false, required: [code, info, data, total], properties: {code: {type: string, const: ok}, info: {type: string}, data: {type: array}, total: {type: integer, minimum: 0}}}
+  KnowledgeDocumentEnvelopeDef: {type: object, additionalProperties: false, required: [code, info, data], properties: {code: {type: string, const: ok}, info: {type: string}, data: {$ref: '#/$defs/DocumentDetail'}}}
+  KnowledgeDocumentListEnvelopeDef: {type: object, additionalProperties: false, required: [code, info, data, total], properties: {code: {type: string, const: ok}, info: {type: string}, data: {type: array, items: {$ref: '#/$defs/DocumentSummary'}}, total: {type: integer, minimum: 0}}}
+  KnowledgeGraphEnvelopeDef: {type: object, additionalProperties: false, required: [code, info, data], properties: {code: {type: string, const: ok}, info: {type: string}, data: {$ref: '#/$defs/KnowledgeGraph'}}}
+  Revision: {type: integer, minimum: 0}
+  SearchInput: {type: object, additionalProperties: false, required: [query], description: Search within the governed top-100 result window; total is exact for that window. Optional knowledgeBaseId restricts retrieval before ranking., properties: {query: {type: string, minLength: 1}, knowledgeBaseId: {type: string, minLength: 1}, page: {type: integer, minimum: 1, default: 1}, size: {type: integer, minimum: 1, maximum: 100, default: 20}}}
+  KnowledgeGraphInput: {type: object, additionalProperties: false, required: [knowledgeBaseId], properties: {knowledgeBaseId: {type: string, minLength: 1}, query: {type: string, maxLength: 256}, maxDepth: {type: integer, minimum: 1, maximum: 3, default: 2}, maxNodes: {type: integer, minimum: 1, maximum: 200, default: 100}}}
+  KnowledgeGraph: {type: object, x-go-name: KnowledgeGraphData, additionalProperties: false, required: [nodes, edges, isTruncated], properties: {nodes: {type: array, maxItems: 200, items: {$ref: '#/$defs/GraphNode'}}, edges: {type: array, maxItems: 2000, items: {$ref: '#/$defs/GraphEdge'}}, isTruncated: {type: boolean}}}
+  DocumentIndexing: {type: object, additionalProperties: false, required: [revisionId, status, currentRevision], properties: {revisionId: {type: string}, status: {type: string, enum: [unknown, pending, processing, ready, failed]}, checkedAt: {type: string, format: date-time}, failureReason: {type: string}, currentRevision: {type: boolean}}}
+  DocumentSummary: {type: object, additionalProperties: true, required: [id, knowledgeBaseId, title, kind, sourceKind, contentType, revision, draftRevision, draftDirty, canDownloadRawFile, indexStatus, updatedBy, updatedAt], properties: {id: {type: string}, knowledgeBaseId: {type: string}, folderPath: {type: string}, title: {type: string}, kind: {type: string}, sourceKind: {type: string, enum: [unknown, manual, upload, lark, slack, feishu, github_wiki, api]}, contentType: {type: string}, revision: {$ref: '#/$defs/Revision'}, currentRevisionId: {type: string}, draftRevision: {$ref: '#/$defs/Revision'}, publishedRevisionId: {type: string}, draftDirty: {type: boolean}, canDownloadRawFile: {type: boolean}, indexStatus: {type: string}, indexing: {$ref: '#/$defs/DocumentIndexing'}, updatedBy: {type: string}, updatedAt: {type: string, format: date-time}}}
+  DocumentDetail: {allOf: [{$ref: '#/$defs/DocumentSummary'}, {type: object, required: [content, canManage], properties: {content: {type: string}, canManage: {type: boolean}}}]}
+  GraphSource: {type: object, additionalProperties: false, required: [documentId, versionId, documentRevisionId, chunkId, title, content], properties: {documentId: {type: string}, versionId: {type: string}, documentRevisionId: {type: string}, chunkId: {type: string}, title: {type: string}, content: {type: string}}}
+  GraphNode: {type: object, additionalProperties: false, required: [id, label, entityType, description, sources], properties: {id: {type: string}, label: {type: string}, entityType: {type: string}, description: {type: string}, sources: {type: array, maxItems: 16, items: {$ref: '#/$defs/GraphSource'}}}}
+  GraphEdge: {type: object, additionalProperties: false, required: [id, source, target, label, description, weight, sources], properties: {id: {type: string}, source: {type: string}, target: {type: string}, label: {type: string}, description: {type: string}, weight: {type: number}, sources: {type: array, items: {$ref: '#/$defs/GraphSource'}}}}
+  CreateKnowledgeBaseInput: {type: object, additionalProperties: false, required: [ownerWorkspaceId, name], properties: {ownerWorkspaceId: {type: string}, scope: {type: string, enum: [workspace, public]}, projectId: {type: string}, name: {type: string}, description: {type: string}}}
+  KnowledgeBaseTarget: {type: object, additionalProperties: false, required: [knowledgeBaseId], properties: {knowledgeBaseId: {type: string}}}
+  FolderCreateInput: {type: object, additionalProperties: false, required: [knowledgeBaseId, path], properties: {knowledgeBaseId: {type: string}, path: {type: string}}}
+  FolderMoveInput: {type: object, additionalProperties: false, required: [knowledgeBaseId, folderId, path, expectedRevision], properties: {knowledgeBaseId: {type: string}, folderId: {type: string}, path: {type: string}, expectedRevision: {$ref: '#/$defs/Revision'}}}
+  FolderArchiveInput: {type: object, additionalProperties: false, required: [knowledgeBaseId, folderId, expectedRevision], properties: {knowledgeBaseId: {type: string}, folderId: {type: string}, expectedRevision: {$ref: '#/$defs/Revision'}}}
+  SaveDocumentInput: {type: object, additionalProperties: false, required: [knowledgeBaseId, title, content, expectedRevision], properties: {knowledgeBaseId: {type: string}, documentId: {type: string}, destinationFolderId: {type: string}, path: {type: string}, parentPath: {type: string}, title: {type: string}, content: {type: string}, contentType: {type: string, enum: [text/markdown, text/plain]}, expectedRevision: {$ref: '#/$defs/Revision'}}}
+  SaveDraftInput: {type: object, additionalProperties: false, required: [knowledgeBaseId, title, content, expectedDraftRevision], properties: {knowledgeBaseId: {type: string}, documentId: {type: string}, destinationFolderId: {type: string}, title: {type: string}, content: {type: string}, contentType: {type: string, enum: [text/markdown, text/plain]}, expectedDraftRevision: {$ref: '#/$defs/Revision'}}}
+  DocumentMoveInput: {type: object, additionalProperties: false, required: [knowledgeBaseId, documentId, expectedRevision], properties: {knowledgeBaseId: {type: string}, documentId: {type: string}, destinationFolderId: {type: string}, title: {type: string}, expectedRevision: {$ref: '#/$defs/Revision'}, expectedDraftRevision: {$ref: '#/$defs/Revision'}}}
+  DocumentArchiveInput: {type: object, additionalProperties: false, required: [knowledgeBaseId, documentId, expectedRevision], properties: {knowledgeBaseId: {type: string}, documentId: {type: string}, expectedRevision: {$ref: '#/$defs/Revision'}, expectedDraftRevision: {$ref: '#/$defs/Revision'}}}
+  DocumentPublishInput: {type: object, additionalProperties: false, required: [knowledgeBaseId, documentId, expectedDraftRevision], properties: {knowledgeBaseId: {type: string}, documentId: {type: string}, expectedDraftRevision: {$ref: '#/$defs/Revision'}, expectedPublishedRevisionId: {type: string}}}
+  DocumentRetryIndexInput: {type: object, additionalProperties: false, required: [knowledgeBaseId, documentId, expectedRevisionId], properties: {knowledgeBaseId: {type: string}, documentId: {type: string}, expectedRevisionId: {type: string}}}
+  DocumentRestoreInput: {type: object, additionalProperties: false, required: [knowledgeBaseId, documentId, revisionId, expectedRevision], properties: {knowledgeBaseId: {type: string}, documentId: {type: string}, revisionId: {type: string}, expectedRevision: {$ref: '#/$defs/Revision'}, expectedDraftRevision: {$ref: '#/$defs/Revision'}}}
+  ManualDocumentInput: {type: object, additionalProperties: false, required: [knowledgeBaseId, title, content], properties: {knowledgeBaseId: {type: string}, documentId: {type: string}, title: {type: string}, content: {type: string}}}
+  UploadInput: {type: object, additionalProperties: false, required: [knowledgeBaseId, file], properties: {knowledgeBaseId: {type: string}, path: {type: string}, file: {type: string, format: binary, x-go-type: '[]byte'}}}
+  GrantSaveInput: {type: object, additionalProperties: false, required: [knowledgeBaseId, workspaceId], properties: {knowledgeBaseId: {type: string}, workspaceId: {type: string}, rawFileDownload: {type: boolean}}}
+  GrantRevokeInput: {type: object, additionalProperties: false, required: [knowledgeBaseId, grantId], properties: {knowledgeBaseId: {type: string}, grantId: {type: string}}}
+  ProjectCreateInput: {type: object, additionalProperties: false, required: [workspaceId, name], properties: {workspaceId: {type: string}, name: {type: string}, description: {type: string}}}
+  MemorySource: {type: object, additionalProperties: false, required: [kind], properties: {kind: {type: string}, label: {type: string}, uri: {type: string}}}
+  MemorySaveInput: {type: object, additionalProperties: false, required: [category, title, content, expectedRevision], properties: {id: {type: string}, category: {type: string}, title: {type: string}, content: {type: string}, expectedRevision: {$ref: '#/$defs/Revision'}, expirationDate: {type: string, format: date}}}
+  MemorySetStateInput: {type: object, additionalProperties: false, required: [id, enabled, expectedRevision], properties: {id: {type: string}, enabled: {type: boolean}, expectedRevision: {$ref: '#/$defs/Revision'}}}
+  MemoryDeleteInput: {type: object, additionalProperties: false, required: [id, expectedRevision], properties: {id: {type: string}, expectedRevision: {$ref: '#/$defs/Revision'}}}
+  MemoryRestoreInput: {type: object, additionalProperties: false, required: [id, revision, expectedRevision], properties: {id: {type: string}, revision: {$ref: '#/$defs/Revision'}, expectedRevision: {$ref: '#/$defs/Revision'}}}
+  MemorySettingsInput: {type: object, additionalProperties: false, required: [paused, workflowLearningPaused, expectedRevision], properties: {paused: {type: boolean}, workflowLearningPaused: {type: boolean}, defaultProfileId: {type: string}, expectedRevision: {$ref: '#/$defs/Revision'}}}
+  MemoryProfileInput: {type: object, additionalProperties: false, required: [name, role, behaviorInstructions, longTermGoals, archived, makeDefault, expectedRevision], properties: {id: {type: string}, name: {type: string}, role: {type: string}, behaviorInstructions: {type: string}, longTermGoals: {type: array, items: {type: string}}, archived: {type: boolean}, makeDefault: {type: boolean}, expectedRevision: {$ref: '#/$defs/Revision'}}}
+  RecallInput: {type: object, additionalProperties: false, required: [query], properties: {query: {type: string}, scope: {type: string}, scopeId: {type: string}, limit: {type: integer, minimum: 1, maximum: 100}}}
+
+PersonalMemoryRecord:
+  type: object
+  additionalProperties: false
+  required: [id, category, layer, title, content, source, revision, enabled, createdAt, updatedAt]
+  properties:
+    id: {type: string}
+    category: {type: string}
+    layer: {type: string}
+    title: {type: string}
+    content: {type: string}
+    source: {$ref: '#/$defs/MemorySource'}
+    revision: {type: integer, minimum: 0}
+    enabled: {type: boolean}
+    expirationDate:
+      type: string
+      description: UTC date in YYYY-MM-DD; omission preserves expiry on update, an empty string clears it.
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+    provenance: {type: object, additionalProperties: true}
+
+PersonalMemoryPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items: {type: array, items: {$ref: '#/PersonalMemoryRecord'}}
+    nextCursor: {type: string}
+
+PersonalMemoryPageEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/PersonalMemoryPage'}
+
+PersonalMemoryRecordEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/PersonalMemoryRecord'}
+
+PersonalMemoryHistoryEntry:
+  type: object
+  additionalProperties: false
+  required: [id, revision, content, event, updatedAt]
+  properties:
+    id: {type: string}
+    revision: {type: integer, minimum: 0}
+    content: {type: string}
+    event: {type: string}
+    updatedAt: {type: string, format: date-time}
+
+PersonalMemoryHistoryPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items: {type: array, items: {$ref: '#/PersonalMemoryHistoryEntry'}}
+    nextCursor: {type: string}
+
+PersonalMemoryHistoryPageEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/PersonalMemoryHistoryPage'}

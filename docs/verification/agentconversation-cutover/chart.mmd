@@ -1,0 +1,84 @@
+---
+title: AgentConversationCutover
+---
+stateDiagram-v2
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'waiting_permission' | replayedUnsettledTurn = FALSE | splitBr" as S0
+    state "pgReplicaLock = 'cp2' | journalPending = 0 | turnState = 'idle' | replayedUnsettledTurn = FALSE | splitBrainWrite = FALS" as S1
+    state "pgReplicaLock = 'none' | journalPending = 1 | turnState = 'waiting_permission' | replayedUnsettledTurn = FALSE | splitBr" as S2
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'idle' | replayedUnsettledTurn = FALSE | splitBrainWrite = FAL" as S3
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'running' | replayedUnsettledTurn = FALSE | splitBrainWrite = " as S4
+    state "pgReplicaLock = 'cp1' | journalPending = 0 | turnState = 'idle' | replayedUnsettledTurn = FALSE | splitBrainWrite = FALS" as S5
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'idle' | replayedUnsettledTurn = FALSE | splitBrainWrite = FAL" as S6
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'waiting_permission' | replayedUnsettledTurn = FALSE | splitBr" as S7
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'idle' | replayedUnsettledTurn = FALSE | splitBrainWrite = FAL" as S8
+    state "pgReplicaLock = 'none' | journalPending = 1 | turnState = 'running' | replayedUnsettledTurn = FALSE | splitBrainWrite = " as S9
+    state "pgReplicaLock = 'cp1' | journalPending = 0 | turnState = 'running' | replayedUnsettledTurn = FALSE | splitBrainWrite = F" as S10
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'waiting_permission' | replayedUnsettledTurn = FALSE | splitBr" as S11
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'interrupted' | replayedUnsettledTurn = FALSE | splitBrainWrit" as S12
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'waiting_permission' | replayedUnsettledTurn = FALSE | splitBr" as S13
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'idle' | replayedUnsettledTurn = FALSE | splitBrainWrite = FAL" as S14
+    state "pgReplicaLock = 'cp2' | journalPending = 0 | turnState = 'running' | replayedUnsettledTurn = FALSE | splitBrainWrite = F" as S15
+    state "pgReplicaLock = 'none' | journalPending = 1 | turnState = 'waiting_permission' | replayedUnsettledTurn = FALSE | splitBr" as S16
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'waiting_permission' | replayedUnsettledTurn = FALSE | splitBr" as S17
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'interrupted' | replayedUnsettledTurn = FALSE | splitBrainWrit" as S18
+    state "pgReplicaLock = 'cp2' | journalPending = 0 | turnState = 'idle' | replayedUnsettledTurn = FALSE | splitBrainWrite = FALS" as S19
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'waiting_permission' | replayedUnsettledTurn = FALSE | splitBr" as S20
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'idle' | replayedUnsettledTurn = FALSE | splitBrainWrite = FAL" as S21
+    state "pgReplicaLock = 'cp1' | journalPending = 0 | turnState = 'idle' | replayedUnsettledTurn = FALSE | splitBrainWrite = FALS" as S22
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'interrupted' | replayedUnsettledTurn = FALSE | splitBrainWrit" as S23
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'idle' | replayedUnsettledTurn = FALSE | splitBrainWrite = FAL" as S24
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'idle' | replayedUnsettledTurn = FALSE | splitBrainWrite = FAL" as S25
+    state "pgReplicaLock = 'none' | journalPending = 1 | turnState = 'idle' | replayedUnsettledTurn = FALSE | splitBrainWrite = FAL" as S26
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'interrupted' | replayedUnsettledTurn = FALSE | splitBrainWrit" as S27
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'waiting_permission' | replayedUnsettledTurn = FALSE | splitBr" as S28
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'interrupted' | replayedUnsettledTurn = FALSE | splitBrainWrit" as S29
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'idle' | replayedUnsettledTurn = FALSE | splitBrainWrite = FAL" as S30
+    state "pgReplicaLock = 'cp2' | journalPending = 0 | turnState = 'running' | replayedUnsettledTurn = FALSE | splitBrainWrite = F" as S31
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'waiting_permission' | replayedUnsettledTurn = FALSE | splitBr" as S32
+    state "pgReplicaLock = 'cp1' | journalPending = 0 | turnState = 'running' | replayedUnsettledTurn = FALSE | splitBrainWrite = F" as S33
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'interrupted' | replayedUnsettledTurn = FALSE | splitBrainWrit" as S34
+    state "pgReplicaLock = 'none' | journalPending = 1 | turnState = 'idle' | replayedUnsettledTurn = FALSE | splitBrainWrite = FAL" as S35
+    state "pgReplicaLock = 'none' | journalPending = 1 | turnState = 'running' | replayedUnsettledTurn = FALSE | splitBrainWrite = " as S36
+    state "pgReplicaLock = 'none' | journalPending = 0 | turnState = 'running' | replayedUnsettledTurn = FALSE | splitBrainWrite = " as S37
+    S6 --> S21 : StartMaintenanceWindow
+    S37 --> S4 : StartMaintenanceWindow
+    S11 --> S17 : StartMaintenanceWindow
+    S35 --> S26 : StartMaintenanceWindow
+    S9 --> S36 : StartMaintenanceWindow
+    S2 --> S16 : StartMaintenanceWindow
+    S21 --> S8 : ReplayJournalAndRecover
+    S4 --> S27 : ReplayJournalAndRecover
+    S17 --> S32 : ReplayJournalAndRecover
+    S26 --> S14 : ReplayJournalAndRecover
+    S36 --> S23 : ReplayJournalAndRecover
+    S16 --> S20 : ReplayJournalAndRecover
+    S8 --> S25 : ImportToPostgres
+    S27 --> S29 : ImportToPostgres
+    S32 --> S0 : ImportToPostgres
+    S14 --> S30 : ImportToPostgres
+    S23 --> S18 : ImportToPostgres
+    S20 --> S13 : ImportToPostgres
+    S25 --> S3 : CutoverToPG
+    S29 --> S34 : CutoverToPG
+    S0 --> S28 : CutoverToPG
+    S30 --> S24 : CutoverToPG
+    S18 --> S12 : CutoverToPG
+    S13 --> S7 : CutoverToPG
+    S3 --> S3 : DoneStutter
+    S34 --> S5 : PGReplicaAcquireTurn
+    S34 --> S1 : PGReplicaAcquireTurn
+    S28 --> S10 : PGReplicaAcquireTurn
+    S28 --> S31 : PGReplicaAcquireTurn
+    S24 --> S24 : DoneStutter
+    S12 --> S22 : PGReplicaAcquireTurn
+    S12 --> S19 : PGReplicaAcquireTurn
+    S7 --> S33 : PGReplicaAcquireTurn
+    S7 --> S15 : PGReplicaAcquireTurn
+    S5 --> S3 : PGReplicaReleaseTurn
+    S1 --> S3 : PGReplicaReleaseTurn
+    S10 --> S3 : PGReplicaReleaseTurn
+    S31 --> S3 : PGReplicaReleaseTurn
+    S22 --> S24 : PGReplicaReleaseTurn
+    S19 --> S24 : PGReplicaReleaseTurn
+    S33 --> S24 : PGReplicaReleaseTurn
+    S15 --> S24 : PGReplicaReleaseTurn

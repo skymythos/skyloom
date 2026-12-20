@@ -1,0 +1,279 @@
+collection:
+  parameters:
+    - $ref: '#/components/parameters/SkybotScheduleWorkspaceID'
+  get:
+    tags: [skybot-schedules]
+    operationId: skybotScheduleList
+    summary: 列出当前用户在工作区内的个人云端定时任务。
+    description: 仅返回当前浏览器会话所属用户创建的云端个人沙箱定时任务，附带未读结果数与运行中记录标识。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: 定时任务列表。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-schedules.yaml#/SkybotScheduleListEnvelope}
+      default:
+        $ref: '#/components/responses/SkybotScheduleErrorResponse'
+  post:
+    tags: [skybot-schedules]
+    operationId: skybotScheduleCreate
+    summary: 创建个人云端沙箱 SkyBot 定时任务。
+    description: 仅支持个人云端开发沙箱；支持单次与周期调度、可选截止时间与双会话模式；个人订阅模型最小间隔 15 分钟。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-schedules.yaml#/SkybotScheduleInput}
+    responses:
+      '200':
+        description: 已创建的定时任务。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-schedules.yaml#/SkybotScheduleEnvelope}
+      default:
+        $ref: '#/components/responses/SkybotScheduleErrorResponse'
+triage:
+  parameters:
+    - $ref: '#/components/parameters/SkybotScheduleWorkspaceID'
+  get:
+    tags: [skybot-schedules]
+    operationId: skybotScheduleTriageList
+    summary: 查询跨任务定时运行收件箱与未读数。
+    description: 按触发时间倒序返回当前用户在工作区内的待查看、已读或已归档运行结果。
+    security:
+      - sessionCookie: []
+    parameters:
+      - name: filter
+        in: query
+        required: false
+        schema: {type: string, enum: [unread, all, archived], default: all}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 40}
+    responses:
+      '200':
+        description: 跨任务收件箱列表与未读计数。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-schedules.yaml#/SkybotScheduleTriageEnvelope}
+      default:
+        $ref: '#/components/responses/SkybotScheduleErrorResponse'
+triageBatch:
+  parameters:
+    - $ref: '#/components/parameters/SkybotScheduleWorkspaceID'
+  post:
+    tags: [skybot-schedules]
+    operationId: skybotScheduleTriageBatch
+    summary: 批量标为已读或归档跨任务收件箱运行记录。
+    description: 批量更新当前用户在工作区内的定时运行收件箱状态；批量归档自动跳过失败记录，确保失败告警绝不被静默隐藏。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-schedules.yaml#/SkybotScheduleTriageBatchRequest}
+    responses:
+      '200':
+        description: 批量更新条数。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-schedules.yaml#/SkybotScheduleConversationReadEnvelope}
+      default:
+        $ref: '#/components/responses/SkybotScheduleErrorResponse'
+item:
+  parameters:
+    - $ref: '#/components/parameters/SkybotScheduleWorkspaceID'
+    - $ref: '#/components/parameters/SkybotScheduleID'
+  put:
+    tags: [skybot-schedules]
+    operationId: skybotScheduleUpdate
+    summary: 更新个人定时任务并递增 generation。
+    description: 递增 generation 以使此前尚未派发的旧触发记录自动失效。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-schedules.yaml#/SkybotScheduleInput}
+    responses:
+      '200':
+        description: 更新后的定时任务。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-schedules.yaml#/SkybotScheduleEnvelope}
+      default:
+        $ref: '#/components/responses/SkybotScheduleErrorResponse'
+  delete:
+    tags: [skybot-schedules]
+    operationId: skybotScheduleDelete
+    summary: 删除个人定时任务。
+    description: 逻辑删除定时任务并停止后续调度。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: 删除结果。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-schedules.yaml#/SkybotScheduleDeleteEnvelope}
+      default:
+        $ref: '#/components/responses/SkybotScheduleErrorResponse'
+runNow:
+  parameters:
+    - $ref: '#/components/parameters/SkybotScheduleWorkspaceID'
+    - $ref: '#/components/parameters/SkybotScheduleID'
+  post:
+    tags: [skybot-schedules]
+    operationId: skybotScheduleRunNow
+    summary: 立即手动触发一次定时任务。
+    description: 若当前已有在途运行则返回 409 Conflict。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: 已受理的触发记录。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-schedules.yaml#/SkybotScheduleRunEnvelope}
+      default:
+        $ref: '#/components/responses/SkybotScheduleErrorResponse'
+cancelRun:
+  parameters:
+    - $ref: '#/components/parameters/SkybotScheduleWorkspaceID'
+    - $ref: '#/components/parameters/SkybotScheduleID'
+  post:
+    tags: [skybot-schedules]
+    operationId: skybotScheduleCancelRun
+    summary: 停止定时任务当前正在执行的运行。
+    description: 取消关联沙箱 Turn 并释放重叠锁。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: 停止结果。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-schedules.yaml#/SkybotScheduleCancelRunEnvelope}
+      default:
+        $ref: '#/components/responses/SkybotScheduleErrorResponse'
+runs:
+  parameters:
+    - $ref: '#/components/parameters/SkybotScheduleWorkspaceID'
+    - $ref: '#/components/parameters/SkybotScheduleID'
+  get:
+    tags: [skybot-schedules]
+    operationId: skybotScheduleRuns
+    summary: 查询个人定时任务的最近触发记录。
+    description: 返回按触发时间倒序排列的执行记录，包含结果摘要、心跳时间、合并漏跑次数与失败原因。
+    security:
+      - sessionCookie: []
+    parameters:
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+    responses:
+      '200':
+        description: 触发记录列表。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-schedules.yaml#/SkybotScheduleRunListEnvelope}
+      default:
+        $ref: '#/components/responses/SkybotScheduleErrorResponse'
+runRead:
+  parameters:
+    - $ref: '#/components/parameters/SkybotScheduleWorkspaceID'
+    - $ref: '#/components/parameters/SkybotScheduleRunID'
+  post:
+    tags: [skybot-schedules]
+    operationId: skybotScheduleRunMarkRead
+    summary: 标记单条定时运行记录为已读或未读。
+    description: 幂等更新分拣已读状态，已归档记录不会被重新标记为未读。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-schedules.yaml#/SkybotScheduleRunReadRequest}
+    responses:
+      '200':
+        description: 更新后的运行记录。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-schedules.yaml#/SkybotScheduleRunEnvelope}
+      default:
+        $ref: '#/components/responses/SkybotScheduleErrorResponse'
+runArchive:
+  parameters:
+    - $ref: '#/components/parameters/SkybotScheduleWorkspaceID'
+    - $ref: '#/components/parameters/SkybotScheduleRunID'
+  post:
+    tags: [skybot-schedules]
+    operationId: skybotScheduleRunArchive
+    summary: 归档单条定时运行记录。
+    description: 仅非失败运行允许归档；失败运行拒绝静默归档。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: 归档后的运行记录。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-schedules.yaml#/SkybotScheduleRunEnvelope}
+      default:
+        $ref: '#/components/responses/SkybotScheduleErrorResponse'
+conversationRead:
+  parameters:
+    - $ref: '#/components/parameters/SkybotScheduleWorkspaceID'
+    - $ref: '#/components/parameters/SkybotScheduleConversationID'
+  post:
+    tags: [skybot-schedules]
+    operationId: skybotScheduleConversationMarkRead
+    summary: 将指定会话关联的未读定时运行结果标记为已读。
+    description: 用于对话页直接打开定时任务会话时与定时任务未读计数保持一致。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: 已更新记录数。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-schedules.yaml#/SkybotScheduleConversationReadEnvelope}
+      default:
+        $ref: '#/components/responses/SkybotScheduleErrorResponse'
+components:
+  parameters:
+    SkybotScheduleWorkspaceID:
+      name: workspaceId
+      in: path
+      required: true
+      schema: {type: string, minLength: 1}
+    SkybotScheduleID:
+      name: scheduleId
+      in: path
+      required: true
+      schema: {type: string, minLength: 1}
+    SkybotScheduleRunID:
+      name: runId
+      in: path
+      required: true
+      schema: {type: string, minLength: 1}
+    SkybotScheduleConversationID:
+      name: conversationId
+      in: path
+      required: true
+      schema: {type: string, minLength: 1}
+  responses:
+    SkybotScheduleErrorResponse:
+      description: 请求失败。
+      content:
+        application/json:
+          schema: {$ref: ../schemas/error-envelope.yaml}

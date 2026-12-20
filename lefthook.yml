@@ -1,0 +1,51 @@
+# 本地 git hook。安装：make install-git-hooks。
+# commit 不运行检查；pre-push 只运行秒级静态防呆（fast-checks），不阻塞常规推送与直合。
+# 全量竞态测试、构建、门禁自测与可达性扫描交由 Nightly CI 异步兜底，高危改动可显式运行 make verify-heavy。
+# 显式关闭 TTY 旋转动画并精简输出，避免后台日志与非交互终端刷屏截断关键诊断。
+no_tty: true
+output:
+  - summary
+  - failure
+  - execution
+
+pre-push:
+  piped: true
+  jobs:
+    - name: python-dependencies
+      run: make check-quality-python
+    - name: fast-checks
+      group:
+        parallel: true
+        jobs:
+          - name: new-file-length
+            run: |
+              set -e
+              base=$(if git rev-parse --verify origin/main >/dev/null 2>&1; then git merge-base HEAD origin/main; else git rev-list --max-parents=0 HEAD; fi)
+              scripts/quality/new-file-length.sh "$base"
+          - name: package-cohesion
+            run: |
+              set -e
+              base=$(if git rev-parse --verify origin/main >/dev/null 2>&1; then git merge-base HEAD origin/main; else git rev-list --max-parents=0 HEAD; fi)
+              python3 scripts/quality/package-cohesion.py check --base "$base"
+          - name: agent-skills
+            run: |
+              scripts/check-agent-skills.sh
+          - name: runtime-tools
+            run: |
+              python3 scripts/quality/check_runtime_tools.py
+          - name: ratchet-budget
+            run: |
+              python3 scripts/quality/ratchet_budget.py check
+          - name: formal-sync
+            run: |
+              python3 scripts/quality/check_formal_sync.py check
+          - name: go-lint-fast
+            run: |
+              set -e
+              base=$(if git rev-parse --verify origin/main >/dev/null 2>&1; then git merge-base HEAD origin/main; else git rev-list --max-parents=0 HEAD; fi)
+              python3 scripts/quality/check_cache.py go-lint go -- scripts/quality/go-check.sh lint "$base"
+          - name: web-check-fast
+            run: |
+              set -e
+              base=$(if git rev-parse --verify origin/main >/dev/null 2>&1; then git merge-base HEAD origin/main; else git rev-list --max-parents=0 HEAD; fi)
+              scripts/quality/web-check.sh check "$base"

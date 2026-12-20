@@ -1,0 +1,56 @@
+version: 2
+
+# GreptimeDB receives one map per OTLP LogRecord. Keep only the stable Fusion
+# content contract and flatten selected LogAttributes into typed columns. The
+# record Body is session-transcript content, not a claim that it is the exact
+# provider request payload.
+processors:
+  - vrl:
+      source: |
+        attrs = object!(.LogAttributes)
+        observed_at = .Timestamp
+        trace_id = to_string(.TraceId) ?? ""
+        span_id = to_string(.SpanId) ?? ""
+        body = to_string(.Body) ?? ""
+        truncated = if (to_bool(attrs."fusion.content.truncated") ?? false) { 1 } else { 0 }
+        . = {
+          "observed_at": observed_at,
+          "workspace_id": to_string(attrs."fusion.workspace.id") ?? "",
+          "run_id": to_string(attrs."fusion.observability.run.id") ?? "",
+          "task_id": to_string(attrs."fusion.task.id") ?? "",
+          "workload_kind": to_string(attrs."fusion.workload.kind") ?? "",
+          "workload_id": to_string(attrs."fusion.workload.id") ?? "",
+          "trace_id": trace_id,
+          "span_id": span_id,
+          "model_call_id": to_string(attrs."fusion.gen_ai.call_id") ?? "",
+          "content_role": to_string(attrs."fusion.content.role") ?? "",
+          "content_source": to_string(attrs."fusion.content.source") ?? "session_transcript",
+          "message_id": to_string(attrs."fusion.content.message_id") ?? "",
+          "content_type": to_string(attrs."fusion.content.type") ?? "text",
+          "work_node_id": to_string(attrs."fusion.worknode.id") ?? "",
+          "session_id": to_string(attrs."fusion.session.id") ?? "",
+          "attempt": to_int(attrs."fusion.stage.attempt") ?? 0,
+          "event_sequence": to_int(attrs."fusion.event.sequence") ?? 0,
+          "body": body,
+          "size_bytes": to_int(attrs."fusion.content.size_bytes") ?? 0,
+          "sha256": to_string(attrs."fusion.content.sha256") ?? "",
+          "truncated": truncated
+        }
+        .
+
+transform:
+  - field: observed_at
+    type: time
+    index: timestamp
+  # These fields are the table's primary-key tags. Marking them as fields here
+  # would conflict with the pre-created non-append table on ingestion.
+  - fields: [workspace_id, run_id, task_id]
+    type: string
+    tag: true
+  - field: event_sequence
+    type: int64
+    tag: true
+  - fields: [workload_kind, workload_id, trace_id, span_id, model_call_id, content_role, content_source, message_id, content_type, work_node_id, session_id, body, sha256]
+    type: string
+  - fields: [attempt, size_bytes, truncated]
+    type: int64

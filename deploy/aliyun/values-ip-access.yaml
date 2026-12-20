@@ -1,0 +1,10 @@
+# 无域名公网 IP 临时部署叠加层（通过 ACK LoadBalancer Service 暴露 fusion-http:8080）。
+# 待域名备案与 HTTPS 证书就绪后，移除本文件即可切回 ALB Gateway API。
+publicAccess:
+  allowInsecureLoadBalancerIP: true
+service:
+  type: LoadBalancer
+ingress:
+  enabled: false
+httpRoute:
+  enabled: false

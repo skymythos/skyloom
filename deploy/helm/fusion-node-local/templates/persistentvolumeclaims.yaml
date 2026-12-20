@@ -1,0 +1,21 @@
+{{- range .Values.volumes }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .claimName | quote }}
+  namespace: {{ $.Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: fusion-node-local
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: {{ $.Values.storageClassName | quote }}
+  volumeName: {{ .name | quote }}
+  resources:
+    requests:
+      storage: {{ .size | quote }}
+{{- end }}

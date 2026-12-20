@@ -1,0 +1,6 @@
+apiVersion: fusion.io/v1alpha1
+kind: Skill
+metadata:
+  name: skymythos-kg-query
+  owner: Fusion
+  version: 1.3.0

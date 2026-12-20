@@ -1,0 +1,10 @@
+{
+  "entry_preload_css_bytes": 347778,
+  "entry_preload_js_bytes": 401676,
+  "js_chunk_count": 709,
+  "max_app_js_bytes": 662095,
+  "max_single_js_bytes": 2259895,
+  "total_css_bytes": 443817,
+  "total_js_bytes": 18997765,
+  "total_js_gzip_bytes": 4961443
+}

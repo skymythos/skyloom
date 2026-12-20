@@ -1,0 +1,1212 @@
+x-templates:
+  asyncCommand: &asyncCommand
+    tags: [task-runtime]
+    security: [{sessionCookie: []}]
+    responses: {'202': {$ref: '#/components/responses/TaskRuntimeItemResponse'}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+  syncCommand: &syncCommand
+    tags: [task-runtime]
+    security: [{sessionCookie: []}]
+    responses: &syncResponses {'200': {$ref: '#/components/responses/TaskRuntimeItemResponse'}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+  taskRefCommand: &taskRefCommand
+    <<: *asyncCommand
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/TaskRefRequest}}}}
+  syncTaskRefCommand: &syncTaskRefCommand
+    <<: *syncCommand
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/TaskRefRequest}}}}
+  taskQuery: &taskQuery
+    tags: [task-runtime]
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeTaskID'}]
+    responses: {'200': {$ref: '#/components/responses/TaskRuntimeItemResponse'}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+  workspaceListQuery: &workspaceListQuery
+    tags: [task-runtime]
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimePage'}, {$ref: '#/components/parameters/TaskRuntimeSize'}]
+    responses: {'200': {$ref: '#/components/responses/TaskRuntimeListResponse'}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+  observabilityTaskQuery: &observabilityTaskQuery
+    <<: *syncCommand
+    tags: [observability]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ObservabilityTaskRequest}}}}
+  agentIDECommand: &agentIDECommand
+    <<: *syncCommand
+    tags: [agent-ide]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/AgentIDERequest}}}}
+
+taskPause:
+  post: {<<: *taskRefCommand, operationId: taskPause}
+taskCancel:
+  post:
+    <<: *taskRefCommand
+    operationId: taskCancel
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/TaskControlRequest}}}}
+taskMergeRequestPublish:
+  post: {<<: *taskRefCommand, operationId: taskMergeRequestPublish, responses: {'200': {$ref: '#/components/responses/TaskRuntimeItemResponse'}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}}
+taskList:
+  get:
+    <<: *workspaceListQuery
+    operationId: taskList
+    parameters:
+      - {$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}
+      - {$ref: '#/components/parameters/TaskRuntimePage'}
+      - {$ref: '#/components/parameters/TaskRuntimeSize'}
+      - {name: query, in: query, schema: {type: string}, description: Literal case-insensitive match on task title or ID.}
+      - {name: status, in: query, schema: {type: string, enum: [creating, running, paused, completed, failed, canceled]}}
+    responses:
+      '200': {$ref: '#/components/responses/TaskRuntimeListResponse'}
+      '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '500': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+taskRuntimeGet:
+  get: {<<: *taskQuery, operationId: taskRuntimeGet}
+taskRecoveryGet:
+  get:
+    tags: [task-runtime]
+    operationId: taskRecoveryGet
+    x-fusion-alias: task.recovery.get
+    summary: Read the durable status of a Task recovery command.
+    security: [{sessionCookie: []}]
+    parameters:
+      - {$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}
+      - {$ref: '#/components/parameters/TaskRuntimeTaskID'}
+      - {$ref: '#/components/parameters/TaskRuntimeCommandID'}
+    responses:
+      '200': {description: Durable recovery command status., content: {application/json: {schema: {$ref: '#/components/schemas/TaskRecoveryOperationEnvelope'}}}}
+      '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+taskCreate:
+  post:
+    <<: *asyncCommand
+    responses:
+      '202': {$ref: '#/components/responses/TaskRuntimeItemResponse'}
+      '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '410': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+    operationId: taskCreate
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/CreateTaskRequest}}}}
+taskRebuild:
+  post: {<<: *taskRefCommand, operationId: taskRebuild}
+taskCreationRetry:
+  post: {<<: *taskRefCommand, operationId: taskCreationRetry}
+taskLearningRetry:
+  post:
+    <<: *taskRefCommand
+    operationId: taskLearningRetry
+    summary: Retry failed learning capture for the current Task execution.
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    responses: {'202': {description: Existing learning outbox delivery requeued., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/TaskLearningRetryEnvelope}}}}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+taskDelete:
+  post: {<<: *syncTaskRefCommand, operationId: taskDelete}
+taskStartDemo:
+  post:
+    <<: *asyncCommand
+    operationId: taskStartDemo
+    requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false}}}}
+taskGetSnapshot:
+  get: {<<: *taskQuery, operationId: taskGetSnapshot, responses: {'200': {description: Current Task snapshot., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/TaskSnapshotEnvelope}}}}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}}
+taskConversationArchive:
+  get:
+    <<: *taskQuery
+    operationId: taskConversationArchive
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeTaskID'}, {$ref: '#/components/parameters/TaskRuntimeMetadataOnly'}]
+    responses: {'200': {description: Retained Task conversation archive state and optional document., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/TaskConversationArchiveEnvelope}}}}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+taskRuntimeSnapshotsList:
+  get:
+    <<: *taskQuery
+    operationId: taskRuntimeSnapshotsList
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeTaskID'}, {$ref: '#/components/parameters/TaskRuntimePage'}, {$ref: '#/components/parameters/TaskRuntimeSize'}]
+    responses: {'200': {$ref: '#/components/responses/TaskRuntimeListResponse'}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+taskRestore:
+  post:
+    <<: *asyncCommand
+    operationId: taskRestore
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/RestoreTaskRequest}}}}
+taskApprovalDecide:
+  post:
+    <<: *asyncCommand
+    operationId: taskApprovalDecide
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ApprovalDecisionRequest}}}}
+taskGetEventContent:
+  get:
+    <<: *taskQuery
+    operationId: taskGetEventContent
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeTaskID'}, {$ref: '#/components/parameters/TaskRuntimeContentID'}, {$ref: '#/components/parameters/TaskRuntimeOffset'}, {$ref: '#/components/parameters/TaskRuntimeLimit'}]
+taskDiffRead:
+  get:
+    <<: *taskQuery
+    operationId: taskDiffRead
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeTaskID'}, {$ref: '#/components/parameters/TaskRuntimeWorknodeID'}, {$ref: '#/components/parameters/TaskRuntimeOffset'}, {$ref: '#/components/parameters/TaskRuntimeLimit'}]
+worknodeRestart:
+  post:
+    <<: *asyncCommand
+    operationId: worknodeRestart
+    description: Accept a durable recovery command. The response returns commandId for task/recovery-get; reuse Idempotency-Key on retries.
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeOptionalIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/WorknodeRefRequest}}}}
+worknodeResume:
+  post:
+    <<: *asyncCommand
+    operationId: worknodeResume
+    description: Retry a resume request with the same Idempotency-Key to retrieve the original command receipt without invoking it again. The header remains optional for existing clients; the response returns commandId for task/recovery-get.
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeOptionalIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ResumeWorknodeRequest}}}}
+worknodeFilesList:
+  get:
+    <<: *taskQuery
+    operationId: worknodeFilesList
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeTaskID'}, {$ref: '#/components/parameters/TaskRuntimeWorknodeID'}, {$ref: '#/components/parameters/TaskRuntimeScope'}, {$ref: '#/components/parameters/TaskRuntimePage'}, {$ref: '#/components/parameters/TaskRuntimeSize'}]
+    responses: {'200': {$ref: '#/components/responses/TaskRuntimeListResponse'}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+worknodeFileRead:
+  get:
+    <<: *taskQuery
+    operationId: worknodeFileRead
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeTaskID'}, {$ref: '#/components/parameters/TaskRuntimeWorknodeID'}, {$ref: '#/components/parameters/TaskRuntimeScope'}, {$ref: '#/components/parameters/TaskRuntimePath'}, {$ref: '#/components/parameters/TaskRuntimeOffset'}, {$ref: '#/components/parameters/TaskRuntimeLimit'}]
+
+taskWorkspace:
+  post:
+    <<: *syncCommand
+    operationId: taskWorkspace
+    summary: 在服务端解析的 Task stage scope 上执行一个有界工作区操作。
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/TaskWorkspaceRequest}}}}
+    responses: {<<: *syncResponses, '200': {description: Task 工作区操作结果, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/TaskWorkspaceEnvelope}}}}}
+chatConversationList:
+  get:
+    <<: *workspaceListQuery
+    operationId: chatConversationList
+    tags: [chat]
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeConversationType'}, {$ref: '#/components/parameters/TaskRuntimeConversationArchived'}, {$ref: '#/components/parameters/TaskRuntimePage'}, {$ref: '#/components/parameters/TaskRuntimeSize'}]
+chatConversationGet:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatConversationGet
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeConversationID'}]
+    responses:
+      '200': {description: Current authorized conversation with persisted runtime usage., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatConversationDetailEnvelope}}}}
+      '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+chatConversationPage:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatConversationPage
+    summary: 读取最近消息或连续历史页，返回独立的实时快照水位。
+    parameters:
+      - {$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}
+      - {$ref: '#/components/parameters/TaskRuntimeConversationID'}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      - {name: beforeOrdinal, in: query, schema: {type: integer, format: int64, minimum: 0}, description: 与beforeMessageId一起构成排他的向前游标。}
+      - {name: beforeMessageId, in: query, schema: {type: string, minLength: 1}}
+      - {name: messageId, in: query, schema: {type: string, minLength: 1}, description: 定位目标及其更早消息；不能与before游标并用。}
+      - {name: turnId, in: query, schema: {type: string, minLength: 1}, description: 定位该轮次的来源消息；不能与messageId或before游标并用。}
+    responses:
+      '200': {description: 有界消息页；history缺失表示旧实现的完整快照，不能将缺页Events视为没有执行过程。, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatConversationDetailEnvelope}}}}
+      '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+chatConversationEventHistory:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatConversationEventHistory
+    summary: 按固定快照上界补读历史事件，不推进实时订阅水位。
+    parameters:
+      - {$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}
+      - {$ref: '#/components/parameters/TaskRuntimeConversationID'}
+      - {name: afterCursor, in: query, schema: {type: integer, format: int64, minimum: 0, default: 0}}
+      - {name: throughCursor, in: query, required: true, schema: {type: integer, format: int64, minimum: 0}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 256, default: 128}}
+      - {name: turnIds, in: query, style: form, explode: true, schema: {type: array, minItems: 1, maxItems: 200, uniqueItems: true, items: {type: string, minLength: 1}}, description: 省略读取全部；指定时只读取这些Turn，不接受显式空列表。}
+    responses:
+      '200': {description: 固定范围中的一页事件；无匹配时没有续页。, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatConversationEventHistoryEnvelope}}}}
+      '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+chatProjectRepositoryAssociation:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatProjectRepositoryAssociation
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectRepositoryAssociationRequest}}}}
+chatProjectThreadList:
+  get:
+    <<: *workspaceListQuery
+    tags: [chat]
+    operationId: chatProjectThreadList
+    responses: {<<: *syncResponses, '200': {description: Persisted project Threads with live execution projections., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectThreadListEnvelope}}}}}
+    parameters:
+      - {$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}
+      - {name: projectId, in: query, required: true, schema: {type: string, minLength: 1}}
+chatProjectThreadGet:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatProjectThreadGet
+    responses: {<<: *syncResponses, '200': {description: Authorized project Thread and frozen context., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectThreadEnvelope}}}}}
+    parameters:
+      - {$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}
+      - {name: projectId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {$ref: '#/components/parameters/TaskRuntimeConversationID'}
+chatProjectThreadCreate:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatProjectThreadCreate
+    responses: {<<: *syncResponses, '200': {description: Persisted Thread with prepared worktrees., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectThreadEnvelope}}}}}
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectThreadCreateRequest}}}}
+chatProjectThreadReview:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatProjectThreadReview
+    responses: {<<: *syncResponses, '200': {description: Explicit Thread review without changing execution results., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectThreadEnvelope}}}}}
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectThreadReviewRequest}}}}
+chatProjectThreadCleanup:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatProjectThreadCleanup
+    responses: {<<: *syncResponses, '200': {description: Thread cleanup state retaining history and file snapshots., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectThreadEnvelope}}}}}
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectThreadCleanupRequest}}}}
+chatProjectMainBind:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatProjectMainBind
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectMainBindRequest}}}}
+chatProjectCreate:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatProjectCreate
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectCreateRequest}}}}
+chatProjectPurge:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatProjectPurge
+    description: Permanently purges an archived project, all its conversations and managed local repositories. Remote Git repositories are retained. Failed cleanup remains write-blocked and resumes only with the same confirmation, revision and idempotency key.
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectPurgeRequest}}}}
+    responses: {<<: *syncResponses, '200': {description: All project cleanup completed., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectPurgeEnvelope}}}}}
+chatProjectUpdate:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatProjectUpdate
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectUpdateRequest}}}}
+chatProjectMemoryUpsert:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatProjectMemoryUpsert
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectMemoryUpsertRequest}}}}
+chatProjectMemoryDelete:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatProjectMemoryDelete
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectMemoryDeleteRequest}}}}
+chatProjectMemoryHistory:
+  get:
+    tags:
+    - chat
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/TaskRuntimeWorkspaceID'
+    - name: projectId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    - name: memoryId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 32
+        default: 20
+    responses:
+      '200':
+        description: A page of project memory version history.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/task-runtime.yaml#/ChatProjectMemoryHistoryPageEnvelope
+      '400':
+        $ref: '#/components/responses/TaskRuntimeErrorResponse'
+      '401':
+        $ref: '#/components/responses/TaskRuntimeErrorResponse'
+      '403':
+        $ref: '#/components/responses/TaskRuntimeErrorResponse'
+      '404':
+        $ref: '#/components/responses/TaskRuntimeErrorResponse'
+    operationId: chatProjectMemoryHistory
+chatProjectMemoryRestore:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatProjectMemoryRestore
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectMemoryRestoreRequest}}}}
+chatProjectList:
+  get:
+    <<: *workspaceListQuery
+    tags: [chat]
+    operationId: chatProjectList
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}]
+chatProjectMemoryList:
+  get:
+    tags:
+    - chat
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/TaskRuntimeWorkspaceID'
+    - name: projectId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    - name: query
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: state
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: id
+      in: query
+      required: false
+      schema:
+        type: string
+    responses:
+      '200':
+        description: A page of current authorized project memories.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/task-runtime.yaml#/ChatProjectMemoryPageEnvelope
+      '400':
+        $ref: '#/components/responses/TaskRuntimeErrorResponse'
+      '401':
+        $ref: '#/components/responses/TaskRuntimeErrorResponse'
+      '403':
+        $ref: '#/components/responses/TaskRuntimeErrorResponse'
+    operationId: chatProjectMemoryList
+chatConversationPrepare:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatConversationPrepare
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatConversationPrepareRequest}}}}
+chatConversationPreparationGet:
+  get:
+    <<: *workspaceListQuery
+    tags: [chat]
+    operationId: chatConversationPreparationGet
+    description: Checks the current execution environment, workspace and required repository checkouts before entering an Agent Session. Clone stage percentages are not overall readiness percentages.
+    parameters:
+      - {$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}
+      - {$ref: '#/components/parameters/TaskRuntimeConversationID'}
+    responses:
+      '200':
+        description: Authoritative preparation state for the owner-scoped Agent Session.
+        content:
+          application/json:
+            schema: {$ref: ../schemas/task-runtime.yaml#/ChatConversationPreparationEnvelope}
+      '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+chatConversationRename:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatConversationRename
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatConversationRenameRequest}}}}
+chatConversationArchive:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatConversationArchive
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatConversationArchiveRequest}}}}
+chatConversationDelete:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatConversationDelete
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatConversationDeleteRequest}}}}
+chatContextClean:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatContextClean
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatContextCleanRequest}}}}
+chatConversationFork:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatConversationFork
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatConversationForkRequest}}}}
+chatConversationImport:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatConversationImport
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatConversationImportRequest}}}}
+chatSidecarSend:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatSidecarSend
+    responses:
+      <<: *syncResponses
+      '200':
+        description: 临时只读会话结果
+        content:
+          application/json:
+            schema: {$ref: ../schemas/task-runtime.yaml#/ChatSidecarSendResultEnvelope}
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSidecarSendRequest}}}}
+chatComposerPredict:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatComposerPredict
+    description: 根据已授权会话的最新完成轮次预测下一句用户草稿，不发送消息或创建执行。
+    responses:
+      <<: *syncResponses
+      '200':
+        description: 预测草稿；无适用预测或轮次已变化时 text 为空。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/task-runtime.yaml#/ChatComposerPredictionResultEnvelope}
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatComposerPredictionRequest}}}}
+chatSessionPermission:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatSessionPermission
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionPermissionRequest}}}}
+taskQuestionList:
+  get:
+    <<: *syncCommand
+    tags: [task-runtime]
+    operationId: taskQuestionList
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeTaskID'}]
+    responses:
+      '200': {description: Durable questions for the Workflow Task., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/TaskQuestionListEnvelope}}}}
+taskQuestionRespond:
+  post:
+    <<: *syncCommand
+    tags: [task-runtime]
+    operationId: taskQuestionRespond
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/TaskQuestionRespondRequest}}}}
+    responses:
+      '200': {description: The durable question after its answer transaction commits., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/TaskQuestionEnvelope}}}}
+      '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+chatQuestionList:
+  get:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatQuestionList
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeConversationID'}]
+    responses:
+      '200': {description: Durable questions for the owned Agent Session., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatQuestionListEnvelope}}}}
+chatQuestionRespond:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatQuestionRespond
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatQuestionRespondRequest}}}}
+    responses:
+      '200': {description: The durable question after its answer transaction commits., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatQuestionEnvelope}}}}
+      '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+chatQuestionDeliver:
+  post:
+    <<: *asyncCommand
+    tags: [chat]
+    operationId: chatQuestionDeliver
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatQuestionDeliverRequest}}}}
+    responses:
+      '202': {description: A new Turn accepted the interrupted answer for delivery., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatQuestionEnvelope}}}}
+      '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+chatQueueMessage:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatQueueMessage
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatQueueMessageRequest}}}}
+chatQueueControl:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatQueueControl
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatQueueControlRequest}}}}
+chatConfiguration:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatConfiguration
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatConfigurationRequest}}}}
+    responses: {<<: *syncResponses, '200': {description: Chat catalogs and optional native configuration., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatConfigurationEnvelope}}}}}
+chatSend:
+  post:
+    <<: *asyncCommand
+    tags: [chat]
+    operationId: chatSend
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSendRequest}}}}
+chatMainInputSend:
+  post:
+    <<: *asyncCommand
+    tags: [chat]
+    operationId: chatMainInputSend
+    description: Persist an authorized project main-conversation input. During a supported active Pi Turn it becomes a durable input receipt without starting another execution. Acceptance does not mean the input has entered model context.
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatMainInputSendRequest}}}}
+    responses:
+      '202': {description: Authoritative conversation snapshot with durable message input receipts., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatConversationDetailEnvelope}}}}
+      '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+chatMainInputStop:
+  post:
+    <<: *asyncCommand
+    tags: [chat]
+    operationId: chatMainInputStop
+    description: Stop only the current project main coordination Turn; retain the project collaboration Root and execution Threads.
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatTurnCancelRequest}}}}
+    responses:
+      '202': {description: Current authoritative conversation snapshot., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatConversationDetailEnvelope}}}}
+      '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+chatModelListAvailable:
+  get:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatModelListAvailable
+    parameters:
+      - {$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}
+      - name: conversationType
+        in: query
+        required: true
+        schema: {type: string, enum: [assistant_chat, agent_session]}
+      - name: runtimeId
+        in: query
+        required: false
+        schema: {type: string, minLength: 1}
+      - name: purpose
+        in: query
+        required: false
+        description: Selects a configuration catalog without changing assistant_chat execution semantics.
+        schema: {type: string, enum: [managed_role]}
+    responses:
+      '200':
+        description: Models available to the selected Chat conversation type.
+        content:
+          application/json:
+            schema: {$ref: ../schemas/task-runtime.yaml#/ChatAvailableModelsEnvelope}
+chatProposalDecide:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatProposalDecide
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProposalDecisionRequest}}}}
+chatActionFormComplete:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatActionFormComplete
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatActionFormRequest}}}}
+chatTurnCancel:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatTurnCancel
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatTurnCancelRequest}}}}
+chatActionModeGet:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatActionModeGet
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeConversationIDOptional'}]
+chatActionModeUpdate:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatActionModeUpdate
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatActionModeUpdateRequest}}}}
+chatExecutionPreferencesUpdate:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatExecutionPreferencesUpdate
+    summary: 更新个人在工作区的默认 SkyBot CLI 与模型偏好。
+    description: 需要工作区成员权限与同源 Origin。按当前登录用户在指定工作区持久记忆最近使用的默认运行时及各 CLI 对应的模型偏好。
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatExecutionPreferencesUpdateRequest}}}}
+    responses:
+      '200':
+        description: Updated user execution preferences for the workspace.
+        content:
+          application/json:
+            schema: {$ref: ../schemas/task-runtime.yaml#/ChatExecutionPreferencesEnvelope}
+      '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+chatSessionFilesList:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatSessionFilesList
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeConversationID'}, {$ref: '#/components/parameters/ConversationWorkspaceScope'}]
+chatSessionFileRead:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatSessionFileRead
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeConversationID'}, {$ref: '#/components/parameters/ConversationWorkspaceScope'}, {$ref: '#/components/parameters/TaskRuntimePath'}, {$ref: '#/components/parameters/TaskRuntimeOffset'}, {$ref: '#/components/parameters/ConversationWorkspaceLimit'}]
+chatSessionRepositoriesList:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatSessionRepositoriesList
+    summary: List Git repositories in the authorized Conversation workspace.
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeConversationID'}]
+    responses: {'200': {description: Conversation repositories., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionRepositoriesListEnvelope}}}}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+chatSessionRepositoryChanges:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatSessionRepositoryChanges
+    summary: List changes from HEAD for one Conversation repository.
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeConversationID'}, {$ref: '#/components/parameters/ConversationRepository'}]
+    responses: {'200': {description: Repository changes., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionRepositoryChangesEnvelope}}}}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+chatSessionRepositoryDiff:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatSessionRepositoryDiff
+    summary: Read the bounded diff for one file in a Conversation repository.
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeConversationID'}, {$ref: '#/components/parameters/ConversationRepository'}, {$ref: '#/components/parameters/TaskRuntimePath'}]
+    responses: {'200': {description: Repository file diff., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionRepositoryDiffEnvelope}}}}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+chatSessionRepositoryCloneStart:
+  post:
+    <<: *asyncCommand
+    tags: [chat]
+    operationId: chatSessionRepositoryCloneStart
+    summary: Accept a durable background repository clone.
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionRepositoryCloneStartRequest}}}}
+    responses: {'202': {description: Clone accepted; query the task to follow its outcome., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionRepositoryCloneStartEnvelope}}}}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+chatProjectRepositoryCloneStart:
+  post:
+    <<: *asyncCommand
+    tags: [chat]
+    operationId: chatProjectRepositoryCloneStart
+    summary: Accept a durable repository clone into the current Project root.
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatProjectRepositoryCloneStartRequest}}}}
+    responses: {'202': {description: Project clone accepted., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionRepositoryCloneStartEnvelope}}}}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+chatProjectRepositoryCloneList:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatProjectRepositoryCloneList
+    summary: Query clone tasks for the current Project.
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {name: projectId, in: query, required: true, schema: {type: string, minLength: 1}}]
+    responses: {'200': {description: Project clone tasks., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionRepositoryCloneListEnvelope}}}}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+chatProjectRepositoriesList:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatProjectRepositoriesList
+    summary: List actual Git checkouts in the current Project root.
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {name: projectId, in: query, required: true, schema: {type: string, minLength: 1}}]
+    responses: {'200': {description: Project repositories., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionRepositoriesListEnvelope}}}}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+chatSessionRepositoryCloneList:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatSessionRepositoryCloneList
+    summary: Query recent repository clone tasks for the authorized conversation.
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeConversationID'}]
+    responses: {'200': {description: Recent clone tasks including active tasks., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionRepositoryCloneListEnvelope}}}}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+chatSessionRepositoryClone:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatSessionRepositoryClone
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionRepositoryCloneRequest}}}}
+    responses: {'200': {description: Repository cloned., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionRepositoryCloneEnvelope}}}}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '422': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '502': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '504': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+chatRoleAgentState:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatRoleAgentState
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeConversationID'}]
+chatRoleAgentRecommend:
+  post:
+    <<: *asyncCommand
+    tags: [chat]
+    operationId: chatRoleAgentRecommend
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/RoleAgentRecommendRequest}}}}
+chatRoleAgentDecide:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatRoleAgentDecide
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/RoleAgentDecisionRequest}}}}
+chatRoleAgentDispatch:
+  post:
+    <<: *asyncCommand
+    tags: [chat]
+    operationId: chatRoleAgentDispatch
+    summary: 将用户明确选定的任务交给固定版本的托管 Agent。
+    description: 选择对象不执行；发送后按稳定身份准备或复用成员并记录独立轮次。同一幂等键重放不重复执行。会话忙碌或运行绑定不可用时返回冲突，不静默切换模型或版本。
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/RoleAgentDispatchRequest}}}}
+    responses:
+      '202': {description: 已接纳成员任务及其消息和轮次。, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/RoleAgentDispatchEnvelope}}}}
+      '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+chatRoleAgentLeave:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatRoleAgentLeave
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/RoleAgentLeaveRequest}}}}
+chatRoleAgentCredentialList:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatRoleAgentCredentialList
+    parameters:
+      - {$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}
+      - {name: agentAssetId, in: query, required: true, schema: {type: string, minLength: 1}}
+chatRoleAgentCredentialSave:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatRoleAgentCredentialSave
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/RoleAgentCredentialSaveRequest}}}}
+chatRoleAgentCredentialDelete:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatRoleAgentCredentialDelete
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/RoleAgentCredentialDeleteRequest}}}}
+sessionSend:
+  post:
+    <<: *asyncCommand
+    operationId: sessionSend
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/SessionMessageRequest}}}}
+sessionIntervene:
+  post:
+    <<: *asyncCommand
+    operationId: sessionIntervene
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/SessionMessageRequest}}}}
+observabilityTaskOverview:
+  post: {<<: *observabilityTaskQuery, operationId: observabilityTaskOverview}
+observabilityTaskTrace:
+  post: {<<: *observabilityTaskQuery, operationId: observabilityTaskTrace}
+observabilityTaskMetrics:
+  post: {<<: *observabilityTaskQuery, operationId: observabilityTaskMetrics}
+observabilityTaskContent:
+  post: {<<: *observabilityTaskQuery, operationId: observabilityTaskContent}
+observabilityTaskContext:
+  post: {<<: *observabilityTaskQuery, operationId: observabilityTaskContext}
+observabilityRunsList:
+  get: {<<: *workspaceListQuery, operationId: observabilityRunsList, tags: [observability]}
+observabilityRunsResolveTask:
+  get: {<<: *taskQuery, operationId: observabilityRunsResolveTask, tags: [observability]}
+observabilityRunsGet:
+  get:
+    <<: *taskQuery
+    tags: [observability]
+    operationId: observabilityRunsGet
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}, {$ref: '#/components/parameters/TaskRuntimeRunID'}]
+observabilityRunsPurge:
+  post:
+    <<: *syncCommand
+    tags: [observability]
+    operationId: observabilityRunsPurge
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ObservabilityPurgeRequest}}}}
+agentIDEAcquire:
+  post:
+    <<: *syncCommand
+    tags: [agent-ide]
+    operationId: agentIDEAcquire
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/AgentIDERequest}}}}
+    responses: {'201': {$ref: '#/components/responses/TaskRuntimeItemResponse'}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+agentIDEAcquireControl:
+  post: {<<: *agentIDECommand, operationId: agentIDEAcquireControl}
+agentIDEReleaseControl:
+  post: {<<: *agentIDECommand, operationId: agentIDEReleaseControl}
+agentIDEIntent:
+  post:
+    <<: *agentIDECommand
+    operationId: agentIDEIntent
+    responses: {'202': {$ref: '#/components/responses/TaskRuntimeItemResponse'}, '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}, '409': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+
+components:
+  parameters:
+    TaskRuntimeWorkspaceID: {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+    TaskRuntimeTaskID: {name: taskId, in: query, required: true, schema: {type: string, minLength: 1}}
+    TaskRuntimeMetadataOnly: {name: metadataOnly, in: query, required: false, schema: {type: boolean, default: false}}
+    TaskRuntimeWorknodeID: {name: workNodeId, in: query, required: true, schema: {type: string, minLength: 1}}
+    TaskRuntimeConversationID: {name: conversationId, in: query, required: true, schema: {type: string, minLength: 1}}
+    TaskRuntimeConversationIDOptional: {name: conversationId, in: query, schema: {type: string, minLength: 1}}
+    TaskRuntimeConversationType: {name: conversationType, in: query, schema: {type: string, enum: [assistant_chat, agent_session]}}
+    TaskRuntimeConversationArchived: {name: archived, in: query, required: false, schema: {type: boolean}}
+    TaskRuntimeRunID: {name: runId, in: query, required: true, schema: {type: string, minLength: 1}}
+    TaskRuntimeContentID: {name: contentId, in: query, required: true, schema: {type: string, minLength: 1}}
+    TaskRuntimeScope: {name: scope, in: query, required: true, schema: {type: string, enum: [code, artifact]}}
+    ConversationWorkspaceScope: {name: scope, in: query, required: true, schema: {type: string, enum: [project, inputs, repositories, artifacts]}}
+    ConversationRepository: {name: repository, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 4096, description: Relative path below the Conversation workspace repositories root. It must not be absolute or traverse outside that root.}}
+    TaskRuntimePath: {name: path, in: query, required: true, schema: {type: string, minLength: 1}}
+    TaskRuntimeOffset: {name: offset, in: query, required: true, schema: {type: integer, minimum: 0}}
+    TaskRuntimeLimit: {name: limit, in: query, required: true, schema: {type: integer, minimum: 1, maximum: 65536}}
+    ConversationWorkspaceLimit: {name: limit, in: query, required: true, schema: {type: integer, minimum: 1, maximum: 262144}}
+    TaskRuntimePage: {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+    TaskRuntimeSize: {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+    TaskRuntimeIdempotencyKey: {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1, maxLength: 128}}
+    TaskRuntimeOptionalIdempotencyKey: {name: Idempotency-Key, in: header, required: false, description: Reuse the same key on every retry to retrieve the original command receipt., schema: {type: string, minLength: 1, maxLength: 128}}
+    TaskRuntimeCommandID: {name: commandId, in: query, required: true, schema: {type: string, minLength: 1}}
+  schemas:
+    TaskRecoveryOperationEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, info, data]
+      properties:
+        code: {type: string, enum: [ok]}
+        info: {type: string}
+        data:
+          type: object
+          additionalProperties: false
+          required: [commandId, taskId, status, expectedGeneration]
+          properties:
+            commandId: {type: string}
+            taskId: {type: string}
+            status: {type: string, enum: [pending, applied, rejected]}
+            expectedGeneration: {type: integer, minimum: 1}
+            receipt:
+              type: object
+              additionalProperties: false
+              required: [generation]
+              properties:
+                generation: {type: integer, minimum: 1}
+                checkpoint:
+                  type: object
+                  additionalProperties: false
+                  required: [id, sha256]
+                  properties:
+                    id: {type: string, minLength: 1}
+                    sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+            failure: {type: string}
+  responses:
+    TaskRuntimeItemResponse: {description: Successful operation., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/TaskRuntimeEnvelope}}}}
+    TaskRuntimeListResponse: {description: Successful paginated query., content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/TaskRuntimeListEnvelope}}}}
+    TaskRuntimeErrorResponse: {description: Request failure., content: {application/json: {schema: {$ref: ../schemas/error-envelope.yaml}}}}
+
+chatSessionFileEdit:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatSessionFileEdit
+    summary: 以当前编辑授权提交一个稳定文件命令并返回 Runner 回执。
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionFileEditRequest}}}}
+    responses: {<<: *syncResponses, '200': {description: Runner 文件命令回执, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionFileEditResultEnvelope}}}}}
+
+chatSessionFileEditControl:
+  get:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatSessionFileEditControlGet
+    summary: 查询当前会话文件编辑控制状态，不续租 grant。
+    responses: {<<: *syncResponses, '200': {description: 当前文件编辑控制状态, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionFileEditControlEnvelope}}}}}
+    parameters:
+      - {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: conversationId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: clientId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: grantId, in: query, schema: {type: string}}
+      - {name: fence, in: query, schema: {type: integer, minimum: 0}}
+
+chatSessionFileEditControlAcquire:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatSessionFileEditControlAcquire
+    summary: 为当前浏览器 client 获取 Runner 文件编辑控制。
+    responses: {<<: *syncResponses, '200': {description: Runner 文件编辑控制状态, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionFileEditControlEnvelope}}}}}
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionFileEditControlRequest}}}}
+
+chatSessionFileEditControlRenew:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatSessionFileEditControlRenew
+    summary: 续租当前 Runner 文件编辑控制。
+    responses: {<<: *syncResponses, '200': {description: Runner 文件编辑控制状态, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionFileEditControlEnvelope}}}}}
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionFileEditControlRequest}}}}
+
+chatSessionFileEditControlRelease:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatSessionFileEditControlRelease
+    summary: 释放当前 Runner 文件编辑控制。
+    responses: {<<: *syncResponses, '200': {description: Runner 文件编辑控制状态, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionFileEditControlEnvelope}}}}}
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionFileEditControlRequest}}}}
+
+chatSessionFileEditStatus:
+  get:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatSessionFileEditStatus
+    summary: 查询 Runner 持久文件命令回执并重新核验当前用户权限。
+    responses: {<<: *syncResponses, '200': {description: Runner 文件命令回执, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionFileEditResultEnvelope}}}}}
+    parameters:
+      - {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: conversationId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: clientId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: scope, in: query, required: true, schema: {type: string, enum: [project, inputs, repositories, artifacts]}}
+      - {name: requestId, in: query, required: true, schema: {type: string, minLength: 1}}
+
+chatSessionFileEditReconcile:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatSessionFileEditReconcile
+    summary: 只核对 unknown 文件命令；显式 resolution 才能接受当前磁盘。
+    responses: {<<: *syncResponses, '200': {description: Runner 文件命令核对结果, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionFileEditResultEnvelope}}}}}
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/ChatSessionFileEditReconcileRequest}}}}
+
+chatInstructionsPreview:
+  get:
+    tags: [task-runtime]
+    operationId: chatInstructionsPreview
+    security: [{sessionCookie: []}]
+    parameters:
+      - {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: conversationId, in: query, schema: {type: string}}
+      - {name: projectId, in: query, schema: {type: string}}
+    responses:
+      '200':
+        description: 当前已保存指令的只读组合预览，不创建 Turn。
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, info, data]
+              properties:
+                code: {type: string, enum: [ok]}
+                info: {type: string}
+                data: {$ref: '../schemas/task-runtime.yaml#/InstructionSnapshot'}
+      '400': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '401': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '403': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '404': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+      '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}
+
+chatProjectThreadDispatch:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatProjectThreadDispatch
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: '../schemas/project-thread-workbench.yaml#/ThreadDispatchRequest'}}}}
+    responses: {<<: *syncResponses, '200': {description: Authorized durable project command result., content: {application/json: {schema: {$ref: '../schemas/project-thread-workbench.yaml#/ThreadDispatchEnvelope'}}}}}
+chatProjectThreadDispatchDecision:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatProjectThreadDispatchDecision
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: '../schemas/project-thread-workbench.yaml#/ThreadDispatchDecision'}}}}
+    responses: {<<: *syncResponses, '200': {description: Authorized durable project command result., content: {application/json: {schema: {$ref: '../schemas/project-thread-workbench.yaml#/ThreadDispatchEnvelope'}}}}}
+chatProjectThreadDispatchCancel:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatProjectThreadDispatchCancel
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: '../schemas/project-thread-workbench.yaml#/ThreadDispatchDecision'}}}}
+    responses: {<<: *syncResponses, '200': {description: Authorized durable project command result., content: {application/json: {schema: {$ref: '../schemas/project-thread-workbench.yaml#/ThreadDispatchEnvelope'}}}}}
+chatProjectThreadArchive:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatProjectThreadArchive
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: '../schemas/project-thread-workbench.yaml#/ThreadArchiveRequest'}}}}
+    responses: {<<: *syncResponses, '200': {description: Authorized durable project command result., content: {application/json: {schema: {$ref: '../schemas/task-runtime.yaml#/ChatProjectThreadEnvelope'}}}}}
+chatProjectThreadDispatchGet:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatProjectThreadDispatchGet
+    responses: {<<: *syncResponses, '200': {description: Authorized project evidence snapshot., content: {application/json: {schema: {$ref: '../schemas/project-thread-workbench.yaml#/ThreadDispatchEnvelope'}}}}}
+    parameters:
+      - {$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}
+      - {name: projectId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: parentConversationId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: workItemId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: operationRevision, in: query, required: true, schema: {type: integer, minimum: 1}}
+chatProjectThreadDeliveryGet:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatProjectThreadDeliveryGet
+    responses: {<<: *syncResponses, '200': {description: Authorized project evidence snapshot., content: {application/json: {schema: {$ref: '../schemas/project-thread-workbench.yaml#/ThreadDeliveryEnvelope'}}}}}
+    parameters:
+      - {$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}
+      - {name: projectId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: conversationId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: deliveryId, in: query, required: false, schema: {type: string, minLength: 1}}
+
+chatProjectThreadDispatchList:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatProjectThreadDispatchList
+    responses: {<<: *syncResponses, '200': {description: Authorized durable project dispatch intentions., content: {application/json: {schema: {$ref: '../schemas/project-thread-workbench.yaml#/ThreadDispatchListEnvelope'}}}}}
+    parameters:
+      - {$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}
+      - {name: projectId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: parentConversationId, in: query, required: true, schema: {type: string, minLength: 1}}
+
+chatProjectThreadDeliveryCapture:
+  post:
+    <<: *syncCommand
+    tags: [chat]
+    operationId: chatProjectThreadDeliveryCapture
+    parameters: [{$ref: '#/components/parameters/TaskRuntimeIdempotencyKey'}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: '../schemas/project-thread-workbench.yaml#/ThreadDeliveryCaptureRequest'}}}}
+    responses: {<<: *syncResponses, '200': {description: New immutable repository evidence revision., content: {application/json: {schema: {$ref: '../schemas/project-thread-workbench.yaml#/ThreadDeliveryEnvelope'}}}}}
+
+chatProjectWorkbenchSnapshot:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatProjectWorkbenchSnapshot
+    responses: {<<: *syncResponses, '200': {description: Authorized project workbench projection., content: {application/json: {schema: {$ref: '../schemas/project-workbench-d.yaml#/ProjectWorkbenchSnapshotEnvelope'}}}}, '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+    parameters:
+      - {$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}
+      - {name: projectId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: parentConversationId, in: query, required: true, schema: {type: string, minLength: 1}}
+
+chatProjectWorkbenchEvents:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatProjectWorkbenchEvents
+    responses: {<<: *syncResponses, '200': {description: Authorized project workbench projection., content: {application/json: {schema: {$ref: '../schemas/project-workbench-d.yaml#/ProjectWorkbenchEventsEnvelope'}}}}, '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+    parameters:
+      - {name: X-Fusion-Workbench-View, in: header, schema: {type: string, enum: [projection-v1]}, description: 重新验证项目权限后只读取已提交的工作台事件。投影缺失或范围变化时返回 resetRequired，客户端须重新读取快照。}
+      - {$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}
+      - {name: projectId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: parentConversationId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: afterCursor, in: query, schema: {type: integer, minimum: 0}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+
+chatProjectWorkbenchAnalytics:
+  get:
+    <<: *taskQuery
+    tags: [chat]
+    operationId: chatProjectWorkbenchAnalytics
+    responses: {<<: *syncResponses, '200': {description: Authorized project workbench projection., content: {application/json: {schema: {$ref: '../schemas/project-workbench-d.yaml#/ProjectAnalyticsEnvelope'}}}}, '503': {$ref: '#/components/responses/TaskRuntimeErrorResponse'}}
+    parameters:
+      - {$ref: '#/components/parameters/TaskRuntimeWorkspaceID'}
+      - {name: projectId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: parentConversationId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: from, in: query, schema: {type: string, format: date-time}}
+      - {name: to, in: query, schema: {type: string, format: date-time}}

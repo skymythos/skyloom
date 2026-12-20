@@ -1,0 +1,35 @@
+list:
+  get:
+    tags: [employee-learning]
+    operationId: employeeRecallList
+    summary: 按已接受的会话轮次读取当前授权的记忆与经验召回快照。
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: workspaceId
+      in: query
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 256}
+    - name: employeeId
+      in: query
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 256}
+    - name: cursor
+      in: query
+      schema: {type: string, maxLength: 2048}
+    - name: size
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 20, default: 10}
+    responses:
+      '200':
+        description: 按扫描位置分页；权限过滤后的空页仍可能包含下一页。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee-recall.yaml#/EmployeeRecallPageEnvelope
+      default:
+        description: 固定错误码，不返回无权读取的历史正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope

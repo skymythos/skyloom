@@ -1,0 +1,287 @@
+package autopilot
+
+import (
+	"context"
+	"sort"
+	"time"
+)
+
+type memoryIMLease struct {
+	owner     string
+	token     string
+	expiresAt time.Time
+}
+
+func imRouteKey(connectionID, chatID, threadKey string) string {
+	return connectionID + "\x00" + chatID + "\x00" + threadKey
+}
+
+func imDedupKey(connectionID, eventID string) string {
+	return connectionID + "\x00" + eventID
+}
+
+func cloneIMConnection(c IMConnection) IMConnection {
+	if c.RevokedAt != nil {
+		ts := *c.RevokedAt
+		c.RevokedAt = &ts
+	}
+	return c
+}
+
+func (s *MemoryStore) hasActiveAppClaimConflictLocked(conn IMConnection) bool {
+	for _, existing := range s.imConns {
+		if existing.RevokedAt != nil || existing.ID == conn.ID {
+			continue
+		}
+		if existing.ProviderFamily == conn.ProviderFamily && existing.AppID == conn.AppID {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *MemoryStore) findAgentProviderConnLocked(workspaceID, agentID, provider string) (IMConnection, bool) {
+	for _, existing := range s.imConns {
+		if existing.RevokedAt != nil {
+			continue
+		}
+		if existing.WorkspaceID == workspaceID && existing.AgentID == agentID && existing.Provider == provider {
+			return existing, true
+		}
+	}
+	return IMConnection{}, false
+}
+
+// UpsertIMConnection 写入或更新一条未撤销的托管 Agent IM 连接，并强制检查跨 Agent 应用唯一占用。
+func (s *MemoryStore) UpsertIMConnection(ctx context.Context, conn IMConnection) (IMConnection, error) {
+	if err := ctx.Err(); err != nil {
+		return IMConnection{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if existing, ok := s.findAgentProviderConnLocked(conn.WorkspaceID, conn.AgentID, conn.Provider); ok {
+		conn.ID = existing.ID
+		conn.CreatedAt = existing.CreatedAt
+		conn.Revision = existing.Revision + 1
+	} else {
+		conn.Revision = 1
+	}
+	if s.hasActiveAppClaimConflictLocked(conn) {
+		return IMConnection{}, ErrIMAppAlreadyBound
+	}
+	s.imConns[conn.ID] = cloneIMConnection(conn)
+	return cloneIMConnection(conn), nil
+}
+
+// GetIMConnection 按连接 ID 返回未撤销的 IM 连接。
+func (s *MemoryStore) GetIMConnection(ctx context.Context, connectionID string) (IMConnection, error) {
+	if err := ctx.Err(); err != nil {
+		return IMConnection{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	conn, ok := s.imConns[connectionID]
+	if !ok || conn.RevokedAt != nil {
+		return IMConnection{}, ErrNotFound
+	}
+	return cloneIMConnection(conn), nil
+}
+
+// GetIMConnectionByAgentProvider 按工作区、Agent 与渠道查找未撤销的 IM 连接。
+func (s *MemoryStore) GetIMConnectionByAgentProvider(ctx context.Context, workspaceID, agentID, provider string) (IMConnection, error) {
+	if err := ctx.Err(); err != nil {
+		return IMConnection{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	conn, ok := s.findAgentProviderConnLocked(workspaceID, agentID, provider)
+	if !ok {
+		return IMConnection{}, ErrNotFound
+	}
+	return cloneIMConnection(conn), nil
+}
+
+// ListActiveIMConnections 返回全部未撤销且已启用的托管 Agent IM 连接。
+func (s *MemoryStore) ListActiveIMConnections(ctx context.Context) ([]IMConnection, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]IMConnection, 0)
+	for _, conn := range s.imConns {
+		if conn.RevokedAt == nil && conn.Enabled {
+			out = append(out, cloneIMConnection(conn))
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+// SetIMConnectionEnabled 切换 IM 连接启用状态并递增 Revision。
+func (s *MemoryStore) SetIMConnectionEnabled(ctx context.Context, workspaceID, agentID, provider string, enabled bool, updatedBy string, now time.Time) (IMConnection, error) {
+	if err := ctx.Err(); err != nil {
+		return IMConnection{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	conn, ok := s.findAgentProviderConnLocked(workspaceID, agentID, provider)
+	if !ok {
+		return IMConnection{}, ErrNotFound
+	}
+	conn.Enabled = enabled
+	if enabled {
+		conn.Health = IMHealthPending
+		conn.HealthReason = ""
+	} else {
+		conn.Health = IMHealthDisabled
+		conn.HealthReason = ""
+	}
+	conn.Revision++
+	conn.UpdatedBy = updatedBy
+	conn.UpdatedAt = now.UTC()
+	s.imConns[conn.ID] = cloneIMConnection(conn)
+	return cloneIMConnection(conn), nil
+}
+
+// RevokeIMConnection 撤销指定 Agent 的某渠道连接并释放应用占用。
+func (s *MemoryStore) RevokeIMConnection(ctx context.Context, workspaceID, agentID, provider string, now time.Time) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	conn, ok := s.findAgentProviderConnLocked(workspaceID, agentID, provider)
+	if !ok {
+		return ErrNotFound
+	}
+	ts := now.UTC()
+	conn.Enabled = false
+	conn.Health = IMHealthDisabled
+	conn.RevokedAt = &ts
+	conn.UpdatedAt = ts
+	conn.Revision++
+	s.imConns[conn.ID] = conn
+	delete(s.imLeases, conn.ID)
+	return nil
+}
+
+// RevokeAgentIMConnections 撤销指定 Agent 下所有未撤销的 IM 连接。
+func (s *MemoryStore) RevokeAgentIMConnections(ctx context.Context, workspaceID, agentID string, now time.Time) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ts := now.UTC()
+	for id, conn := range s.imConns {
+		if conn.RevokedAt != nil || conn.WorkspaceID != workspaceID || conn.AgentID != agentID {
+			continue
+		}
+		conn.Enabled = false
+		conn.Health = IMHealthDisabled
+		conn.RevokedAt = &ts
+		conn.UpdatedAt = ts
+		conn.Revision++
+		s.imConns[id] = conn
+		delete(s.imLeases, id)
+	}
+	return nil
+}
+
+// UpdateIMConnectionHealth 更新连接的运行时健康状态。
+func (s *MemoryStore) UpdateIMConnectionHealth(ctx context.Context, connectionID, health, reason string, now time.Time) (IMConnection, error) {
+	if err := ctx.Err(); err != nil {
+		return IMConnection{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	conn, ok := s.imConns[connectionID]
+	if !ok || conn.RevokedAt != nil {
+		return IMConnection{}, ErrNotFound
+	}
+	conn.Health = health
+	conn.HealthReason = reason
+	conn.UpdatedAt = now.UTC()
+	s.imConns[connectionID] = cloneIMConnection(conn)
+	return cloneIMConnection(conn), nil
+}
+
+// AcquireIMLease 抢占或续租多副本连接租约。
+func (s *MemoryStore) AcquireIMLease(ctx context.Context, connectionID, owner, token string, ttl time.Duration, now time.Time) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ts := now.UTC()
+	if cur, ok := s.imLeases[connectionID]; ok && cur.expiresAt.After(ts) && (cur.owner != owner || cur.token != token) {
+		return false, nil
+	}
+	s.imLeases[connectionID] = memoryIMLease{owner: owner, token: token, expiresAt: ts.Add(ttl)}
+	return true, nil
+}
+
+// ReleaseIMLease 释放由当前 owner 与 token 持有的租约。
+func (s *MemoryStore) ReleaseIMLease(ctx context.Context, connectionID, owner, token string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if cur, ok := s.imLeases[connectionID]; ok && cur.owner == owner && cur.token == token {
+		delete(s.imLeases, connectionID)
+	}
+	return nil
+}
+
+// RecordIMInboundEvent 幂等记录入站事件 ID，首次返回 true，重复返回 false。
+func (s *MemoryStore) RecordIMInboundEvent(ctx context.Context, connectionID, eventID string, now time.Time) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := imDedupKey(connectionID, eventID)
+	if _, exists := s.imDedup[key]; exists {
+		return false, nil
+	}
+	s.imDedup[key] = now.UTC()
+	return true, nil
+}
+
+// GetIMRoute 读取指定聊天的托管 Agent 会话路由。
+func (s *MemoryStore) GetIMRoute(ctx context.Context, connectionID, chatID, threadKey string) (IMRoute, error) {
+	if err := ctx.Err(); err != nil {
+		return IMRoute{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	route, ok := s.imRoutes[imRouteKey(connectionID, chatID, threadKey)]
+	if !ok {
+		return IMRoute{}, ErrNotFound
+	}
+	return route, nil
+}
+
+// SaveIMRoute 写入或更新聊天到托管 Agent 会话的路由。
+func (s *MemoryStore) SaveIMRoute(ctx context.Context, route IMRoute) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.imRoutes[imRouteKey(route.ConnectionID, route.ChatID, route.ThreadKey)] = route
+	return nil
+}
+
+// DeleteIMRoute 删除指定聊天的会话路由（用于 /new 或 /reset）。
+func (s *MemoryStore) DeleteIMRoute(ctx context.Context, connectionID, chatID, threadKey string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.imRoutes, imRouteKey(connectionID, chatID, threadKey))
+	return nil
+}

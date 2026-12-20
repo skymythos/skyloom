@@ -1,0 +1,52 @@
+OnboardingRequirements:
+  type: object
+  additionalProperties: false
+  required: [embeddingRequired]
+  properties:
+    embeddingRequired:
+      type: boolean
+      description: False only when the deployment explicitly disables LightRAG. Enabled or legacy undeclared deployments retain the Embedding configuration requirement; service health is not inferred.
+OnboardingRequirementsEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: { type: string }
+    info: { type: string }
+    data: { $ref: '#/OnboardingRequirements' }
+HiddenOnboardingConnectors:
+  type: object
+  additionalProperties: false
+  required: [ids]
+  properties:
+    ids: { type: array, items: { type: string } }
+HiddenOnboardingConnectorsEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: { type: string }
+    info: { type: string }
+    data: { $ref: '#/HiddenOnboardingConnectors' }
+AccountOnboarding:
+  type: object
+  additionalProperties: false
+  required: [version, revision, setupCompleted, tourCompleted, tourDismissed]
+  properties:
+    version: { type: integer, enum: [1] }
+    revision: { type: integer, format: int64, minimum: 0 }
+    setupCompleted: { type: boolean }
+    tourCompleted: { type: boolean }
+    tourDismissed: { type: boolean }
+AccountOnboardingEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: { type: string }
+    info: { type: string }
+    data: { $ref: '#/AccountOnboarding' }
+SaveAccountOnboardingInput:
+  type: object
+  additionalProperties: false
+  required: [action, expectedRevision]
+  properties:
+    action: { type: string, enum: [complete-setup, complete-tour, dismiss-tour] }
+    expectedRevision: { type: integer, format: int64, minimum: 0 }

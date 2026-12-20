@@ -1,0 +1,7 @@
+ARG BASE_IMAGE=fusion-control-plane:local
+FROM ${BASE_IMAGE}
+
+USER root:root
+COPY ca.crt /usr/local/share/ca-certificates/fusion-bookworm-e2e.crt
+RUN update-ca-certificates
+USER 10001:10001

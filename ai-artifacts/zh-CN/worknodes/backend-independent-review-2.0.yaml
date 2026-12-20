@@ -1,0 +1,17 @@
+apiVersion: fusion.io/v1alpha1
+kind: WorkNode
+metadata:
+  name: backend-independent-review
+  version: 2.1.0
+spec:
+  title: 独立审查
+  model: task-default
+  skills: [skymythos-code-review@latest, skymythos-resume@latest]
+  mcp: []
+  allowSubagents: false
+  subagents: []
+  unitGate: contract-check
+  timeout: 60 min
+  prompt: >-
+    Independently review the requirement contract, technical design, code change, and TDD evidence for correctness, compatibility, security, failure semantics, and missing tests. Write review-verdict-json with the declared gate decision Schema and common artifact envelope. Emit decision pass, rework, or fail. Critical/high findings must be blocking, medium findings may be blocking when they violate acceptance, security, compatibility, or are explicitly marked blocking, and low findings must not block. Rework requires targetWorkNodeId and at least one blocking finding, fail has no targetWorkNodeId, and pass has neither target nor blocking finding. Do not create a MR.
+  agentRuntime: codex

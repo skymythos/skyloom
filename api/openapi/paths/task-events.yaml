@@ -1,0 +1,62 @@
+get:
+  tags: [task]
+  operationId: taskEventsGet
+  security:
+    - sessionCookie: []
+  parameters:
+    - name: workspaceId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    - name: taskId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    - name: Last-Event-ID
+      in: header
+      required: false
+      description: Durable Task event sequence processed before reconnecting.
+      schema:
+        type: string
+        pattern: '^[0-9]+$'
+  responses:
+    '200':
+      description: Replay-and-follow Task event stream. A client detecting a history gap must refresh the authoritative Task query.
+      content:
+        text/event-stream:
+          schema:
+            $ref: ../schemas/event-stream-envelope.yaml
+    '400':
+      description: Invalid query parameter or resume cursor.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/error-envelope.yaml
+    '401':
+      description: Authentication is required.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/error-envelope.yaml
+    '403':
+      description: Principal cannot access the requested Workspace.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/error-envelope.yaml
+    '404':
+      description: The requested Task is not visible in this Workspace.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/error-envelope.yaml
+    '503':
+      description: Event streaming is temporarily unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/error-envelope.yaml

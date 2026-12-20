@@ -1,0 +1,52 @@
+{
+  "title": "Bookworm parallel delivery",
+  "description": "Human-guided requirements, parallel Bun/React frontend and Bun backend, then one review over both immutable artifacts.",
+  "worknodes": [
+    {
+      "id": "requirements",
+      "title": "需求分析与人工确认",
+      "kind": "generated",
+      "prompt": "Analyze the frozen Bookworm request. Immediately create a concise draft in the workspace, then run one 180-second sleep command to leave a deterministic human-intervention window. Accept queued follow-ups or an intervention and incorporate them. Produce requirements.md with scope, API contract, file ownership (frontend only apps/web; backend only apps/api), acceptance criteria, and explicit exclusions. Keep the solution minimal: no auth, database, Docker, UI library, or unnecessary dependencies.",
+      "model": "task-default",
+      "agentRuntime": "codex",
+      "inputs": ["task.objective", "task.documents", "task.workItems"],
+      "outputs": ["requirements.md"]
+    },
+    {
+      "id": "frontend",
+      "title": "并行开发：React 前端",
+      "kind": "generated",
+      "prompt": "Implement only apps/web for the Bookworm request using Bun, React, TypeScript, and Vite. Build a clean responsive library UI that lists books, searches by title/author, adds a book, and removes a book through the documented /api/books contract. Do not edit apps/api or root workspace files. Add focused frontend tests, run them, and produce frontend-report.md containing changed files, commands, results, and API assumptions.",
+      "model": "task-default",
+      "agentRuntime": "codex",
+      "dependsOn": ["requirements"],
+      "inputs": ["requirements.requirements.md"],
+      "outputs": ["frontend-report.md"],
+      "promoteChanges": true
+    },
+    {
+      "id": "backend",
+      "title": "并行开发：Bun 后端",
+      "kind": "generated",
+      "prompt": "Implement only apps/api for the Bookworm request using Bun and TypeScript with no database. Provide GET /api/books (optional q), POST /api/books, DELETE /api/books/:id, validation, deterministic seed data, CORS for local development, and focused Bun tests. Do not edit apps/web or root workspace files. Run tests and produce backend-report.md containing changed files, commands, results, and the exact API contract.",
+      "model": "task-default",
+      "agentRuntime": "codex",
+      "dependsOn": ["requirements"],
+      "inputs": ["requirements.requirements.md"],
+      "outputs": ["backend-report.md"],
+      "promoteChanges": true
+    },
+    {
+      "id": "review",
+      "title": "双产物合并 Review",
+      "kind": "generated",
+      "prompt": "Independently review the merged Bookworm workspace and both immutable implementation reports. Verify frontend/backend API compatibility, ownership boundaries, security basics, and acceptance criteria. Install dependencies inside each app, then run the lowest-cost relevant commands such as bun --cwd apps/web test, bun --cwd apps/web run build, and bun --cwd apps/api test. Fix only small integration defects if required, but do not expand scope. Produce review.md with evidence for both producer artifacts, commands/results, findings, any fixes, and a final PASS or FAIL recommendation.",
+      "model": "task-default",
+      "agentRuntime": "codex",
+      "dependsOn": ["requirements", "frontend", "backend"],
+      "inputs": ["requirements.requirements.md", "frontend.frontend-report.md", "backend.backend-report.md"],
+      "outputs": ["review.md"],
+      "promoteChanges": true
+    }
+  ]
+}

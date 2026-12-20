@@ -1,0 +1,78 @@
+TaskQueueListEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data, total]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: array
+      maxItems: 100
+      items: {$ref: '#/TaskQueueItem'}
+    total: {type: integer, minimum: 0}
+
+TaskQueueItem:
+  type: object
+  additionalProperties: false
+  description: 正式 Task 的原始快照；聊天 Work 留在原对话中。
+  required: [source, id, title, status, createdAt, task]
+  properties:
+    source: {type: string, enum: [task]}
+    id: {type: string}
+    title: {type: string}
+    status: {type: string, enum: [creating, running, paused, completed, failed, canceled]}
+    createdAt: {type: string, format: date-time}
+    task: {$ref: './task-runtime.yaml#/TaskSnapshotEnvelope/properties/data'}
+
+TaskFollowupQuery:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, items]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 256}
+    items:
+      type: array
+      minItems: 1
+      maxItems: 50
+      items:
+        type: object
+        additionalProperties: false
+        required: [taskId]
+        properties:
+          taskId: {type: string, minLength: 1, maxLength: 256}
+          questionId: {type: string, maxLength: 256, description: 省略或空串表示仅查询任务状态。}
+
+TaskFollowupEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: object
+      additionalProperties: false
+      required: [workspaceId, userId, items]
+      properties:
+        workspaceId: {type: string}
+        userId: {type: string}
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: {$ref: '#/TaskFollowupStatus'}
+
+TaskFollowupStatus:
+  type: object
+  additionalProperties: false
+  required: [taskId, state]
+  properties:
+    taskId: {type: string}
+    questionId: {type: string}
+    state:
+      type: string
+      enum: [known, missing, unavailable]
+      description: known 表示观测可用，missing 表示不存在或不可见，unavailable 表示暂时无法确认。
+    status: {type: string}
+    questionState: {type: string, enum: [pending, answered, declined, cancelled, timed_out]}
+    questionSummary: {type: string}

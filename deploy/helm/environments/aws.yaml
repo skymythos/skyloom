@@ -1,0 +1,41 @@
+# EKS EC2 节点 + EBS CSI；先由管理员创建 gp3 StorageClass（WaitForFirstConsumer）。
+# EKS Auto Mode 的 CSI provisioner 不同，必须改用对应已验证的 StorageClass。
+environment: aws
+images:
+  controlPlane: ""
+  runtime: ""
+publicURL: https://fusion.example.com
+sandbox:
+  runtimeClass: gvisor
+  installationID: fusion-aws
+  storageClass: gp3
+edge:
+  persistence: {storageClass: gp3, size: 20Gi}
+gateway: {insecureCookie: false}
+networkPolicy: {localCompatibility: false}
+postgresql:
+  storageClass: gp3
+  storageSize: 40Gi
+observability:
+  greptimeDB:
+    persistence: {storageClass: gp3, size: 40Gi}
+  collector:
+    queuePersistence: {storageClass: gp3, size: 10Gi}
+# 使用 S3 端点及已创建 bucket，凭据从已有 Secret 注入。
+ministack: {enabled: false}
+
+# 组件启用和组织/Workspace/凭据放在安装点 values 中。
+lightrag:
+  persistence: {storageClass: gp3, size: 10Gi}
+automation:
+  artifacts:
+    reuse: knowledge
+    publicEndpoint: ""
+embedding:
+  storage: {storageClass: gp3, size: 10Gi}
+maas:
+  consoleURL: https://maas.example.com
+  gatewayURL: https://models.example.com/v1
+  builtin:
+    persistence: {storageClass: gp3, size: 10Gi}
+    redis: {storageClass: gp3, size: 5Gi}

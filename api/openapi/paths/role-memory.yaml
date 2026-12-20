@@ -1,0 +1,215 @@
+entries:
+  get:
+    tags:
+    - role-memory
+    operationId: roleMemoryEntries
+    summary: 读取本人角色偏好或由当前会话权威解析的业务记忆。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前登录用户的已授权角色记忆。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-memory.yaml#/RoleMemoryEntriesEnvelope
+      default:
+        description: 稳定错误码，不返回依赖原文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-memory.yaml#/RoleMemoryErrorEnvelope
+    parameters:
+    - name: agentId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    - name: kind
+      in: query
+      required: true
+      schema:
+        type: string
+        enum:
+        - preference
+        - business
+    - name: workspaceId
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: conversationId
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    - name: query
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: state
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: id
+      in: query
+      required: false
+      schema:
+        type: string
+  put:
+    tags:
+    - role-memory
+    operationId: roleMemoryPut
+    summary: 用户显式新建、编辑或禁用记忆；按 revision 比较更新。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前登录用户的已授权角色记忆。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-memory.yaml#/RoleMemoryEntryEnvelope
+      default:
+        description: 稳定错误码，不返回依赖原文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-memory.yaml#/RoleMemoryErrorEnvelope
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/role-memory.yaml#/RoleMemoryEditInput
+  delete:
+    tags:
+    - role-memory
+    operationId: roleMemoryDelete
+    summary: 用户显式删除原生记忆；业务回执防止重试复活。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前登录用户的已授权角色记忆。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-memory.yaml#/RoleMemoryEntryEnvelope
+      default:
+        description: 稳定错误码，不返回依赖原文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-memory.yaml#/RoleMemoryErrorEnvelope
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/role-memory.yaml#/RoleMemoryDeleteInput
+settings:
+  get:
+    tags:
+    - role-memory
+    operationId: roleMemorySettingsGet
+    summary: 读取本人对此角色的自动学习设置。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前登录用户的已授权角色记忆。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-memory.yaml#/RoleMemorySettingsEnvelope
+      default:
+        description: 稳定错误码，不返回依赖原文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-memory.yaml#/RoleMemoryErrorEnvelope
+    parameters:
+    - name: agentId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+  put:
+    tags:
+    - role-memory
+    operationId: roleMemorySettingsSave
+    summary: 保存本人角色自动学习设置；同时受个人工作流学习暂停约束。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前登录用户的已授权角色记忆。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-memory.yaml#/RoleMemorySettingsEnvelope
+      default:
+        description: 稳定错误码，不返回依赖原文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-memory.yaml#/RoleMemoryErrorEnvelope
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/role-memory.yaml#/RoleMemorySettingsInput
+contribution:
+  get:
+    tags:
+    - role-memory
+    operationId: roleMemoryContributionGet
+    summary: 读取本次贡献来源与处理状态，不返回结果正文和候选。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前登录用户的已授权角色记忆。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-memory.yaml#/RoleMemoryContributionEnvelope
+      default:
+        description: 稳定错误码，不返回依赖原文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-memory.yaml#/RoleMemoryErrorEnvelope
+    parameters:
+    - name: sessionId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    - name: invocationId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
