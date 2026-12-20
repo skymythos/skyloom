@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/agentruntime"
@@ -96,6 +97,86 @@ func stripSelectionArtifact(sel *artifactruntime.Selection, assetID string) *art
 	return &artifactruntime.Selection{EnvironmentID: sel.EnvironmentID, Artifacts: filtered}
 }
 
+func (w *Worker) consolePublicBaseURL(ctx context.Context) string {
+	if w == nil || w.config.ConsolePublicBaseURL == nil {
+		return ""
+	}
+	u, err := w.config.ConsolePublicBaseURL(ctx)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(u)
+}
+
+func isLarkMCPServer(srv native.MCPServer) bool {
+	return srv.CapabilityID == builtinLarkMCPAssetID() || srv.CapabilityName == "lark"
+}
+
+func mcpServerDisplayName(srv native.MCPServer) string {
+	if name := strings.TrimSpace(srv.CapabilityName); name != "" {
+		return name
+	}
+	if name := strings.TrimSpace(srv.Name); name != "" {
+		return name
+	}
+	return "MCP"
+}
+
+type mcpErrorRule struct {
+	statusMin, statusMax int64
+	tokens               []string
+	category             string
+	isAuth               bool
+}
+
+var mcpErrorRules = []mcpErrorRule{
+	{statusMin: http.StatusUnauthorized, statusMax: http.StatusUnauthorized, tokens: []string{"401", "unauthorized"}, category: "鉴权未通过或未授权", isAuth: true},
+	{statusMin: http.StatusForbidden, statusMax: http.StatusForbidden, tokens: []string{"403", "forbidden"}, category: "鉴权未通过或未授权", isAuth: true},
+	{statusMin: http.StatusNotFound, statusMax: http.StatusMethodNotAllowed, tokens: []string{"404", "405", "not found", "method not allowed"}, category: "远端协议路径不匹配"},
+	{statusMin: 500, statusMax: 599, tokens: []string{"500", "502", "503", "504", "bad gateway", "service unavailable", "internal server error"}, category: "远端服务异常"},
+	{tokens: []string{"timeout", "deadline exceeded"}, category: "连接超时"},
+}
+
+func containsAnyToken(lower string, tokens []string) bool {
+	for _, token := range tokens {
+		if strings.Contains(lower, token) {
+			return true
+		}
+	}
+	return false
+}
+
+func classifyMCPErrorCategory(err error, statusCode int64) (string, bool) {
+	if err == nil {
+		return "", false
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "连接超时", false
+	}
+	for _, rule := range mcpErrorRules {
+		if rule.statusMin > 0 && statusCode >= rule.statusMin && statusCode <= rule.statusMax {
+			return rule.category, rule.isAuth
+		}
+	}
+	lower := strings.ToLower(err.Error())
+	for _, rule := range mcpErrorRules {
+		if containsAnyToken(lower, rule.tokens) {
+			return rule.category, rule.isAuth
+		}
+	}
+	return "网络或握手失败", false
+}
+
+func encodeMCPErrorPayload(message string) (json.RawMessage, error) {
+	return json.Marshal(struct {
+		Content string `json:"content"`
+		IsError bool   `json:"isError"`
+	}{
+		Content: message,
+		IsError: true,
+	})
+}
+
 func (w *Worker) resolveEinoMCPTools(ctx context.Context, principal iam.Principal, turn Turn) ([]agentruntime.RuntimeTool, string, error) {
 	servers, err := w.effectiveTurnMCPServers(ctx, principal, turn)
 	if err != nil {
@@ -104,51 +185,75 @@ func (w *Worker) resolveEinoMCPTools(ctx context.Context, principal iam.Principa
 	if len(servers) == 0 {
 		return nil, "", nil
 	}
-	allTools, hasLark, err := w.collectRuntimeMCPTools(ctx, servers)
+	authGuidance := native.LarkAuthorizationGuidanceWithBaseURL(w.consolePublicBaseURL(ctx), turn.WorkspaceID)
+	allTools, hasLark, diagnostics, err := w.collectRuntimeMCPTools(ctx, servers, authGuidance)
 	if err != nil {
 		return nil, "", err
 	}
-	var guidance string
+	var parts []string
 	if hasLark {
-		guidance = "Lark/Feishu MCP 已按需挂载。先用 lark_connections_list 查看可用连接，并用 lark_skill_read 读取对应流程 Skill。若提示缺少授权，请按以下指引协助用户完成授权：" + native.LarkCLIAuthorizationGuidance(turn.WorkspaceID)
+		parts = append(parts, "Lark/Feishu MCP 已按需挂载。先用 lark_connections_list 查看可用连接，并用 lark_skill_read 读取对应流程 Skill。若提示缺少授权，请按以下指引协助用户完成授权："+authGuidance)
 	}
-	return allTools, guidance, nil
+	if len(diagnostics) > 0 {
+		parts = append(parts, "以下 MCP 本轮未成功挂载，请勿假定其工具可用，并如实向用户说明原因："+strings.Join(diagnostics, "；"))
+	}
+	return allTools, strings.Join(parts, "\n"), nil
 }
 
-func (w *Worker) collectRuntimeMCPTools(ctx context.Context, servers []native.MCPServer) ([]agentruntime.RuntimeTool, bool, error) {
+func (w *Worker) collectRuntimeMCPTools(ctx context.Context, servers []native.MCPServer, larkAuthGuidance string) ([]agentruntime.RuntimeTool, bool, []string, error) {
 	var allTools []agentruntime.RuntimeTool
+	var diagnostics []string
 	var hasLark bool
 	seen := make(map[string]struct{})
 	for _, srv := range servers {
-		if srv.CapabilityID == builtinLarkMCPAssetID() || srv.CapabilityName == "lark" {
-			hasLark = true
-		}
-		if srv.Type == "stdio" || strings.TrimSpace(srv.URL) == "" {
-			continue
-		}
-		tools, err := w.discoverServerRuntimeTools(ctx, srv, seen)
+		tools, larkOK, diag, err := w.collectSingleServerMCPTools(ctx, srv, seen, larkAuthGuidance)
 		if err != nil {
-			if errors.Is(err, agentruntime.ErrInvalidRuntimeTool) {
-				return nil, false, err
-			}
-			continue
+			return nil, false, nil, err
 		}
+		if diag != "" {
+			diagnostics = append(diagnostics, diag)
+		}
+		hasLark = hasLark || larkOK
 		allTools = append(allTools, tools...)
 	}
-	return allTools, hasLark, nil
+	return allTools, hasLark, diagnostics, nil
 }
 
-func (w *Worker) discoverServerRuntimeTools(ctx context.Context, srv native.MCPServer, seen map[string]struct{}) ([]agentruntime.RuntimeTool, error) {
+func (w *Worker) collectSingleServerMCPTools(ctx context.Context, srv native.MCPServer, seen map[string]struct{}, larkAuthGuidance string) ([]agentruntime.RuntimeTool, bool, string, error) {
+	display := mcpServerDisplayName(srv)
+	if srv.Type == "stdio" || strings.TrimSpace(srv.URL) == "" {
+		return nil, false, display + "（当前运行环境不支持 stdio 或未配置远端地址）", nil
+	}
+	tools, statusCode, err := w.discoverServerRuntimeTools(ctx, srv, seen)
+	if err != nil {
+		if errors.Is(err, agentruntime.ErrInvalidRuntimeTool) {
+			return nil, false, "", err
+		}
+		category, isAuth := classifyMCPErrorCategory(err, statusCode)
+		msg := display + "（" + category + "）"
+		if isLarkMCPServer(srv) && isAuth {
+			msg += "，请引导用户完成授权：" + larkAuthGuidance
+		}
+		return nil, false, msg, nil
+	}
+	if len(tools) == 0 {
+		return nil, false, display + "（未暴露可用工具）", nil
+	}
+	return tools, isLarkMCPServer(srv), "", nil
+}
+
+func (w *Worker) discoverServerRuntimeTools(ctx context.Context, srv native.MCPServer, seen map[string]struct{}) ([]agentruntime.RuntimeTool, int64, error) {
 	discCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	session, err := connectEinoMCPServer(discCtx, srv)
+	var lastStatus atomic.Int64
+	session, err := connectEinoMCPServer(discCtx, srv, &lastStatus)
 	if err != nil {
-		return nil, err
+		return nil, lastStatus.Load(), err
 	}
 	defer func() { _ = session.Close() }()
 	res, err := session.ListTools(discCtx, &mcp.ListToolsParams{})
 	if err != nil {
-		return nil, err
+		return nil, lastStatus.Load(), err
 	}
 	defs := make([]agentruntime.RuntimeToolDefinition, 0, len(res.Tools))
 	remoteNames := make(map[string]string, len(res.Tools))
@@ -161,9 +266,10 @@ func (w *Worker) discoverServerRuntimeTools(ctx context.Context, srv native.MCPS
 		defs = append(defs, def)
 	}
 	if len(defs) == 0 {
-		return nil, nil
+		return nil, 0, nil
 	}
-	return agentruntime.NewRuntimeTools(defs, einoMCPExecutor{server: srv, remoteNames: remoteNames})
+	tools, err := agentruntime.NewRuntimeTools(defs, einoMCPExecutor{server: srv, remoteNames: remoteNames})
+	return tools, lastStatus.Load(), err
 }
 
 func buildEinoMCPToolDef(t *mcp.Tool, readOnlyAllow []string, seen map[string]struct{}) (agentruntime.RuntimeToolDefinition, bool) {
@@ -247,15 +353,24 @@ func (e einoMCPExecutor) ExecuteRuntimeTool(ctx context.Context, call agentrunti
 	}
 	callCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
-	session, err := connectEinoMCPServer(callCtx, e.server)
+	var lastStatus atomic.Int64
+	session, err := connectEinoMCPServer(callCtx, e.server, &lastStatus)
 	if err != nil {
-		return nil, agentruntime.ErrRuntimeToolInvocation
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		category, _ := classifyMCPErrorCategory(err, lastStatus.Load())
+		return encodeMCPErrorPayload(mcpServerDisplayName(e.server) + " 调用失败：" + category)
 	}
 	defer func() { _ = session.Close() }()
 	args := stripInjectedWorkspaceID(call.Arguments)
 	res, err := session.CallTool(callCtx, &mcp.CallToolParams{Name: remoteName, Arguments: json.RawMessage(args)})
 	if err != nil {
-		return nil, agentruntime.ErrRuntimeToolInvocation
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		category, _ := classifyMCPErrorCategory(err, lastStatus.Load())
+		return encodeMCPErrorPayload(mcpServerDisplayName(e.server) + " 调用失败：" + category)
 	}
 	return encodeMCPCallResult(res)
 }
@@ -299,9 +414,9 @@ func encodeMCPCallResult(res *mcp.CallToolResult) (json.RawMessage, error) {
 	return payload, nil
 }
 
-func connectEinoMCPServer(ctx context.Context, srv native.MCPServer) (*mcp.ClientSession, error) {
+func connectEinoMCPServer(ctx context.Context, srv native.MCPServer, lastStatus *atomic.Int64) (*mcp.ClientSession, error) {
 	client := safehttp.NewDirect(60 * time.Second)
-	client.Transport = einoHeaderTransport{base: client.Transport, headers: srv.Headers}
+	client.Transport = einoHeaderTransport{base: client.Transport, headers: srv.Headers, lastStatus: lastStatus}
 	transport := &mcp.StreamableClientTransport{
 		Endpoint:             srv.URL,
 		HTTPClient:           client,
@@ -312,8 +427,9 @@ func connectEinoMCPServer(ctx context.Context, srv native.MCPServer) (*mcp.Clien
 }
 
 type einoHeaderTransport struct {
-	base    http.RoundTripper
-	headers []native.HTTPHeader
+	base       http.RoundTripper
+	headers    []native.HTTPHeader
+	lastStatus *atomic.Int64
 }
 
 func (t einoHeaderTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -327,5 +443,9 @@ func (t einoHeaderTransport) RoundTrip(req *http.Request) (*http.Response, error
 	if base == nil {
 		base = http.DefaultTransport
 	}
-	return base.RoundTrip(cloned)
+	resp, err := base.RoundTrip(cloned)
+	if resp != nil && t.lastStatus != nil && resp.StatusCode >= 400 {
+		t.lastStatus.Store(int64(resp.StatusCode))
+	}
+	return resp, err
 }

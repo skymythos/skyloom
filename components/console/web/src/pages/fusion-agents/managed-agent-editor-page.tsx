@@ -106,7 +106,7 @@ function AgentEditor() {
 
   useEffect(() => {
     if (isNew || preview) return;
-    if (agentQuery.data && (hydratedId !== agentQuery.data.id || (agentQuery.data.revision > draft.revision && JSON.stringify(draft) === baseline))) {
+    if (agentQuery.data && (hydratedId !== agentQuery.data.id || (agentQuery.data.revision >= draft.revision && JSON.stringify(draft) === baseline && JSON.stringify(agentQuery.data) !== baseline))) {
       setDraft(agentQuery.data);
       setBaseline(JSON.stringify(agentQuery.data));
       setHydratedId(agentQuery.data.id);
@@ -306,6 +306,14 @@ function AgentEditor() {
       onConfigureEnvironment={(mode, addKeys) => setEnvDialog({ mode, addKeys })}
     />
   );
+  const ensureDraftSavedForIM = async (): Promise<AutopilotManagedAgent | null> => {
+    if (draft.id && !hasUnsavedFields) return draft;
+    const payload = validateAndBuildPayload();
+    if (!payload) return null;
+    const saved = await saveMutation.mutateAsync({ agent: payload, expectedRevision: draft.revision });
+    applySavedDraft(saved);
+    return saved;
+  };
   const deployment = (
     <ManagedAgentStepDeploy
       detail={isNew ? undefined : { dirty: hasUnsavedFields, onBusyChange: setChannelBusy, onSaveDraft: saveDraftNow, savePending: saveMutation.isPending }}
@@ -313,11 +321,8 @@ function AgentEditor() {
       draft={draft}
       environments={environments}
       onPatch={patch}
-      onAgentUpdated={(updated) => {
-        setDraft(updated);
-        setBaseline(JSON.stringify(updated));
-        setHydratedId(updated.id);
-      }}
+      onEnsureDraftSaved={ensureDraftSavedForIM}
+      onAgentUpdated={(updated) => { setDraft(updated); setBaseline(JSON.stringify(updated)); setHydratedId(updated.id); }}
       onOpenEnvironmentDialog={() => setEnvDialog({ mode: "create" })}
     />
   );

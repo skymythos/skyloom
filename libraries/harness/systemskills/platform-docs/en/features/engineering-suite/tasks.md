@@ -23,7 +23,7 @@ Open **Tasks** (`tasks`) from the primary rail and click **New Task** to open th
 | Task Name | Concise title identifying the engineering objective |
 | Repository | Target repository authorized for reading and generating diffs |
 | Base branch | Starting branch baseline for task execution |
-| Flow | Choose intelligent dynamic orchestration or a published workspace/marketplace Flow template |
+| Flow | Choose intelligent dynamic orchestration or a published workspace/Capabilities Flow template |
 | Flow Inputs | Dynamically rendered from the selected Flow revision; verify all required parameters after switching Flows |
 | Knowledge & Connections | Attach only the Knowledge Bases and tools needed and authorized for this task |
 

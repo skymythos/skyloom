@@ -8,6 +8,7 @@ import { Dialog } from "../../ui/dialog";
 import { Input } from "../../ui/input";
 import { RadioGroup, RadioGroupItem } from "../../ui/radio-group";
 import { useI18n } from "../../use-i18n";
+import { releaseReason } from "./managed-agent-releases";
 
 export function sameManagedVersion(left: ManagedAgentReference | undefined, right: ManagedAgentReference) {
   return left?.agentId === right.agentId && left.version === right.version;
@@ -58,7 +59,7 @@ export function PublishedManagedAgentPicker({ workspaceId, current, nested, onCl
               <RadioGroupItem value={versionKey(item)} disabled={item.compatibility !== "available" || query.isError} />
               <span className="min-w-0 break-words">
                 {label(item)}
-                {item.compatibility !== "available" && <span className="block text-xs text-muted-foreground">{item.reason || t("automation.managedAgent.unavailable")}</span>}
+                {item.compatibility !== "available" && <span className="block text-xs text-muted-foreground">{(() => { const key = releaseReason(item); return key ? t(key) : t("automation.managedAgent.unavailable"); })()}</span>}
               </span>
             </label>
           ))}

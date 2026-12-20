@@ -163,18 +163,23 @@ func (a *Application) mergeOnlinePendingPage(ctx context.Context, userID, worksp
 }
 
 func mergeDirectoryConversations(base, additions []Conversation) []Conversation {
-	seen := make(map[string]struct{}, len(base))
+	idx := make(map[string]int, len(base))
 	out := make([]Conversation, 0, len(base)+len(additions))
 	for _, item := range base {
-		seen[item.ID] = struct{}{}
+		idx[item.ID] = len(out)
 		out = append(out, item)
 	}
 	for _, item := range additions {
-		if _, exists := seen[item.ID]; exists {
+		if pos, exists := idx[item.ID]; exists {
+			if isDefaultConversationTitle(out[pos].Title) && !isDefaultConversationTitle(item.Title) {
+				out[pos].Title = item.Title
+			}
+			if item.UpdatedAt.After(out[pos].UpdatedAt) {
+				out[pos].UpdatedAt = item.UpdatedAt
+			}
 			continue
 		}
-		seen[item.ID] = struct{}{}
-		out = append(out, item)
+		idx[item.ID], out = len(out), append(out, item)
 	}
 	return out
 }
@@ -312,7 +317,7 @@ func (a *Application) getConversationWithFallback(ctx context.Context, principal
 	}
 	if allowOverlay && canSynthesizePendingDetail(err, intakes, intakeErr) {
 		detail := buildWakeConversationDetail(intakes)
-		detail.Conversation = a.enrichColdWakeConversation(ctx, principal.SubjectID, workspaceID, detail.Conversation)
+		detail.Conversation = applyPendingIntakeTitle(a.enrichColdWakeConversation(ctx, principal.SubjectID, workspaceID, detail.Conversation), intakes)
 		return detail, nil
 	}
 	if !errors.Is(err, ErrAgentServerUnavailable) {
@@ -345,7 +350,7 @@ func (a *Application) resolveColdConversationUnavailable(ctx context.Context, pr
 	}
 	if allowOverlay && hasNonHandedOffIntake(intakes) {
 		detail := buildWakeConversationDetail(intakes)
-		detail.Conversation = a.enrichColdWakeConversation(ctx, principal.SubjectID, workspaceID, detail.Conversation)
+		detail.Conversation = applyPendingIntakeTitle(a.enrichColdWakeConversation(ctx, principal.SubjectID, workspaceID, detail.Conversation), intakes)
 		return detail, nil
 	}
 	_, found, cacheInit, cacheErr := a.wakeStore.HasCachedOrIntakeConversation(ctx, principal.SubjectID, workspaceID, conversationID)
@@ -446,9 +451,7 @@ func overlayWakeAcceptedOrdinal(detail *ConversationDetail, msg *Message, turn T
 func nextWakeOverlayOrdinal(detail *ConversationDetail) int64 {
 	var maxOrd int64
 	for _, m := range detail.Messages {
-		if m.Ordinal > maxOrd {
-			maxOrd = m.Ordinal
-		}
+		maxOrd = max(maxOrd, m.Ordinal)
 	}
 	if maxOrd > 0 {
 		return maxOrd + 2
@@ -460,10 +463,9 @@ func nextWakeOverlayOrdinal(detail *ConversationDetail) int64 {
 }
 
 func appendPageMessageID(detail *ConversationDetail, id string) {
-	if detail.History == nil || slices.Contains(detail.History.PageMessageIDs, id) {
-		return
+	if detail.History != nil && !slices.Contains(detail.History.PageMessageIDs, id) {
+		detail.History.PageMessageIDs = append(detail.History.PageMessageIDs, id)
 	}
-	detail.History.PageMessageIDs = append(detail.History.PageMessageIDs, id)
 }
 
 func (a *Application) enrichColdWakeConversation(ctx context.Context, userID, workspaceID string, base Conversation) Conversation {
@@ -491,12 +493,12 @@ func (a *Application) findCachedConversation(ctx context.Context, userID, worksp
 }
 
 func mergeColdWakeConversationMetadata(base, cached Conversation) Conversation {
+	if isDefaultConversationTitle(base.Title) && !isDefaultConversationTitle(cached.Title) {
+		base.Title = cached.Title
+	}
 	base.Title = firstNonEmpty(base.Title, cached.Title)
-	base.RuntimeID = firstNonEmpty(base.RuntimeID, cached.RuntimeID)
-	base.ProjectID = firstNonEmpty(base.ProjectID, cached.ProjectID)
-	base.ProjectRole = firstNonEmpty(base.ProjectRole, cached.ProjectRole)
-	base.ThreadID = firstNonEmpty(base.ThreadID, cached.ThreadID)
-	base.ParentConversationID = firstNonEmpty(base.ParentConversationID, cached.ParentConversationID)
+	base.RuntimeID, base.ProjectID, base.ProjectRole = firstNonEmpty(base.RuntimeID, cached.RuntimeID), firstNonEmpty(base.ProjectID, cached.ProjectID), firstNonEmpty(base.ProjectRole, cached.ProjectRole)
+	base.ThreadID, base.ParentConversationID = firstNonEmpty(base.ThreadID, cached.ThreadID), firstNonEmpty(base.ParentConversationID, cached.ParentConversationID)
 	if base.ActionMode == "" {
 		base.ActionMode = cached.ActionMode
 		base.ActionModeRevision = cached.ActionModeRevision
@@ -523,27 +525,33 @@ func baseWakeConversation(intakes []wakeIntakeRecord) Conversation {
 	return intakes[0].Acceptance.Conversation
 }
 
+func applyPendingIntakeTitle(conv Conversation, intakes []wakeIntakeRecord) Conversation {
+	if !isDefaultConversationTitle(conv.Title) {
+		return conv
+	}
+	for _, item := range intakes {
+		if item.Status != wakeIntakeHandedOff && strings.TrimSpace(item.Request.Text) != "" {
+			conv.Title = title(item.Request.Text)
+			break
+		}
+	}
+	return conv
+}
+
 func withAnchoredWakeDelivery(msg Message, status wakeIntakeStatus, anchored *bool) Message {
 	if *anchored || (status != wakeIntakePending && status != wakeIntakeHandingOff) {
 		return msg
 	}
 	*anchored = true
 	if msg.DeliveredAt == nil {
-		deliveredAt := msg.CreatedAt
-		msg.DeliveredAt = &deliveredAt
+		t := msg.CreatedAt
+		msg.DeliveredAt = &t
 	}
 	return msg
 }
 
 func buildWakeConversationDetail(intakes []wakeIntakeRecord) ConversationDetail {
-	detail := ConversationDetail{
-		Queue:        agentconversationv1.QueueState{},
-		Conversation: baseWakeConversation(intakes),
-		Messages:     make([]Message, 0, len(intakes)),
-		Turns:        make([]Turn, 0, len(intakes)),
-		Events:       make([]Event, 0, len(intakes)),
-		Proposals:    []ActionProposal{},
-	}
+	detail := ConversationDetail{Queue: agentconversationv1.QueueState{}, Conversation: baseWakeConversation(intakes), Messages: make([]Message, 0, len(intakes)), Turns: make([]Turn, 0, len(intakes)), Events: make([]Event, 0, len(intakes)), Proposals: []ActionProposal{}}
 	firstActiveAnchored := false
 	for i, item := range intakes {
 		if item.Status == wakeIntakeHandedOff || hasRetryingIntake(item.TurnID, intakes[i+1:]) {
@@ -574,22 +582,13 @@ func intakeProjection(item wakeIntakeRecord) (Message, Turn, []Event) {
 	}
 	switch item.Status {
 	case wakeIntakeFailed:
-		turn.Status = TurnFailed
-		turn.FailureCode = item.FailureCode
-		turn.FailureMessage = item.FailureMessage
-		turn.CompletedAt = &item.UpdatedAt
-		if payload, err := json.Marshal(struct {
-			Status  string `json:"status"`
-			Message string `json:"message,omitempty"`
-		}{Status: "failed", Message: item.FailureMessage}); err == nil {
+		turn.Status, turn.FailureCode, turn.FailureMessage, turn.CompletedAt = TurnFailed, item.FailureCode, item.FailureMessage, &item.UpdatedAt
+		if payload, err := json.Marshal(wakeTurnStatusPayload{Status: "failed", Message: item.FailureMessage}); err == nil {
 			events = append(events, Event{Cursor: item.Revision, TurnID: turn.ID, Sequence: turn.NextEventSequence + 1, Type: EventTurnFailed, Data: payload, OccurredAt: item.UpdatedAt})
 		}
 	case wakeIntakeCanceled:
-		turn.Status = TurnCanceled
-		turn.CompletedAt = &item.UpdatedAt
-		if payload, err := json.Marshal(struct {
-			Status string `json:"status"`
-		}{Status: "canceled"}); err == nil {
+		turn.Status, turn.CompletedAt = TurnCanceled, &item.UpdatedAt
+		if payload, err := json.Marshal(wakeTurnStatusPayload{Status: "canceled"}); err == nil {
 			events = append(events, Event{Cursor: item.Revision, TurnID: turn.ID, Sequence: turn.NextEventSequence + 1, Type: EventTurnCanceled, Data: payload, OccurredAt: item.UpdatedAt})
 		}
 	}

@@ -137,7 +137,7 @@ func (a *employeeFormationPublisher) syncTrainingTree(ctx context.Context, p iam
 }
 
 func (a *employeeFormationPublisher) trainingSkillTree(ctx context.Context, p iam.Principal, workspaceID, name string) (skillworkspace.Draft, error) {
-	values, err := a.skillWorkspace.List(ctx, p, skillworkspace.ListRequest{WorkspaceID: workspaceID})
+	values, err := a.skillWorkspace.List(ctx, p, skillworkspace.ListRequest{WorkspaceID: workspaceID, IncludeInternal: true})
 	if err != nil {
 		return skillworkspace.Draft{}, err
 	}

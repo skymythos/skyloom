@@ -180,3 +180,23 @@ func TestLarkScheduleRunNotifierSkipsDisabledUnboundAndUnauthorized(t *testing.T
 		t.Fatalf("expected 0 notifications for skipped cases, got %d: %+v", len(*sent), *sent)
 	}
 }
+
+func TestClassifyScheduleFailureTextSanitizesRawErrors(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		raw, code, want string
+	}{
+		{"Post https://internal/api: dial tcp 10.0.0.1:443: connection refused", "transport_error", "网络连接异常，请稍后重试并在控制台查看执行会话。"},
+		{"HTTP 502 Bad Gateway from upstream", "", "上游服务暂时不可用，请稍后重试。"},
+		{"context deadline exceeded", "", "执行超时，请稍后重试或拆分任务复杂度。"},
+		{"upstream returned 403 forbidden", "", "权限或授权校验未通过，请前往控制台检查相关连接器或模型凭据。"},
+		{"sandbox runner disconnected", "", "云端执行环境暂不可用，请稍后重试。"},
+		{"目标接口返回空报表", "", "目标接口返回空报表"},
+		{"unexpected internal error", "internal_error", "定时任务未成功完成，请在控制台查看执行会话。"},
+	}
+	for _, tc := range cases {
+		if got := classifyScheduleFailureText(tc.raw, tc.code); got != tc.want {
+			t.Fatalf("classifyScheduleFailureText(%q, %q) = %q, want %q", tc.raw, tc.code, got, tc.want)
+		}
+	}
+}

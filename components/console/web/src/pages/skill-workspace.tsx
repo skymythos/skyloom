@@ -8,12 +8,13 @@ import { Dialog } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
 import { SelectControl } from "../components/ui/select";
 import { formatDisplayVersion } from "../lib/format-version";
+import { isAutoSavedSnapshotVersion } from "../lib/workflow-resource-display";
 import { deleteSkillDraft, deleteSkillDraftFile, getSkillDraft, publishSkillDraft, saveSkillDraftFile, saveSkillDraft } from "../lib/http-api";
 import { tryAutoInstallSkybotSkill } from "../lib/skybot-capabilities-api";
 import { CapabilityDeleteActions } from "./capability-delete-actions";
 
 export type SkillDraftFile = { path: string; kind?: "text" | "binary" | "directory"; content?: string; size?: number; sha256?: string; executable?: boolean };
-export type SkillDraftView = { capabilityId: string; workspaceId?: string; name: string; displayName: string; scope: "public" | "workspace_private"; revision: number; files: SkillDraftFile[]; validation?: SkillValidationView; source?: { type: "git" | "zip" | "platform"; readonly?: boolean } };
+export type SkillDraftView = { capabilityId: string; workspaceId?: string; owner?: string; ownerDisplayName?: string; updatedBy?: string; updatedByDisplayName?: string; name: string; displayName: string; scope: "public" | "workspace_private"; revision: number; files: SkillDraftFile[]; validation?: SkillValidationView; source?: { type: "git" | "zip" | "platform"; readonly?: boolean } };
 type SkillValidationView = { valid: boolean; version?: string; checkedAt?: string; errors?: string[]; warnings?: string[]; bundleSha256?: string; size?: number };
 type EditorFile = SkillDraftFile & { dataBase64?: string };
 
@@ -35,6 +36,7 @@ export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, onPu
   const [readingFile, setReadingFile] = useState(false);
   const [needsFinalSave, setNeedsFinalSave] = useState(false);
   const [activeVersion, setActiveVersion] = useState(currentVersion);
+  const visibleActiveVersion = activeVersion && !isAutoSavedSnapshotVersion(activeVersion) ? activeVersion : undefined;
   const [publishOpen, setPublishOpen] = useState(false);
   const [publishVersionInput, setPublishVersionInput] = useState("");
   const [publishedNotice, setPublishedNotice] = useState("");
@@ -76,15 +78,26 @@ export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, onPu
   const autoInstallToSkybot = (capabilityId: string) => {
     const installWorkspace = workspaceId || targetWorkspace;
     void tryAutoInstallSkybotSkill(installWorkspace, capabilityId).then((installed) => {
-      if (installed) void queryClient.invalidateQueries({ queryKey: ["skybot-capabilities"] });
+      if (installed) {
+        void queryClient.invalidateQueries({ queryKey: ["skybot-capabilities"] });
+        void queryClient.invalidateQueries({ queryKey: ["skybot-marketplace-skills"] });
+      }
     });
+  };
+  const invalidateSkillCaches = () => {
+    void queryClient.invalidateQueries({ queryKey: ["capabilities"] });
+    void queryClient.invalidateQueries({ queryKey: ["skill-drafts"] });
+    void queryClient.invalidateQueries({ queryKey: ["skill-draft"] });
+    void queryClient.invalidateQueries({ queryKey: ["skill-release-bundle"] });
+    void queryClient.invalidateQueries({ queryKey: ["agent-capability-catalog"] });
+    void queryClient.invalidateQueries({ queryKey: ["skybot-marketplace-skills"] });
   };
   const save = useMutation({
     mutationFn: () => persistDraftChanges(files, true),
     onSuccess: next => {
       setDraft(next); setFiles(next.files); setScope(next.scope === "public" ? "public" : "workspace_private");
       setDeletedFolders([]); setNeedsFinalSave(false); setPublishedNotice("");
-      void queryClient.invalidateQueries({ queryKey: ["capabilities"] });
+      invalidateSkillCaches();
       autoInstallToSkybot(next.capabilityId);
     },
     onSettled: () => { saving.current = false; },
@@ -118,7 +131,7 @@ export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, onPu
       setActiveVersion(publishedVersion);
       setPublishedNotice(publishedVersion);
       setPublishOpen(false);
-      void queryClient.invalidateQueries({ queryKey: ["capabilities"] });
+      invalidateSkillCaches();
       onPublished?.(publishedVersion);
       autoInstallToSkybot(result.draft.capabilityId);
     },
@@ -166,7 +179,7 @@ export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, onPu
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="break-words text-base font-semibold">{draft.displayName || draft.name}</h2>
-          {activeVersion && <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground" title={activeVersion}>{formatDisplayVersion(activeVersion)}</span>}
+          {visibleActiveVersion && <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground" title={visibleActiveVersion}>{formatDisplayVersion(visibleActiveVersion)}</span>}
         </div>
         <p role="status" className="mt-1 text-xs text-muted-foreground">
           {publishedNotice
@@ -210,10 +223,10 @@ export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, onPu
       >
         <div className="grid gap-3 text-xs">
           <p className="m-0 leading-5 text-muted-foreground">{t("skill.lifecycle.publishDescription")}</p>
-          {activeVersion && (
+          {visibleActiveVersion && (
             <div className="flex items-center gap-2 text-muted-foreground">
               <span>{t("skill.lifecycle.currentVersion")}</span>
-              <code className="rounded-sm bg-surface-subtle px-1.5 py-0.5 font-mono text-foreground" title={activeVersion}>{formatDisplayVersion(activeVersion)}</code>
+              <code className="rounded-sm bg-surface-subtle px-1.5 py-0.5 font-mono text-foreground" title={visibleActiveVersion}>{formatDisplayVersion(visibleActiveVersion)}</code>
             </div>
           )}
           <label className="grid gap-1.5">

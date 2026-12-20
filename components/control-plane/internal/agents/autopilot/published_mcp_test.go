@@ -3,6 +3,7 @@ package autopilot_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	automation "github.com/SkyMythos-ai/fusion-harness/contracts/automation/v1"
+	gatewayapi "github.com/SkyMythos-ai/fusion-harness/contracts/mcpgateway/v1"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/execution/artifactruntime"
 )
 
@@ -230,5 +232,43 @@ func TestPublishPreviewGranularMCPBlockers(t *testing.T) {
 	s.ValidateWorkspaceEnvironmentMCP = func(_ context.Context, _ iam.Principal, _, _ string, _ automation.CapabilityRef) error {
 		return artifactruntime.ErrCredentialsRequired
 	}
-	checkBlocker("missing workspace env mcp creds", "env-1", []autopilot.MCPBinding{{MCPID: "mcp/" + assetID + "@1.0.0", CredentialMode: autopilot.CredentialModeWorkspace}}, "workspace_mcp_configuration_unavailable")
+	checkBlocker("missing workspace env mcp creds", "env-1", []autopilot.MCPBinding{{MCPID: "mcp/" + assetID + "@1.0.0", CredentialMode: autopilot.CredentialModeWorkspace}}, "workspace_mcp_configuration_unavailable:docs")
+	s.ValidateWorkspaceEnvironmentMCP = func(_ context.Context, _ iam.Principal, _, _ string, _ automation.CapabilityRef) error {
+		return fmt.Errorf("%w: API_KEY,ORG_ID", artifactruntime.ErrCredentialsRequired)
+	}
+	checkBlocker("missing workspace env mcp keys", "env-1", []autopilot.MCPBinding{{MCPID: "mcp/" + assetID + "@1.0.0", CredentialMode: autopilot.CredentialModeWorkspace}}, "workspace_mcp_configuration_unavailable:docs:API_KEY,ORG_ID")
+	s.ValidateWorkspaceEnvironmentMCP = nil
+	prevResolve := s.ResolvePublishedCapability
+	s.ResolvePublishedCapability = func(ctx context.Context, p iam.Principal, ws string, ref automation.CapabilityRef) (assetlibrary.ResolvedCapability, error) {
+		res, err := prevResolve(ctx, p, ws, ref)
+		if err != nil {
+			return res, err
+		}
+		res.MCP = &assetlibrary.RemoteMCP{Source: gatewayapi.Source{Auth: gatewayapi.Authentication{Type: gatewayapi.AuthTypeEnterpriseConnector}}}
+		return res, nil
+	}
+	draftBase := validAgent("ws")
+	draftBase.ID, draftBase.Slug = "", ""
+	draftBase.Model, draftBase.EnvironmentID = "gw::model", "env-1"
+	draftBase.MCPBindings = []autopilot.MCPBinding{{MCPID: "mcp/" + assetID + "@1.0.0", CredentialMode: autopilot.CredentialModeWorkspace}}
+	if _, err := s.SaveAgent(ctx, owner, draftBase, 0); !errors.Is(err, autopilot.ErrInvalid) {
+		t.Fatalf("save enterprise connector with workspace mode = %v, want ErrInvalid", err)
+	}
+	s.ResolvePublishedCapability = prevResolve
+	draft, err := s.SaveAgent(ctx, owner, draftBase, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.ResolvePublishedCapability = func(ctx context.Context, p iam.Principal, ws string, ref automation.CapabilityRef) (assetlibrary.ResolvedCapability, error) {
+		res, err := prevResolve(ctx, p, ws, ref)
+		if err != nil {
+			return res, err
+		}
+		res.MCP = &assetlibrary.RemoteMCP{Source: gatewayapi.Source{Auth: gatewayapi.Authentication{Type: gatewayapi.AuthTypeEnterpriseConnector}}}
+		return res, nil
+	}
+	preview, err := s.PreviewAgentRelease(ctx, owner, "ws", draft.ID)
+	if err != nil || !slices.Contains(preview.Blockers, "mcp_obo_credential_mode_required") {
+		t.Fatalf("enterprise connector preview blockers = %+v, %v", preview.Blockers, err)
+	}
 }

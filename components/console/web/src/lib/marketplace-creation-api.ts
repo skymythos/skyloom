@@ -1,4 +1,4 @@
-import { createMarketplaceAssetDraft, createPlatformSkillDraft, getSkillDraft, saveSkillDraft, saveSkillDraftFile } from "./http-api";
+import { createMarketplaceAssetDraft, createPlatformSkillDraft, getSkillDraft, publishSkillDraft, saveSkillDraft, saveSkillDraftFile } from "./http-api";
 import { LocalizedError } from "./i18n-errors";
 import { parseCreationDefinition, type MarketplaceCreationInput } from "./marketplace-creation-source";
 import { tryAutoInstallSkybotSkill } from "./skybot-capabilities-api";
@@ -22,6 +22,14 @@ export async function createFromAssistant(input: MarketplaceCreationInput & { id
   }
   draft = await saveSkillDraft({ workspaceId: input.workspaceId, capabilityId: draft.capabilityId, expectedRevision: draft.revision, scope });
   accept(draft);
+  if (draft.validation?.valid !== false) {
+    try {
+      const published = await publishSkillDraft({ workspaceId: input.workspaceId, capabilityId: draft.capabilityId, expectedRevision: draft.revision, version: draft.validation?.version || "1.0.0" });
+      draft = published.draft;
+      accept(draft);
+    } catch {
+    }
+  }
   await tryAutoInstallSkybotSkill(input.workspaceId, draft.capabilityId);
   return { id: draft.capabilityId, name: draft.name, href: `${base}/skills/${encodeURIComponent(draft.capabilityId)}?edit=1` };
 }

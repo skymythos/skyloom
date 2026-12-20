@@ -174,3 +174,47 @@ func TestLegacyResponsibilityRequiresExplicitInstructionDecision(t *testing.T) {
 		t.Fatalf("cleared responsibility entered system instructions: %q", release.ExecutionSpec.Instructions)
 	}
 }
+
+func TestEmployeeInitialImportRetainsValidMCPsOnPartialFailure(t *testing.T) {
+	owner := memberPrincipal("owner", "ws", iam.WorkspaceMember)
+	ctx := iam.WithPrincipal(t.Context(), owner)
+	const validID = "0549f699-d51f-46a1-a1c3-478614d8dcf1"
+	const missingID = "0549f699-d51f-46a1-a1c3-478614d8dcf2"
+	digest := strings.Repeat("b", 64)
+	source := employee.Instance{
+		EmployeeID: "emp-partial", DisplayName: "Partial", OwnerUserID: owner.SubjectID,
+		Kind: employee.Professional, Lifecycle: employee.Active, Revision: 1,
+		Configuration: &employee.Configuration{Capabilities: []employee.CapabilityRef{
+			{Kind: "mcp", AssetID: validID, Version: "1.0.0", Digest: digest},
+			{Kind: "mcp", AssetID: missingID, Version: "1.0.0", Digest: digest},
+		}},
+	}
+	service := &autopilot.Service{
+		Store:              autopilot.NewMemoryStore(),
+		LoadEmployeeSource: func(context.Context, iam.Principal, string, string) (employee.Instance, error) { return source, nil },
+		GetPublishedAsset: func(_ context.Context, _ iam.Principal, id string) (assetlibrary.Asset, error) {
+			if id == missingID {
+				return assetlibrary.Asset{}, assetlibrary.ErrNotFound
+			}
+			return assetlibrary.Asset{ID: id, Kind: assetlibrary.KindMCP, Status: assetlibrary.StatusActive, LatestVersion: "1.0.0"}, nil
+		},
+		ResolvePublishedCapability: func(_ context.Context, _ iam.Principal, _ string, ref automation.CapabilityRef) (assetlibrary.ResolvedCapability, error) {
+			if ref.AssetID == missingID {
+				return assetlibrary.ResolvedCapability{}, assetlibrary.ErrNotFound
+			}
+			return assetlibrary.ResolvedCapability{Name: "valid-mcp", Digest: digest, MCP: &assetlibrary.RemoteMCP{}}, nil
+		},
+	}
+	preview, err := service.PreviewEmployeeImport(ctx, owner, autopilot.EmployeeImportRequest{WorkspaceID: "ws", EmployeeID: "emp-partial"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(preview.Fields, func(f autopilot.EmployeeFieldChange) bool { return f.Field == "mcpBindings" }) {
+		t.Fatalf("expected partial mcpBindings to be preserved on initial import: %+v", preview)
+	}
+	if !slices.ContainsFunc(preview.Unavailable, func(u autopilot.EmployeeUnavailableField) bool {
+		return u.Field == "mcpBindings" && u.Reason == "workspace_mcp_unavailable"
+	}) {
+		t.Fatalf("expected workspace_mcp_unavailable warning: %+v", preview)
+	}
+}

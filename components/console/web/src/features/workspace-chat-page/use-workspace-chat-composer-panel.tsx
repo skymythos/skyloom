@@ -317,7 +317,7 @@ export function useWorkspaceChatComposerPanel(props: {
     onRetryAgents: handleRetryAgents,
     mention: dispatchMentionPending ? undefined : selectedMention,
     onSelectMention: handleSelectMention,
-    onRemoveMention: handleRemoveMention,
+    onRemoveMention: isAgentSession && !assistant && selectedMention?.employeeId && !isPlatformAssistantMention(selectedMention) ? undefined : handleRemoveMention,
     ariaLabel: composerLabel,
     inputRef,
     placeholder: promptPlaceholder,

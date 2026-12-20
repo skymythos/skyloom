@@ -217,12 +217,56 @@ func resolveBindingRuntimeServers(
 				WorkspaceID: workspaceID,
 				AssetID:     assetID,
 				MCPID:       mcpID,
+				AuthType:    extractMCPAuthType(err),
 				Err:         err,
 			}
 		}
 		return nil, fmt.Errorf("%w: resolve managed mcp %s: %w", ErrUnavailable, assetID, err)
 	}
 	return extractManagedMCPServers(payload.Configurations), nil
+}
+
+func extractMCPAuthType(err error) string {
+	if typed, ok := errors.AsType[interface {
+		Error() string
+		Unwrap() error
+	}](err); ok {
+		lower := strings.ToLower(typed.Error())
+		switch {
+		case strings.Contains(lower, api.AuthTypeEnterpriseConnector):
+			return api.AuthTypeEnterpriseConnector
+		case strings.Contains(lower, "oauth"):
+			return "oauth"
+		}
+	}
+	return ""
+}
+
+func requiresOBOMCPCredentialMode(resolved assetlibrary.ResolvedCapability) bool {
+	if resolved.MCP == nil {
+		return false
+	}
+	authType := strings.ToLower(strings.TrimSpace(resolved.MCP.Source.Auth.Type))
+	return authType == "oauth" || authType == api.AuthTypeEnterpriseConnector
+}
+
+func formatWorkspaceMCPConfigBlocker(resolved assetlibrary.ResolvedCapability, err error) mcpBlockerError {
+	name := strings.TrimSpace(resolved.Name)
+	var keys string
+	if errors.Is(err, artifactruntime.ErrCredentialsRequired) {
+		_, after, ok := strings.Cut(err.Error(), ":")
+		if ok {
+			keys = strings.TrimSpace(after)
+		}
+	}
+	code := "workspace_mcp_configuration_unavailable"
+	if name != "" {
+		code += ":" + name
+		if keys != "" {
+			code += ":" + keys
+		}
+	}
+	return mcpBlockerError{code: code, err: ErrInvalid}
 }
 
 func extractManagedMCPServers(configs []artifactruntime.Configuration) []managed.MCPServerSpec {

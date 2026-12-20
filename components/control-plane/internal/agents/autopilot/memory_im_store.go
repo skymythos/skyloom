@@ -73,7 +73,104 @@ func (s *MemoryStore) UpsertIMConnection(ctx context.Context, conn IMConnection)
 	return cloneIMConnection(conn), nil
 }
 
-// GetIMConnection 按连接 ID 返回未撤销的 IM 连接。
+func (s *MemoryStore) upsertIMBindingTx(ctx context.Context, workspaceID, agentID string, conn IMConnection, binding IMChannelBinding, updatedBy string, now time.Time) (IMConnection, ManagedAgent, error) {
+	if err := ctx.Err(); err != nil {
+		return IMConnection{}, ManagedAgent{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := scopedKey(workspaceID, agentID)
+	entry, ok := s.agents[key]
+	if !ok || entry.deletedAt != nil {
+		return IMConnection{}, ManagedAgent{}, ErrNotFound
+	}
+	if existing, found := s.findAgentProviderConnLocked(conn.WorkspaceID, conn.AgentID, conn.Provider); found {
+		conn.ID = existing.ID
+		conn.CreatedAt = existing.CreatedAt
+		conn.Revision = existing.Revision + 1
+	} else {
+		conn.Revision = 1
+	}
+	if s.hasActiveAppClaimConflictLocked(conn) {
+		return IMConnection{}, ManagedAgent{}, ErrIMAppAlreadyBound
+	}
+	stored := cloneIMConnection(conn)
+	s.imConns[stored.ID] = stored
+	binding.ConnectionID = stored.ID
+	upsertIMBinding(&entry.agent.Channels, binding)
+	entry.agent.UpdatedBy = updatedBy
+	entry.agent.UpdatedAt = now
+	entry.agent.HasDraftChanges = true
+	entry.agent.Revision++
+	s.agents[key] = entry
+	return cloneIMConnection(stored), cloneManagedAgent(entry.agent), nil
+}
+
+func (s *MemoryStore) setIMBindingStateTx(ctx context.Context, workspaceID, agentID, provider string, enabled bool, _ bool, updatedBy string, now time.Time, build func(IMConnection, bool) IMChannelBinding) (IMConnection, ManagedAgent, error) {
+	if err := ctx.Err(); err != nil {
+		return IMConnection{}, ManagedAgent{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := scopedKey(workspaceID, agentID)
+	entry, ok := s.agents[key]
+	if !ok || entry.deletedAt != nil {
+		return IMConnection{}, ManagedAgent{}, ErrNotFound
+	}
+	conn, found := s.findAgentProviderConnLocked(workspaceID, agentID, provider)
+	if !found {
+		return IMConnection{}, ManagedAgent{}, ErrNotFound
+	}
+	conn.Enabled = enabled
+	if enabled {
+		conn.Health = IMHealthPending
+	} else {
+		conn.Health = IMHealthDisabled
+	}
+	conn.HealthReason = ""
+	conn.Revision++
+	conn.UpdatedBy = updatedBy
+	conn.UpdatedAt = now.UTC()
+	s.imConns[conn.ID] = cloneIMConnection(conn)
+	upsertIMBinding(&entry.agent.Channels, build(conn, entry.agent.PublishedVersion != nil))
+	entry.agent.UpdatedBy = updatedBy
+	entry.agent.UpdatedAt = now
+	entry.agent.Revision++
+	s.agents[key] = entry
+	return cloneIMConnection(conn), cloneManagedAgent(entry.agent), nil
+}
+
+func (s *MemoryStore) unbindIMBindingTx(ctx context.Context, workspaceID, agentID, provider, updatedBy string, now time.Time) (ManagedAgent, error) {
+	if err := ctx.Err(); err != nil {
+		return ManagedAgent{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := scopedKey(workspaceID, agentID)
+	entry, ok := s.agents[key]
+	if !ok || entry.deletedAt != nil {
+		return ManagedAgent{}, ErrNotFound
+	}
+	conn, found := s.findAgentProviderConnLocked(workspaceID, agentID, provider)
+	if !found {
+		return ManagedAgent{}, ErrNotFound
+	}
+	ts := now.UTC()
+	conn.Enabled = false
+	conn.Health = IMHealthDisabled
+	conn.RevokedAt = &ts
+	conn.UpdatedAt = ts
+	conn.Revision++
+	s.imConns[conn.ID] = conn
+	delete(s.imLeases, conn.ID)
+	removeIMBinding(&entry.agent.Channels, provider)
+	entry.agent.UpdatedBy = updatedBy
+	entry.agent.UpdatedAt = now
+	entry.agent.Revision++
+	s.agents[key] = entry
+	return cloneManagedAgent(entry.agent), nil
+}
+
 func (s *MemoryStore) GetIMConnection(ctx context.Context, connectionID string) (IMConnection, error) {
 	if err := ctx.Err(); err != nil {
 		return IMConnection{}, err

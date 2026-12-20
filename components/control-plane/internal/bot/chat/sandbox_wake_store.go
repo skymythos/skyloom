@@ -189,12 +189,11 @@ func (s *SandboxWakeStore) ListConversationIntakes(ctx context.Context, userID, 
 	return items, rows.Err()
 }
 
-// ListPendingNewConversations 返回尚未在沙箱落盘的新建会话预览摘要，用于冷态目录合并。
 func (s *SandboxWakeStore) ListPendingNewConversations(ctx context.Context, userID, workspaceID string) ([]Conversation, error) {
 	const query = `
-SELECT DISTINCT ON (conversation_id) preview_json
+SELECT DISTINCT ON (conversation_id) preview_json, request_json
 FROM chat_sandbox_wake_intakes
-WHERE user_id=$1 AND workspace_id=$2 AND is_new_conversation=TRUE AND status IN ('pending','handing_off','failed')
+WHERE user_id=$1 AND workspace_id=$2 AND status IN ('pending','handing_off','failed')
 ORDER BY conversation_id, created_at ASC`
 	rows, err := s.pool.Query(ctx, query, userID, workspaceID)
 	if err != nil {
@@ -203,12 +202,16 @@ ORDER BY conversation_id, created_at ASC`
 	defer rows.Close()
 	var result []Conversation
 	for rows.Next() {
-		var raw []byte
-		if scanErr := rows.Scan(&raw); scanErr != nil {
+		var raw, reqRaw []byte
+		if scanErr := rows.Scan(&raw, &reqRaw); scanErr != nil {
 			return nil, scanErr
 		}
 		var acceptance Acceptance
 		if json.Unmarshal(raw, &acceptance) == nil && acceptance.Conversation.ID != "" {
+			var req SubmitTurnRequest
+			if isDefaultConversationTitle(acceptance.Conversation.Title) && json.Unmarshal(reqRaw, &req) == nil && strings.TrimSpace(req.Text) != "" {
+				acceptance.Conversation.Title = title(req.Text)
+			}
 			result = append(result, acceptance.Conversation)
 		}
 	}
@@ -271,6 +274,11 @@ func canceledWakeResult(record wakeIntakeRecord, now time.Time) (Turn, Event, er
 		OccurredAt: now,
 	}
 	return turn, event, nil
+}
+
+type wakeTurnStatusPayload struct {
+	Status  string `json:"status"`
+	Message string `json:"message,omitempty"`
 }
 
 // RecoverStaleHandingOff 将进程异常中断遗留的 handing_off 记录重新置回 pending。

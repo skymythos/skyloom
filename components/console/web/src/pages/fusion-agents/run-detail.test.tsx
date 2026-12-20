@@ -180,7 +180,7 @@ describe("Run detail steps", () => {
     expect(screen.getByRole("region", { name: "轨迹时间概览" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "汇总" })).toBeNull();
     await showInformation();
-    expect(screen.getByText("步骤「失败步」失败：boom")).toBeTruthy();
+    expect(screen.getByText("步骤「失败步」失败：会话执行未能完成，请查看下方技术详情或联系管理员排查。")).toBeTruthy();
     expect(screen.getByText("（node_failed:bad）")).toBeTruthy();
     expect(screen.queryByText("运行失败：node_failed:bad")).toBeNull();
     expect(screen.getByText("1m 5s")).toBeTruthy();

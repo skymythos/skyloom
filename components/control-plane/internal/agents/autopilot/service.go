@@ -3,6 +3,7 @@ package autopilot
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -130,9 +131,6 @@ func (s *Service) SaveAgent(ctx context.Context, p iam.Principal, agent ManagedA
 		if existing.EmployeeSource != nil {
 			agent.SourceMode = SourceModeEmployee
 			agent.EmployeeRefID = existing.EmployeeSource.EmployeeID
-		} else if existing.SourceMode == SourceModeEmployee {
-			agent.SourceMode = existing.SourceMode
-			agent.EmployeeRefID = existing.EmployeeRefID
 		}
 	}
 	return s.saveAgent(ctx, p, agent, existing, expectedRevision)
@@ -146,6 +144,9 @@ func normalizeDraftSource(agent ManagedAgent) ManagedAgent {
 
 func (s *Service) saveAgent(ctx context.Context, p iam.Principal, agent, existing ManagedAgent, expectedRevision uint64) (ManagedAgent, error) {
 	if err := ValidateManagedAgent(agent); err != nil {
+		return ManagedAgent{}, err
+	}
+	if err := s.validateDraftMCPCredentialModes(ctx, p, agent); err != nil {
 		return ManagedAgent{}, err
 	}
 	now := s.now()
@@ -174,6 +175,29 @@ func (s *Service) saveAgent(ctx context.Context, p iam.Principal, agent, existin
 	return s.Store.SaveAgent(ctx, agent, expectedRevision)
 }
 
+func (s *Service) validateDraftMCPCredentialModes(ctx context.Context, p iam.Principal, agent ManagedAgent) error {
+	if s.ResolvePublishedCapability == nil {
+		return nil
+	}
+	for _, binding := range agent.MCPBindings {
+		if effectiveMCPCredentialMode(binding.CredentialMode) != CredentialModeWorkspace {
+			continue
+		}
+		ref, err := s.publishedMCPRef(ctx, p, binding)
+		if err != nil {
+			continue
+		}
+		resolved, err := s.resolveExactPublishedMCP(ctx, p, agent.WorkspaceID, ref)
+		if err != nil {
+			continue
+		}
+		if requiresOBOMCPCredentialMode(resolved) {
+			return fmt.Errorf("%w: mcp %s requires obo credential mode", ErrInvalid, binding.MCPID)
+		}
+	}
+	return nil
+}
+
 // DeleteAgent soft-deletes a Managed Agent when called by its creator or a workspace/platform admin.
 func (s *Service) DeleteAgent(ctx context.Context, p iam.Principal, workspaceID, agentID string) error {
 	if err := s.requireAgentAccess(p, workspaceID, true); err != nil {
@@ -189,14 +213,39 @@ func (s *Service) DeleteAgent(ctx context.Context, p iam.Principal, workspaceID,
 	if err := s.refreshMemorySessionUsage(ctx, workspaceID, agentID); err != nil {
 		return err
 	}
-	now := s.now()
-	if err := s.Store.DeleteAgent(ctx, workspaceID, agentID, now); err != nil {
+	usage, err := s.Store.listAgentUsage(ctx, workspaceID, agentID)
+	if err != nil {
 		return err
 	}
-	if err := s.Store.RevokeAgentIMConnections(ctx, workspaceID, agentID, now); err != nil {
+	if len(usage) > 0 {
+		return ErrAgentInUse
+	}
+	if err := s.cancelIdleAgentRuns(ctx, workspaceID, agentID); err != nil {
+		return err
+	}
+	if err := s.Store.DeleteAgent(ctx, workspaceID, agentID, s.now()); err != nil {
 		return err
 	}
 	s.notifyIMChange()
+	return nil
+}
+
+func (s *Service) cancelIdleAgentRuns(ctx context.Context, workspaceID, agentID string) error {
+	if s.Orch == nil {
+		return nil
+	}
+	runIDs, err := s.Store.listIdleAgentRunIDs(ctx, workspaceID, agentID)
+	if err != nil {
+		return err
+	}
+	for _, runID := range runIDs {
+		if _, err := s.Orch.CancelRun(ctx, workspaceID, runID, "managed agent deleted"); err != nil && !errors.Is(err, managed.ErrRunNotFound) {
+			return err
+		}
+	}
+	if len(runIDs) > 0 {
+		return s.refreshMemorySessionUsage(ctx, workspaceID, agentID)
+	}
 	return nil
 }
 

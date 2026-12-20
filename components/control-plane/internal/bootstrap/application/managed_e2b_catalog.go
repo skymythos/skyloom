@@ -259,7 +259,7 @@ func (rt *managedE2BRuntime) publishMergeRequest(in executionInputs) managedrunn
 		}
 		state, err := in.gitRegistry.CreateMergeRequest(ctx, cred, gitconnector.MergeRequestPublication{
 			RepositoryURL: rec.Spec.Git.RepositoryURL, Branch: branch, BaseBranch: baseBranch,
-			Head: headSHA, Title: fmt.Sprintf("Fusion Task %s", taskID), Body: fmt.Sprintf("Published branch `%s` at commit `%s`.", branch, headSHA),
+			Head: headSHA, Title: fmt.Sprintf("SkyMythos Task %s", taskID), Body: fmt.Sprintf("Published branch `%s` at commit `%s`.", branch, headSHA),
 		})
 		if err != nil {
 			return runnerport.MergeRequest{}, err

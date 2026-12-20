@@ -42,7 +42,7 @@ func buildEmployees(f foundation, s services, x *execution, c collabLayer) (empl
 	targets := employeeLiveTargets{development: x.developmentEnvironmentService, chat: app, models: s.memory.models}
 	readiness := employeeReadinessResolver{current: c.late.currentAutomatic, capabilities: managedRoleCapabilities{registry: s.marketplace.CapabilityRegistry, assets: f.stores.marketplaceAssetService}, execution: employeeExecutionReadiness(targets), root: employeeExecutionReadiness(targets)}
 	e := employees{store: employee.NewPostgresStore(pool)}
-	analysis := employeeAnalysis{runtime: s.agentRuntime, models: s.memory.models.Personal()}
+	analysis := employeeAnalysis{runtime: s.agentRuntime, models: s.memory.models.Personal(), runtimeSettings: c.workspace.runtimeSettings}
 	learningCopier := &employeeLearningCopier{}
 	e.service = employee.New(employee.Config{
 		RootInstructions: workspacechat.NativeBaseInstructions(), Store: e.store, Roles: roles, Readiness: readiness,
@@ -52,7 +52,7 @@ func buildEmployees(f foundation, s services, x *execution, c collabLayer) (empl
 		Materials:      employeeCultivationMaterials{knowledge: s.knowledge.base, lark: s.connectors.enterprise},
 		SkillPublisher: employeeCultivationSkills{capabilities: s.marketplace.CapabilityRegistry},
 		SkillResolver:  employeeCultivationSkills{capabilities: s.marketplace.CapabilityRegistry},
-		Previewer:      employeePreview{runtime: s.agentRuntime, models: s.memory.models.Personal(), skills: s.marketplace.CapabilityRegistry},
+		Previewer:      employeePreview{runtime: s.agentRuntime, models: s.memory.models.Personal(), skills: s.marketplace.CapabilityRegistry, runtimeSettings: c.workspace.runtimeSettings},
 		Feedback:       e.store,
 		SharePublisher: employeeSharePublisher{assets: f.stores.marketplaceAssetService},
 		LearningCopier: learningCopier,

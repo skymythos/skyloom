@@ -7,7 +7,9 @@ import { Input } from "../../components/ui/input";
 import { TabsContent } from "../../components/ui/tabs";
 import { useI18n } from "../../components/use-i18n";
 import { DocumentCreateDialog, GrantList } from "../../components/knowledge-workspace-controls";
+import { useCurrentIdentity } from "../../lib/auth-api";
 import { knowledgeDate, knowledgeError } from "../../lib/knowledge-navigation";
+import { useWorkspaceActorResolver } from "../../lib/workflow-resource-display";
 import type { ManagedKnowledgeBase, KnowledgeGrant } from "../../lib/types";
 import type { KnowledgeFolderAction } from "./knowledge-documents-tab";
 
@@ -39,6 +41,8 @@ export function KnowledgeSettingsTab({
   onSelectRevoke,
 }: KnowledgeSettingsTabProps) {
   const { t } = useI18n();
+  const identity = useCurrentIdentity();
+  const resolveActor = useWorkspaceActorResolver(base.ownerWorkspaceId, identity.data);
 
   return (
     <TabsContent value="settings" className="py-6">
@@ -53,7 +57,7 @@ export function KnowledgeSettingsTab({
             <dt>{t("knowledge.knowledgeBasePage.updateTime")}</dt>
             <dd>{knowledgeDate(base.updatedAt, t)}</dd>
           </dl>
-          <ResourceAudit hideUpdatedAt createdBy={base.createdBy} createdAt={base.createdAt} updatedBy={base.updatedBy} />
+          <ResourceAudit hideUpdatedAt createdBy={resolveActor(base.createdBy)} createdAt={base.createdAt} updatedBy={resolveActor(base.updatedBy)} />
           <p className="mt-5 text-xs leading-6 text-muted-foreground">
             {t("knowledge.knowledgeBasePage.catalogsInheritKnowledgeBaseAccessRightsThe")}
           </p>

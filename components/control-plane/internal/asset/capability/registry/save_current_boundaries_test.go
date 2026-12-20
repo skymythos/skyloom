@@ -2,6 +2,7 @@ package capabilityregistry
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"io"
 	"reflect"
@@ -328,5 +329,60 @@ func TestSaveCurrentUsesCompactSnapshotVersion(t *testing.T) {
 	latest := saved.Tags["latest"]
 	if len(latest) != 24 || latest != SavedSnapshotVersion(saved.Releases[0].SHA256) {
 		t.Fatalf("expected compact 24-char snapshot version, got %q (len=%d)", latest, len(latest))
+	}
+}
+
+func TestScopeChangeThenSaveDraftAndPublishSucceeds(t *testing.T) {
+	r := newTestRegistry(t)
+	p := identity.Principal{SubjectID: "author", WorkspaceIDs: []string{"engineering"}, PlatformRole: identity.PlatformRoleAdmin}
+	request := currentBoundaryRequest()
+	request.Scope = ScopeWorkspace
+	saved, err := r.SaveCurrent(t.Context(), p, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Scope = ScopePublic
+	request.Revision++
+	changed, err := r.SaveCurrent(t.Context(), p, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	compiler, err := skillbundle.New(skillbundle.DefaultLimits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	compiled, err := compiler.Compile(request.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := "apiVersion: fusion.io/v1alpha1\nkind: Skill\nmetadata:\n  name: review\n  owner: Author\n  version: 1.0.0\n"
+	drafted, err := r.SaveDraft(t.Context(), p, SaveDraftRequest{
+		Scope:            ScopePublic,
+		WorkspaceID:      "engineering",
+		Kind:             KindSkill,
+		Name:             "review",
+		DisplayName:      "Review",
+		Manifest:         manifest,
+		BlobBase64:       base64.StdEncoding.EncodeToString(compiled.Archive),
+		ExpectedRevision: 0,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	published, err := r.Publish(t.Context(), p, PublishRequest{
+		Scope:               ScopePublic,
+		WorkspaceID:         "engineering",
+		Kind:                KindSkill,
+		Name:                "review",
+		Version:             "1.0.0",
+		ExpectedRevision:    drafted.Draft.Revision,
+		ExpectedTagRevision: changed.TagRevision,
+		UpdateLatest:        true,
+	})
+	if err != nil {
+		t.Fatalf("Publish after scope change failed: %v", err)
+	}
+	if published.ID != saved.ID || published.Tags["latest"] != "1.0.0" {
+		t.Fatalf("unexpected published capability: %#v", published)
 	}
 }

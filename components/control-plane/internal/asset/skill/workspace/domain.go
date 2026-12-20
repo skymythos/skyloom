@@ -110,7 +110,8 @@ type DraftSummary struct {
 }
 
 type ListRequest struct {
-	WorkspaceID string `json:"workspaceId"`
+	WorkspaceID     string `json:"workspaceId"`
+	IncludeInternal bool   `json:"includeInternal,omitempty"`
 }
 
 type CreateRequest struct {

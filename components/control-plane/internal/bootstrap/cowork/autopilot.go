@@ -2,6 +2,7 @@ package cowork
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strings"
 
@@ -56,7 +57,7 @@ func ConfigureAutopilotPublication(service *autopilotservice.Service, env *envir
 					return err
 				}
 				if len(preview.MissingKeys) > 0 {
-					return artifactruntime.ErrCredentialsRequired
+					return fmt.Errorf("%w: %s", artifactruntime.ErrCredentialsRequired, strings.Join(preview.MissingKeys, ","))
 				}
 				return nil
 			}

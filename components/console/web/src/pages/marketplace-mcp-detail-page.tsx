@@ -12,6 +12,8 @@ import { canDeleteCapability } from "../lib/access";
 import { useCapabilityAgentReferences } from "../lib/capability-agent-references";
 import { deleteCapability, listCapabilities } from "../lib/http-api";
 import { useCurrentIdentity } from "../lib/auth-api";
+import { capabilityOwnerLabel } from "../lib/marketplace-catalog-helpers";
+import { useWorkspaceActorResolver } from "../lib/workflow-resource-display";
 import { CapabilityDeleteActions, capabilityDeletePayload } from "./capability-delete-actions";
 import { MarketplaceMCPAssetDetail } from "./marketplace-mcp-asset-detail";
 
@@ -38,6 +40,7 @@ function RegistryMCPDetail() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const identity = useCurrentIdentity();
+  const resolveActor = useWorkspaceActorResolver(workspaceId, identity.data);
   const catalog = useQuery({
     queryKey: ["capabilities", workspaceId, "mcp", "with-deprecated"],
     queryFn: () => listCapabilities({ workspaceId, kind: "mcp", includeDeprecated: true }),
@@ -75,7 +78,7 @@ function RegistryMCPDetail() {
       <PageHeader
         back={{ label: backLabel, to: back }}
         title={<span className="min-w-0 break-words">{mcpName}</span>}
-        meta={<span>{item.scope === "public" ? t("mcp.marketplaceMcpDetailPage.public") : t("mcp.marketplaceMcpDetailPage.workspace")} · {item.owner}</span>}
+        meta={<span>{item.scope === "public" ? t("mcp.marketplaceMcpDetailPage.public") : t("mcp.marketplaceMcpDetailPage.workspace")} · {capabilityOwnerLabel(item, resolveActor, t)}</span>}
         actions={
           <>
             <SkybotInstallButton kind="mcp" id={item.id} name={mcpName} workspaceId={workspaceId} />

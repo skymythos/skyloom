@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 
+	"github.com/google/uuid"
+
 	capabilityregistry "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/capability/registry"
 	skillworkspace "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/skill/workspace"
 )
@@ -35,6 +37,9 @@ func resolveActorDisplayNames(ctx context.Context, lookup PublisherNames, rawIDs
 	for _, id := range rawIDs {
 		trimmed := strings.TrimSpace(id)
 		if trimmed == "" {
+			continue
+		}
+		if _, err := uuid.Parse(trimmed); err != nil {
 			continue
 		}
 		if _, exists := seen[trimmed]; exists {

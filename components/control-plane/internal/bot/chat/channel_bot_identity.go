@@ -63,3 +63,32 @@ func CleanBotDisplayName(value string) string {
 	}
 	return cleaned
 }
+
+func appendIMOriginInstruction(ctx context.Context, snapshot *InstructionSnapshot, fromIM bool) *InstructionSnapshot {
+	if !fromIM {
+		return snapshot
+	}
+	if snapshot == nil {
+		snapshot = &InstructionSnapshot{}
+	}
+	snapshot.Sources = append(snapshot.Sources, InstructionSource{
+		Kind:    "channel_origin",
+		ID:      "im",
+		Name:    ChannelBotDisplayNameFromContext(ctx),
+		Version: "1",
+		Enabled: false,
+	})
+	return snapshot
+}
+
+func hasIMOriginInstruction(snapshot *InstructionSnapshot) bool {
+	if snapshot == nil {
+		return false
+	}
+	for _, source := range snapshot.Sources {
+		if source.Kind == "channel_origin" && source.ID == "im" {
+			return true
+		}
+	}
+	return false
+}

@@ -28,6 +28,7 @@ import {
   importFlowArtifact, importWorkNodeArtifact, listMarketplaceAssets, saveMarketplaceAssetDraft,
 } from "../lib/http-api";
 import { useCurrentIdentity } from "../lib/auth-api";
+import { useWorkspaceActorResolver } from "../lib/workflow-resource-display";
 import type { Translator } from "../lib/i18n";
 import { LocalizedError } from "../lib/i18n-errors";
 import { scopeOptions } from "../lib/marketplace-catalog-helpers";
@@ -180,6 +181,7 @@ function TemplateDetailBody({ asset, editing, onSaved }: { asset: MarketplaceAss
   const { t, formatError } = useI18n();
   const { workspaceId = "" } = useParams();
   const identity = useCurrentIdentity();
+  const resolveActor = useWorkspaceActorResolver(workspaceId, identity.data);
   const canEdit = canMaintainMCPAsset(asset, identity.data);
   const kind = asset.kind as TemplateKind;
   const { resolvedTheme } = useConsolePreferences();
@@ -235,7 +237,7 @@ function TemplateDetailBody({ asset, editing, onSaved }: { asset: MarketplaceAss
       />
       {Boolean(error) && !copying && <p role="alert" className="mb-3 text-xs text-destructive">{formatError(error)}</p>}
       {!editing && !copySnapshot && canManageWorkspaceResource(identity.data, workspaceId) && <p role="status" className="mb-3 text-xs leading-5 text-muted-foreground">{t("marketCreate.copyUnavailable")}</p>}
-      <ResourceAudit createdBy={asset.authorDisplayName || asset.authorUserId} createdAt={asset.createdAt} updatedBy={asset.updatedBy} updatedAt={asset.updatedAt} />
+      <ResourceAudit createdBy={asset.authorDisplayName || resolveActor(asset.authorUserId)} createdAt={asset.createdAt} updatedBy={asset.updatedByDisplayName || resolveActor(asset.updatedBy)} updatedAt={asset.updatedAt} />
       <TemplateDetailBodyContent editing={editing && canEdit} kind={kind} scope={scope} onScopeChange={setScope} yaml={yaml} onYamlChange={setYAML} content={content} data={data} assetName={asset.name} resolvedTheme={resolvedTheme} selectedNode={selectedNode} onSelectNode={setSelectedNode} />
       {copying && (
         <Dialog open title={t("catalog.marketplaceTemplateCatalog.addToWorkspaceExecutionLibrary")} onClose={() => setCopying(false)} closeDisabled={copy.isPending} footer={<><Button variant="outline" onClick={() => setCopying(false)}>{t("catalog.marketplaceTemplateCatalog.cancel")}</Button><Button disabled={copy.isPending || !copySnapshot || !/^[a-z][a-z0-9-]{0,62}$/.test(copyName)} onClick={() => copy.mutate()}>{t("template.lifecycle.create")}</Button></>}>

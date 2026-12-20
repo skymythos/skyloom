@@ -7,10 +7,6 @@ export interface SessionErrorSummary {
 
 const SESSION_ERROR_RULES: readonly { patterns: readonly string[]; key: MessageKey }[] = [
   {
-    patterns: ["exclient", "e2b", "sandbox", "method not allowed", "status=405", "status=401", "status=403", "dial tcp", "connection refused", "no healthy", "cluster"],
-    key: "autopilot.sessionDetail.errorSandboxInfra",
-  },
-  {
     patterns: ["deadline exceeded", "timeout", "timed out"],
     key: "autopilot.sessionDetail.errorTimeout",
   },
@@ -22,7 +18,17 @@ const SESSION_ERROR_RULES: readonly { patterns: readonly string[]; key: MessageK
     patterns: ["model", "gateway", "rate limit", "quota", "429"],
     key: "autopilot.sessionDetail.errorModel",
   },
+  {
+    patterns: ["exclient", "e2b", "sandbox", "method not allowed", "status=405", "dial tcp", "connection refused", "no healthy"],
+    key: "autopilot.sessionDetail.errorSandboxInfra",
+  },
 ];
+
+export function isCleanLocalizedError(raw?: string): boolean {
+  const technical = raw?.trim();
+  if (!technical) return false;
+  return /[\u4e00-\u9fff]/.test(technical) && !/https?:\/\/|status=\d{3}|rpc error:|dial tcp|\n/i.test(technical);
+}
 
 /** 将托管会话的底层运行错误归纳为面向用户的摘要文案，并保留原始技术细节。 */
 export function classifySessionError(raw?: string): SessionErrorSummary | null {

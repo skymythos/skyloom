@@ -333,9 +333,10 @@ function useStickyMentionPersistence(input: {
   setSelectedMention?: (mention?: ChatAgentMention) => void;
 }) {
   const syncedKeyRef = useRef("");
+  const scopeId = input.conversationId || "__draft__";
   const storageKey =
-    input.enabled && input.userId && input.workspaceId && input.conversationId
-      ? `skymythos:sticky-mention:${input.userId}:${input.workspaceId}:${input.conversationId}`
+    input.enabled && input.userId && input.workspaceId
+      ? `skymythos:sticky-mention:${input.userId}:${input.workspaceId}:${scopeId}`
       : "";
 
   useEffect(() => {

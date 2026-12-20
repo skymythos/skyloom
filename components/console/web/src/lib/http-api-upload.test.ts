@@ -38,7 +38,9 @@ describe("Skill ZIP upload errors", () => {
     const file = new File(["zip"], "codex skill!.zip", { type: "application/zip" });
     const single = await uploadSkillZip({ workspaceId: "platform-engineering", scope: "public", file }).catch(err => err);
     expect(single).toBeInstanceOf(Error);
-    expect(single.message).toBe("SKILL.md: missing description");
+    expect(single).toBeInstanceOf(LocalizedError);
+  expect(formatConsoleError("zh-CN", single)).toBe("SKILL.md: missing description");
+  expect(formatConsoleError("en", single)).toBe("SKILL.md: missing description");
 
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce({
       ok: false,

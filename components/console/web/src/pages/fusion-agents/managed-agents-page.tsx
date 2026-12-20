@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { BarChart3, MessageSquare, MoreHorizontal, Pencil, Play, Plus, Rocket, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { AutopilotManagedAgent } from "../../api/generated/models";
@@ -14,6 +15,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table";
 import { useI18n } from "../../components/use-i18n";
 import { useAutopilotAgents, useAutopilotSessions } from "../../lib/autopilot/queries";
+import { useCurrentIdentity } from "../../lib/auth-api";
+import { colleagueApi } from "../../lib/colleague-api";
 import { useEnvironments } from "../../lib/fusion-agents/api-context";
 import { formatDateTime } from "../../lib/i18n";
 
@@ -36,6 +39,19 @@ export function ManagedAgentsPage() {
   const agentsQuery = useAutopilotAgents(workspaceId);
   const sessionsQuery = useAutopilotSessions(workspaceId);
   const envsQuery = useEnvironments();
+  const identity = useCurrentIdentity();
+  const hasEmployeeAgents = (agentsQuery.data ?? []).some((agent) => Boolean(agent.employeeSource || (agent.sourceMode === "employee" && agent.employeeRefId)));
+  const employeeNamesQuery = useQuery({
+    queryKey: ["managed-agents-employee-names", workspaceId, identity.data?.userId],
+    queryFn: ({ signal }) => colleagueApi.list({ ownerId: identity.data?.userId ?? "", workspaceId, page: 1, size: 100, kind: "professional" }, signal),
+    enabled: Boolean(workspaceId && identity.data?.userId && hasEmployeeAgents),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const employeeNameMap = useMemo(
+    () => new Map((employeeNamesQuery.data?.items ?? []).map((item) => [item.id, item.name])),
+    [employeeNamesQuery.data],
+  );
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<PublishFilter>("all");
@@ -148,7 +164,9 @@ export function ManagedAgentsPage() {
                     </TableCell>
                     <TableCell>
                       {agent.employeeSource || (agent.sourceMode === "employee" && agent.employeeRefId)
-                        ? t("autopilot.agents.sourceEmployee", { id: agent.employeeSource?.employeeId ?? agent.employeeRefId ?? "" })
+                        ? t("autopilot.agents.sourceEmployee", {
+                            id: employeeNameMap.get(agent.employeeSource?.employeeId ?? agent.employeeRefId ?? "") ?? (agent.employeeSource?.employeeId ?? agent.employeeRefId ?? "").slice(0, 8),
+                          })
                         : t("autopilot.agents.sourceDirect")}
                     </TableCell>
                     <TableCell>

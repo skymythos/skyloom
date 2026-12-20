@@ -38,7 +38,7 @@ function releaseStatus(item: AutopilotPublishedAgentSummary) {
   return item.compatibility === "available" ? "managedReleases.available" : "managedReleases.unavailable";
 }
 
-function releaseReason(item: AutopilotPublishedAgentSummary) {
+export function releaseReason(item: AutopilotPublishedAgentSummary) {
   if (!item.reason) return undefined;
   if (item.reason === "version_closed_to_new_bindings") return "managedReleases.closed";
   if (item.reason === "version_revoked") return "managedReleases.revoked";

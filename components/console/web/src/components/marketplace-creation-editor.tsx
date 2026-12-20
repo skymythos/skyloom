@@ -1,8 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, LoaderCircle, MessageCircle } from "lucide-react";
+import { useCurrentIdentity } from "../lib/auth-api";
 import { safeWorkspaceReturnTo } from "../lib/marketplace-catalog-helpers";
 import { parseCreationDefinition, readCreationMetadata, updateCreationMetadata } from "../lib/marketplace-creation-source";
+import { SkillCreateDialog } from "../pages/skill-create-dialog";
 import { useMarketplaceCreation } from "./marketplace-creation-context";
 import { useRegisterResourceCreationPage } from "./resource-creation-session";
 import { ResourceCreationStageOne, CreationModeCapsule } from "./resource-creation-stage-one";
@@ -32,10 +35,14 @@ export function MarketplaceCreationEditor() {
   const creation = useMarketplaceCreation();
   const task = creation?.task;
   const [searchParams] = useSearchParams();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const identity = useCurrentIdentity();
   const returnTo = task ? safeWorkspaceReturnTo(task.workspaceId, searchParams.get("returnTo")) : null;
   const { t, formatError } = useI18n();
   const [reviewing, setReviewing] = useState(false);
   const [manualStage, setManualStage] = useState(false);
+  const [zipImportOpen, setZipImportOpen] = useState(false);
   const enteredTaskIdRef = useRef("");
   const forceStageOneTaskIdRef = useRef("");
   useEffect(() => {
@@ -136,17 +143,27 @@ export function MarketplaceCreationEditor() {
       </PageFrame>
     );
   }
-  const canSwitchMode = !task.result && !task.busy && !selectedChildDraft && !(resourceSession?.controller.drafts.length);
-  const capsuleMode = creation.assistantOpen ? "assistant" : "form";
+  const canSwitchMode = !task.result && !task.busy && !selectedChildDraft;
+  const capsuleMode = zipImportOpen ? "zip" : creation.assistantOpen ? "assistant" : "form";
   return <PageFrame data-slot="marketplace-creation-editor"><PageColumn className="@container gap-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Button variant="ghost" size="sm" className="w-fit" disabled={task.busy} onClick={creation.hideEditor}><ArrowLeft className="size-4" aria-hidden="true" />{t("marketCreate.back")}</Button>
       {canSwitchMode && (
         <CreationModeCapsule
           value={capsuleMode}
+          showZip={task.kind === "skill"}
           onValueChange={(nextMode) => {
+            if (nextMode === "zip") {
+              setZipImportOpen(true);
+              return;
+            }
+            setZipImportOpen(false);
             if (nextMode === "assistant") {
-              returnToAssistant();
+              if (task.source.trim() && task.source.trim() !== starterMarketplaceSource(task.kind).trim()) {
+                creation.reopen();
+              } else {
+                returnToAssistant();
+              }
             } else {
               creation.closeAssistant();
               enterManual();
@@ -155,6 +172,32 @@ export function MarketplaceCreationEditor() {
         />
       )}
     </div>
+    {zipImportOpen && (
+      <SkillCreateDialog
+        initialMode="zip"
+        workspaceId={task.workspaceId}
+        owner={identity.data?.displayName || identity.data?.email || ""}
+        initialScope={task.scope === "public" ? "public" : "workspace_private"}
+        canPublishPrivate
+        canPublishPublic
+        onClose={() => setZipImportOpen(false)}
+        onDraft={(draft) => {
+          setZipImportOpen(false);
+          creation.hideEditor();
+          navigate(`/w/${encodeURIComponent(task.workspaceId)}/marketplace/skills/${encodeURIComponent(draft.capabilityId)}?edit=1`);
+        }}
+        onCatalogChanged={() => {
+          void queryClient.invalidateQueries({ queryKey: ["capabilities", task.workspaceId, "skill"] });
+          void queryClient.invalidateQueries({ queryKey: ["skill-drafts", task.workspaceId] });
+          void queryClient.invalidateQueries({ queryKey: ["skybot-marketplace-skills"] });
+        }}
+        onSynced={() => {
+          setZipImportOpen(false);
+          void queryClient.invalidateQueries({ queryKey: ["capabilities", task.workspaceId, "skill"] });
+          void queryClient.invalidateQueries({ queryKey: ["skybot-marketplace-skills"] });
+        }}
+      />
+    )}
     <PageHeader back={returnTo ? { label: t("marketplace.backToPrevious"), to: returnTo } : undefined} title={t("marketCreate.title", { resource })} description={t("marketCreate.description")} meta={<span>{t(task.scope === "public" ? "skill.lifecycle.public" : "skill.lifecycle.workspace")} · {task.result ? t("marketCreate.created", { name: task.result.name }) : t("marketCreate.unsaved")}</span>} actions={task.result ? <Button asChild><Link to={task.result.href}>{t("marketCreate.open")}</Link></Button> : undefined} />
     <>
         {resourceSession?.active && resourceSession.childDrafts.length ? (

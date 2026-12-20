@@ -79,6 +79,8 @@ const exactCodeKeys: Readonly<Record<string, MessageKey>> = {
   "openapikey.insufficient_scope": "openApiKeys.error.insufficientScope",
   "openapikey.resource_not_granted": "openApiKeys.error.resourceNotGranted",
   "autopilot.im_app_already_bound": "autopilot.error.imAppAlreadyBound",
+  "enterprise_connector.im_app_already_bound": "autopilot.error.imAppAlreadyBound",
+  "employee_source_changed": "autopilot.error.employeeSourceChanged",
   "autopilot.im_credential_invalid": "autopilot.error.imCredentialInvalid",
   "autopilot.im_provider_unavailable": "autopilot.error.imProviderUnavailable",
   "autopilot.publish_preview_changed": "autopilot.error.publishPreviewChanged",

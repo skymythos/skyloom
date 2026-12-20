@@ -4,7 +4,9 @@ import { Badge } from "../ui/badge";
 import type { SessionStreamEvent } from "../../lib/autopilot/queries";
 import { formatDateTime, type Translator } from "../../lib/i18n";
 
-export const TERMINAL_STATUSES = new Set(["succeeded", "failed", "canceled"]);
+import { MANAGED_SESSION_TERMINAL_STATUSES } from "../../lib/autopilot/session-status";
+
+export const TERMINAL_STATUSES = MANAGED_SESSION_TERMINAL_STATUSES;
 const SESSION_EVENT_VIRTUALIZE_THRESHOLD = 40;
 
 export type ProjectedSessionEvent = {

@@ -21,6 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/ta
 import { Textarea } from "../../components/ui/textarea";
 import { useI18n } from "../../components/use-i18n";
 import { classifySessionError } from "../../lib/autopilot/session-error";
+import { MANAGED_SESSION_STATUS_BADGE } from "../../lib/autopilot/session-status";
 import { AgentThinkingStatus } from "../../components/agent-thinking-status";
 import {
   subscribeAutopilotSession,
@@ -200,7 +201,9 @@ export function ManagedSessionDetailPage() {
           title={
             <>
               <span>{session.summary?.trim() || t("autopilot.sessionDetail.title")}</span>
-              <Badge tone={terminal ? "muted" : "info"}>{session.status}</Badge>
+              <Badge tone={MANAGED_SESSION_STATUS_BADGE[session.status]?.tone ?? (terminal ? "muted" : "info")}>
+                {MANAGED_SESSION_STATUS_BADGE[session.status] ? t(MANAGED_SESSION_STATUS_BADGE[session.status].label) : session.status}
+              </Badge>
             </>
           }
           description={t("autopilot.sessionDetail.agentValue", { slug: resolvedAgentName, version: session.agentVersion })}

@@ -513,3 +513,21 @@ func TestFrontmatterSupportsUTF8BOMTrailingDelimiterWhitespaceAndUnicodeDescript
 		t.Fatalf("Compile(1025 runes) error = %v, report = %+v", err, res.Report)
 	}
 }
+
+func TestFrontmatterIndentationDiagnostics(t *testing.T) {
+	compiler := testCompiler(t, DefaultLimits)
+	badIndent := []byte("---\n  name: test-skill\ndescription: demo\n---\n")
+	res, err := compiler.Compile([]File{{Path: "SKILL.md", Content: badIndent}})
+	if !errors.Is(err, ErrInvalidBundle) || !hasIssue(res.Report, CodeInvalidFrontmatter) {
+		t.Fatalf("Compile(badIndent) error = %v, report = %+v", err, res.Report)
+	}
+
+	allowedChildren := []byte("---\nname: test-skill\ndescription: demo\nallowed-tools:\n  - Read\n---\n")
+	okRes, okErr := compiler.Compile([]File{{Path: "SKILL.md", Content: allowedChildren}})
+	if okErr != nil {
+		t.Fatalf("Compile(allowedChildren) error = %v, report = %+v", okErr, okRes.Report)
+	}
+	if okRes.Metadata.Name != "test-skill" {
+		t.Fatalf("metadata = %#v", okRes.Metadata)
+	}
+}

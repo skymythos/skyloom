@@ -21,8 +21,18 @@ import (
 // employeeAnalysis 只分析业务层已经授权的材料。模型建议不是权限、采用证明或发布命令。
 // 不配置工具，不向历史源补充其它 Workspace 数据；模型不可用时返回失败供持久任务重试。
 type employeeAnalysis struct {
-	runtime agentruntime.Runtime
-	models  platformAssistantModels
+	runtime         agentruntime.Runtime
+	models          platformAssistantModels
+	runtimeSettings workspaceagent.TurnTimeoutProvider
+}
+
+func (a employeeAnalysis) effectiveTimeout(ctx context.Context) time.Duration {
+	if a.runtimeSettings != nil {
+		if timeout, err := a.runtimeSettings.EffectiveTurnTimeout(ctx); err == nil && timeout > 0 {
+			return timeout
+		}
+	}
+	return workspaceagent.DefaultAssistantTurnTimeout
 }
 
 func (a employeeAnalysis) runEmployeeAnalysis(ctx context.Context, p iam.Principal, ws, system, input string, out any) error {
@@ -81,11 +91,14 @@ func (a employeeAnalysis) executeText(ctx context.Context, ws, system, input str
 	if limit == 0 || limit > 12288 {
 		limit = 12288
 	}
-	result, err := a.runtime.Run(ctx, agentruntime.RuntimeRequest{
+	timeout := a.effectiveTimeout(ctx)
+	runCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	result, err := a.runtime.Run(runCtx, agentruntime.RuntimeRequest{
 		Protocol: model.Protocol, BaseURL: model.BaseURL, APIKey: model.APIKey,
 		Model: model.Model, ProviderID: lock.ProviderID, Pricing: model.Pricing,
 		MaxOutputTokens: limit, WorkspaceID: ws, SystemPrompt: system, UserMessage: input,
-		Budget: agentruntime.RuntimeBudget{Timeout: 10 * time.Minute, MaxModelCalls: 1},
+		Budget: agentruntime.RuntimeBudget{Timeout: timeout, MaxModelCalls: 1},
 	})
 	if err != nil {
 		return "", "", employee.ErrUnavailable

@@ -56,6 +56,7 @@ type SubmitTurnRequest struct {
 
 	// SuppressMemoryCapture 指示本轮对话跳过原生自动记忆提炼（定时任务默认开启，避免巡检噪音污染个人记忆）。
 	SuppressMemoryCapture bool `json:"suppressMemoryCapture,omitempty"`
+	FromIMChannel         bool `json:"fromImChannel,omitempty"`
 
 	// UserThreadContinuation 仅由已认证的用户发送入口设置，不接收客户端或模型参数。
 	UserThreadContinuation  bool `json:"-"`
@@ -418,6 +419,11 @@ func (a *Application) CancelTurn(ctx context.Context, principal identity.Princip
 }
 
 func (a *Application) SubmitTurn(ctx context.Context, principal identity.Principal, request SubmitTurnRequest) (Acceptance, error) {
+	fromIM := IsIMChannelTurn(ctx) || (request.bypassSandboxWake && request.FromIMChannel)
+	request.FromIMChannel = fromIM
+	if fromIM {
+		ctx = WithIMChannelTurn(ctx)
+	}
 	if err := validatePersonalChat(ctx, principal, &request); err != nil {
 		return Acceptance{}, err
 	}
@@ -428,9 +434,7 @@ func (a *Application) SubmitTurn(ctx context.Context, principal identity.Princip
 	if err != nil {
 		return Acceptance{}, err
 	}
-	ctx = context.WithValue(ctx, userThreadContinuationKey{}, request.UserThreadContinuation)
-	ctx = withThreadSource(ctx, request.ThreadSourceTurnID)
-	ctx = identity.WithPrincipal(ctx, principal)
+	ctx = identity.WithPrincipal(withThreadSource(context.WithValue(ctx, userThreadContinuationKey{}, request.UserThreadContinuation), request.ThreadSourceTurnID), principal)
 	if err := validSharedGroupScope(ctx, principal, request.WorkspaceID, request.ConversationID); err != nil {
 		return Acceptance{}, err
 	}
@@ -823,25 +827,11 @@ func (a *Application) SubmitTurn(ctx context.Context, principal identity.Princip
 		}
 		snapshot.Sources = append(snapshot.Sources, assignment.Source)
 	}
+	snapshot = appendIMOriginInstruction(ctx, snapshot, fromIM)
 	if _, err = a.ResolveSelectedMCP(ctx, principal, request.WorkspaceID, StableTurnID(principal.SubjectID, request.WorkspaceID, request.IdempotencyKey, request.ConversationType), request.MCPSelection); err != nil {
 		return Acceptance{}, err
 	}
-	accepted, startErr := a.turns.StartTurn(ctx, StartTurnRequest{MessageReference: messageReference, MCPSelection: request.MCPSelection,
-		Instructions: snapshot, Thinking: request.Thinking,
-		WorkspaceID: request.WorkspaceID, UserID: principal.SubjectID, ConversationID: request.ConversationID, ProjectRole: request.ProjectRole, ProjectID: request.ProjectID,
-		Text: request.Text, IdempotencyKey: request.IdempotencyKey, SkillReferences: request.SkillReferences,
-		PersonalMemorySnapshotID: personalContext.SnapshotID, PersonalMemorySnapshotSHA256: personalContext.SHA256,
-		Model: model, DesignSession: request.DesignSession, ActionMode: actionMode, WorkMode: request.WorkMode, ConversationType: request.ConversationType,
-		CreateConversation: createConversation && (selection.AgentBotID != "" || request.wakeConversationID != ""), RequestedConversationID: requestedConversationID,
-		MessageID:  request.wakeMessageID,
-		AgentBotID: selection.AgentBotID, AgentBotRevision: selection.Revision, EnvironmentGeneration: environmentGeneration,
-		SuppressMemoryCapture: request.SuppressMemoryCapture,
-		RuntimeID:             request.RuntimeID,
-		AssistantFeature:      request.AssistantFeature,
-		QuestionResponse:      request.QuestionResponse,
-		ApprovedToolGrants:    append([]agentbotv1.ApprovedToolGrant(nil), request.ApprovedToolGrants...),
-		RetryTurnID:           request.RetryTurnID,
-	})
+	accepted, startErr := a.turns.StartTurn(ctx, StartTurnRequest{MessageReference: messageReference, MCPSelection: request.MCPSelection, Instructions: snapshot, Thinking: request.Thinking, WorkspaceID: request.WorkspaceID, UserID: principal.SubjectID, ConversationID: request.ConversationID, ProjectRole: request.ProjectRole, ProjectID: request.ProjectID, Text: request.Text, IdempotencyKey: request.IdempotencyKey, SkillReferences: request.SkillReferences, PersonalMemorySnapshotID: personalContext.SnapshotID, PersonalMemorySnapshotSHA256: personalContext.SHA256, Model: model, DesignSession: request.DesignSession, ActionMode: actionMode, WorkMode: request.WorkMode, ConversationType: request.ConversationType, CreateConversation: createConversation && (selection.AgentBotID != "" || request.wakeConversationID != ""), RequestedConversationID: requestedConversationID, MessageID: request.wakeMessageID, AgentBotID: selection.AgentBotID, AgentBotRevision: selection.Revision, EnvironmentGeneration: environmentGeneration, SuppressMemoryCapture: request.SuppressMemoryCapture, RuntimeID: request.RuntimeID, AssistantFeature: request.AssistantFeature, QuestionResponse: request.QuestionResponse, ApprovedToolGrants: append([]agentbotv1.ApprovedToolGrant(nil), request.ApprovedToolGrants...), RetryTurnID: request.RetryTurnID})
 	if startErr != nil {
 		return a.retryUnavailableAsColdIntake(ctx, principal, request, startErr)
 	}

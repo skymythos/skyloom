@@ -128,6 +128,7 @@ func (r *Runtime) Run(ctx context.Context, request agentruntime.RuntimeRequest) 
 		return agentruntime.RuntimeResult{}, ErrInvalidRequest
 	}
 	plannerPolicy, err := resolvePlannerToolPolicy(request, toolIndex)
+	assistantRecovery := &assistantRecoveryState{}
 	if err != nil {
 		setFailure(&presentation, failurePresentation("runtime_setup", "invalid_planner_tool_policy", 0, "规划工具策略无效"))
 		return agentruntime.RuntimeResult{}, ErrInvalidRequest
@@ -253,15 +254,13 @@ func (r *Runtime) Run(ctx context.Context, request agentruntime.RuntimeRequest) 
 			}
 			arguments := json.RawMessage(call.arguments)
 			if failure := invalidToolArguments(call.name, arguments); failure != nil {
-				if plannerPolicy.recoverable(call.name) && failure.ToolArgumentFailure.Issue != "too_large" {
-					diagnostic, diagnosticErr := plannerPolicy.diagnostic(call, failure.ToolArgumentFailure.Issue, len(arguments))
-					if diagnosticErr != nil {
-						setFailure(&presentation, failurePresentation("tool_execution", "tool_no_progress", 0, "规划工具参数反复无效"))
-						return result, diagnosticErr
-					}
-					observePlannerDiagnostic(request, timeoutContext, call, diagnostic)
-					toolResults = append(toolResults, providerToolResult{call: call, output: diagnostic})
-					dependencyFailed = true
+				diagnostic, recovered, diagnosticErr := tryRecoverToolArgumentFailure(plannerPolicy, assistantRecovery, call, failure.ToolArgumentFailure.Issue, len(arguments), request, timeoutContext)
+				if recovered && diagnosticErr != nil {
+					setFailure(&presentation, failurePresentation("tool_execution", "tool_no_progress", 0, "工具参数反复无效"))
+					return result, diagnosticErr
+				}
+				if recovered {
+					toolResults, dependencyFailed = append(toolResults, providerToolResult{call: call, output: diagnostic}), dependencyFailed || plannerPolicy.recoverable(call.name)
 					continue
 				}
 				setFailure(&presentation, *failure)
@@ -269,15 +268,13 @@ func (r *Runtime) Run(ctx context.Context, request agentruntime.RuntimeRequest) 
 			}
 			_, normalizedArguments, bindErr := tool.BindArguments(request.WorkspaceID, arguments)
 			if bindErr != nil {
-				if plannerPolicy.recoverable(call.name) && errors.Is(bindErr, agentruntime.ErrInvalidRuntimeTool) {
-					diagnostic, diagnosticErr := plannerPolicy.diagnostic(call, "schema_mismatch", len(arguments))
-					if diagnosticErr != nil {
-						setFailure(&presentation, failurePresentation("tool_execution", "tool_no_progress", 0, "规划工具参数反复无效"))
-						return result, diagnosticErr
-					}
-					observePlannerDiagnostic(request, timeoutContext, call, diagnostic)
-					toolResults = append(toolResults, providerToolResult{call: call, output: diagnostic})
-					dependencyFailed = true
+				diagnostic, recovered, diagnosticErr := recoverBindError(plannerPolicy, assistantRecovery, call, bindErr, len(arguments), request, timeoutContext)
+				if recovered && diagnosticErr != nil {
+					setFailure(&presentation, failurePresentation("tool_execution", "tool_no_progress", 0, "工具参数反复无效"))
+					return result, diagnosticErr
+				}
+				if recovered {
+					toolResults, dependencyFailed = append(toolResults, providerToolResult{call: call, output: diagnostic}), dependencyFailed || plannerPolicy.recoverable(call.name)
 					continue
 				}
 				setFailure(&presentation, toolArgumentFailure(call.name, "schema_mismatch", len(arguments), 0))
@@ -356,6 +353,7 @@ func (r *Runtime) Run(ctx context.Context, request agentruntime.RuntimeRequest) 
 				return result, ErrToolInvocation
 			}
 			observeToolTerminal(toolCallOutcomePhase(outputJSON), nil)
+			assistantRecovery.reset()
 			result.Usage.ToolCalls++
 			if plannerPolicy != nil {
 				var outcome struct {

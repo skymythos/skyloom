@@ -17,8 +17,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { Textarea } from "../../components/ui/textarea";
 import { useI18n } from "../../components/use-i18n";
 import { useAutopilotAgents, useAutopilotSessions, useCreateAutopilotSession } from "../../lib/autopilot/queries";
+import { MANAGED_SESSION_STATUS_BADGE } from "../../lib/autopilot/session-status";
 import { useEnvironments } from "../../lib/fusion-agents/api-context";
-import { formatDateTime, type MessageKey } from "../../lib/i18n";
+import { formatDateTime } from "../../lib/i18n";
 import { describeError } from "../../lib/query-feedback";
 
 const QUICK_STATUSES = ["all", "running", "waiting_approval", "idle_warm", "failed", "succeeded"] as const;
@@ -27,17 +28,7 @@ function sessionTokens(session: AutopilotSession): number {
   return (session.inputTokens ?? 0) + (session.outputTokens ?? 0);
 }
 
-const STATUS_BADGE: Record<string, { label: MessageKey; tone: "info" | "success" | "warning" | "approval" | "destructive" | "muted" }> = {
-  queued: { label: "autopilot.sessions.statusQueued", tone: "warning" },
-  running: { label: "autopilot.sessions.statusRunning", tone: "info" },
-  idle_warm: { label: "autopilot.sessions.statusIdleWarm", tone: "info" },
-  idle_cold: { label: "autopilot.sessions.statusIdleCold", tone: "muted" },
-  waiting_approval: { label: "autopilot.sessions.statusWaitingApproval", tone: "approval" },
-  waiting: { label: "autopilot.sessions.statusWaiting", tone: "warning" },
-  succeeded: { label: "autopilot.sessions.statusSucceeded", tone: "success" },
-  failed: { label: "autopilot.sessions.statusFailed", tone: "destructive" },
-  canceled: { label: "autopilot.sessions.statusCanceled", tone: "muted" },
-};
+const STATUS_BADGE = MANAGED_SESSION_STATUS_BADGE;
 
 export function ManagedSessionsPage() {
   const { t, language } = useI18n();

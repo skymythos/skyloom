@@ -13,12 +13,13 @@ import { IM_PLATFORMS } from "./deploy/im-platforms";
 import { OpenApiChannelForm } from "./deploy/openapi-channel-form";
 import { RuntimeSettings } from "./deploy/runtime-settings";
 
-export function ManagedAgentStepDeploy({ workspaceId, draft, environments, onPatch, onAgentUpdated, onOpenEnvironmentDialog, detail }: {
+export function ManagedAgentStepDeploy({ workspaceId, draft, environments, onPatch, onAgentUpdated, onEnsureDraftSaved, onOpenEnvironmentDialog, detail }: {
   workspaceId: string;
   draft: AutopilotManagedAgent;
   environments: RunEnvironment[];
   onPatch: (patch: Partial<AutopilotManagedAgent>) => void;
   onAgentUpdated: (agent: AutopilotManagedAgent) => void;
+  onEnsureDraftSaved?: () => Promise<AutopilotManagedAgent | null>;
   onOpenEnvironmentDialog: () => void;
   detail?: ChannelDetail;
 }) {
@@ -46,7 +47,7 @@ export function ManagedAgentStepDeploy({ workspaceId, draft, environments, onPat
     binding={platform ? bindings.get(platform.id) : undefined} orgEnabled={Boolean(platform && enabledProviderIds.has(platform.id))}
     orgLoading={identity.isPending || enterpriseProviders.isPending || enterpriseProviders.isFetching}
     orgError={Boolean(identity.isError || enterpriseProviders.isError)} detail={formDetail}
-    onPatchChannels={patchChannels} onAgentUpdated={onAgentUpdated} onUnavailableUnbound={() => setDialogChannel(null)} />;
+    onPatchChannels={patchChannels} onEnsureDraftSaved={onEnsureDraftSaved} onAgentUpdated={onAgentUpdated} onUnavailableUnbound={() => setDialogChannel(null)} />;
   const navigation = <ChannelNavigation workspaceId={workspaceId} platforms={visiblePlatforms} bindings={bindings}
     enabledProviderIds={enabledProviderIds} openApiEnabled={Boolean(draft.channels.openApiEnabled)} activeChannel={effectiveActiveChannel}
     loading={identity.isPending || enterpriseProviders.isPending} error={enterpriseProviders.isError}

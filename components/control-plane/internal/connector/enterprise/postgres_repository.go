@@ -265,8 +265,9 @@ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT (organiz
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			// Only the partial unique index on message_enabled can fire
-			// here: the primary key is guarded by ON CONFLICT / revision.
+			if pgErr.ConstraintName == "im_application_claims_pkey" {
+				return providerConfigRecord{}, ErrIMApplicationClaimed
+			}
 			return providerConfigRecord{}, ErrRevisionConflict
 		}
 		return providerConfigRecord{}, err

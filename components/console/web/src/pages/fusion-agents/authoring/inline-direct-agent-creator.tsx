@@ -8,6 +8,7 @@ import {
 } from "../../../api/generated/autopilot/autopilot";
 import type { ManagedAgentReference } from "../../../lib/fusion-agents/contract";
 import { listManagedRoleModels } from "../../../lib/http-api";
+import { formatPublishBlocker } from "../../../components/fusion-agents/publication/publish-blockers";
 import { describeError } from "../../../lib/query-feedback";
 import { createRequestId } from "../../../lib/request-id";
 import { PageFormField, PageFormGrid } from "../../../components/product/page";
@@ -70,6 +71,8 @@ export function InlineDirectAgentCreator({
   const [nameInput, setNameInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
+  const [previewBlockers, setPreviewBlockers] = useState<string[]>([]);
+  const [draftRef, setDraftRef] = useState<{ id: string; revision: number } | null>(null);
 
   const modelOptions = (modelsQuery.data?.models ?? []).map((item) => ({
     value: modelRefValue(item.modelRef),
@@ -83,22 +86,27 @@ export function InlineDirectAgentCreator({
     if (!activeModel || submitting) return;
     setSubmitting(true);
     setSubmitError(null);
+    setPreviewBlockers([]);
     const resolvedName = nameInput.trim() || fallbackName;
     try {
+      const payload = buildDirectExecutorPayload(workspaceId, resolvedName, activeModel);
       const saved = await autopilotAgentsSave({
         workspaceId,
-        expectedRevision: 0,
-        agent: buildDirectExecutorPayload(workspaceId, resolvedName, activeModel),
+        expectedRevision: draftRef?.revision ?? 0,
+        agent: draftRef ? { ...payload, id: draftRef.id, revision: draftRef.revision } : payload,
       });
+      setDraftRef({ id: saved.data.id, revision: saved.data.revision });
       const preview = await autopilotAgentsPublishPreview(saved.data.id, { workspaceId });
       if (!preview.data.automationAvailable || preview.data.blockers.length > 0) {
-        throw new Error(preview.data.blockers.join(", ") || t("automation.managedAgent.unavailable"));
+        setPreviewBlockers(preview.data.blockers.length ? preview.data.blockers : ["unavailable"]);
+        return;
       }
       const version = await autopilotAgentsPublish(
         saved.data.id,
         { workspaceId, expectedDraftRevision: preview.data.draftRevision, previewDigest: preview.data.previewDigest },
         { headers: { "Idempotency-Key": createRequestId() } },
       );
+      setDraftRef(null);
       void queryClient.invalidateQueries({ queryKey: ["autopilot", workspaceId, "published"] });
       void queryClient.invalidateQueries({ queryKey: ["autopilot", workspaceId, "agents"] });
       void queryClient.invalidateQueries({ queryKey: ["autopilot", "published-agents"] });
@@ -150,6 +158,11 @@ export function InlineDirectAgentCreator({
         )}
       </div>
       {modelsQuery.isError && <p role="alert" className="text-xs text-destructive">{describeError(modelsQuery.error, { t }).message}</p>}
+      {previewBlockers.length > 0 && (
+        <div role="alert" className="grid gap-1 text-xs text-destructive">
+          {previewBlockers.map((blocker) => <p key={blocker}>{formatPublishBlocker(t, blocker)}</p>)}
+        </div>
+      )}
       {Boolean(submitError) && <p role="alert" className="text-xs text-destructive">{describeError(submitError, { t }).message}</p>}
     </div>
   );

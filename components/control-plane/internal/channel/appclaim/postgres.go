@@ -58,5 +58,28 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 			return fmt.Errorf("install IM application claim trigger: %w", err)
 		}
 	}
+	if err = reconcileEnterpriseConnectorClaims(ctx, tx); err != nil {
+		return err
+	}
 	return tx.Commit(ctx)
+}
+
+func reconcileEnterpriseConnectorClaims(ctx context.Context, tx pgx.Tx) error {
+	var exists bool
+	if err := tx.QueryRow(ctx, `SELECT to_regclass('enterprise_connector.provider_configs') IS NOT NULL`).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `LOCK TABLE enterprise_connector.provider_configs IN SHARE ROW EXCLUSIVE MODE`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `SELECT fusion_claim_im_application('enterprise_connector_provider_configs', organization_id::text || ':' || id, lower(btrim(id)), app_id, btrim(app_id) <> '' AND (message_enabled OR login_enabled OR content_enabled OR lark_cli_enabled)) FROM enterprise_connector.provider_configs WHERE lower(btrim(id)) IN ('lark', 'feishu', 'slack', 'wecom', 'dingtalk') ORDER BY organization_id, id`); err != nil {
+		return fmt.Errorf("reconcile existing IM application claims for enterprise_connector.provider_configs: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `CREATE OR REPLACE TRIGGER fusion_enterprise_connector_im_claim AFTER INSERT OR UPDATE OR DELETE ON enterprise_connector.provider_configs FOR EACH ROW EXECUTE FUNCTION fusion_claim_enterprise_connector_im_app()`); err != nil {
+		return fmt.Errorf("install enterprise connector IM application claim trigger: %w", err)
+	}
+	return nil
 }

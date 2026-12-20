@@ -182,7 +182,7 @@ func (r *PostgresRepository) FindUserByID(ctx context.Context, id string) (User,
 // 供已完成资源权限检查的调用方使用，不返回邮箱等账户资料。
 func (r *PostgresRepository) ResolveDisplayNames(ctx context.Context, userIDs []string) (map[string]string, error) {
 	names := make(map[string]string)
-	if len(userIDs) == 0 {
+	if userIDs = filterUUIDStrings(userIDs); len(userIDs) == 0 {
 		return names, nil
 	}
 	rows, err := r.query.Query(ctx, `SELECT id::text, display_name FROM users WHERE id = ANY($1::uuid[]) AND status <> 'deleted'`, userIDs)

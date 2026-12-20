@@ -46,7 +46,7 @@ https://<your-domain>/auth/enterprise/feishu/callback
 
 ### 一键导入推荐权限 JSON
 
-在飞书详情页开启「平台 Bot」后，展开下方「推荐权限配置」并点击**复制权限 JSON**，前往飞书开放平台「权限管理 → 批量导入/导出权限」粘贴导入（包含 `im.message`、`cardkit:card:write`、文档与用户信息等应用与用户权限）。按需审批并发布生效。
+在飞书详情页开启「平台 Bot」后，展开下方「推荐权限配置」并点击**复制权限 JSON**，前往飞书开放平台「权限管理 → 批量导入/导出权限」粘贴导入（包含 `im:message:send_as_bot`、`cardkit:card:write`、文档与用户信息等应用与用户权限）。按需审批并发布生效。
 
 ### 启用长连接与订阅事件
 

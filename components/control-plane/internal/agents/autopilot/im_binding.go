@@ -45,16 +45,12 @@ func (s *Service) BindIMChannel(ctx context.Context, p iam.Principal, workspaceI
 	if err != nil {
 		return ManagedAgent{}, err
 	}
-	conn, err := s.persistIMConnection(ctx, p.SubjectID, agent, provider, creds, verified, input.BotName)
+	conn, err := s.prepareIMConnection(ctx, p.SubjectID, agent, provider, creds, verified, input.BotName)
 	if err != nil {
 		return ManagedAgent{}, err
 	}
 	binding := s.buildIMBinding(conn, agent.PublishedVersion != nil)
-	upsertIMBinding(&agent.Channels, binding)
-	agent.UpdatedBy = p.SubjectID
-	agent.UpdatedAt = conn.UpdatedAt
-	agent.HasDraftChanges = true
-	saved, err := s.Store.SaveAgent(ctx, agent, agent.Revision)
+	_, saved, err := s.Store.upsertIMBindingTx(ctx, workspaceID, agentID, conn, binding, p.SubjectID, conn.UpdatedAt)
 	if err == nil {
 		s.notifyIMChange()
 	}
@@ -70,19 +66,8 @@ func (s *Service) SetIMChannelState(ctx context.Context, p iam.Principal, worksp
 	if _, ok := supportedIMRules[norm]; !ok {
 		return ManagedAgent{}, fmt.Errorf("%w: unsupported IM provider %q", ErrInvalid, provider)
 	}
-	agent, err := s.Store.GetAgent(ctx, workspaceID, agentID)
-	if err != nil {
-		return ManagedAgent{}, err
-	}
 	now := s.now()
-	conn, err := s.Store.SetIMConnectionEnabled(ctx, workspaceID, agentID, norm, enabled, p.SubjectID, now)
-	if err != nil {
-		return ManagedAgent{}, err
-	}
-	upsertIMBinding(&agent.Channels, s.buildIMBinding(conn, agent.PublishedVersion != nil))
-	agent.UpdatedBy = p.SubjectID
-	agent.UpdatedAt = now
-	saved, err := s.Store.SaveAgent(ctx, agent, agent.Revision)
+	_, saved, err := s.Store.setIMBindingStateTx(ctx, workspaceID, agentID, norm, enabled, false, p.SubjectID, now, s.buildIMBinding)
 	if err == nil {
 		s.notifyIMChange()
 	}
@@ -98,18 +83,8 @@ func (s *Service) UnbindIMChannel(ctx context.Context, p iam.Principal, workspac
 	if _, ok := supportedIMRules[norm]; !ok {
 		return ManagedAgent{}, fmt.Errorf("%w: unsupported IM provider %q", ErrInvalid, provider)
 	}
-	agent, err := s.Store.GetAgent(ctx, workspaceID, agentID)
-	if err != nil {
-		return ManagedAgent{}, err
-	}
 	now := s.now()
-	if err := s.Store.RevokeIMConnection(ctx, workspaceID, agentID, norm, now); err != nil {
-		return ManagedAgent{}, err
-	}
-	removeIMBinding(&agent.Channels, norm)
-	agent.UpdatedBy = p.SubjectID
-	agent.UpdatedAt = now
-	saved, err := s.Store.SaveAgent(ctx, agent, agent.Revision)
+	saved, err := s.Store.unbindIMBindingTx(ctx, workspaceID, agentID, norm, p.SubjectID, now)
 	if err == nil {
 		s.notifyIMChange()
 	}
@@ -156,7 +131,7 @@ func (s *Service) IMWebhookURL(provider, connectionID string) string {
 	return base + "/api/v1/autopilot/im/connections/" + url.PathEscape(connectionID) + "/events"
 }
 
-func (s *Service) persistIMConnection(ctx context.Context, actorID string, agent ManagedAgent, provider string, creds map[string]string, verified IMVerifiedBot, requestedName string) (IMConnection, error) {
+func (s *Service) prepareIMConnection(ctx context.Context, actorID string, agent ManagedAgent, provider string, creds map[string]string, verified IMVerifiedBot, requestedName string) (IMConnection, error) {
 	now := s.now()
 	connID := newID("aim")
 	if existing, err := s.Store.GetIMConnectionByAgentProvider(ctx, agent.WorkspaceID, agent.ID, provider); err == nil {
@@ -173,7 +148,7 @@ func (s *Service) persistIMConnection(ctx context.Context, actorID string, agent
 		return IMConnection{}, err
 	}
 	botName := resolveIMBotName(requestedName, verified.DisplayName, agent.Name)
-	return s.Store.UpsertIMConnection(ctx, IMConnection{
+	return IMConnection{
 		ID:                   connID,
 		WorkspaceID:          agent.WorkspaceID,
 		AgentID:              agent.ID,
@@ -190,7 +165,7 @@ func (s *Service) persistIMConnection(ctx context.Context, actorID string, agent
 		UpdatedBy:            actorID,
 		CreatedAt:            now,
 		UpdatedAt:            now,
-	})
+	}, nil
 }
 
 func (s *Service) verifyIMCredentials(ctx context.Context, provider string, rule imCredentialRule, creds map[string]string) (IMVerifiedBot, error) {

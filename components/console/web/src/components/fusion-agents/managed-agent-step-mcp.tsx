@@ -116,17 +116,21 @@ export function ManagedAgentStepMcp({
       {bindings.length > 0 && (
         <div className="grid gap-3 border-t border-border pt-5">
           <h3 className="text-sm font-medium text-foreground">{t("autopilot.editor.mcpPolicyTitle")}</h3>
-          {bindings.map((binding, idx) => (
-            <ManagedAgentBindingPolicyCard
-              key={binding.mcpId}
-              workspaceId={workspaceId}
-              environmentId={environmentId}
-              displayName={catalog.data?.find(option => option.reference && sameCapabilityReference(option.reference, selectedMcps[idx]))?.displayName}
-              binding={binding}
-              onUpdate={(patch) => updateBinding(idx, patch)}
-              onRemove={() => onPatch({ mcpBindings: bindings.filter((_, i) => i !== idx) })}
-            />
-          ))}
+          {bindings.map((binding, idx) => {
+            const matched = catalog.data?.find(option => option.reference && sameCapabilityReference(option.reference, selectedMcps[idx]));
+            return (
+              <ManagedAgentBindingPolicyCard
+                key={binding.mcpId}
+                workspaceId={workspaceId}
+                environmentId={environmentId}
+                displayName={matched?.displayName}
+                authType={matched?.authType}
+                binding={binding}
+                onUpdate={(patch) => updateBinding(idx, patch)}
+                onRemove={() => onPatch({ mcpBindings: bindings.filter((_, i) => i !== idx) })}
+              />
+            );
+          })}
         </div>
       )}
     </div>
@@ -137,6 +141,7 @@ function ManagedAgentBindingPolicyCard({
   workspaceId,
   environmentId,
   displayName,
+  authType,
   binding,
   onUpdate,
   onRemove,
@@ -144,12 +149,14 @@ function ManagedAgentBindingPolicyCard({
   workspaceId: string;
   environmentId: string;
   displayName?: string;
+  authType?: string;
   binding: AutopilotMCPBinding;
   onUpdate: (patch: Partial<AutopilotMCPBinding>) => void;
   onRemove: () => void;
 }) {
   const { t } = useI18n();
   const { assetId, version } = parseMcpBindingRef(binding.mcpId);
+  const requiresOBO = authType === "oauth" || authType === "enterprise_connector";
   return (
     <div className="grid min-w-0 gap-2 rounded-lg border border-border p-3" data-mcp-binding={binding.mcpId}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -162,12 +169,12 @@ function ManagedAgentBindingPolicyCard({
             width="auto"
             ariaLabel={t("autopilot.editor.mcpCredentialMode")}
             placeholder={t("autopilot.editor.mcpCredentialMode")}
-            value={binding.credentialMode ?? "workspace"}
-            options={[
+            value={requiresOBO ? "obo" : (binding.credentialMode ?? "workspace")}
+            options={requiresOBO ? [{ value: "obo", label: t("autopilot.editor.credOBO") }] : [
               { value: "workspace", label: t("autopilot.editor.credWorkspace") },
               { value: "obo", label: t("autopilot.editor.credOBO") },
             ]}
-            onChange={v => onUpdate({ credentialMode: v === "obo" ? "obo" : "workspace" })}
+            onChange={v => onUpdate({ credentialMode: requiresOBO || v === "obo" ? "obo" : "workspace" })}
           />
           <Button type="button" variant="ghost" size="sm" aria-label={t("agentCreate.removeCapability", { kind: "MCP", name: binding.mcpId })} onClick={onRemove}>
             <Trash2 className="size-3.5" aria-hidden="true" />

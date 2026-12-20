@@ -1,4 +1,5 @@
 // 内核 Run 投影为运行详情。只有纯函数；结论规则与合同 Run.Conclusion() 一致。
+import { classifySessionError, isCleanLocalizedError } from "../autopilot/session-error";
 import { displayTime } from "./time";
 import type { MessageKey, MessageValues, Translator } from "../i18n";
 import type { CoworkDeliverTarget, CoworkExecutionAttempt, CoworkNodeResult, CoworkRun, CoworkUsage } from "../../api/generated/models";
@@ -100,7 +101,8 @@ export function runText(t: Translator, text: string): string {
   if (!text.startsWith(DEFERRED)) return text;
   try {
     const [key, values] = JSON.parse(text.slice(DEFERRED.length)) as [MessageKey, MessageValues];
-    return t(key, values);
+    const resolved = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, typeof v === "string" && v.startsWith(DEFERRED) ? runText(t, v) : v]));
+    return t(key, resolved);
   } catch {
     return text.slice(DEFERRED.length);
   }
@@ -145,10 +147,12 @@ function runFailureHeadline(run: CoworkRun, steps: readonly StepProjection[]): s
   if (nodeFailed && status === "failed") {
     const step = steps.find((s) => s.id === nodeFailed[1]);
     if (step) {
-      const detail = step.error?.trim();
-      const code = run.failure!;
-      return detail
-        ? deferredText("agents.runs.failure.stepFailed", { name: step.name, detail })
+      if (isCleanLocalizedError(step.error)) {
+        return deferredText("agents.runs.failure.stepFailed", { name: step.name, detail: step.error!.trim() });
+      }
+      const classified = classifySessionError(step.error);
+      return classified
+        ? deferredText("agents.runs.failure.stepFailed", { name: step.name, detail: deferredText(classified.headlineKey) })
         : deferredText("agents.runs.failure.stepFailedNoDetail", { name: step.name });
     }
   }

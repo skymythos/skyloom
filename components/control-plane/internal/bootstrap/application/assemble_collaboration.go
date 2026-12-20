@@ -171,7 +171,8 @@ func newWorkspaceAgentWorkerConfig(f foundation, s services, c collabLayer) work
 		Telemetry:                 f.cfg.otelRuntime.Recorder,
 		CaptureObservationContent: f.cfg.captureObservationContent,
 		WorkerID:                  "workspace-agent-" + c.lark.Hostname, LeaseTTL: 3 * time.Minute, PollInterval: 500 * time.Millisecond,
-		RuntimeBudget:   agentruntime.RuntimeBudget{Timeout: workspaceagent.DefaultAssistantTurnTimeout, MaxModelCalls: 16, MaxToolCalls: 32},
-		RuntimeSettings: c.workspace.runtimeSettings,
+		RuntimeBudget:        agentruntime.RuntimeBudget{Timeout: workspaceagent.DefaultAssistantTurnTimeout, MaxModelCalls: 16, MaxToolCalls: 32},
+		RuntimeSettings:      c.workspace.runtimeSettings,
+		ConsolePublicBaseURL: f.stores.webhookConfig.ConsolePublicBaseURL,
 	}
 }

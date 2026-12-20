@@ -15,21 +15,25 @@ import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { Textarea } from "./ui/textarea";
 import { useI18n } from "./use-i18n";
 
+export type CreationMode = "assistant" | "form" | "zip";
+
 export function CreationModeCapsule({
   value = "assistant",
+  showZip = false,
   onManualCreate,
   onValueChange,
 }: {
-  value?: "assistant" | "form";
+  value?: CreationMode;
+  showZip?: boolean;
   onManualCreate?: () => void;
-  onValueChange?: (mode: "assistant" | "form") => void;
+  onValueChange?: (mode: CreationMode) => void;
 }) {
   const { t } = useI18n();
   return (
     <Tabs
       value={value}
       onValueChange={(next) => {
-        const mode = next === "form" ? "form" : "assistant";
+        const mode: CreationMode = next === "form" ? "form" : next === "zip" ? "zip" : "assistant";
         if (onValueChange) {
           onValueChange(mode);
           return;
@@ -45,6 +49,11 @@ export function CreationModeCapsule({
         <TabsTrigger value="form" className="rounded-full px-3.5 text-xs">
           {t("agents.flows.creationModeForm")}
         </TabsTrigger>
+        {showZip && (
+          <TabsTrigger value="zip" className="rounded-full px-3.5 text-xs">
+            {t("skill.lifecycle.importZip")}
+          </TabsTrigger>
+        )}
       </TabsList>
     </Tabs>
   );

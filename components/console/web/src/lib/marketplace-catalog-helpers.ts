@@ -115,8 +115,13 @@ export function dedupeCapabilities(items: MarketplaceItem[]): MarketplaceItem[] 
 
 const EMPLOYEE_INTERNAL_SKILL_PATTERNS = [
   /^employee-[a-z0-9]+-cultivation-[a-z0-9]+$/i,
-  /^formed-[a-z0-9]{20,}$/i,
+  /^formed-[a-z0-9-]{20,}$/i,
+  /^trained-[a-z0-9]{20,}$/i,
 ];
+
+export function isEmployeeInternalSkillName(name: string): boolean {
+  return EMPLOYEE_INTERNAL_SKILL_PATTERNS.some((pattern) => pattern.test(name.trim()));
+}
 
 /** 员工训练或经验形成自动产出的内部方法 Skill 不混入能力市场公共目录。 */
 export function isEmployeeInternalSkill(item: Pick<Capability, "kind" | "name" | "owner" | "tags" | "releases">): boolean {
@@ -126,7 +131,7 @@ export function isEmployeeInternalSkill(item: Pick<Capability, "kind" | "name" |
     return true;
   }
   if (item.owner && /^employee-/i.test(item.owner.trim())) return true;
-  return EMPLOYEE_INTERNAL_SKILL_PATTERNS.some((pattern) => pattern.test(item.name));
+  return isEmployeeInternalSkillName(item.name);
 }
 
 export function capabilityInScope(item: MarketplaceItem, scope: MarketplaceCatalogScope, workspaceId: string): boolean {

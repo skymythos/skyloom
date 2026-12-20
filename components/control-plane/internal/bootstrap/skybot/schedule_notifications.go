@@ -280,11 +280,56 @@ func scheduleCardBodyElements(sched workspaceagent.SkybotSchedule, schedName str
 func scheduleCardDetailText(run workspaceagent.SkybotScheduleRun, limit int) string {
 	var text string
 	if run.Status == workspaceagent.ScheduleRunFailed {
-		text = firstNonEmptyTrimmed(run.InboxSummary, run.ErrorMessage, run.ErrorCode, "定时任务未成功完成，请在控制台查看详情。")
+		text = classifyScheduleFailureText(firstNonEmptyTrimmed(run.InboxSummary, run.ErrorMessage), run.ErrorCode)
 	} else {
 		text = firstNonEmptyTrimmed(run.InboxSummary, "定时任务已完成并上报结果，请在控制台查看详情。")
 	}
 	return truncateScheduleCardText(text, limit)
+}
+
+type scheduleFailureRule struct {
+	tokens  []string
+	message string
+}
+
+var scheduleFailureRules = []scheduleFailureRule{
+	{tokens: []string{"context deadline exceeded", "timeout", "timed out"}, message: "执行超时，请稍后重试或拆分任务复杂度。"},
+	{tokens: []string{"502", "503", "504", "bad gateway", "service unavailable"}, message: "上游服务暂时不可用，请稍后重试。"},
+	{tokens: []string{"transport_error", "dial tcp", "connection refused", "eof"}, message: "网络连接异常，请稍后重试并在控制台查看执行会话。"},
+	{tokens: []string{"401", "403", "unauthorized", "forbidden"}, message: "权限或授权校验未通过，请前往控制台检查相关连接器或模型凭据。"},
+	{tokens: []string{"sandbox", "runner"}, message: "云端执行环境暂不可用，请稍后重试。"},
+}
+
+func matchesAnyScheduleToken(value string, tokens []string) bool {
+	for _, token := range tokens {
+		if strings.Contains(value, token) {
+			return true
+		}
+	}
+	return false
+}
+
+func classifyScheduleFailureText(raw, errorCode string) string {
+	trimmed := strings.TrimSpace(raw)
+	combined := strings.ToLower(trimmed + " " + strings.TrimSpace(errorCode))
+	for _, rule := range scheduleFailureRules {
+		if matchesAnyScheduleToken(combined, rule.tokens) {
+			return rule.message
+		}
+	}
+	if trimmed != "" && containsHanRune(trimmed) && !strings.Contains(trimmed, "http://") && !strings.Contains(trimmed, "https://") {
+		return trimmed
+	}
+	return "定时任务未成功完成，请在控制台查看执行会话。"
+}
+
+func containsHanRune(value string) bool {
+	for _, r := range value {
+		if r >= 0x4E00 && r <= 0x9FFF {
+			return true
+		}
+	}
+	return false
 }
 
 func scheduleCardActionColumns(schedulesURL, chatURL string) []larkCardColumn {

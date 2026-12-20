@@ -161,6 +161,18 @@ func (s *MemoryStore) DeleteAgent(ctx context.Context, workspaceID, agentID stri
 	ts := deletedAt.UTC()
 	entry.deletedAt = &ts
 	s.agents[key] = entry
+	for id, conn := range s.imConns {
+		if conn.RevokedAt != nil || conn.WorkspaceID != workspaceID || conn.AgentID != agentID {
+			continue
+		}
+		conn.Enabled = false
+		conn.Health = IMHealthDisabled
+		conn.RevokedAt = &ts
+		conn.UpdatedAt = ts
+		conn.Revision++
+		s.imConns[id] = conn
+		delete(s.imLeases, id)
+	}
 	return nil
 }
 

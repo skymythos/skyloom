@@ -802,7 +802,7 @@ export async function uploadSkillZip(input: { workspaceId: string; scope: Capabi
         if (detail.more > 0) {
           throw new LocalizedError("errors.skillInvalidBundleDetails", { detail: detail.summary, more: detail.more }, { cause: error });
         }
-        throw new Error(detail.summary, { cause: error });
+        throw new LocalizedError("errors.skillInvalidBundleDetail", { detail: detail.summary }, { cause: error });
       }
     }
     const keys: Readonly<Record<number, MessageKey>> = { 403: "errors.skillForbidden", 409: "errors.skillRevisionConflict", 413: "errors.skillTooLarge", 400: "errors.skillInvalidBundle", 422: "errors.skillInvalidBundle" };

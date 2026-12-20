@@ -137,7 +137,7 @@ func trainingMethodName(f employeelearning.Formation, entries []employee.Experie
 // trainingEmployee 固定训练基线；已经应用本次精确发布版后允许 metadata 修订继续前进。
 
 func compileTrainingSkill(p iam.Principal, f employeelearning.Formation, entries []employee.Experience, name, version string) (string, skillbundle.Result, error) {
-	manifest := "apiVersion: fusion.io/v1alpha1\nkind: Skill\nmetadata:\n  name: " + name + "\n  owner: " + p.SubjectID + "\n  version: " + version + "\n"
+	manifest := "apiVersion: fusion.io/v1alpha1\nkind: Skill\nmetadata:\n  name: " + name + "\n  owner: " + p.SubjectID + "\n  version: " + version + "\n  origin: employee_internal\n"
 	compiler, err := skillbundle.New(skillbundle.DefaultLimits)
 	if err != nil {
 		return "", skillbundle.Result{}, err

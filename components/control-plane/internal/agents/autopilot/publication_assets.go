@@ -246,9 +246,12 @@ func (s *Service) preparePublishedMCPBinding(ctx context.Context, p iam.Principa
 		return PublishedMCPBinding{}, err
 	}
 	mode := effectiveMCPCredentialMode(binding.CredentialMode)
+	if mode == CredentialModeWorkspace && requiresOBOMCPCredentialMode(resolved) {
+		return PublishedMCPBinding{}, mcpBlockerError{code: "mcp_obo_credential_mode_required", err: ErrInvalid}
+	}
 	if mode == CredentialModeWorkspace && s.ValidateWorkspaceEnvironmentMCP != nil {
 		if err := s.ValidateWorkspaceEnvironmentMCP(ctx, p, workspaceID, environmentID, ref); err != nil {
-			return PublishedMCPBinding{}, mcpBlockerError{code: "workspace_mcp_configuration_unavailable", err: ErrInvalid}
+			return PublishedMCPBinding{}, formatWorkspaceMCPConfigBlocker(resolved, err)
 		}
 	}
 	return PublishedMCPBinding{

@@ -270,19 +270,24 @@ func (s *Service) ManagedAgentSource(ctx context.Context, p iam.Principal, works
 	if err := s.access(p, ExecutionScope{WorkspaceID: workspaceID}); err != nil {
 		return Instance{}, err
 	}
-	value, err := s.store.Get(ctx, p.SubjectID, employeeID)
+	value, err := s.getVisible(ctx, p, employeeID)
 	if err != nil {
 		return Instance{}, err
 	}
-	if !supportsManagedAgentImport(value, p.SubjectID, workspaceID) {
+	if !supportsManagedAgentImport(value, p, workspaceID) {
 		return Instance{}, ErrForbidden
 	}
 	return value, nil
 }
 
-func supportsManagedAgentImport(value Instance, ownerID, workspaceID string) bool {
-	return value.OwnerUserID == ownerID && value.Kind == Professional && value.Lifecycle == Active && value.Configuration != nil &&
-		(value.AuthoringWorkspaceID == "" || value.AuthoringWorkspaceID == workspaceID)
+func supportsManagedAgentImport(value Instance, p iam.Principal, workspaceID string) bool {
+	if value.Kind != Professional || value.Lifecycle != Active || value.Configuration == nil {
+		return false
+	}
+	if value.OwnerUserID == p.SubjectID {
+		return value.AuthoringWorkspaceID == "" || value.AuthoringWorkspaceID == workspaceID
+	}
+	return value.AuthoringWorkspaceID == workspaceID && !value.ReadOnly && p.CanWriteWorkspace(workspaceID)
 }
 
 // ExecutionReference 标识本次配置快照，供现有执行内核定位；员工不绑定或管理该快照。

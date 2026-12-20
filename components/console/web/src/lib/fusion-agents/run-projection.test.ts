@@ -88,7 +88,7 @@ describe("projectRun", () => {
       ],
     });
     const detail = projectRun(failed, def);
-    expect(zh(detail.conclusion)).toBe("步骤「审批后修复」失败：timeout");
+    expect(zh(detail.conclusion)).toBe("步骤「审批后修复」失败：会话执行超时，请稍后重试或拆分任务复杂度。");
     expect(detail.steps).toHaveLength(4);
     expect(detail.steps[0]).toMatchObject({ id: "a", status: "succeeded", model: "gpt-4", attempt: 1, durationMillis: 9000, usage: usage(200, 800) });
     expect(detail.steps[1]).toMatchObject({ id: "b", status: "failed", error: "timeout", attempt: 2 });

@@ -86,18 +86,35 @@ func (b *Bridge) notifyBindAccountLink(ctx context.Context, conn autopilot.IMCon
 
 func (b *Bridge) notifyMCPAuthLink(ctx context.Context, conn autopilot.IMConnection, sender imgateway.ReplySender, ev imgateway.InboundEvent, mcpErr *autopilot.MCPAuthorizationRequiredError) error {
 	base := b.consoleBaseURL(ctx)
-	path := fmt.Sprintf("/w/%s/personal-environment?mcp=%s", url.PathEscape(mcpErr.WorkspaceID), url.PathEscape(mcpErr.AssetID))
+	path, targetLabel := mcpAuthLinkTarget(conn.Provider, mcpErr)
 	var dmText, directFallback string
 	if base != "" {
 		authURL := base + path
 		dmText = fmt.Sprintf("调用该智能体绑定的工具需要先完成你的个人凭据/OAuth 授权，请点击链接完成配置：%s\n授权完成后请回到机器人重新提问。", authURL)
 		directFallback = dmText
 	} else {
-		dmText = "调用该智能体绑定的工具需要先完成你的个人凭据/OAuth 授权，请前往 SkyMythos 控制台「个人环境」完成对应 MCP 的配置与授权后重试。"
+		dmText = fmt.Sprintf("调用该智能体绑定的工具需要先完成你的个人凭据/OAuth 授权，请前往 SkyMythos 控制台「%s」完成对应 MCP 的配置与授权后重试。", targetLabel)
 		directFallback = dmText
 	}
-	groupFallback := "调用该工具前需要你先完成个人凭据授权，请前往 SkyMythos 控制台「个人环境」完成 MCP 授权后重试。"
+	groupFallback := fmt.Sprintf("调用该工具前需要你先完成个人凭据授权，请前往 SkyMythos 控制台「%s」完成 MCP 授权后重试。", targetLabel)
 	return b.notifyUserAuthLink(ctx, conn, sender, ev, strings.TrimSpace(ev.SenderTenantKey), strings.TrimSpace(ev.SenderUnionID), dmText, "调用该工具前需要你先完成个人凭据授权，已通过平台助手向你私聊发送授权链接，完成后请重新提问。", directFallback, groupFallback, "mcp:"+conn.ID+":"+ev.EventID)
+}
+
+func mcpAuthLinkTarget(provider string, mcpErr *autopilot.MCPAuthorizationRequiredError) (string, string) {
+	ws := url.PathEscape(mcpErr.WorkspaceID)
+	switch strings.ToLower(strings.TrimSpace(mcpErr.AuthType)) {
+	case "enterprise_connector":
+		if isLarkFamily(provider) {
+			connector := url.QueryEscape("enterprise:" + strings.ToLower(strings.TrimSpace(provider)))
+			return fmt.Sprintf("/w/%s/connectors?type=enterprise&connector=%s", ws, connector), "连接（企业连接）"
+		}
+		return fmt.Sprintf("/w/%s/connectors?type=enterprise", ws), "连接（企业连接）"
+	case "oauth":
+		connector := url.QueryEscape("mcp:" + mcpErr.AssetID)
+		return fmt.Sprintf("/w/%s/connectors?connector=%s", ws, connector), "连接"
+	default:
+		return fmt.Sprintf("/w/%s/personal-environment?mcp=%s", ws, url.PathEscape(mcpErr.AssetID)), "个人环境"
+	}
 }
 
 func (b *Bridge) notifyUserAuthLink(ctx context.Context, conn autopilot.IMConnection, sender imgateway.ReplySender, ev imgateway.InboundEvent, tenantKey, unionID, dmText, dmSentReply, directFallback, groupFallback, dedupKey string) error {

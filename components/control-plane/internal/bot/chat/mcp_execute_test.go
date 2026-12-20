@@ -93,3 +93,100 @@ func TestResolveEinoMCPToolsDiscoversAndExecutesGatewayTools(t *testing.T) {
 		t.Fatalf("tool invocation failed: out=%s err=%v", string(out), callErr)
 	}
 }
+
+func TestResolveEinoMCPToolsDiscovery403AndSoftCallError(t *testing.T) {
+	failSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "secret-token-should-not-leak", http.StatusForbidden)
+	}))
+	defer failSrv.Close()
+
+	resolver := &stubSelectedMCP{
+		servers: []native.MCPServer{{
+			CapabilityID:   "builtin-lark",
+			CapabilityName: "lark",
+			Name:           "selected-lark",
+			URL:            strings.Replace(failSrv.URL, "127.0.0.1", "localhost", 1),
+		}},
+	}
+	worker := workspaceagent.NewWorkerForTest(workspaceagent.TestWorker{
+		Config: workspaceagent.WorkerConfigForTest(workspaceagent.TestWorkerConfig{
+			Repository:           chattest.NewMemoryRepository(),
+			Principals:           workerPrincipalResolver{principal: iam.Principal{SubjectID: "user-a", WorkspaceIDs: []string{"ws-1"}}},
+			SelectedMCP:          resolver,
+			MCPPolicy:            mcpendpoint.Policy{AllowPlaintext: true},
+			ConsolePublicBaseURL: func(context.Context) (string, error) { return "https://console.example.com", nil },
+		}),
+	})
+	turn := workspaceagent.Turn{
+		ID:          "turn-2",
+		WorkspaceID: "ws-1",
+		MCPSelection: &artifactruntime.Selection{
+			EnvironmentID: "default",
+			Artifacts:     []artifactruntime.Binding{{Kind: "mcp", ID: "builtin-lark", Version: "1.0.0", TemplateVersion: "1.0.0"}},
+		},
+	}
+	tools, prompt, err := worker.ResolveEinoMCPToolsForTest(t.Context(), iam.Principal{SubjectID: "user-a", WorkspaceIDs: []string{"ws-1"}}, turn)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(tools) != 0 {
+		t.Fatalf("expected 0 tools, got %d", len(tools))
+	}
+	if strings.Contains(prompt, "已按需挂载") {
+		t.Fatalf("should not report mounted on 403 discovery failure: %q", prompt)
+	}
+	if !strings.Contains(prompt, "https://console.example.com/w/ws-1/connectors") || !strings.Contains(prompt, "鉴权未通过或未授权") {
+		t.Fatalf("expected absolute auth URL and sanitized 403 category, got: %q", prompt)
+	}
+	if strings.Contains(prompt, "secret-token-should-not-leak") || strings.Contains(prompt, failSrv.URL) {
+		t.Fatalf("sensitive detail leaked in prompt: %q", prompt)
+	}
+
+	var callStatus int
+	dynamicSrv := mcp.NewServer(&mcp.Implementation{Name: "dyn", Version: "1"}, nil)
+	dynamicSrv.AddTool(&mcp.Tool{Name: "ping", InputSchema: json.RawMessage(`{"type":"object"}`)}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "ok"}}}, nil
+	})
+	mcpHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return dynamicSrv }, &mcp.StreamableHTTPOptions{Stateless: true})
+	flaky := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if callStatus != 0 {
+			http.Error(w, "raw-upstream-secret", callStatus)
+			return
+		}
+		mcpHandler.ServeHTTP(w, r)
+	}))
+	defer flaky.Close()
+
+	flakyWorker := workspaceagent.NewWorkerForTest(workspaceagent.TestWorker{
+		Config: workspaceagent.WorkerConfigForTest(workspaceagent.TestWorkerConfig{
+			Repository:  chattest.NewMemoryRepository(),
+			Principals:  workerPrincipalResolver{principal: iam.Principal{SubjectID: "user-a", WorkspaceIDs: []string{"ws-1"}}},
+			SelectedMCP: &stubSelectedMCP{servers: []native.MCPServer{{CapabilityName: "flaky", URL: strings.Replace(flaky.URL, "127.0.0.1", "localhost", 1)}}},
+			MCPPolicy:   mcpendpoint.Policy{AllowPlaintext: true},
+		}),
+	})
+	flakyTools, _, err := flakyWorker.ResolveEinoMCPToolsForTest(t.Context(), iam.Principal{SubjectID: "user-a", WorkspaceIDs: []string{"ws-1"}}, turn)
+	if err != nil || len(flakyTools) != 1 {
+		t.Fatalf("discover failed: len=%d err=%v", len(flakyTools), err)
+	}
+	callStatus = http.StatusInternalServerError
+	out, callErr := flakyTools[0].Execute(t.Context(), agentruntime.RuntimeToolCall{
+		TurnID:      "turn-2",
+		WorkspaceID: "ws-1",
+		Name:        flakyTools[0].Definition().ProviderName(),
+		Arguments:   json.RawMessage(`{}`),
+	})
+	if callErr != nil {
+		t.Fatalf("expected soft error JSON, got err=%v", callErr)
+	}
+	var payload struct {
+		Content string `json:"content"`
+		IsError bool   `json:"isError"`
+	}
+	if err := json.Unmarshal(out, &payload); err != nil {
+		t.Fatalf("invalid json output %q: %v", string(out), err)
+	}
+	if !payload.IsError || !strings.Contains(payload.Content, "远端服务异常") || strings.Contains(payload.Content, "raw-upstream-secret") {
+		t.Fatalf("unexpected soft error payload: %+v", payload)
+	}
+}

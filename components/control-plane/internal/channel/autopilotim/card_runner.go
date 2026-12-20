@@ -308,7 +308,7 @@ func (b *Bridge) deliverOutcomeCard(
 		}
 		rec.markInactive(now)
 	case runOutcomeCanceled, runOutcomeFailed:
-		state := "unknown"
+		state := "failed"
 		if outcome.kind == runOutcomeCanceled {
 			state = "cancelled"
 		}
@@ -334,7 +334,8 @@ func (b *Bridge) sendCardWithTextFallback(
 		return
 	}
 	b.logger.Warn("autopilot IM send card failed", "connection_id", conn.ID, "session_id", rec.SessionID, "state", state, "error", err)
-	if rec.hasExternalMessage() {
+	isTerminal := state == "completed" || state == "cancelled" || state == "failed" || state == "unknown"
+	if rec.hasExternalMessage() && !isTerminal {
 		return
 	}
 	if fbErr := b.sendTextReply(ctx, conn, sender, ev, fallbackText); fbErr != nil {
@@ -361,6 +362,36 @@ func (b *Bridge) finalizeAbortedCard(ctx context.Context, conn autopilot.IMConne
 		b.logger.Warn("autopilot IM finalize aborted card failed", "connection_id", conn.ID, "session_id", rec.SessionID, "error", err)
 	}
 	rec.markInactive(now)
+}
+
+func classifyManagedFailureMessage(raw string) string {
+	lower := strings.ToLower(strings.TrimSpace(raw))
+	if lower == "" {
+		return ""
+	}
+	switch {
+	case containsAny(lower, "deadline exceeded", "timeout", "timed out"):
+		return "执行超时"
+	case containsAny(lower, "oauth", "credential", "missing keys", "unauthorized", "mcp"):
+		return "MCP 工具授权或凭据不可用"
+	case containsAny(lower, "rate limit", "quota", "429", "model", "gateway"):
+		return "模型服务异常或限流"
+	case containsAny(lower, "exclient", "e2b", "sandbox", "dial tcp", "connection refused", "no healthy"):
+		return "运行环境暂不可用"
+	case containsAny(lower, "forbidden", "status=403", "permission"):
+		return "权限校验未通过"
+	default:
+		return "运行异常"
+	}
+}
+
+func containsAny(value string, patterns ...string) bool {
+	for _, p := range patterns {
+		if strings.Contains(value, p) {
+			return true
+		}
+	}
+	return false
 }
 
 func (b *Bridge) sendCardReply(

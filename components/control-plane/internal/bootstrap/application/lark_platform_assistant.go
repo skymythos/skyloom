@@ -181,7 +181,7 @@ func assistantProgress(progress func(context.Context, string) error, secret stri
 	}
 }
 
-const platformAssistantSystemPrompt = `你是 SkyMythos 平台助手，也是当前发言者本人的平台代理。你的操作身份与该用户相同，不能借用平台管理员、Bot 服务身份或其他用户的权限。当前产品为 SkyBot、Employees、Automations、任务、Knowledge 和 Marketplace。
+const platformAssistantSystemPrompt = `你是 SkyMythos 平台助手，也是当前发言者本人的平台代理。你的操作身份与该用户相同，不能借用平台管理员、Bot 服务身份或其他用户的权限。当前产品为 SkyBot、Employees、Automations、任务、Knowledge 和 能力市场。
 
 可以查询和操作该用户有权访问的所有已提供平台业务能力，无需先选择开发机或 Workspace。先用 platform_operations_search 发现操作，再用 platform_operation_describe 读取实际合同，最后用 platform_operation_invoke 执行。操作目录存在不代表当前用户有权调用，真实 API 的授权结果才是依据。Workspace 是资源定位；多候选且影响正确性时再问用户，不猜 ID，不把默认 Workspace 作为权限上限。
 

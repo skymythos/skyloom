@@ -88,10 +88,10 @@ type WorkerConfig struct {
 	Telemetry                  observability.Recorder
 	CaptureObservationContent  bool
 	WorkerID                   string
-	LeaseTTL                   time.Duration
-	PollInterval               time.Duration
+	LeaseTTL, PollInterval     time.Duration
 	RuntimeBudget              agentruntime.RuntimeBudget
 	RuntimeSettings            TurnTimeoutProvider
+	ConsolePublicBaseURL       func(context.Context) (string, error)
 	SystemPrompt               string
 }
 

@@ -42,22 +42,29 @@ export function SkillCreateDialog({ workspaceId, owner, initialScope, initialMod
         try {
           let draft = await uploadSkillZip({ workspaceId, scope, file: item.file });
           if (draft.validation?.valid) {
-            try {
-              const published = await publishSkillDraft({
-                workspaceId,
-                capabilityId: draft.capabilityId,
-                expectedRevision: draft.revision,
-                version: draft.validation.version || "1.0.0",
-              });
-              draft = published.draft;
-            } catch {
-              // 已有同版本等发布冲突时静默忽略，保留草稿导入成功状态。
+            const explicitVersion = draft.validation.version?.trim();
+            const candidates = explicitVersion ? [explicitVersion] : ["1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5"];
+            for (const version of candidates) {
+              try {
+                const published = await publishSkillDraft({
+                  workspaceId,
+                  capabilityId: draft.capabilityId,
+                  expectedRevision: draft.revision,
+                  version,
+                });
+                draft = published.draft;
+                break;
+              } catch (publishErr) {
+                const isConflict = typeof publishErr === "object" && publishErr !== null && "status" in publishErr && publishErr.status === 409;
+                if (explicitVersion || !isConflict) break;
+              }
             }
           }
-          if (await tryAutoInstallSkybotSkill(workspaceId, draft.capabilityId)) {
+          const installed = await tryAutoInstallSkybotSkill(workspaceId, draft.capabilityId);
+          if (installed) {
             installedAny = true;
           }
-          updateZip(item.id, { status: "success", draft, message: new LocalizedError("skill.lifecycle.imported") });
+          updateZip(item.id, { status: "success", draft, message: new LocalizedError(installed ? "skill.lifecycle.imported" : "skill.lifecycle.importedOnly") });
           successful++;
         } catch (reason) {
           updateZip(item.id, { status: "error", message: reason });
@@ -67,7 +74,10 @@ export function SkillCreateDialog({ workspaceId, owner, initialScope, initialMod
     },
     onSuccess: ({ successful, installedAny }) => {
       if (successful > 0) onCatalogChanged();
-      if (installedAny) void queryClient.invalidateQueries({ queryKey: ["skybot-capabilities"] });
+      if (installedAny) {
+        void queryClient.invalidateQueries({ queryKey: ["skybot-capabilities"] });
+        void queryClient.invalidateQueries({ queryKey: ["skybot-marketplace-skills"] });
+      }
     },
     onSettled: () => { submitting.current = false; },
   });

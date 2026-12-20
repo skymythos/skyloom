@@ -1,9 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { parseDocument } from "yaml";
 import { useI18n } from "../components/use-i18n";
+import { useCurrentIdentity } from "../lib/auth-api";
 import { officialMCPDescription } from "../lib/builtin-mcp-descriptions";
 import { listCapabilities, listMarketplaceAssets, listSkillDrafts } from "../lib/http-api";
+import { isEmployeeInternalSkill, isEmployeeInternalSkillName } from "../lib/marketplace-catalog-helpers";
 import type { Capability, CapabilityKind, MarketplaceAsset, MarketplaceAssetScope, SkillDraftSummaryView } from "../lib/types";
+import { useWorkspaceActorResolver } from "../lib/workflow-resource-display";
 import { referenceFor, type FusionManagedCapabilityRef } from "./fusion-managed-role";
 
 /** 选择器只消费已按当前用户授权的目录；原始引用随表单保存。 */
@@ -25,17 +28,22 @@ export interface AgentCapabilityOption {
 
 export function useAgentCapabilityCatalog(workspaceId: string) {
   const { t } = useI18n();
+  const identity = useCurrentIdentity();
+  const resolveActor = useWorkspaceActorResolver(workspaceId, identity.data);
   return useQuery({
     queryKey: ["agent-capability-catalog", workspaceId],
     queryFn: () => listAgentCapabilityCatalog(workspaceId),
     enabled: Boolean(workspaceId),
     retry: false,
     select: (options) =>
-      options.map((option) =>
-        option.kind === "mcp"
-          ? { ...option, description: officialMCPDescription(t, option.name, option.description, { builtin: option.builtin }) }
-          : option,
-      ),
+      options.map((option) => {
+        const owner = option.builtin
+          ? t("catalog.marketplacePublisher.builtin")
+          : resolveActor(option.owner) ?? option.owner;
+        return option.kind === "mcp"
+          ? { ...option, owner, description: officialMCPDescription(t, option.name, option.description, { builtin: option.builtin }) }
+          : { ...option, owner };
+      }),
   });
 }
 
@@ -57,14 +65,14 @@ export async function listAgentCapabilityCatalog(workspaceId: string): Promise<A
 
 /** 旧目录按服务端同名优先级处理；新资产始终携带精确 UUID。 */
 export function agentCapabilityOptions(registry: Capability[], assets: MarketplaceAsset[], drafts: SkillDraftSummaryView[] = []): AgentCapabilityOption[] {
-  const legacy = registry.map(capabilityOption);
+  const legacy = registry.filter(item => !isEmployeeInternalSkill(item)).map(capabilityOption);
   const order = { workspace: 0, public: 1 };
   for (const option of legacy) {
     const shadowed = legacy.some(other => other.kind === option.kind && other.name === option.name && order[other.scope] < order[option.scope]);
     if (shadowed) { option.reference = undefined; option.unavailableReason = "shadowed"; }
   }
-  const current = assets.filter(asset => !asset.registryCapabilityId).map(assetOption);
-  const missingDrafts = drafts.filter(draft => !registry.some(item => item.id === draft.capabilityId)).map(draftOption);
+  const current = assets.filter(asset => !asset.registryCapabilityId && !(asset.kind === "skill" && isEmployeeInternalSkillName(asset.name))).map(assetOption);
+  const missingDrafts = drafts.filter(draft => !isEmployeeInternalSkillName(draft.name) && !registry.some(item => item.id === draft.capabilityId)).map(draftOption);
   return [...current, ...legacy, ...missingDrafts];
 }
 
@@ -75,7 +83,7 @@ function capabilityOption(capability: Capability): AgentCapabilityOption {
   return {
     key: capability.id, kind: capability.kind, scope: capability.scope === "workspace_private" ? "workspace" : capability.scope,
     workspaceId: capability.workspaceId, name: capability.name, displayName: capability.displayName || capability.name,
-    description: capability.tags.description || capability.tags.summary || "", owner: capability.owner,
+    description: capability.tags.description || capability.tags.summary || "", owner: capability.ownerDisplayName || capability.owner,
     personalParametersRequired: Boolean(support?.parameters),
     ...(release && support?.supported ? { reference: referenceFor(capability, release) } : { unavailableReason: release ? "unsupported" : "draft" }),
   };
@@ -108,5 +116,5 @@ function assetOption(asset: MarketplaceAsset): AgentCapabilityOption {
 }
 
 function draftOption(draft: SkillDraftSummaryView): AgentCapabilityOption {
-  return { key: `draft/${draft.capabilityId}`, kind: "skill", scope: draft.scope === "workspace_private" ? "workspace" : draft.scope, workspaceId: draft.workspaceId, name: draft.name, displayName: draft.displayName || draft.name, description: "", owner: draft.owner, unavailableReason: "draft" };
+  return { key: `draft/${draft.capabilityId}`, kind: "skill", scope: draft.scope === "workspace_private" ? "workspace" : draft.scope, workspaceId: draft.workspaceId, name: draft.name, displayName: draft.displayName || draft.name, description: "", owner: draft.ownerDisplayName || draft.owner, unavailableReason: "draft" };
 }

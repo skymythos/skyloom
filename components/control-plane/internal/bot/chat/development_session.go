@@ -306,7 +306,7 @@ func (w *Worker) runNativeSession(ctx context.Context, tracker *designEventTrack
 		if len(connections) > 0 {
 			request.Context += "\n本轮可用的 Lark/飞书连接（仅标识信息）: " + agentbotv1.LarkCLIConnectionSummary(connections) + "。多个连接时，运行官方 CLI 前设置 FUSION_LARK_CLI_CONNECTION_ID 为所选 id。"
 		} else {
-			request.Context += "\n" + agentbotv1.LarkCLIAuthorizationGuidance(request.WorkspaceID)
+			request.Context += "\n" + agentbotv1.LarkAuthorizationGuidanceWithBaseURL(w.consolePublicBaseURL(runCtx), request.WorkspaceID)
 		}
 	}
 	if conversation.Conversation.ContextStartAt != nil {

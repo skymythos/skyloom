@@ -32,6 +32,7 @@ type MCPAuthorizationRequiredError struct {
 	WorkspaceID string
 	AssetID     string
 	MCPID       string
+	AuthType    string
 	Err         error
 }
 

@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS im_application_claims (
     provider_family text NOT NULL CHECK (provider_family IN ('lark', 'slack', 'wecom', 'dingtalk')),
     app_id text NOT NULL CHECK (app_id <> ''),
-    connection_table text NOT NULL CHECK (connection_table IN ('im_bot_connections', 'role_im_connections', 'autopilot_im_connections')),
+    connection_table text NOT NULL CHECK (connection_table IN ('im_bot_connections', 'role_im_connections', 'autopilot_im_connections', 'enterprise_connector_provider_configs')),
     connection_id text NOT NULL,
     CONSTRAINT im_application_claims_pkey PRIMARY KEY (provider_family, app_id),
     UNIQUE (connection_table, connection_id)
@@ -13,7 +13,7 @@ ALTER TABLE im_application_claims ADD CONSTRAINT im_application_claims_provider_
     CHECK (provider_family IN ('lark', 'slack', 'wecom', 'dingtalk'));
 ALTER TABLE im_application_claims DROP CONSTRAINT IF EXISTS im_application_claims_connection_table_check;
 ALTER TABLE im_application_claims ADD CONSTRAINT im_application_claims_connection_table_check
-    CHECK (connection_table IN ('im_bot_connections', 'role_im_connections', 'autopilot_im_connections'));
+    CHECK (connection_table IN ('im_bot_connections', 'role_im_connections', 'autopilot_im_connections', 'enterprise_connector_provider_configs'));
 
 CREATE OR REPLACE FUNCTION fusion_claim_im_application(source_table text, source_id text, provider text, app text, active boolean)
 RETURNS void LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
@@ -58,6 +58,27 @@ BEGIN
         RAISE EXCEPTION 'unsupported IM connection table';
     END IF;
     PERFORM fusion_claim_im_application(TG_TABLE_NAME, NEW.id::text, provider, NEW.app_id, active);
+    RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION fusion_claim_enterprise_connector_im_app()
+RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+DECLARE provider_id text; claim_id text; active boolean;
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        DELETE FROM im_application_claims
+        WHERE connection_table = 'enterprise_connector_provider_configs'
+          AND connection_id = OLD.organization_id::text || ':' || OLD.id;
+        RETURN OLD;
+    END IF;
+    provider_id := lower(btrim(NEW.id));
+    IF provider_id NOT IN ('lark', 'feishu', 'slack', 'wecom', 'dingtalk') THEN
+        RETURN NEW;
+    END IF;
+    claim_id := NEW.organization_id::text || ':' || NEW.id;
+    active := btrim(NEW.app_id) <> '' AND (NEW.message_enabled OR NEW.login_enabled OR NEW.content_enabled OR NEW.lark_cli_enabled);
+    PERFORM fusion_claim_im_application('enterprise_connector_provider_configs', claim_id, provider_id, NEW.app_id, active);
     RETURN NEW;
 END;
 $$;

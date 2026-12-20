@@ -36,7 +36,8 @@ func New(metadata MetadataRepository, blobs BlobStore) (*Registry, error) {
 
 var (
 	employeeCultivationSkillNamePattern = regexp.MustCompile(`(?i)^employee-[a-z0-9]+-cultivation-[a-z0-9]+$`)
-	formedEmployeeSkillNamePattern      = regexp.MustCompile(`(?i)^formed-[a-z0-9]{20,}$`)
+	formedEmployeeSkillNamePattern      = regexp.MustCompile(`(?i)^formed-[a-z0-9-]{20,}$`)
+	trainedEmployeeSkillNamePattern     = regexp.MustCompile(`(?i)^trained-[a-z0-9]{20,}$`)
 	manifestOriginInternalPattern       = regexp.MustCompile(`(?m)^\s*origin:\s*employee_internal(?:\s|$)`)
 )
 
@@ -60,7 +61,7 @@ func IsEmployeeInternalSkill(c Capability) bool {
 		return true
 	}
 	name := strings.TrimSpace(c.Name)
-	return employeeCultivationSkillNamePattern.MatchString(name) || formedEmployeeSkillNamePattern.MatchString(name)
+	return employeeCultivationSkillNamePattern.MatchString(name) || formedEmployeeSkillNamePattern.MatchString(name) || trainedEmployeeSkillNamePattern.MatchString(name)
 }
 
 func (r *Registry) List(ctx context.Context, principal identity.Principal, request ListRequest) ([]Capability, error) {
@@ -148,6 +149,11 @@ func (r *Registry) SaveDraft(ctx context.Context, principal identity.Principal, 
 	}
 	key := capabilityKey(request.Scope, request.WorkspaceID, request.Kind, request.Name)
 	capability, loadErr := r.metadata.Load(ctx, key)
+	if errors.Is(loadErr, ErrNotFound) && request.Kind == KindSkill {
+		if existing, findErr := r.managedSkill(ctx, request.Scope, request.WorkspaceID, request.Name); findErr == nil {
+			capability, loadErr = existing, nil
+		}
+	}
 	if errors.Is(loadErr, ErrNotFound) {
 		if request.ExpectedRevision != 0 {
 			return Capability{}, ErrRevisionConflict
@@ -184,7 +190,7 @@ func (r *Registry) Publish(ctx context.Context, principal identity.Principal, re
 	if err := validateIdentity(request.Scope, request.WorkspaceID, request.Kind, request.Name); err != nil || !validVersion(request.Version) {
 		return Capability{}, ErrInvalid
 	}
-	capability, err := r.metadata.Load(ctx, capabilityKey(request.Scope, request.WorkspaceID, request.Kind, request.Name))
+	capability, err := r.loadByIdentityOrManagedSkill(ctx, request.Scope, request.WorkspaceID, request.Kind, request.Name)
 	if err != nil {
 		return Capability{}, err
 	}
@@ -279,6 +285,14 @@ func (r *Registry) Delete(ctx context.Context, principal identity.Principal, req
 	return r.metadata.Store(ctx, capability, ExpectedRevisions{Draft: &currentDraft, Tag: &request.ExpectedTagRevision})
 }
 
+func (r *Registry) loadByIdentityOrManagedSkill(ctx context.Context, scope Scope, workspaceID string, kind Kind, name string) (Capability, error) {
+	capability, err := r.metadata.Load(ctx, capabilityKey(scope, workspaceID, kind, name))
+	if errors.Is(err, ErrNotFound) && kind == KindSkill {
+		return r.managedSkill(ctx, scope, workspaceID, name)
+	}
+	return capability, err
+}
+
 func (r *Registry) Yank(ctx context.Context, principal identity.Principal, request MutationRequest) (Capability, error) {
 	return r.mutate(ctx, principal, request, true)
 }
@@ -287,7 +301,7 @@ func (r *Registry) mutate(ctx context.Context, principal identity.Principal, req
 	if err := validateIdentity(request.Scope, request.WorkspaceID, request.Kind, request.Name); err != nil || !validVersion(request.Version) {
 		return Capability{}, ErrInvalid
 	}
-	capability, err := r.metadata.Load(ctx, capabilityKey(request.Scope, request.WorkspaceID, request.Kind, request.Name))
+	capability, err := r.loadByIdentityOrManagedSkill(ctx, request.Scope, request.WorkspaceID, request.Kind, request.Name)
 	if err != nil {
 		return Capability{}, err
 	}

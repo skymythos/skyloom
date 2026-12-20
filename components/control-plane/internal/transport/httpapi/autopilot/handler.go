@@ -349,7 +349,7 @@ var autopilotErrorRules = []response.ErrorRule{
 	{Targets: []error{autopilot.ErrInvalid}, Fault: response.Fault{Status: http.StatusBadRequest, Code: "autopilot.invalid"}, DynamicInfo: error.Error},
 	response.Rule(autopilot.ErrForbidden, http.StatusForbidden, "autopilot.forbidden", "Autopilot access denied."),
 	{Targets: []error{autopilot.ErrNotFound, autopilot.ErrUnpublished}, Fault: response.Fault{Status: http.StatusNotFound, Code: "autopilot.not_found"}, DynamicInfo: error.Error},
-	response.Rule(autopilot.ErrIMAppAlreadyBound, http.StatusConflict, "autopilot.im_app_already_bound", "IM application is already bound to another Managed Agent or platform bot."),
+	{Targets: []error{autopilot.ErrIMAppAlreadyBound}, Fault: response.Fault{Status: http.StatusConflict, Code: "autopilot.im_app_already_bound"}, DynamicInfo: error.Error},
 	{Targets: []error{autopilot.ErrConflict}, Fault: response.Fault{Status: http.StatusConflict, Code: "autopilot.conflict"}, DynamicInfo: error.Error},
 	response.Rule(autopilot.ErrCredentialInvalid, http.StatusBadRequest, "autopilot.im_credential_invalid", "IM bot credentials were rejected by the provider."),
 	response.Rule(autopilot.ErrProviderUnavailable, http.StatusServiceUnavailable, "autopilot.im_provider_unavailable", "IM provider is temporarily unavailable."),

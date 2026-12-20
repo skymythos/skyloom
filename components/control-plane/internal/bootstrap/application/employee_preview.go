@@ -29,15 +29,16 @@ type employeePreviewSkillReader interface {
 // employeePreview 用创建草稿执行一次不落库的真实模型试做。
 // MCP 和角色编排当前没有接入该一次性调用，必须在结果中逐项标为未连接。
 type employeePreview struct {
-	runtime agentruntime.Runtime
-	models  platformAssistantModels
-	skills  employeePreviewSkillReader
+	runtime         agentruntime.Runtime
+	models          platformAssistantModels
+	skills          employeePreviewSkillReader
+	runtimeSettings workspaceagent.TurnTimeoutProvider
 }
 
 func (p employeePreview) Preview(ctx context.Context, principal identity.Principal, request employee.PreviewRequest) (employee.PreviewResult, error) {
 	skillText, dependencies, limitations := p.previewSkills(ctx, principal, request)
 	system := previewSystemPrompt(request, skillText)
-	output, model, err := employeeAnalysis{runtime: p.runtime, models: p.models}.runEmployeeText(ctx, principal, request.WorkspaceID, system, request.Prompt, previewModelRef(request.Configuration.DefaultModel))
+	output, model, err := employeeAnalysis{runtime: p.runtime, models: p.models, runtimeSettings: p.runtimeSettings}.runEmployeeText(ctx, principal, request.WorkspaceID, system, request.Prompt, previewModelRef(request.Configuration.DefaultModel))
 	if err != nil {
 		return employee.PreviewResult{}, err
 	}

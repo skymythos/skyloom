@@ -228,7 +228,7 @@ func (w *Worker) LocalCapabilities(ctx context.Context, principal iam.Principal,
 		if run.LocalCLI == nil && accepted.Conversation.MachineID == "" {
 			schedScope := skybotScheduleToolScope{
 				UserID: principal.SubjectID, WorkspaceID: run.WorkspaceID, ProjectID: accepted.Conversation.ProjectID,
-				ConversationID: run.ConversationID, TurnID: run.TurnID, FromIMChannel: IsIMChannelTurn(ctx),
+				ConversationID: run.ConversationID, TurnID: run.TurnID, FromIMChannel: IsIMChannelTurn(ctx) || hasIMOriginInstruction(frozen.Instructions),
 			}
 			var emitScheduleEvent skybotScheduleEventEmitter
 			if repository, supportsEvents := w.config.Repository.(interface {

@@ -95,7 +95,7 @@ func setupHandlerAndKey(t *testing.T) (http.Handler, iam.Principal, string, *tes
 }
 
 func TestAutopilotManagementAndDualAuthSessions(t *testing.T) {
-	h, user, token, _ := setupHandlerAndKey(t)
+	h, user, token, orch := setupHandlerAndKey(t)
 
 	// OpenAPI key must be rejected on management endpoints
 	if rec := doReq(h, http.MethodGet, "/api/v1/autopilot/agents?workspaceId=ws-1", "", nil, token); rec.Code != http.StatusForbidden {
@@ -144,14 +144,30 @@ func TestAutopilotManagementAndDualAuthSessions(t *testing.T) {
 	if rec := doReq(h, http.MethodPost, "/api/v1/autopilot/agents/triage-bot/sessions", `{"workspaceId":"ws-other","initialMessage":"hello"}`, nil, token); rec.Code != http.StatusForbidden {
 		t.Fatalf("expected 403 on cross-workspace key, got %d", rec.Code)
 	}
+	activeRec := orch.runs[sessEnv.Data.ManagedRunID]
+	activeRec.State, activeRec.WaitKind = managed.StateRunning, ""
+	orch.runs[sessEnv.Data.ManagedRunID] = activeRec
 	if rec := doReq(h, http.MethodDelete, "/api/v1/autopilot/agents/"+agentID+"?workspaceId=ws-1", "", &user, ""); rec.Code != http.StatusConflict {
 		t.Fatalf("deleteAgent with active session = %d", rec.Code)
 	}
 	if rec := doReq(h, http.MethodPost, "/api/v1/autopilot/sessions/"+sessEnv.Data.ID+"/events", `{"type":"session.terminate"}`, nil, token); rec.Code != http.StatusOK {
 		t.Fatalf("terminate session = %d %s", rec.Code, rec.Body.String())
 	}
+	idleSessRec := doReq(h, http.MethodPost, "/api/v1/autopilot/agents/triage-bot/sessions", `{"initialMessage":"idle check"}`, nil, token)
+	if idleSessRec.Code != http.StatusCreated {
+		t.Fatalf("createIdleSession = %d %s", idleSessRec.Code, idleSessRec.Body.String())
+	}
+	var idleEnv struct {
+		Data autopilot.Session `json:"data"`
+	}
+	if err := json.Unmarshal(idleSessRec.Body.Bytes(), &idleEnv); err != nil {
+		t.Fatal(err)
+	}
 	if rec := doReq(h, http.MethodDelete, "/api/v1/autopilot/agents/"+agentID+"?workspaceId=ws-1", "", &user, ""); rec.Code != http.StatusOK {
-		t.Fatalf("deleteAgent = %d", rec.Code)
+		t.Fatalf("deleteAgent with idle session = %d %s", rec.Code, rec.Body.String())
+	}
+	if got := orch.runs[idleEnv.Data.ManagedRunID].State; got != managed.StateCanceled {
+		t.Fatalf("idle run state after agent delete = %s, want canceled", got)
 	}
 }
 

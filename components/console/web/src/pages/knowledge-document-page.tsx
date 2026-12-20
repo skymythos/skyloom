@@ -6,48 +6,20 @@ import { LocalizedError } from "../lib/i18n-errors";
 import { adaptivePollInterval } from "../lib/query-feedback";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Link,
-  useLocation,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronRight, Clock3, Pencil } from "lucide-react";
 import { PageBackLink, PageColumn, PageFormField, PageFrame, PageHeader } from "../components/product/page";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Dialog } from "../components/ui/dialog";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "../components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { SelectControl } from "../components/ui/select";
-import {
-  Table,
-  TableHeader,
-  TableHead,
-  TableRow,
-  TableBody,
-  TableCell,
-} from "../components/ui/table";
-import {
-  KnowledgeDocumentSyncStatus,
-} from "../components/knowledge-document-status";
-import {
-  KnowledgeError,
-  KnowledgeLoading,
-} from "../components/knowledge-workspace-controls";
-import { knowledgeSourceLabel } from "../lib/knowledge-navigation";
-import {
-  knowledgeBaseHref,
-  knowledgeFolderPath,
-  knowledgeDate,
-  knowledgeError,
-  knowledgeRetrievalHref,
-} from "../lib/knowledge-navigation";
+import { Table, TableHeader, TableHead, TableRow, TableBody, TableCell } from "../components/ui/table";
+import { KnowledgeDocumentSyncStatus } from "../components/knowledge-document-status";
+import { KnowledgeError, KnowledgeLoading } from "../components/knowledge-workspace-controls";
+import { knowledgeBaseHref, knowledgeDate, knowledgeError, knowledgeFolderPath, knowledgeRetrievalHref, knowledgeSourceLabel } from "../lib/knowledge-navigation";
+import { useCurrentIdentity } from "../lib/auth-api";
+import { useWorkspaceActorResolver } from "../lib/workflow-resource-display";
 import type { KnowledgeDocumentDetail } from "../lib/types";
 import * as api from "../lib/http-api";
 
@@ -99,6 +71,8 @@ function DocumentWorkspace({
 }) {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
+  const identity = useCurrentIdentity();
+  const resolveActor = useWorkspaceActorResolver(workspaceId, identity.data);
   const location = useLocation();
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -692,7 +666,7 @@ function DocumentWorkspace({
                           : t("knowledge.knowledgeDocumentPage.currentAccessCanOnlyReadAuthorizedContent")}
                   </dd>
                 </dl>
-                <ResourceAudit hideUpdatedAt createdBy={current.createdBy} createdAt={current.createdAt} updatedBy={current.updatedBy} />
+                <ResourceAudit hideUpdatedAt createdBy={resolveActor(current.createdBy)} createdAt={current.createdAt} updatedBy={resolveActor(current.updatedBy)} />
                 {current.sourceKind === undefined ||
                 current.sourceKind === "unknown" ? (
                   <p className="mt-5 text-xs text-muted-foreground">

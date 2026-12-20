@@ -5,6 +5,9 @@ export type RawSkillDraft = {
   createdAt?: string;
   updatedAt?: string;
   updatedBy?: string;
+  owner?: string;
+  ownerDisplayName?: string;
+  updatedByDisplayName?: string;
   ownerUserId?: string;
   workspaceId?: string;
   id: string;
@@ -21,8 +24,8 @@ export type RawSkillDraftSummary = {
   createdAt?: string;
   updatedBy?: string;
   updatedByDisplayName?: string;
-  ownerUserId?: string;
   ownerDisplayName?: string;
+  ownerUserId?: string;
   id: string;
   name: string;
   displayName: string;
@@ -40,10 +43,13 @@ export function mapSkillDraft(value: RawSkillDraft): SkillDraftView {
   return {
     createdAt: value.createdAt,
     updatedBy: value.updatedBy,
+    updatedByDisplayName: value.updatedByDisplayName,
     updatedAt: value.updatedAt,
     capabilityId: value.id,
     name: value.name,
     displayName: value.displayName,
+    owner: value.owner,
+    ownerDisplayName: value.ownerDisplayName,
     scope: value.scope,
     workspaceId: value.workspaceId,
     ownerUserId: value.ownerUserId,

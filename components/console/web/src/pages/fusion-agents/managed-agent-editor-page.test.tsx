@@ -113,7 +113,7 @@ describe("ManagedAgentEditorPage", () => {
     expect(history.search()).toBe("?from=agents");
     await user.click(screen.getByRole("switch", { name: "提取团队共享记忆洞察" }));
     await user.click(await screen.findByRole("button", { name: "配置 飞书" }));
-    expect(screen.getByRole("button", { name: "校验并绑定通道" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "校验并绑定通道" })).toHaveProperty("disabled", false);
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "查看全部" }));
     expect(history.search()).toBe("?from=agents&tab=versions");

@@ -68,6 +68,9 @@ func (s PostgresStore) DeleteAgent(ctx context.Context, workspaceID, agentID str
 	if err := scoped.deleteAgentLocked(ctx, workspaceID, agentID, deletedAt); err != nil {
 		return err
 	}
+	if err := scoped.RevokeAgentIMConnections(ctx, workspaceID, agentID, deletedAt); err != nil {
+		return err
+	}
 	return tx.Commit(ctx)
 }
 
@@ -123,7 +126,7 @@ func (s PostgresStore) listAgentUsage(ctx context.Context, workspaceID, agentID 
 	query := `SELECT s.agent_version,s.managed_run_id,s.id FROM autopilot_sessions s WHERE s.workspace_id=$1 AND s.agent_id=$2`
 	if hasManagedRuns {
 		query += ` AND NOT EXISTS (
-SELECT 1 FROM managed_runs m WHERE m.workspace_id=s.workspace_id AND m.run_id=s.managed_run_id AND m.state IN ('completed','failed','canceled'))`
+SELECT 1 FROM managed_runs m WHERE m.workspace_id=s.workspace_id AND m.run_id=s.managed_run_id AND (m.state IN ('completed','failed','canceled') OR (m.state='waiting' AND m.wait_kind IN ('idle_warm','idle_cold'))))`
 	}
 	rows, err := s.query.Query(ctx, query+` ORDER BY s.id`, workspaceID, agentID)
 	if err != nil {
@@ -149,13 +152,65 @@ func (s *MemoryStore) listAgentUsage(ctx context.Context, workspaceID, agentID s
 	return s.listSessionUsageLocked(workspaceID, agentID), nil
 }
 
+func (s PostgresStore) listIdleAgentRunIDs(ctx context.Context, workspaceID, agentID string) ([]string, error) {
+	var hasManagedRuns bool
+	if err := s.query.QueryRow(ctx, `SELECT to_regclass('managed_runs') IS NOT NULL`).Scan(&hasManagedRuns); err != nil {
+		return nil, err
+	}
+	if !hasManagedRuns {
+		return nil, nil
+	}
+	rows, err := s.query.Query(ctx, `
+SELECT s.managed_run_id FROM autopilot_sessions s
+JOIN managed_runs m ON m.workspace_id=s.workspace_id AND m.run_id=s.managed_run_id
+WHERE s.workspace_id=$1 AND s.agent_id=$2 AND m.state='waiting' AND m.wait_kind IN ('idle_warm','idle_cold')
+ORDER BY s.id`, workspaceID, agentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		if id != "" {
+			ids = append(ids, id)
+		}
+	}
+	return ids, rows.Err()
+}
+
+func (s *MemoryStore) listIdleAgentRunIDs(ctx context.Context, workspaceID, agentID string) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var ids []string
+	for _, sess := range s.sessions {
+		if sess.WorkspaceID != workspaceID || sess.AgentID != agentID {
+			continue
+		}
+		if isIdleSessionStatus(sess.Status) && sess.ManagedRunID != "" {
+			ids = append(ids, sess.ManagedRunID)
+		}
+	}
+	return ids, nil
+}
+
+func isIdleSessionStatus(status string) bool {
+	return status == string(managed.WaitKindIdleWarm) || status == string(managed.WaitKindIdleCold)
+}
+
 func (s *MemoryStore) listSessionUsageLocked(workspaceID, agentID string) []AgentUsage {
 	out := make([]AgentUsage, 0)
 	for _, sess := range s.sessions {
 		if sess.WorkspaceID != workspaceID || sess.AgentID != agentID {
 			continue
 		}
-		if managed.RunState(sess.Status).Terminal() {
+		if managed.RunState(sess.Status).Terminal() || isIdleSessionStatus(sess.Status) {
 			continue
 		}
 		out = append(out, AgentUsage{AgentVersion: uint64(max(sess.AgentVersion, 0)), Kind: "session", RunID: sess.ManagedRunID, SessionID: sess.ID})
@@ -168,23 +223,30 @@ func (s *Service) refreshMemorySessionUsage(ctx context.Context, workspaceID, ag
 	if !ok || s.Orch == nil {
 		return nil
 	}
-	active, err := store.listAgentUsage(ctx, workspaceID, agentID)
+	sessions, err := store.ListSessions(ctx, workspaceID, agentID)
 	if err != nil {
 		return err
 	}
-	for _, usage := range active {
-		run, err := s.Orch.GetRun(ctx, workspaceID, usage.RunID)
+	for _, sess := range sessions {
+		if managed.RunState(sess.Status).Terminal() || sess.ManagedRunID == "" {
+			continue
+		}
+		run, err := s.Orch.GetRun(ctx, workspaceID, sess.ManagedRunID)
 		if err != nil {
 			return err
 		}
-		if !run.State.Terminal() {
+		nextStatus := string(run.State)
+		if run.State == managed.StateWaiting && (run.WaitKind == managed.WaitKindIdleWarm || run.WaitKind == managed.WaitKindIdleCold) {
+			nextStatus = string(run.WaitKind)
+		}
+		if nextStatus == sess.Status {
 			continue
 		}
 		store.mu.Lock()
-		key := scopedKey(workspaceID, usage.SessionID)
-		if session, ok := store.sessions[key]; ok {
-			session.Status = string(run.State)
-			store.sessions[key] = session
+		key := scopedKey(workspaceID, sess.ID)
+		if current, exists := store.sessions[key]; exists {
+			current.Status = nextStatus
+			store.sessions[key] = current
 		}
 		store.mu.Unlock()
 	}

@@ -119,6 +119,8 @@ export function useSkybotCapabilityMutations(workspaceId = "") {
   const applySnapshot = (snapshot: SkybotCapabilitiesSnapshot) => {
     queryClient.setQueryData(skybotCapabilitiesQueryKey(workspaceId), snapshot);
     void queryClient.invalidateQueries({ queryKey: ["skybot-capabilities"] });
+    void queryClient.invalidateQueries({ queryKey: ["capabilities"] });
+    void queryClient.invalidateQueries({ queryKey: ["skybot-marketplace-skills"] });
     void queryClient.invalidateQueries({ queryKey: ["connector-mcp-catalog"] });
   };
   const install = useMutation({

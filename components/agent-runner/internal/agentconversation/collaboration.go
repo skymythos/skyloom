@@ -118,16 +118,15 @@ func (s *Store) DirectDispatch(ctx context.Context, ws, conv, key string, d api.
 	if _, err = tx.ExecContext(ctx, `INSERT INTO messages(id,conversation,document,ordinal) VALUES(?,?,?,?)`, m.ID, conv, encode(m), messageOrdinal); err != nil {
 		return api.DirectDispatchReceipt{}, ErrConflict
 	}
-	e := api.Event{
-		TurnID:     t.ID,
-		Sequence:   1,
-		Type:       "turn.accepted",
-		Data:       encode(map[string]any{"status": "running", "recipient": attribution, "actionMode": c.ActionMode, "message": m, "messageId": t.MessageID, "revision": t.Revision}),
-		OccurredAt: now,
-	}
+	e := api.Event{TurnID: t.ID, Sequence: 1, Type: "turn.accepted", Data: encode(map[string]any{"status": "running", "recipient": attribution, "actionMode": c.ActionMode, "message": m, "messageId": t.MessageID, "revision": t.Revision}), OccurredAt: now}
 	e, err = appendEvent(ctx, tx, conv, e)
 	if err != nil {
 		return api.DirectDispatchReceipt{}, err
+	}
+	if c.ProjectID != "" && c.ThreadID == "" {
+		if err = s.renameThread(ctx, tx, c); err != nil {
+			return api.DirectDispatchReceipt{}, err
+		}
 	}
 	c.UpdatedAt = now
 	if _, err = tx.ExecContext(ctx, `UPDATE conversations SET document=? WHERE id=?`, encode(c), conv); err != nil {

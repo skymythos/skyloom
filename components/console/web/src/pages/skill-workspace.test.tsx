@@ -303,7 +303,7 @@ it("支持从快照版本发布正式 SemVer 版本并自动同步 SKILL.md fron
     </QueryClientProvider>,
   );
 
-  expect(screen.getByText("0.0.0-saved.4ac6870b899a")).toBeTruthy();
+  expect(screen.queryByText("0.0.0-saved.4ac6870b899a")).toBeNull();
   await user.click(screen.getByRole("button", { name: "发布版本" }));
   const versionInput = await screen.findByLabelText<HTMLInputElement>("目标版本号");
   expect(versionInput.value).toBe("1.0.0");

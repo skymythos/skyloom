@@ -134,7 +134,7 @@ export function useChatPromptCandidates(input: CandidateStateInput) {
   }, [canClean, context, skillCandidates, capabilityCandidates, value, t]);
 
   const mentionCandidates = useMemo(() => {
-    if (!mentionSearch || mention || !hasSelectMention) return [];
+    if (!mentionSearch || selectedMentionToken || !hasSelectMention) return [];
     const query = mentionSearch.query.trim().toLocaleLowerCase();
     return agents
       .map((agent) => ({
@@ -143,7 +143,7 @@ export function useChatPromptCandidates(input: CandidateStateInput) {
         searchText: `${agent.displayName} ${agent.description} ${agent.scope}`,
       }))
       .filter((agent) => !query || agent.searchText.toLocaleLowerCase().includes(query));
-  }, [agents, mention, mentionSearch, hasSelectMention]);
+  }, [agents, selectedMentionToken, mentionSearch, hasSelectMention]);
 
   const open = Boolean((context || mentionSearch) && !/^\/side(?:\s|$)/.test(value.trim()) && !disabled && !dismissed && !skillPickerOpen);
   const visiblePrediction = !disabled && !value && !open && !skillPickerOpen && !isComposing ? prediction : undefined;

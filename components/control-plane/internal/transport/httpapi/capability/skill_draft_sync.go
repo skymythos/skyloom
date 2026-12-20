@@ -149,6 +149,9 @@ func skillDraftCommand(h *Handler, w http.ResponseWriter, r *http.Request, comma
 		skillDraftFailure(h, w, r, err)
 		return
 	}
+	if draft, isDraft := value.(skillworkspace.Draft); isDraft {
+		value = skillDraftDetailDisplayView(r.Context(), h.config.PublisherNames, draft)
+	}
 	if created {
 		response.Created(w, r, value)
 	} else {

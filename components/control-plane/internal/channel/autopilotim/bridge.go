@@ -428,6 +428,9 @@ func evalTerminalRun(rec managed.RunRecord) string {
 	if rec.State == managed.StateCanceled {
 		return "当前会话已终止。发送新消息可开启新会话。"
 	}
+	if reason := classifyManagedFailureMessage(rec.ErrorMessage); reason != "" {
+		return fmt.Sprintf("执行未能完成（%s），请稍后重试或输入 /new 开启新会话。", reason)
+	}
 	return "执行未能完成，请稍后重试或输入 /new 开启新会话。"
 }
 

@@ -225,7 +225,7 @@ func (service *ProposalService) Propose(ctx context.Context, request ProposeActi
 	request.ConversationID, request.TurnID = strings.TrimSpace(request.ConversationID), strings.TrimSpace(request.TurnID)
 	request.WorkspaceID, request.UserID, request.Summary = strings.TrimSpace(request.WorkspaceID), strings.TrimSpace(request.UserID), strings.TrimSpace(request.Summary)
 	validPayload := request.Kind == ActionDevelopmentEnvironmentCreate && validDevelopmentEnvironmentFormPayload(request.Payload, request.WorkspaceID) || request.Kind == ActionEmployeeCreate && validEmployeeFormPayload(request.Payload, request.WorkspaceID) || request.Kind == ActionTaskCreate && validTaskCreatePayload(request.Payload, request.WorkspaceID) || request.Kind == ActionAssetPublish && validAssetPublishPayload(request.Payload) || request.Kind == ActionSkybotScheduleUpsert && validSkybotScheduleProposalPayload(request.Payload, request.WorkspaceID)
-	if request.ConversationID == "" || request.TurnID == "" || request.WorkspaceID == "" || request.UserID == "" || request.Summary == "" || len(request.Summary) > 1000 || len(request.Payload) == 0 || len(request.Payload) > 64<<10 || !validPayload {
+	if request.ConversationID == "" || request.TurnID == "" || request.WorkspaceID == "" || request.UserID == "" || request.Summary == "" || len(request.Summary) > 1000 || len(request.Payload) == 0 || len(request.Payload) > 96<<10 || !validPayload {
 		return ActionProposal{}, ErrInvalid
 	}
 	if request.Kind == ActionEmployeeCreate {

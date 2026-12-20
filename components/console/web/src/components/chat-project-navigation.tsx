@@ -39,11 +39,13 @@ export function ChatProjectNavigation(props: Props) {
   return <CloudProjectNavigation key={`${props.workspaceId}:${props.userId ?? ""}`} {...props} />;
 }
 
-function groupConversationsByProject(items: ChatConversation[]) {
+function groupConversationsByProject(items: ChatConversation[], selectedConversationId?: string | null) {
   const quick: ChatConversation[] = [];
   const byProject = new Map<string, ChatConversation[]>();
   for (const item of items) {
     if (item.type === "assistant_chat" || item.archived) continue;
+    const emptyPrepared = item.id !== selectedConversationId && item.projectRole !== "main" && !item.lastTurnStatus && !item.runningTurnCount && !item.lastMessagePreview && item.id.startsWith("chat-prepared-");
+    if (emptyPrepared) continue;
     if (item.projectId) {
       const list = byProject.get(item.projectId);
       if (list) list.push(item);
@@ -82,7 +84,7 @@ function CloudProjectNavigation({ workspaceId, userId, en, search, cloudEnvironm
   const projectsColdCached = Boolean(projects.data && isChatAgentServerUnavailable(projects.error));
   const conversationsColdCached = Boolean(conversations.data && isChatAgentServerUnavailable(conversations.error));
   const navigationLoadError = (projects.isError && !projectsColdCached) || (conversations.isError && !conversationsColdCached);
-  const { quickConversations, projectConversations } = useMemo(() => groupConversationsByProject(visibleConversations), [visibleConversations]);
+  const { quickConversations, projectConversations } = useMemo(() => groupConversationsByProject(visibleConversations, selectedConversationId), [visibleConversations, selectedConversationId]);
   const quickCounts = useMemo(
     () => countSidebarStatuses(quickConversations.map((item) => sidebarConversationStatus(item))),
     [quickConversations],

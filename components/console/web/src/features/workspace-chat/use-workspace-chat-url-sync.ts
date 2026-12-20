@@ -157,7 +157,7 @@ export function useWorkspaceChatUrlSync(opts: UseWorkspaceChatUrlSyncOptions) {
   }, [conversationId, fileEntry, hasThreadChat]);
 
   useEffect(() => {
-    const keys = ["seed", "focus", "files", "employeeId", "agentCandidate", "agentVersion", "agentName"];
+    const keys = ["seed", "focus", "files", "employeeId", "directEmployeeId", "directEmployeeName", "agentCandidate", "agentVersion", "agentName"];
     if (!keys.some((key) => searchParams.has(key)) || (searchParams.has("files") && !identitySuccess)) return;
     if (searchParams.get("focus") === "1") pendingEntryFocusRef.current = true;
     const seed = searchParams.get("seed");
@@ -172,11 +172,27 @@ export function useWorkspaceChatUrlSync(opts: UseWorkspaceChatUrlSyncOptions) {
       }
     }
     const employeeId = searchParams.get("employeeId");
+    const directEmployeeId = searchParams.get("directEmployeeId");
+    const directEmployeeName = searchParams.get("directEmployeeName");
     const assetId = searchParams.get("agentCandidate");
-    if (!assistant && (employeeId || assetId)) {
+    if (!assistant && (employeeId || directEmployeeId || assetId)) {
       updateDraftMetadata((current) => ({
         ...current,
-        ...(employeeId ? { employeeId } : {}),
+        ...(directEmployeeId
+          ? {
+              employeeId: undefined,
+              mention: {
+                employeeId: directEmployeeId,
+                agentAssetId: "",
+                releaseVersion: "",
+                displayName: directEmployeeName || directEmployeeId,
+                description: "",
+                scope: "",
+              },
+            }
+          : employeeId
+            ? { employeeId }
+            : {}),
         ...(assetId
           ? {
               agentCandidate: {

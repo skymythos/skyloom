@@ -282,6 +282,8 @@ func (h *Handler) enterpriseFailure(w http.ResponseWriter, r *http.Request, err 
 		response.Failure(w, r, response.Fault{Status: http.StatusBadGateway, Code: "enterprise_connector.provider_unavailable", Info: "Enterprise connector provider is unavailable."})
 	case errors.Is(err, enterpriseconnector.ErrConnectionRevoked):
 		response.Failure(w, r, response.Fault{Status: http.StatusConflict, Code: "enterprise_connector.connection_revoked", Info: "Enterprise connector connection is revoked or expired."})
+	case errors.Is(err, enterpriseconnector.ErrIMApplicationClaimed):
+		response.Failure(w, r, response.Fault{Status: http.StatusConflict, Code: "enterprise_connector.im_app_already_bound", Info: "IM application is already bound to another Managed Agent or platform bot."})
 	case errors.Is(err, enterpriseconnector.ErrRevisionConflict):
 		response.Failure(w, r, response.Fault{Status: http.StatusConflict, Code: "enterprise_connector.revision_conflict", Info: "Enterprise connector configuration changed; refresh and retry."})
 	case errors.Is(err, enterpriseconnector.ErrIdentityRebindRequired):

@@ -24,10 +24,17 @@ export function MyAiRoute() {
       workspaceId={workspaceId}
       api={colleagueApi}
       onStartCollaboration={(employee) => {
-        const q = new URLSearchParams({
-          mode: "agent",
-          employeeId: employee.id,
-        });
+        const meta = employee as { id: string; kind?: string; name?: string };
+        const q = meta.kind === "specialist"
+          ? new URLSearchParams({
+              mode: "agent",
+              directEmployeeId: meta.id,
+              ...(meta.name ? { directEmployeeName: meta.name } : {}),
+            })
+          : new URLSearchParams({
+              mode: "agent",
+              employeeId: meta.id,
+            });
         navigate(`/w/${encodeURIComponent(workspaceId)}/chat?${q}`);
       }}
     />

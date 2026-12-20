@@ -884,6 +884,7 @@ type TestWorkerConfig struct {
 	PollInterval               time.Duration
 	RuntimeBudget              agentruntime.RuntimeBudget
 	RuntimeSettings            TurnTimeoutProvider
+	ConsolePublicBaseURL       func(context.Context) (string, error)
 	SystemPrompt               string
 }
 
@@ -930,6 +931,7 @@ func WorkerConfigForTest(cfg TestWorkerConfig) WorkerConfig {
 		PollInterval:               cfg.PollInterval,
 		RuntimeBudget:              cfg.RuntimeBudget,
 		RuntimeSettings:            cfg.RuntimeSettings,
+		ConsolePublicBaseURL:       cfg.ConsolePublicBaseURL,
 		SystemPrompt:               cfg.SystemPrompt,
 	}
 }

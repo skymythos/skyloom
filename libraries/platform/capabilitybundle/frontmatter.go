@@ -84,10 +84,20 @@ func closingDelimiter(lines []string) int {
 func parseTopLevelYAML(raw string) (map[string]string, error) {
 	lines := strings.Split(raw, "\n")
 	values := make(map[string]string)
+	allowIndentedChildren := false
 	for index := 0; index < len(lines); index++ {
 		line := lines[index]
 		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") || startsIndented(line) {
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		if startsIndented(line) {
+			if allowIndentedChildren {
+				continue
+			}
+			return nil, fmt.Errorf("unexpected indentation on frontmatter line %d", index+1)
+		}
+		if allowIndentedChildren && (trimmed == "-" || strings.HasPrefix(trimmed, "- ")) {
 			continue
 		}
 		key, value, found := strings.Cut(line, ":")
@@ -97,8 +107,10 @@ func parseTopLevelYAML(raw string) (map[string]string, error) {
 		key = strings.TrimSpace(key)
 		value = strings.TrimSpace(value)
 		if !frontmatterKeys[key] {
+			allowIndentedChildren = value == "" || isBlockMarker(value)
 			continue
 		}
+		allowIndentedChildren = false
 		if _, duplicate := values[key]; duplicate {
 			return nil, fmt.Errorf("frontmatter key %q is duplicated", key)
 		}

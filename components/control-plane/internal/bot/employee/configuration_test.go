@@ -130,8 +130,14 @@ func TestManagedAgentSourceRequiresOwnerProfessionalAndWorkspace(t *testing.T) {
 	if _, err := s.ManagedAgentSource(t.Context(), owner, "ws", active.EmployeeID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ManagedAgentSource(t.Context(), bob, "ws", active.EmployeeID); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("shared employee import = %v", err)
+	if _, err := s.ManagedAgentSource(t.Context(), bob, "ws", active.EmployeeID); err != nil {
+		t.Fatalf("workspace collaborator import = %v", err)
+	}
+	readOnly := testEmployee("alice", "ws")
+	readOnly.EmployeeID, readOnly.ReadOnly = "readonly", true
+	sRO := New(Config{Store: newMemoryEmployeeStore(readOnly)})
+	if _, err := sRO.ManagedAgentSource(t.Context(), bob, "ws", readOnly.EmployeeID); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("readonly employee import by collaborator = %v", err)
 	}
 	for _, source := range []Instance{retired, root} {
 		if _, err := s.ManagedAgentSource(t.Context(), owner, "ws", source.EmployeeID); !errors.Is(err, ErrForbidden) {

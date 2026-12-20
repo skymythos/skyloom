@@ -3,7 +3,9 @@ package identity
 import (
 	"context"
 	"errors"
+	"strings"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -25,4 +27,24 @@ func (r *PostgresRepository) FindUserIdentityLink(ctx context.Context, organizat
 		err = ErrNotFound
 	}
 	return link, err
+}
+
+func filterUUIDStrings(raw []string) []string {
+	out := make([]string, 0, len(raw))
+	seen := make(map[string]struct{}, len(raw))
+	for _, value := range raw {
+		trimmed := strings.TrimSpace(value)
+		if trimmed == "" {
+			continue
+		}
+		if _, err := uuid.Parse(trimmed); err != nil {
+			continue
+		}
+		if _, dup := seen[trimmed]; dup {
+			continue
+		}
+		seen[trimmed] = struct{}{}
+		out = append(out, trimmed)
+	}
+	return out
 }

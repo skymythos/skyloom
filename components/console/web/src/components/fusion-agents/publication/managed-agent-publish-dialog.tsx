@@ -1,28 +1,10 @@
 import { ManagedAgentDraftSummary } from "../editor/managed-agent-draft-summary";
 import type { AutopilotManagedAgent, AutopilotPublishPreview } from "../../../api/generated/models";
-import type { MessageKey } from "../../../lib/i18n";
 import { describeError } from "../../../lib/query-feedback";
 import { Button } from "../../ui/button";
 import { Dialog } from "../../ui/dialog";
 import { useI18n } from "../../use-i18n";
-
-const PUBLISH_BLOCKER_KEYS: Readonly<Record<string, MessageKey>> = {
-  legacy_responsibility_requires_instruction_decision: "autopilot.publish.legacyResponsibilities",
-  employee_source_import_required: "autopilot.publish.blocker.employeeSourceImportRequired",
-  knowledge_execution_unavailable: "autopilot.publish.blocker.knowledgeExecutionUnavailable",
-  workspace_skill_unavailable: "autopilot.publish.blocker.workspaceSkillUnavailable",
-  skill_downloads_unavailable: "autopilot.publish.blocker.skillDownloadsUnavailable",
-  mcp_automation_unavailable: "autopilot.publish.blocker.mcpAutomationUnavailable",
-  workspace_mcp_configuration_unavailable: "autopilot.publish.blocker.workspaceMcpConfigurationUnavailable",
-  mcp_requires_workspace_environment: "autopilot.publish.blocker.mcpRequiresWorkspaceEnvironment",
-  mcp_duplicate_binding: "autopilot.publish.blocker.mcpDuplicateBinding",
-  mcp_asset_disabled: "autopilot.publish.blocker.mcpAssetDisabled",
-  mcp_asset_deprecated: "autopilot.publish.blocker.mcpAssetDeprecated",
-  mcp_asset_unavailable: "autopilot.publish.blocker.mcpAssetUnavailable",
-  exact_workspace_model_required: "autopilot.publish.blocker.exactWorkspaceModelRequired",
-  workspace_model_unavailable: "autopilot.publish.blocker.workspaceModelUnavailable",
-  workspace_environment_unavailable: "autopilot.publish.blocker.workspaceEnvironmentUnavailable",
-};
+import { formatPublishBlocker } from "./publish-blockers";
 
 export function ManagedAgentPublishDialog({
   preview,
@@ -88,12 +70,12 @@ export function ManagedAgentPublishDialog({
         <p role="status">{t(statusKey)}</p>
         {blocking.map((blocker) => (
           <p key={blocker} className="text-xs text-destructive">
-            {PUBLISH_BLOCKER_KEYS[blocker] ? t(PUBLISH_BLOCKER_KEYS[blocker]) : blocker}
+            {formatPublishBlocker(t, blocker)}
           </p>
         ))}
         {advisory.map((blocker) => (
           <p key={blocker} className="text-xs text-warning">
-            {PUBLISH_BLOCKER_KEYS[blocker] ? t(PUBLISH_BLOCKER_KEYS[blocker]) : blocker}
+            {formatPublishBlocker(t, blocker)}
           </p>
         ))}
         {publishError ? <p role="alert" className="text-xs text-destructive">{describeError(publishError, { t }).message}</p> : null}

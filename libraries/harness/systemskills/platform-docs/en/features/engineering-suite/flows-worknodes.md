@@ -12,7 +12,7 @@ Inside **Tasks → Flow Templates** (`flows`) and **WorkNodes**, orchestration r
 | --- | --- | --- |
 | `Flow Template` | Editable, publishable workflow asset defined in structured YAML (with DAG view as its visual projection) | Tasks consume immutable `Flow Releases`; draft edits never disrupt running tasks |
 | `WorkNode` | Independently versioned, reusable Agent execution definition (historically `Stage`) | Packages runtime, model protocol, prompt, Skills/MCP, and Unit Gate commands without hardcoding graph edges |
-| `Inline WorkNode` | Execution node defined directly inside a single Flow Template | Scoped strictly to that Flow; does not appear as a standalone shared marketplace asset |
+| `Inline WorkNode` | Execution node defined directly inside a single Flow Template | Scoped strictly to that Flow; does not appear as a standalone shared Capabilities asset |
 | `Flow Invocation` | A specific call to a WorkNode inside a Flow | Declares node ID, `Flow Prerequisites`, named input bindings, and artifact routing |
 
 > **Screenshot**: Manage Flow Templates and reusable WorkNodes, or launch a Task directly from a published Flow

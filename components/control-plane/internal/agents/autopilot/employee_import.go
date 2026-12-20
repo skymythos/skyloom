@@ -311,23 +311,23 @@ func hasImportBaselineField(draft ManagedAgent, field string) bool {
 }
 
 func applyImportedSkillsPreview(draft ManagedAgent, preview *EmployeeImportPreview, skillRefs []string, unavailable bool) {
+	hasExisting := len(draft.Skills) > 0 || hasImportBaselineField(draft, "skills")
 	if unavailable {
 		preview.Unavailable = append(preview.Unavailable, EmployeeUnavailableField{Field: "skills", Reason: "workspace_skill_unavailable"})
-		return
 	}
-	slices.Sort(skillRefs)
-	if len(skillRefs) > 0 || hasImportBaselineField(draft, "skills") {
+	if (!unavailable || !hasExisting) && (len(skillRefs) > 0 || hasExisting) {
+		slices.Sort(skillRefs)
 		preview.addField(draft, "skills", draft.Skills, slices.Compact(skillRefs))
 	}
 }
 
 func applyImportedMCPsPreview(draft ManagedAgent, preview *EmployeeImportPreview, mcpBindings []MCPBinding, unavailable bool) {
+	hasExisting := len(draft.MCPBindings) > 0 || hasImportBaselineField(draft, "mcpBindings")
 	if unavailable {
 		preview.Unavailable = append(preview.Unavailable, EmployeeUnavailableField{Field: "mcpBindings", Reason: "workspace_mcp_unavailable"})
-		return
 	}
-	slices.SortFunc(mcpBindings, func(a, b MCPBinding) int { return strings.Compare(a.MCPID, b.MCPID) })
-	if len(mcpBindings) > 0 || hasImportBaselineField(draft, "mcpBindings") {
+	if (!unavailable || !hasExisting) && (len(mcpBindings) > 0 || hasExisting) {
+		slices.SortFunc(mcpBindings, func(a, b MCPBinding) int { return strings.Compare(a.MCPID, b.MCPID) })
 		preview.addField(draft, "mcpBindings", draft.MCPBindings, mcpBindings)
 	}
 }

@@ -8,6 +8,8 @@ import { fallbackTranslator, type Translator } from "../lib/i18n";
 /** 员工页面只消费授权投影；后端 receipt 才能确认员工和形成成果。 */
 export interface Employee {
   ownerUserId?: string;
+  authoringWorkspaceId?: string;
+  readOnly?: boolean;
   localized?: (t: Translator) => Partial<Employee>;
   id: string;
   name: string;

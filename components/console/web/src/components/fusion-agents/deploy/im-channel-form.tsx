@@ -27,7 +27,7 @@ function imHealthTone(binding?: AutopilotIMChannelBinding): "success" | "destruc
   return "info";
 }
 
-export function IMChannelForm({ workspaceId, draft, platform, binding, orgEnabled, orgLoading, orgError, detail, onPatchChannels, onAgentUpdated, onUnavailableUnbound }: {
+export function IMChannelForm({ workspaceId, draft, platform, binding, orgEnabled, orgLoading, orgError, detail, onPatchChannels, onEnsureDraftSaved, onAgentUpdated, onUnavailableUnbound }: {
   workspaceId: string;
   draft: AutopilotManagedAgent;
   platform?: IMPlatform;
@@ -37,6 +37,7 @@ export function IMChannelForm({ workspaceId, draft, platform, binding, orgEnable
   orgError: boolean;
   detail?: ChannelDetail;
   onPatchChannels: (patch: Partial<AutopilotChannelConfig>) => void;
+  onEnsureDraftSaved?: () => Promise<AutopilotManagedAgent | null>;
   onAgentUpdated: (agent: AutopilotManagedAgent) => void;
   onUnavailableUnbound: () => void;
 }) {
@@ -106,14 +107,21 @@ export function IMChannelForm({ workspaceId, draft, platform, binding, orgEnable
     if (mountedRef.current) setErrors((previous) => ({ ...previous, [provider]: describeError(err, { t }).message }));
   };
   const bind = async () => {
-    if (!canEnableRef.current || !begin()) return;
+    if (!canEnableRef.current || busyRef.current) return;
+    if ((!draft.id || detail?.dirty) && !onEnsureDraftSaved) return;
+    busyRef.current = true;
+    setBusy(true);
+    setErrors((previous) => ({ ...previous, [provider]: "" }));
+    detail?.onBusyChange(true);
     const values: Record<string, string> = {};
     for (const field of platform.fields) {
       const value = fieldValue(field.key);
       if (value) values[field.key] = value;
     }
     try {
-      const updated = await bindMutation.mutateAsync({ agentId: draft.id, input: { provider, botName: botName.trim() || undefined, credentials: values } });
+      const savedAgent = (!draft.id || detail?.dirty) && onEnsureDraftSaved ? await onEnsureDraftSaved() : draft;
+      if (!savedAgent?.id) return;
+      const updated = await bindMutation.mutateAsync({ agentId: savedAgent.id, input: { provider, botName: botName.trim() || undefined, credentials: values } });
       if (mountedRef.current) { onAgentUpdated(updated); clearInputs(); }
     } catch (err) { onError(err); } finally { finish(); }
   };
@@ -222,10 +230,10 @@ export function IMChannelForm({ workspaceId, draft, platform, binding, orgEnable
           </PageFormField>
         ))}
       </PageFormGrid>
-      {!draft.id ? <p role="status" className="text-xs text-muted-foreground">{t("autopilot.editor.imBindSaveFirst")}</p> : (
+      {!draft.id && !onEnsureDraftSaved ? <p role="status" className="text-xs text-muted-foreground">{t("autopilot.editor.imBindSaveFirst")}</p> : (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {error && !confirmUnbind && <p role="alert" className="text-xs text-destructive">{error}</p>}
-          <Button type="button" variant="outline" size="sm" disabled={writeDisabled || !canEnable} onClick={() => void bind()}>{t("autopilot.editor.imBindSubmit")}</Button>
+          <Button type="button" variant="outline" size="sm" disabled={(busy || (Boolean(detail?.dirty) && !onEnsureDraftSaved)) || !canEnable} onClick={() => void bind()}>{t("autopilot.editor.imBindSubmit")}</Button>
         </div>
       )}
       {detail && <AlertDialog open={confirmUnbind} title={t("managedChannels.unbindTitle", { name: t(platform.labelKey) })}

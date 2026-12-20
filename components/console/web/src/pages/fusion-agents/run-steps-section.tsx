@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { PageSection } from "../../components/product/page";
 import { Disclosure } from "../../components/ui/disclosure";
+import { classifySessionError, isCleanLocalizedError } from "../../lib/autopilot/session-error";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table";
 import { useI18n } from "../../components/use-i18n";
 import type { RunStepSummary } from "../../lib/fusion-agents/contract";
@@ -81,12 +82,20 @@ function StepDetailsDisclosure({ step }: { step: RunStepSummary }) {
   return (
     <Disclosure title={`${t("agents.runs.detail.stepDetails")} · ${step.name}`} defaultOpen={step.status === "failed"} className="border-0 bg-transparent">
       <div className="grid gap-3">
-        {step.error && (
-          <div className="grid gap-1">
-            <span className="text-xs font-semibold text-destructive">{t("agents.runs.detail.stepError")}</span>
-            <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-xs text-destructive">{step.error}</pre>
-          </div>
-        )}
+        {step.error && (() => {
+          const summary = isCleanLocalizedError(step.error) ? null : classifySessionError(step.error);
+          return (
+            <div className="grid gap-1">
+              <span className="text-xs font-semibold text-destructive">{t("agents.runs.detail.stepError")}</span>
+              <p className="text-xs text-destructive">{summary ? t(summary.headlineKey) : step.error}</p>
+              {summary && (
+                <Disclosure title={t("autopilot.sessionDetail.errorTechnicalDetails")} className="border-0 bg-transparent">
+                  <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-xs text-muted-foreground">{summary.technical}</pre>
+                </Disclosure>
+              )}
+            </div>
+          );
+        })()}
         {step.executionDigest && <div className="grid gap-1">
           <span className="text-xs font-semibold text-foreground">{t("automation.managedAgent.executionDigest")}</span>
           <code className="break-all text-xs text-muted-foreground">{step.executionDigest}</code>
@@ -131,7 +140,9 @@ export function RunStepsSection({ steps, embedded = false }: { steps: RunStepSum
                 <TableCell className="tabular-nums">{step.attempt > 0 ? step.attempt : "—"}</TableCell>
                 <TableCell className="tabular-nums">{step.durationMillis != null ? formatDurationMillis(step.durationMillis) : "—"}</TableCell>
                 <TableCell className="hidden @2xl:table-cell"><StepUsageCell step={step} /></TableCell>
-                <TableCell className="hidden @3xl:table-cell max-w-48 truncate text-destructive" title={step.error}>{step.error ?? "—"}</TableCell>
+                <TableCell className="hidden @3xl:table-cell max-w-48 truncate text-destructive" title={step.error}>
+                  {(() => { const s = classifySessionError(step.error); return s ? t(s.headlineKey) : "—"; })()}
+                </TableCell>
               </TableRow>
               {stepHasExpandableDetails(step) && (
                 <TableRow key={`${step.id}-details`} className="hover:bg-transparent">

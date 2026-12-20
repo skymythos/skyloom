@@ -268,6 +268,9 @@ func (s *Service) List(ctx context.Context, principal identity.Principal, reques
 		if value.Scope == capabilityregistry.ScopeWorkspace && value.WorkspaceID != request.WorkspaceID || !canEditDraft(principal, value) {
 			continue
 		}
+		if !request.IncludeInternal && capabilityregistry.IsEmployeeInternalSkill(capabilityregistry.Capability{Kind: capabilityregistry.KindSkill, Name: value.Name, Owner: value.Owner}) {
+			continue
+		}
 		summary := DraftSummary{ID: value.ID, Scope: value.Scope, WorkspaceID: value.WorkspaceID, OwnerUserID: value.OwnerUserID, Name: value.Name, DisplayName: value.DisplayName, Owner: value.Owner, SourceKind: value.SourceKind, Revision: value.Revision, CreatedAt: value.CreatedAt, UpdatedBy: value.UpdatedBy, UpdatedAt: value.UpdatedAt, Validation: value.Validation}
 		if s.registry != nil {
 			capability, managedErr := s.registry.GetManaged(ctx, principal, value.Scope, value.WorkspaceID, capabilityregistry.KindSkill, value.Name)

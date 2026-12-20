@@ -93,7 +93,7 @@ func (w *Worker) sessionTools(ctx context.Context, principal iam.Principal, trac
 		schedScope := skybotScheduleToolScope{
 			UserID: principal.SubjectID, WorkspaceID: lease.Turn.WorkspaceID,
 			ConversationID: lease.Turn.ConversationID, TurnID: lease.Turn.ID,
-			FromIMChannel: IsIMChannelTurn(ctx),
+			FromIMChannel: IsIMChannelTurn(ctx) || hasIMOriginInstruction(lease.Turn.Instructions),
 		}
 		emitSchedule := func(eventCtx context.Context, event Event) error {
 			return tracker.appendEvent(eventCtx, event.Type, event.Data)

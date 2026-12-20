@@ -197,7 +197,7 @@ func assistantActivityState(state string) string {
 }
 
 func assistantStateLabel(state string) string {
-	labels := map[string]string{"running": "生成中", "confirmation_required": "等待确认", "executing": "执行中", "reporting": "整理结果", "unknown": "结果待确认", "completed": "已完成", "cancelled": "已取消"}
+	labels := map[string]string{"running": "生成中", "confirmation_required": "等待确认", "executing": "执行中", "reporting": "整理结果", "unknown": "结果待确认", "completed": "已完成", "cancelled": "已取消", "failed": "执行失败"}
 	return labels[state]
 }
 

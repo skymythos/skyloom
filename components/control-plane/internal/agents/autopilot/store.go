@@ -13,6 +13,10 @@ type Store interface {
 	SaveAgent(ctx context.Context, agent ManagedAgent, expectedRevision uint64) (ManagedAgent, error)
 	DeleteAgent(ctx context.Context, workspaceID, agentID string, deletedAt time.Time) error
 	listAgentUsage(ctx context.Context, workspaceID, agentID string) ([]AgentUsage, error)
+	listIdleAgentRunIDs(ctx context.Context, workspaceID, agentID string) ([]string, error)
+	upsertIMBindingTx(ctx context.Context, workspaceID, agentID string, conn IMConnection, binding IMChannelBinding, updatedBy string, now time.Time) (IMConnection, ManagedAgent, error)
+	setIMBindingStateTx(ctx context.Context, workspaceID, agentID, provider string, enabled bool, published bool, updatedBy string, now time.Time, build func(IMConnection, bool) IMChannelBinding) (IMConnection, ManagedAgent, error)
+	unbindIMBindingTx(ctx context.Context, workspaceID, agentID, provider, updatedBy string, now time.Time) (ManagedAgent, error)
 
 	PublishVersion(ctx context.Context, version ManagedAgentVersion) (ManagedAgentVersion, error)
 	findPublication(ctx context.Context, cmd publicationCommand) (ManagedAgentVersion, error)

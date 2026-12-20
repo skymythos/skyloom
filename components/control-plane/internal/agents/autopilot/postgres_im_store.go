@@ -3,6 +3,7 @@ package autopilot
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -112,7 +113,7 @@ RETURNING ` + selectIMConnCols
 	)
 	out, err := scanIMConnection(row)
 	if isIMAppClaimViolation(err) {
-		return IMConnection{}, ErrIMAppAlreadyBound
+		return IMConnection{}, s.imClaimConflictError(ctx, conn.ProviderFamily, conn.AppID)
 	}
 	if isUniqueViolation(err) {
 		return IMConnection{}, ErrConflict
@@ -277,7 +278,113 @@ SET workspace_id=EXCLUDED.workspace_id, agent_id=EXCLUDED.agent_id, session_id=E
 	return err
 }
 
-// DeleteIMRoute 删除指定聊天的会话路由。
+func (s PostgresStore) imClaimConflictError(ctx context.Context, providerFamily, appID string) error {
+	var table, connID string
+	err := s.query.QueryRow(ctx, `SELECT connection_table, connection_id FROM im_application_claims WHERE provider_family=$1 AND app_id=$2`, providerFamily, appID).Scan(&table, &connID)
+	if err != nil {
+		return ErrIMAppAlreadyBound
+	}
+	switch table {
+	case "autopilot_im_connections":
+		var name string
+		if qErr := s.query.QueryRow(ctx, `SELECT COALESCE(a.body->>'name', a.slug, a.id) FROM autopilot_im_connections c JOIN autopilot_managed_agents a ON a.workspace_id=c.workspace_id AND a.id=c.agent_id WHERE c.id=$1`, connID).Scan(&name); qErr == nil && name != "" {
+			return fmt.Errorf("%w: already bound to Managed Agent %q", ErrIMAppAlreadyBound, name)
+		}
+	case "enterprise_connector_provider_configs":
+		return fmt.Errorf("%w: already bound to platform shared IM connector", ErrIMAppAlreadyBound)
+	}
+	return ErrIMAppAlreadyBound
+}
+
+func (s PostgresStore) upsertIMBindingTx(ctx context.Context, workspaceID, agentID string, conn IMConnection, binding IMChannelBinding, updatedBy string, now time.Time) (IMConnection, ManagedAgent, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return IMConnection{}, ManagedAgent{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	scoped := PostgresStore{query: tx}
+	agent, err := scoped.getAgentForUpdate(ctx, workspaceID, agentID)
+	if err != nil {
+		return IMConnection{}, ManagedAgent{}, err
+	}
+	stored, err := scoped.UpsertIMConnection(ctx, conn)
+	if err != nil {
+		return IMConnection{}, ManagedAgent{}, err
+	}
+	binding.ConnectionID = stored.ID
+	upsertIMBinding(&agent.Channels, binding)
+	agent.UpdatedBy = updatedBy
+	agent.UpdatedAt = now
+	agent.HasDraftChanges = true
+	saved, err := scoped.updateAgent(ctx, agent, agent.Revision)
+	if err != nil {
+		return IMConnection{}, ManagedAgent{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return IMConnection{}, ManagedAgent{}, err
+	}
+	return stored, saved, nil
+}
+
+func (s PostgresStore) setIMBindingStateTx(ctx context.Context, workspaceID, agentID, provider string, enabled bool, _ bool, updatedBy string, now time.Time, build func(IMConnection, bool) IMChannelBinding) (IMConnection, ManagedAgent, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return IMConnection{}, ManagedAgent{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	scoped := PostgresStore{query: tx}
+	agent, err := scoped.getAgentForUpdate(ctx, workspaceID, agentID)
+	if err != nil {
+		return IMConnection{}, ManagedAgent{}, err
+	}
+	conn, err := scoped.SetIMConnectionEnabled(ctx, workspaceID, agentID, provider, enabled, updatedBy, now)
+	if err != nil {
+		return IMConnection{}, ManagedAgent{}, err
+	}
+	upsertIMBinding(&agent.Channels, build(conn, agent.PublishedVersion != nil))
+	agent.UpdatedBy = updatedBy
+	agent.UpdatedAt = now
+	saved, err := scoped.updateAgent(ctx, agent, agent.Revision)
+	if err != nil {
+		return IMConnection{}, ManagedAgent{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return IMConnection{}, ManagedAgent{}, err
+	}
+	return conn, saved, nil
+}
+
+func (s PostgresStore) unbindIMBindingTx(ctx context.Context, workspaceID, agentID, provider, updatedBy string, now time.Time) (ManagedAgent, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return ManagedAgent{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	scoped := PostgresStore{query: tx}
+	agent, err := scoped.getAgentForUpdate(ctx, workspaceID, agentID)
+	if err != nil {
+		return ManagedAgent{}, err
+	}
+	if err := scoped.RevokeIMConnection(ctx, workspaceID, agentID, provider, now); err != nil {
+		return ManagedAgent{}, err
+	}
+	removeIMBinding(&agent.Channels, provider)
+	agent.UpdatedBy = updatedBy
+	agent.UpdatedAt = now
+	saved, err := scoped.updateAgent(ctx, agent, agent.Revision)
+	if err != nil {
+		return ManagedAgent{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return ManagedAgent{}, err
+	}
+	return saved, nil
+}
+
+func (s PostgresStore) getAgentForUpdate(ctx context.Context, workspaceID, agentID string) (ManagedAgent, error) {
+	return scanJSONBody[ManagedAgent](s.query.QueryRow(ctx, `SELECT `+agentSelectCol+` FROM autopilot_managed_agents a WHERE a.workspace_id=$1 AND a.id=$2 AND a.deleted_at IS NULL FOR UPDATE`, workspaceID, agentID))
+}
+
 func (s PostgresStore) DeleteIMRoute(ctx context.Context, connectionID, chatID, threadKey string) error {
 	_, err := s.query.Exec(ctx, `DELETE FROM autopilot_im_routes WHERE connection_id=$1 AND chat_id=$2 AND thread_key=$3`,
 		connectionID, chatID, threadKey)

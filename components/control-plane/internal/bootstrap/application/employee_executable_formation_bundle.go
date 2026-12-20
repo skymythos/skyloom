@@ -29,7 +29,7 @@ type formedExecutableMethod struct {
 
 func executableSkillManifest(p iam.Principal, f employeelearning.Formation) string {
 	owner, _ := json.Marshal(p.SubjectID)
-	return "apiVersion: fusion.io/v1alpha1\nkind: Skill\nmetadata:\n  name: " + formationName(f) + "\n  owner: " + string(owner) + "\n  version: 1.0.0\n"
+	return "apiVersion: fusion.io/v1alpha1\nkind: Skill\nmetadata:\n  name: " + formationName(f) + "\n  owner: " + string(owner) + "\n  version: 1.0.0\n  origin: employee_internal\n"
 }
 
 func (a employeeFormationPublisher) executableSkillFiles(ctx context.Context, p iam.Principal, f employeelearning.Formation, entries []employee.Experience) ([]skillbundle.File, error) {

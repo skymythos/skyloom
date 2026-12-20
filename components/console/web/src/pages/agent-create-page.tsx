@@ -349,7 +349,7 @@ function EmployeeCreationEditor({ workspaceId, state, step, canCreate, go }: { w
           } />
         </TabsContent>
         <TabsContent value="mcp">
-          <EmployeeMcpEditor capabilities={state.form.capabilities} onChange={next => state.update("capabilities", next)} workspaceId={workspaceId} footer={
+          <EmployeeMcpEditor showConnectionsLink capabilities={state.form.capabilities} onChange={next => state.update("capabilities", next)} workspaceId={workspaceId} footer={
             <div className="flex flex-wrap items-center justify-between gap-3"><Button type="button" variant="ghost" onClick={() => go("teach")}><ArrowLeft aria-hidden="true" />{t("employee.platform.creation.backTeach")}</Button><Button type="button" disabled={!canCreate || state.busy} title={disabledHint} onClick={() => go("trial")}>{t("employee.platform.creation.nextTrial")}<ArrowRight aria-hidden="true" /></Button></div>
           } />
         </TabsContent>

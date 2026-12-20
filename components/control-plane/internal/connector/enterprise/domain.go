@@ -1,6 +1,5 @@
-// Package enterpriseconnector owns enterprise sign-in and explicitly granted
-// external-document imports.  It deliberately exposes user intents, rather
-// than OAuth codes, tokens, provider URLs, or Knowledge CAS revisions.
+// Package enterpriseconnector owns enterprise sign-in and granted external-document imports.
+// It deliberately exposes user intents rather than OAuth codes, tokens, provider URLs, or Knowledge CAS revisions.
 package enterpriseconnector
 
 import (
@@ -26,6 +25,7 @@ var (
 	ErrIdentityRebindRequired = errors.New("enterprise connector identity rebind is required before provider activation")
 	ErrCredentialsRejected    = errors.New("enterprise connector application credentials were rejected by the provider")
 	ErrScopeMissing           = errors.New("enterprise connector application lacks a scope the provider requires")
+	ErrIMApplicationClaimed   = errors.New("enterprise connector IM application is already bound to another agent")
 )
 
 type Purpose string

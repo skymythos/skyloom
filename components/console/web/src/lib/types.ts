@@ -696,7 +696,7 @@ export interface SkillValidationView {
 export interface SkillDraftView {
   createdAt?: string;
   updatedAt?: string;
-  updatedBy?: string;
+  updatedBy?: string; updatedByDisplayName?: string; owner?: string; ownerDisplayName?: string;
   ownerUserId?: string;
   workspaceId?: string;
   capabilityId: string;

@@ -146,14 +146,14 @@ func advanceAssistantDelivery(current, next replyDelivery) (replyDelivery, error
 
 func assistantStateKnown(state string) bool {
 	switch state {
-	case "running", "confirmation_required", "executing", "reporting", "unknown", "completed", "cancelled":
+	case "running", "confirmation_required", "executing", "reporting", "unknown", "completed", "cancelled", "failed":
 		return true
 	}
 	return false
 }
 
 func assistantTerminal(state string) bool {
-	return state == "completed" || state == "cancelled" || state == "unknown"
+	return state == "completed" || state == "cancelled" || state == "failed" || state == "unknown"
 }
 
 func nextAssistantOperation(reply imgateway.Reply, delivery replyDelivery) (string, string, error) {

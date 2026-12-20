@@ -26,7 +26,7 @@ const employeeDraftResourceKind = "employee_draft"
 const (
 	employeeNameMaxRunes         = 80
 	employeeDescriptionMaxRunes  = 500
-	employeeInstructionsMaxBytes = 16 << 10
+	employeeInstructionsMaxBytes = 64 << 10
 	employeeCapabilityRefsMax    = 32
 )
 
@@ -86,9 +86,13 @@ func normalizeEmployeeCapabilityRefs(refs []EmployeeCapabilityRef) []EmployeeCap
 	}
 	result := make([]EmployeeCapabilityRef, 0, len(refs))
 	for _, ref := range refs {
+		digest := strings.ToLower(strings.TrimSpace(ref.Digest))
+		if digest != "" && !strings.HasPrefix(digest, "sha256:") {
+			digest = "sha256:" + digest
+		}
 		result = append(result, EmployeeCapabilityRef{
 			Kind: strings.TrimSpace(ref.Kind), Name: strings.TrimSpace(ref.Name), Version: strings.TrimSpace(ref.Version),
-			Digest: strings.ToLower(strings.TrimSpace(ref.Digest)), AssetID: strings.TrimSpace(ref.AssetID),
+			Digest: digest, AssetID: strings.TrimSpace(ref.AssetID),
 		})
 	}
 	return result

@@ -38,6 +38,19 @@ func (s *Service) PrepareMCP(ctx context.Context, p iam.Principal, workspaceID, 
 	return s.prepareMCP(ctx, p, workspaceID, environmentID, assetID, version, raw, nil, mcpToolScope{})
 }
 
+type CredentialsRequiredError struct {
+	AuthType string
+	Status   string
+}
+
+func (e *CredentialsRequiredError) Error() string {
+	return fmt.Sprintf("%s: mcp %s %s", artifactruntime.ErrCredentialsRequired.Error(), e.AuthType, e.Status)
+}
+
+func (e *CredentialsRequiredError) Unwrap() error {
+	return artifactruntime.ErrCredentialsRequired
+}
+
 func (s *Service) prepareMCP(ctx context.Context, p iam.Principal, workspaceID, environmentID, assetID, version string, raw json.RawMessage, revisions map[string]uint64, scope mcpToolScope) (json.RawMessage, bool, error) {
 	name, source, err := mcpgateway.ParseSource(raw)
 	if err != nil {
@@ -65,9 +78,10 @@ func (s *Service) prepareMCP(ctx context.Context, p iam.Principal, workspaceID, 
 	if err != nil {
 		return nil, false, err
 	}
-	if scope.managed != nil && strings.EqualFold(source.Auth.Type, "oauth") &&
+	authType := strings.ToLower(strings.TrimSpace(source.Auth.Type))
+	if scope.managed != nil && (authType == "oauth" || authType == api.AuthTypeEnterpriseConnector) &&
 		prepared.AuthStatus != "" && prepared.AuthStatus != "authorized" && prepared.AuthStatus != "connected" {
-		return nil, false, fmt.Errorf("%w: mcp oauth %s", artifactruntime.ErrCredentialsRequired, prepared.AuthStatus)
+		return nil, false, &CredentialsRequiredError{AuthType: authType, Status: prepared.AuthStatus}
 	}
 	content, err := mcpgateway.RuntimeContent(name, prepared)
 	return content, true, err

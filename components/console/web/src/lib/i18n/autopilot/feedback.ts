@@ -39,6 +39,18 @@ export const autopilotFeedbackMessages = {
     "zh-CN": "MCP 工具配置校验未通过，请检查工作区运行环境、凭据模式及能力状态。",
     en: "MCP configuration validation failed. Check the workspace environment, credential mode, and MCP availability.",
   },
+  "autopilot.publish.blocker.workspaceMcpUnavailableNamed": {
+    "zh-CN": "MCP「{{name}}」工作区配置校验未通过，请检查运行环境与凭据。",
+    en: "Workspace configuration validation failed for MCP \"{{name}}\". Check environment and credentials.",
+  },
+  "autopilot.publish.blocker.workspaceMcpMissingKeys": {
+    "zh-CN": "MCP「{{name}}」缺少工作区环境变量：{{keys}}。",
+    en: "MCP \"{{name}}\" is missing workspace environment keys: {{keys}}.",
+  },
+  "autopilot.publish.blocker.mcpOboCredentialModeRequired": {
+    "zh-CN": "OAuth 或企业连接器类型的 MCP 必须使用「调用方委托令牌 (OBO)」凭据模式，不支持「工作区共享凭据」。",
+    en: "OAuth and enterprise connector MCP bindings must use OBO credential mode instead of workspace credentials.",
+  },
   "autopilot.publish.blocker.mcpRequiresWorkspaceEnvironment": {
     "zh-CN": "使用「工作区共享凭据」模式的 MCP 必须先在「概览 → 运行设置」（或新建时的「托管与接入」）中选择一个工作区运行环境（或将该 MCP 改为「调用方委托令牌 (obo)」模式）。",
     en: "MCP bindings using workspace credentials require selecting a workspace runtime environment in Overview → Runtime settings (or Hosting & channels when creating), or switching to OBO mode.",
@@ -147,5 +159,9 @@ export const autopilotFeedbackMessages = {
   "autopilot.error.mcpAuthRequired": {
     "zh-CN": "所选 MCP 需要完成个人凭据或 OAuth 授权后才可调用，请先在个人环境中完成配置。",
     en: "The bound MCP requires personal credentials or OAuth authorization in your personal environment.",
+  },
+  "autopilot.error.employeeSourceChanged": {
+    "zh-CN": "来源员工配置已更新，请重新刷新导入预览后再应用。",
+    en: "The source employee configuration changed. Refresh the import preview and try again.",
   },
 } as const satisfies MessageCatalog;

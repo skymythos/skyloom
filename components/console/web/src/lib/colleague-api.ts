@@ -81,6 +81,8 @@ export function mapEmployee(value: unknown, t: Translator = fallbackTranslator):
     localized: currentT => mapEmployee(value, currentT),
     id: text(wire.employeeId),
     ownerUserId: text(wire.ownerUserId),
+    authoringWorkspaceId: text(wire.authoringWorkspaceId) || undefined,
+    readOnly: wire.readOnly === true,
     avatarPreset: text(wire.avatarPreset) || undefined,
     agentAuthorUserId: text(wire.agentAuthorUserId) || undefined,
     shareAssetId: text(wire.shareAssetId) || undefined,

@@ -46,7 +46,7 @@ func (s *Service) lookupAssetSource(ctx context.Context, principal identity.Prin
 		if errors.Is(err, assetlibrary.ErrNotFound) || errors.Is(err, assetlibrary.ErrInvalid) {
 			return resolvedSource{}, false, nil
 		}
-		return resolvedSource{}, false, err
+		return resolvedSource{}, false, mapSourceLookupError(err)
 	}
 	if string(asset.Kind) != kind {
 		return resolvedSource{}, false, ErrNotFound
@@ -69,7 +69,7 @@ func (s *Service) lookupAssetSource(ctx context.Context, principal identity.Prin
 		WorkspaceID: ws, CapabilityID: asset.ID, Version: asset.LatestVersion,
 	})
 	if bundleErr != nil {
-		return resolvedSource{}, false, bundleErr
+		return resolvedSource{}, false, mapSourceLookupError(bundleErr)
 	}
 	src.skillBundle = &bundle
 	return src, true, nil
@@ -78,7 +78,7 @@ func (s *Service) lookupAssetSource(ctx context.Context, principal identity.Prin
 func (s *Service) lookupCapabilitySource(ctx context.Context, principal identity.Principal, kind, id, workspaceHint string) (resolvedSource, error) {
 	caps, err := s.capabilities.List(ctx, principal, capabilityregistry.ListRequest{WorkspaceID: workspaceHint, Kind: capabilityregistry.Kind(kind)})
 	if err != nil {
-		return resolvedSource{}, err
+		return resolvedSource{}, mapSourceLookupError(err)
 	}
 	for _, item := range caps {
 		if item.ID != id {
@@ -111,7 +111,7 @@ func (s *Service) buildCapabilitySource(ctx context.Context, principal identity.
 		WorkspaceID: workspaceHint, CapabilityID: item.ID, Version: version,
 	})
 	if bundleErr != nil {
-		return resolvedSource{}, bundleErr
+		return resolvedSource{}, mapSourceLookupError(bundleErr)
 	}
 	src.skillBundle = &bundle
 	return src, nil
@@ -310,4 +310,21 @@ func canonicalHeaders(values map[string]string) ([]native.HTTPHeader, error) {
 func isUUID(value string) bool {
 	_, err := uuid.Parse(strings.TrimSpace(value))
 	return err == nil
+}
+
+func mapSourceLookupError(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, ErrNotFound), errors.Is(err, ErrForbidden), errors.Is(err, ErrInvalid), errors.Is(err, ErrUnavailable):
+		return err
+	case errors.Is(err, assetlibrary.ErrNotFound), errors.Is(err, capabilityregistry.ErrNotFound), errors.Is(err, capabilityregistry.ErrYanked), errors.Is(err, capabilityregistry.ErrBlobNotFound):
+		return ErrNotFound
+	case errors.Is(err, assetlibrary.ErrForbidden), errors.Is(err, capabilityregistry.ErrForbidden):
+		return ErrForbidden
+	case errors.Is(err, assetlibrary.ErrInvalid), errors.Is(err, capabilityregistry.ErrInvalid):
+		return ErrInvalid
+	default:
+		return err
+	}
 }
