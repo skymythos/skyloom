@@ -33,12 +33,12 @@ export PATH="$tmp:$PATH" CALLS="$tmp/calls" LIGHT_MODULES='["components/helpers"
 CI_EVENT=pull_request "$script" abc123 "$tmp/cover"
 grep -q 'lint run --allow-parallel-runners --new-from-merge-base=abc123' "$CALLS" || fail "lint 没有带基点"
 [ "$(grep -c 'go test' "$CALLS")" = 2 ] || fail "没有按模块测试"
-[ -f "$tmp/cover/components-helpers/coverage.xml" ] || fail "缺少 helpers 覆盖率"
-[ -f "$tmp/cover/contracts/coverage.xml" ] || fail "缺少 contracts 覆盖率"
+[ -f "$tmp/cover/components-helpers/cover.out" ] || fail "缺少 helpers 覆盖率"
+[ -f "$tmp/cover/contracts/cover.out" ] || fail "缺少 contracts 覆盖率"
 
 : > "$CALLS"
 if CI_EVENT=push "$script" "" "$tmp/cover-push"; then
-  [ ! -e "$tmp/cover-push/contracts/coverage.xml" ] || fail "push 不应写覆盖率"
+  [ -f "$tmp/cover-push/contracts/cover.out" ] || fail "push 应写出 cover.out"
 else
   fail "push 检查失败"
 fi

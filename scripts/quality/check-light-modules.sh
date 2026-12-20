@@ -2,7 +2,7 @@
 # 在一个任务里顺序检查轻量 Go 模块。
 # 先 lint 全部模块，任一失败就不再测试。lint 通过后，tidy 或测试失败仍继续漏洞检查。
 # 用法：check-light-modules.sh <基点> <覆盖率目录>
-# 环境：LIGHT_MODULES 是 JSON 数组。CI_EVENT=pull_request 时写出 coverage.xml。
+# 环境：LIGHT_MODULES 是 JSON 数组。测试覆盖率写入 <覆盖率目录>/<slug>/cover.out。
 set -euo pipefail
 
 base="${1:-}"
@@ -33,9 +33,6 @@ for module in "${modules[@]}"; do
   (cd "$module" && go mod tidy -diff) || failed=1
   cover="$cover_dir/cover.out"
   (cd "$module" && go test -coverprofile="$cover" ./...) || failed=1
-  if [ -f "$cover" ] && [ "${CI_EVENT:-}" = pull_request ]; then
-    (cd "$module" && go run github.com/boumenot/gocover-cobertura@v1.5.0 < "$cover" > "$cover_dir/coverage.xml") || failed=1
-  fi
   (cd "$module" && go run "golang.org/x/vuln/cmd/govulncheck@${govuln}" ./...) || failed=1
 done
 exit "$failed"

@@ -216,6 +216,19 @@ export default defineConfig({
       "scripts/check-ui-lint.test.mjs",
     ],
     setupFiles: ["./src/test/setup.ts"],
+    coverage: {
+      provider: "v8",
+      reporter: ["text-summary", "lcovonly"],
+      reportsDirectory: "./coverage",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: [
+        "src/**/*.test.{ts,tsx}",
+        "src/**/*.d.ts",
+        "src/test/**",
+        "src/api/generated/**",
+        "src/api/operation-map.ts",
+      ],
+    },
   },
   server: {
     proxy: {

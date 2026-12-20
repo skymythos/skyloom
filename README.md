@@ -15,6 +15,7 @@
   <img alt="Console: React + TypeScript" src="https://img.shields.io/badge/Console-React_%2B_TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Sandbox: K8s gVisor & E2B" src="https://img.shields.io/badge/Sandbox-K8s_gVisor_%26_E2B-0F172A?style=flat-square&logo=kubernetes&logoColor=white">
   <img alt="Formal Verification: TLA+ & Lean 4" src="https://img.shields.io/badge/Formal_Specs-9_TLA%2B_%2F_Lean_4-10B981?style=flat-square">
+  <a href="https://codecov.io/gh/skymythos/skyloom"><img alt="Coverage" src="https://img.shields.io/codecov/c/github/skymythos/skyloom?style=flat-square&logo=codecov&logoColor=white"></a>
 </p>
 
 <h3>Turn requirements and repositories into governed, observable, deliverable engineering tasks.</h3>

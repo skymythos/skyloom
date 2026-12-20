@@ -1,7 +1,10 @@
 name: quality
 
-# 自动测试暂时停用；保留手动执行和本地门禁。
 on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -59,6 +62,9 @@ jobs:
     name: go (${{ matrix.module }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -107,19 +113,28 @@ jobs:
         if: ${{ !cancelled() && steps.lint.outcome == 'success' }}
         working-directory: ${{ matrix.module }}
         run: go test -coverpkg=./...,github.com/SkyMythos-ai/fusion-harness/libraries/harness/agentruntime -coverprofile="$RUNNER_TEMP/cover.out" ./...
-      - name: 转换覆盖率格式
-        if: ${{ !cancelled() && steps.lint.outcome == 'success' && github.event_name == 'pull_request' && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
-        working-directory: ${{ matrix.module }}
+      - id: cov
+        name: 整理覆盖率路径
+        if: ${{ !cancelled() && steps.lint.outcome == 'success' && steps.test.outcome == 'success' }}
         run: |
-          go run github.com/boumenot/gocover-cobertura@v1.5.0 < "$RUNNER_TEMP/cover.out" > "$RUNNER_TEMP/coverage.xml"
-          echo "ARTIFACT=coverage-$(echo '${{ matrix.module }}' | tr '/' '-')" >> "$GITHUB_ENV"
-      - if: ${{ !cancelled() && steps.lint.outcome == 'success' && github.event_name == 'pull_request' && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          sed -i 's|^github\.com/SkyMythos-ai/fusion-harness/||' "$RUNNER_TEMP/cover.out"
+          case "${{ matrix.module }}" in
+            components/sandbox/agent-sandbox) flag=sandbox ;;
+            components/*) flag="${{ matrix.module }}" ; flag="${flag#components/}" ;;
+            *) flag="${{ matrix.module }}" ;;
+          esac
+          echo "flag=$flag" >> "$GITHUB_OUTPUT"
+      - name: 上传覆盖率到 Codecov
+        if: ${{ !cancelled() && steps.lint.outcome == 'success' && steps.test.outcome == 'success' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v6.0.2
         with:
-          name: ${{ env.ARTIFACT }}
-          path: ${{ runner.temp }}/coverage.xml
-          retention-days: 3
-          if-no-files-found: ignore
+          files: ${{ runner.temp }}/cover.out
+          flags: ${{ steps.cov.outputs.flag }}
+          name: go-${{ steps.cov.outputs.flag }}
+          disable_search: true
+          use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
       - name: 漏洞检查
         if: ${{ !cancelled() && steps.lint.outcome == 'success' }}
         working-directory: ${{ matrix.module }}
@@ -131,6 +146,9 @@ jobs:
     if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.billing.outputs.proceed != 'false' && needs.changes.outputs.light != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
     services:
       postgres:
         image: postgres:16
@@ -160,50 +178,92 @@ jobs:
             contracts/go.sum
       - name: 安装 golangci-lint
         run: GOTOOLCHAIN=local GOWORK=off go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(tr -d '[:space:]' < tools/golangci-lint.version)"
-      - name: 检查轻模块
+      - id: light
+        name: 检查轻模块
         run: scripts/quality/check-light-modules.sh "$BASE" "$RUNNER_TEMP/coverage-light"
-      - if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-light
-          path: ${{ runner.temp }}/coverage-light
-          retention-days: 3
-          if-no-files-found: ignore
-
-  # PR 改动行的测试覆盖率不低于 80%。组合根文件只能由 e2e 验证，不计入。
-  coverage:
-    needs: [changes, go, light]
-    # go 或 light 失败（含 lint 失败）时不运行。跳过不是通过。
-    if: ${{ github.event.pull_request.draft == false && github.event_name == 'pull_request' && needs.changes.outputs.modules != '[]' && (needs.go.result == 'success' || needs.go.result == 'skipped') && (needs.light.result == 'success' || needs.light.result == 'skipped') && (needs.go.result == 'success' || needs.light.result == 'success') }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        continue-on-error: true
-        with:
-          pattern: coverage-*
-          path: ${{ runner.temp }}/coverage
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: '3.13'
-      - run: pip install "diff-cover==$(cat tools/diff-cover.version)"
-      - id: diffcover
-        name: 改动行覆盖率
+      - id: prep
+        name: 整理轻模块覆盖率
+        if: ${{ !cancelled() && steps.light.outcome == 'success' }}
         run: |
-          # 只有一个模块时，download-artifact 把报告直接解压到 coverage/；多个模块时每个模块一个子目录。
-          mapfile -t reports < <(find "$RUNNER_TEMP/coverage" -name coverage.xml | sort)
-          if [ "${#reports[@]}" -eq 0 ]; then
-            echo "没有覆盖率报告，覆盖率检查失败。" >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-          diff-cover "${reports[@]}" \
-            --compare-branch="$BASE" --fail-under=80 \
-            --exclude '*/components/control-plane/cmd/control-plane/main.go' \
-                      '*/components/control-plane/internal/bootstrap/application/serve.go' \
-                      '*/components/control-plane/internal/bootstrap/application/in_cluster_sandbox.go' \
-            --markdown-report "$RUNNER_TEMP/diff-cover.md"
-      - if: steps.diffcover.outcome == 'success'
-        run: cat "$RUNNER_TEMP/diff-cover.md" >> "$GITHUB_STEP_SUMMARY"
+          for pair in \
+            "contracts:contracts" \
+            "components-helpers:helpers" \
+            "components-lark-mcp:lark_mcp" \
+            "components-mcp-gateway:mcp_gateway" \
+            "components-sandbox-gateway:sandbox_gateway" \
+            "components-sandbox-agent-sandbox:sandbox"
+          do
+            slug="${pair%%:*}"
+            key="${pair##*:}"
+            file="$RUNNER_TEMP/coverage-light/$slug/cover.out"
+            if [ -s "$file" ]; then
+              sed -i 's|^github\.com/SkyMythos-ai/fusion-harness/||' "$file"
+              echo "${key}=true" >> "$GITHUB_OUTPUT"
+            fi
+          done
+      - name: 上传 contracts 覆盖率到 Codecov
+        if: ${{ !cancelled() && steps.light.outcome == 'success' && steps.prep.outputs.contracts == 'true' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v6.0.2
+        with:
+          files: ${{ runner.temp }}/coverage-light/contracts/cover.out
+          flags: contracts
+          name: go-contracts
+          disable_search: true
+          use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+      - name: 上传 helpers 覆盖率到 Codecov
+        if: ${{ !cancelled() && steps.light.outcome == 'success' && steps.prep.outputs.helpers == 'true' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v6.0.2
+        with:
+          files: ${{ runner.temp }}/coverage-light/components-helpers/cover.out
+          flags: helpers
+          name: go-helpers
+          disable_search: true
+          use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+      - name: 上传 lark-mcp 覆盖率到 Codecov
+        if: ${{ !cancelled() && steps.light.outcome == 'success' && steps.prep.outputs.lark_mcp == 'true' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v6.0.2
+        with:
+          files: ${{ runner.temp }}/coverage-light/components-lark-mcp/cover.out
+          flags: lark-mcp
+          name: go-lark-mcp
+          disable_search: true
+          use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+      - name: 上传 mcp-gateway 覆盖率到 Codecov
+        if: ${{ !cancelled() && steps.light.outcome == 'success' && steps.prep.outputs.mcp_gateway == 'true' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v6.0.2
+        with:
+          files: ${{ runner.temp }}/coverage-light/components-mcp-gateway/cover.out
+          flags: mcp-gateway
+          name: go-mcp-gateway
+          disable_search: true
+          use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+      - name: 上传 sandbox-gateway 覆盖率到 Codecov
+        if: ${{ !cancelled() && steps.light.outcome == 'success' && steps.prep.outputs.sandbox_gateway == 'true' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v6.0.2
+        with:
+          files: ${{ runner.temp }}/coverage-light/components-sandbox-gateway/cover.out
+          flags: sandbox-gateway
+          name: go-sandbox-gateway
+          disable_search: true
+          use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+      - name: 上传 sandbox 覆盖率到 Codecov
+        if: ${{ !cancelled() && steps.light.outcome == 'success' && steps.prep.outputs.sandbox == 'true' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v6.0.2
+        with:
+          files: ${{ runner.temp }}/coverage-light/components-sandbox-agent-sandbox/cover.out
+          flags: sandbox
+          name: go-sandbox
+          disable_search: true
+          use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false

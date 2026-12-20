@@ -33,4 +33,5 @@ jobs:
           ACTIONS_BILLING_THRESHOLD: ${{ vars.ACTIONS_BILLING_THRESHOLD }}
           ACTIONS_BILLING_INCLUDED_MINUTES: ${{ vars.ACTIONS_BILLING_INCLUDED_MINUTES }}
           GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          GITHUB_REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
         run: scripts/quality/actions-billing-gate.sh

@@ -1,0 +1,137 @@
+# Codecov configuration for Skyloom Community Edition
+# Docs: https://docs.codecov.com/docs/codecovyml-reference
+
+codecov:
+  require_ci_to_pass: true
+  notify:
+    wait_for_ci: true
+
+coverage:
+  precision: 2
+  round: down
+  range: "60...90"
+  status:
+    project:
+      default:
+        target: auto
+        threshold: 1%
+        if_ci_failed: error
+    patch:
+      default:
+        target: 80%
+        only_pulls: true
+        if_ci_failed: error
+
+fixes:
+  - "github.com/SkyMythos-ai/fusion-harness/::"
+
+ignore:
+  - "third_party/**"
+  - "**/third_party/**"
+  - "contracts/gen/**"
+  - "**/*.pb.go"
+  - "**/*.gen.go"
+  - "**/*_generated.go"
+  - "components/control-plane/internal/transport/httpapi/generated/**"
+  - "components/control-plane/cmd/control-plane/main.go"
+  - "components/control-plane/internal/bootstrap/application/serve.go"
+  - "components/control-plane/internal/bootstrap/application/in_cluster_sandbox.go"
+  - "components/console/web/src/api/generated/**"
+  - "components/console/web/src/api/operation-map.ts"
+  - "components/console/web/src/test/**"
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+  - "**/*_test.go"
+  - "tests/**"
+  - "scripts/**"
+  - "deploy/**"
+  - "templates/**"
+  - "context-kg/**"
+
+flags:
+  control-plane:
+    paths:
+      - components/control-plane/
+    carryforward: true
+  agent-runner:
+    paths:
+      - components/agent-runner/
+    carryforward: true
+  libraries:
+    paths:
+      - libraries/
+    carryforward: true
+  contracts:
+    paths:
+      - contracts/
+    carryforward: true
+  sandbox:
+    paths:
+      - components/sandbox/agent-sandbox/
+    carryforward: true
+  sandbox-gateway:
+    paths:
+      - components/sandbox-gateway/
+    carryforward: true
+  mcp-gateway:
+    paths:
+      - components/mcp-gateway/
+    carryforward: true
+  lark-mcp:
+    paths:
+      - components/lark-mcp/
+    carryforward: true
+  helpers:
+    paths:
+      - components/helpers/
+    carryforward: true
+  console-web:
+    paths:
+      - components/console/web/src/
+    carryforward: true
+
+component_management:
+  default_rules:
+    statuses:
+      - type: project
+        target: auto
+        threshold: 1%
+  individual_components:
+    - component_id: control-plane
+      name: Control Plane
+      paths:
+        - components/control-plane/**
+    - component_id: agent-runner
+      name: Agent Runner
+      paths:
+        - components/agent-runner/**
+    - component_id: console-web
+      name: Console Web
+      paths:
+        - components/console/web/src/**
+    - component_id: libraries
+      name: Shared Libraries
+      paths:
+        - libraries/**
+    - component_id: contracts
+      name: Contracts
+      paths:
+        - contracts/**
+    - component_id: sandbox
+      name: Agent Sandbox
+      paths:
+        - components/sandbox/agent-sandbox/**
+    - component_id: gateways-and-mcp
+      name: Gateways & MCP
+      paths:
+        - components/sandbox-gateway/**
+        - components/mcp-gateway/**
+        - components/lark-mcp/**
+        - components/helpers/**
+
+comment:
+  layout: "condensed_header, diff, flags, components, condensed_files"
+  behavior: default
+  require_changes: false
+  require_base: false
+  require_head: true

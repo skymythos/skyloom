@@ -20,7 +20,7 @@ if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
 fi
 
 changed=$(git diff --name-only "$base" HEAD | grep -vE '(^|/)AGENTS\.md$' || true)
-if grep -qE '^(contracts/|libraries/|go\.work|\.golangci\.yml$|tools/(golangci-lint|govulncheck|diff-cover)\.version$|scripts/quality/changed-go-modules\.sh$|\.github/workflows/quality\.yml$)' <<<"$changed"; then
+if grep -qE '^(contracts/|libraries/|go\.work|\.golangci\.yml$|codecov\.yml$|tools/(golangci-lint|govulncheck)\.version$|scripts/quality/changed-go-modules\.sh$|\.github/workflows/quality\.yml$)' <<<"$changed"; then
   echo "$all" | to_json
   exit 0
 fi

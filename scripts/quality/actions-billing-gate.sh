@@ -18,6 +18,12 @@ emit() {
   fi
 }
 
+if [ "${GITHUB_REPOSITORY_PRIVATE:-}" = "false" ]; then
+  echo "公开仓库标准 Runner 不消耗组织分钟额度，跳过额度检查。"
+  emit
+  exit 0
+fi
+
 if [ -z "${ACTIONS_BILLING_TOKEN:-}" ]; then
   echo "未配置 ACTIONS_BILLING_TOKEN，跳过额度检查，继续运行重任务。"
   emit

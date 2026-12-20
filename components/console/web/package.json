@@ -12,7 +12,8 @@
     "check:ui": "node scripts/check-ui-lint.mjs",
     "test:i18n-check": "node --test scripts/check-i18n.test.mjs",
     "test:ui-lint": "node --test scripts/check-ui-lint.test.mjs",
-    "test": "node --test scripts/check-i18n.test.mjs && node --test scripts/check-ui-lint.test.mjs && vitest run"
+    "test": "node --test scripts/check-i18n.test.mjs && node --test scripts/check-ui-lint.test.mjs && vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@a2ui/react": "0.15.0",

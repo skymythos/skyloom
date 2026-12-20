@@ -11,18 +11,29 @@ const workflow = (name) => YAML.parse(fs.readFileSync(path.join(root, `.github/w
 const retainedJobs = {
   'acp-sdk': ['billing', 'check'],
   'agent-skills': ['billing', 'layout'],
-  'nightly-quality': ['billing', 'race', 'mutation'],
   providers: ['billing', 'changes', 'repo-checks', 'verify'],
-  quality: ['billing', 'changes', 'go', 'light', 'coverage'],
   reachability: ['billing', 'check'],
-  web: ['billing', 'build', 'test'],
 };
 
-test('旧测试仅保留手动入口，所有原 job 都还在', () => {
+const activeJobs = {
+  quality: { triggers: ['push', 'pull_request', 'workflow_dispatch'], jobs: ['billing', 'changes', 'go', 'light'] },
+  web: { triggers: ['push', 'pull_request', 'workflow_dispatch'], jobs: ['billing', 'build', 'test'] },
+  'nightly-quality': {
+    triggers: ['schedule', 'workflow_dispatch'],
+    jobs: ['activity', 'billing', 'gate-and-reachability', 'race', 'web', 'mutation'],
+  },
+};
+
+test('旧测试仅保留手动入口，主质量/前端/夜间工作流已按预期启用，所有原 job 都还在', () => {
   for (const [name, jobs] of Object.entries(retainedJobs)) {
     const doc = workflow(name);
     assert.deepEqual(Object.keys(doc.on), ['workflow_dispatch'], name);
     assert.deepEqual(Object.keys(doc.jobs), jobs, name);
+  }
+  for (const [name, spec] of Object.entries(activeJobs)) {
+    const doc = workflow(name);
+    assert.deepEqual(Object.keys(doc.on), spec.triggers, name);
+    assert.deepEqual(Object.keys(doc.jobs), spec.jobs, name);
   }
   assert.match(workflow('agent-skills').jobs.layout.if, /event_name != 'pull_request'/);
 });
@@ -56,10 +67,10 @@ test('只有发布 job 有 contents:write，checkout/产物/action 均有约束'
   assert.equal(release.jobs.publish.steps[0].with['persist-credentials'], false);
   assert.notEqual(release.concurrency.group, workflow('images').concurrency.group);
   assert.equal(release.concurrency['cancel-in-progress'], false);
-  for (const name of ['release', 'images']) {
+  for (const name of ['release', 'images', 'quality', 'web']) {
     for (const job of Object.values(workflow(name).jobs)) {
       for (const step of job.steps || []) {
-        if (step.uses) assert.match(step.uses, /@[a-f0-9]{40}$/, step.uses);
+        if (step.uses && !step.uses.startsWith('./')) assert.match(step.uses, /@[a-f0-9]{40}$/, step.uses);
       }
     }
   }

@@ -1,7 +1,10 @@
 name: web
 
-# 自动测试暂时停用；保留手动执行和本地门禁。
 on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -43,6 +46,9 @@ jobs:
     if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.billing.outputs.proceed != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -55,5 +61,21 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - working-directory: components/console/web
-        run: pnpm exec vitest run --shard=${{ matrix.shard }}/2
+      - id: test
+        name: 分片单测与覆盖率
+        working-directory: components/console/web
+        run: pnpm exec vitest run --shard=${{ matrix.shard }}/2 --coverage
+      - name: 归一化前端覆盖率路径
+        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+        run: sed -i 's|^SF:src/|SF:components/console/web/src/|' components/console/web/coverage/lcov.info
+      - name: 上传前端覆盖率到 Codecov
+        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v6.0.2
+        with:
+          files: components/console/web/coverage/lcov.info
+          flags: console-web
+          name: console-web-shard-${{ matrix.shard }}
+          disable_search: true
+          use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
