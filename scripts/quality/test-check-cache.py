@@ -195,81 +195,6 @@ class CheckCacheTest(unittest.TestCase):
         remote_head = self.git("ls-remote", "origin", "refs/heads/main").stdout.split()[0]
         self.assertNotEqual(remote_head, self.git("rev-parse", "HEAD").stdout.strip())
 
-    def workflow(self):
-        spec = importlib.util.spec_from_file_location("workflow", SOURCE.with_name("integration-workflow.py"))
-        workflow = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(workflow)
-        workflow.ROOT = self.root
-        return workflow
-
-    def test_workflow_snapshot_tracks_untracked_contents_modes_and_links(self):
-        workflow = self.workflow()
-        before = workflow.snapshot()
-        source = self.root / "untracked.txt"
-        source.write_text("one")
-        added = workflow.snapshot()
-        self.assertNotEqual(before, added)
-        source.write_text("two")
-        changed = workflow.snapshot()
-        self.assertNotEqual(added, changed)
-        source.chmod(0o755)
-        self.assertNotEqual(changed, workflow.snapshot())
-        source.unlink()
-        self.assertEqual(before, workflow.snapshot())
-        source.symlink_to("missing-one")
-        linked = workflow.snapshot()
-        source.unlink()
-        source.symlink_to("missing-two")
-        self.assertNotEqual(linked, workflow.snapshot())
-
-    def test_regression_keeps_all_commands_and_reuses_only_pure_checks(self):
-        workflow = self.workflow()
-        steps = workflow.steps("regression", "base", self.root)
-        expected = [("dependencies", ["pnpm", "install", "--frozen-lockfile"]), ("check", ["make", "check"]),
-                    ("test", ["make", "test"]), ("postgres", ["make", "test-postgres"]), ("build", ["make", "build"])]
-        self.assertEqual(len(steps), len(expected))
-        for (name, command, cwd), (expected_name, leaf) in zip(steps, expected):
-            self.assertEqual(name, expected_name)
-            self.assertEqual(cwd, self.root)
-            self.assertEqual(command[command.index("--") + 1:] if "--" in command else command, leaf)
-        self.assertEqual(steps[0][1], expected[0][1])
-        self.assertEqual(steps[3][1], expected[3][1])
-        self.assertEqual(steps[4][1], expected[4][1])
-        tools = self.root / "bin"
-        tools.mkdir()
-        (tools / "make").write_text('#!/bin/sh\nprintf x >> calls\n')
-        (tools / "make").chmod(0o755)
-        output = self.root / ".git/workflow-logs"
-        output.mkdir()
-        with mock.patch.dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"]):
-            for _ in range(2):
-                result = workflow.execute("check", steps[1][1], self.root, output)
-                self.assertEqual(result["status"], "PASS", Path(result["log"]).read_text())
-        self.assertEqual(self.calls(), "x")
-        # make build 生成交付产物；源码未变也可能需要恢复被删除的产物。
-        with mock.patch.dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"]):
-            for _ in range(2):
-                result = workflow.execute("build", steps[4][1], self.root, output)
-                self.assertEqual(result["status"], "PASS")
-        self.assertEqual(self.calls(), "xxx")
-
-    def test_workflow_relative_output_stays_relative_to_callers_directory(self):
-        workflow = self.workflow()
-        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
-        caller = self.root / ".git/caller"
-        caller.mkdir()
-        previous = Path.cwd()
-        try:
-            os.chdir(caller)
-            with mock.patch.object(sys, "argv", ["workflow", "e2e", "--output", "report"]), \
-                 mock.patch.object(workflow, "prerequisites", return_value="fixture blocked"):
-                self.assertEqual(workflow.main(), 1)
-            self.assertEqual(Path.cwd(), caller)
-            report = json.loads((caller / "report/report.json").read_text())
-            self.assertEqual(report["results"][0]["status"], "BLOCKED")
-        finally:
-            os.chdir(previous)
-
     def test_tool_update_and_environment_change_invalidate(self):
         tools = self.root / "bin"
         tools.mkdir()
@@ -327,17 +252,6 @@ class CheckCacheTest(unittest.TestCase):
         self.git("commit", "--quiet", "--allow-empty", "-m", "same tree")
         check()
         self.assertEqual(self.calls(), "xx")
-
-    def test_manual_quick_workflow_does_not_run_full_race_tests(self):
-        spec = importlib.util.spec_from_file_location("workflow", SOURCE.with_name("integration-workflow.py"))
-        workflow = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(workflow)
-        names = [name for name, command, root in workflow.steps("quick", "base", self.root)]
-        self.assertNotIn("race", names)
-        self.assertIn("lint", names)
-        regression = [name for name, command, root in workflow.steps("regression", "base", self.root)]
-        self.assertIn("test", regression)
-        self.assertIn("build", regression)
 
     def test_hooks_stay_fast_and_heavy_checks_live_in_verify_and_nightly(self):
         config = (SOURCE.parents[2] / "lefthook.yml").read_text()
@@ -573,7 +487,7 @@ class CheckCacheTest(unittest.TestCase):
         for path in ignored_paths:
             for scope in ("web", "go", "gates", "reachability"):
                 self.assertFalse(mod.included(path, scope), f"{path} should be excluded from {scope}")
-        self.assertFalse(mod.included("docs/verification/sample/check.py", "gates"))
+        self.assertFalse(mod.included("tests/formal/sample/check.py", "gates"))
         self.assertTrue(mod.included("scripts/check_demo.py", "gates"))
         # Go-only / Web-only 门禁脚本域划分互不误失效
         self.assertTrue(mod.included("scripts/quality/go-check.sh", "go"))

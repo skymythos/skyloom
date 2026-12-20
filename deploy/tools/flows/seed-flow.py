@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""将 deploy/flows/* 定义种子写入 Fusion（definition-save + definition-publish）。
+"""将 tests/e2e/agents/fixtures/* 定义种子写入 Fusion（definition-save + definition-publish）。
 
 使用 Cookie 会话调用 cowork API；内容未变时跳过保存与发布，不产生新 revision。
 """

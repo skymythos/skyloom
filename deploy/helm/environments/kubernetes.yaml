@@ -1,0 +1,40 @@
+# 通用生产级 Kubernetes 环境预设（厂商中立）。
+# 部署前需准备好支持动态卷的 StorageClass（示例使用 standard）、gVisor RuntimeClass、
+# NetworkPolicy CNI、HTTPS 入口，以及外部 S3 兼容对象存储 Secret。
+environment: kubernetes
+images:
+  controlPlane: ""
+  runtime: ""
+publicURL: https://skyloom.example.com
+sandbox:
+  runtimeClass: gvisor
+  installationID: fusion-kubernetes
+  storageClass: standard
+edge:
+  persistence: {storageClass: standard, size: 20Gi}
+gateway: {insecureCookie: false}
+networkPolicy: {localCompatibility: false}
+postgresql:
+  storageClass: standard
+  storageSize: 40Gi
+observability:
+  collector:
+    queuePersistence: {storageClass: standard, size: 10Gi}
+# 使用外部 S3 兼容对象存储端点及已创建 bucket，凭据从已有 Secret 注入。
+ministack: {enabled: false}
+
+# 组件启用和组织/Workspace/凭据放在安装点 values 中。
+lightrag:
+  persistence: {storageClass: standard, size: 10Gi}
+automation:
+  artifacts:
+    reuse: knowledge
+    publicEndpoint: ""
+embedding:
+  storage: {storageClass: standard, size: 10Gi}
+maas:
+  consoleURL: https://maas.example.com
+  gatewayURL: https://models.example.com/v1
+  builtin:
+    persistence: {storageClass: standard, size: 10Gi}
+    redis: {storageClass: standard, size: 5Gi}

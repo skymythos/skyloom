@@ -26,21 +26,13 @@ their respective permissive licenses:
    Licensed under the MIT License.
    See `libraries/harness/systemskills/official-lark/v1.0.98/LICENSE`.
 
-4. Office Document Skills (`ai-artifacts/shared/office-skills/skymythos-{docx,pdf,pptx,xlsx}/`)
-   Licensed under the Apache License, Version 2.0.
-   See `ai-artifacts/shared/office-skills/skymythos-docx/LICENSE.txt` and sibling directories.
-
-5. Security Writer Utilities (`deploy/security/writer/`)
-   Licensed under the Apache License, Version 2.0.
-   See `deploy/security/writer/LICENSE`.
-
-6. Console Web UI Fonts and Icon Assets (`components/console/web/src/assets/`)
+4. Console Web UI Fonts and Icon Assets (`components/console/web/src/assets/`)
    - JetBrains Mono Font (`src/assets/fonts/JetBrainsMono-LICENSE.txt`): SIL Open Font License 1.1.
    - Connector Icons (`src/assets/connectors/LICENSE-svgl`): Copyright (c) 2022 Pablo Hdez, MIT License.
    - File Icons (`src/assets/file-icons/LICENSE`): Copyright (c) 2025 Material Extensions, MIT License.
    - Model Brand Icons (`src/assets/model-icons/LICENSE`): Copyright (c) 2023 LobeHub, MIT License.
 
-7. Bundled Agent Runtime Container Dependencies
+5. Bundled Agent Runtime Container Dependencies
    Notices for permissive CLI harnesses (`Pi`, `Codex`, `DeepSeek Harness`) and
    dynamically linked native libraries (`sharp-libvips` under LGPL-3.0-or-later)
    bundled into the `fusion-runtime` container image are documented in

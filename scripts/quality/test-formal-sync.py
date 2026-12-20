@@ -21,7 +21,7 @@ class FormalSyncTest(unittest.TestCase):
         root = Path(tmp.name) / "repo"
         (root / "src/pkg").mkdir(parents=True)
         (root / "src/pkg/core.go").write_text("package pkg\nfunc Core() int { return 1 }\n", encoding="utf-8")
-        ver = root / "docs/verification/sample"
+        ver = root / "tests/formal/sample"
         (ver / "mutants").mkdir(parents=True)
         (ver / "Model.tla").write_text("---- MODULE Model ----\n====\n", encoding="utf-8")
         (ver / "Model.cfg").write_text("INVARIANT TypeOK\n", encoding="utf-8")
@@ -75,7 +75,7 @@ class FormalSyncTest(unittest.TestCase):
 
     def test_lean_sorry_or_custom_axiom_blocks(self):
         _, root, _ = self._init_fixture()
-        proof = root / "docs/verification/sample/Proof.lean"
+        proof = root / "tests/formal/sample/Proof.lean"
         proof.write_text("theorem ok : False := by sorry\n", encoding="utf-8")
         _, errors = check_formal_sync.check_all(root)
         self.assertTrue(any("sorry" in e for e in errors), errors)
@@ -86,7 +86,7 @@ class FormalSyncTest(unittest.TestCase):
 
     def test_missing_manifest_for_new_formal_dir_blocks(self):
         _, root, _ = self._init_fixture()
-        orphan = root / "docs/verification/orphan"
+        orphan = root / "tests/formal/orphan"
         orphan.mkdir()
         (orphan / "Orphan.tla").write_text("---- MODULE Orphan ----\n====\n", encoding="utf-8")
         _, errors = check_formal_sync.check_all(root)

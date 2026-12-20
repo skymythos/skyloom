@@ -26,12 +26,6 @@ changed=$({ git diff --name-only "$base"; git ls-files --others --exclude-standa
 python3 scripts/check-provider-boundaries.py
 python3 scripts/check-fusion-naming.py
 
-if echo "$changed" | grep -qE '^ai-artifacts/'; then
-  tmp_zips=$(mktemp -d "${TMPDIR:-/tmp}/fusion-zips-check-XXXXXX")
-  trap 'rm -rf "$tmp_zips"' EXIT
-  python3 ai-artifacts/scripts/build-zips.py --output-dir "$tmp_zips" >/dev/null
-fi
-
 if echo "$changed" | grep -qE '^(contracts/proto/|contracts/gen/|buf\.yaml$|buf\.gen\.yaml$)'; then
   ./scripts/check-contract-generation.sh
 fi

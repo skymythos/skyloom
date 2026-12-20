@@ -68,10 +68,10 @@ def included(path, scope):
         return (
             shared_common
             or path.startswith(("scripts/", ".agents/", ".claude/", "tools/", "libraries/harness/agentruntime/npm/patches/"))
-            or (path.endswith(".py") and not path.startswith("docs/"))
+            or (path.endswith(".py") and not path.startswith(("docs/", "tests/formal/")))
         )
     if scope == "reachability":
-        return not path.startswith(("context-kg/", "docs/", ".agents/", ".claude/"))
+        return not path.startswith(("context-kg/", "docs/", "tests/formal/", ".agents/", ".claude/"))
     return True
 
 

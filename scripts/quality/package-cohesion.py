@@ -94,7 +94,7 @@ def measure(root):
 
     for rel in all_paths:
         if rel.endswith(".go"):
-            if rel.endswith("_test.go") or rel.startswith(("third_party/", "docs/")) or _is_generated_path(rel):
+            if rel.endswith("_test.go") or rel.startswith(("third_party/", "docs/", "tests/")) or _is_generated_path(rel):
                 continue
             sha = tracked_clean.get(rel)
             if sha:

@@ -1,6 +1,0 @@
-apiVersion: v2
-name: fusion-aliyun-nas
-description: ACK Sandbox NAS StorageClass，复用官方 CSI 与已有 NAS 挂载点
-type: application
-version: 0.1.0
-kubeVersion: ">=1.26.0-0"

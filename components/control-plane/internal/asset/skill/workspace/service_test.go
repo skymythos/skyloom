@@ -5,12 +5,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"os"
-	"os/exec"
-	"path/filepath"
-	"sort"
 	"strings"
 	"testing"
 
@@ -21,103 +17,63 @@ import (
 )
 
 func TestLocalizedSkillDistributionZIPsUploadAsPlatformDrafts(t *testing.T) {
-	artifactRoot := filepath.Join("..", "..", "..", "..", "..", "..", "ai-artifacts")
-	outputRoot := t.TempDir()
-	command := exec.Command("python3", filepath.Join(artifactRoot, "scripts", "build-zips.py"), "--output-dir", outputRoot)
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("build localized Skill ZIPs: %v\n%s", err, output)
+	blobs, err := capabilityregistry.NewFileBlobStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
 	}
-	check := exec.Command("python3", filepath.Join(artifactRoot, "scripts", "build-zips.py"), "--output-dir", outputRoot, "--check")
-	if output, err := check.CombinedOutput(); err != nil {
-		t.Fatalf("check localized Skill ZIPs: %v\n%s", err, output)
+	registry, err := capabilityregistry.New(capabilityregistry.NewMemory(), blobs)
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	type catalog struct {
-		Language string            `json:"language"`
-		Versions map[string]string `json:"versions"`
-		Archives map[string]string `json:"archives"`
+	service, err := skillworkspace.New(skillworkspacetest.NewMemoryRepository(), registry)
+	if err != nil {
+		t.Fatal(err)
 	}
-	catalogPaths, err := filepath.Glob(filepath.Join(artifactRoot, "*", "skills", "catalog.json"))
-	if err != nil || len(catalogPaths) < 2 {
-		t.Fatalf("localized Skill catalogs = %v, %v", catalogPaths, err)
-	}
-	sort.Strings(catalogPaths)
-	for _, catalogPath := range catalogPaths {
-		language := filepath.Base(filepath.Dir(filepath.Dir(catalogPath)))
-		content, err := os.ReadFile(catalogPath)
-		if err != nil {
-			t.Fatal(err)
+	principal := identity.Principal{SubjectID: "system-admin", Roles: []identity.Role{identity.RolePlatformAdmin}, WorkspaceIDs: []string{"platform"}}
+	for _, tc := range []struct {
+		name    string
+		version string
+	}{
+		{name: "skymythos-sample-zh", version: "1.0.0"},
+		{name: "skymythos-sample-en", version: "1.0.0"},
+	} {
+		archive := testZIPWithEntries(t, []struct {
+			path string
+			body []byte
+		}{
+			{path: "SKILL.md", body: []byte("---\nname: " + tc.name + "\ndescription: Sample document skill\nversion: " + tc.version + "\n---\n\n# Sample\n")},
+			{path: "scripts/run.sh", body: []byte("#!/bin/sh\necho ok\n")},
+		})
+		assertImportableZIPLayout(t, tc.name+".zip", archive)
+		request := skillworkspace.UploadZIPRequest{
+			Scope:         capabilityregistry.ScopePublic,
+			WorkspaceID:   "platform",
+			Name:          tc.name,
+			DisplayName:   tc.name,
+			Owner:         "Fusion",
+			Filename:      tc.name + ".zip",
+			ArchiveBase64: base64.StdEncoding.EncodeToString(archive),
 		}
-		var catalog catalog
-		if err := json.Unmarshal(content, &catalog); err != nil {
-			t.Fatal(err)
+		draft, uploadErr := service.UploadZIP(t.Context(), principal, request)
+		if uploadErr != nil {
+			t.Fatalf("upload %s: %v", tc.name, uploadErr)
 		}
-		if catalog.Language != language || len(catalog.Versions) == 0 || len(catalog.Archives) != len(catalog.Versions) {
-			t.Fatalf("%s catalog = %#v", language, catalog)
+		if draft.Revision != 1 || draft.SourceKind != skillworkspace.SourceZIP || draft.Validation == nil || !draft.Validation.Valid || draft.Validation.Name != tc.name || draft.Validation.Version != tc.version {
+			t.Fatalf("%s draft = %#v", tc.name, draft)
 		}
-
-		blobs, err := capabilityregistry.NewFileBlobStore(t.TempDir())
-		if err != nil {
-			t.Fatal(err)
+		refreshed, refreshErr := service.UploadZIP(t.Context(), principal, request)
+		if refreshErr != nil {
+			t.Fatalf("refresh %s: %v", tc.name, refreshErr)
 		}
-		registry, err := capabilityregistry.New(capabilityregistry.NewMemory(), blobs)
-		if err != nil {
-			t.Fatal(err)
+		if refreshed.ID != draft.ID || refreshed.Revision != 2 || refreshed.UploadEvidence == nil || refreshed.UploadEvidence.SHA256 != draft.UploadEvidence.SHA256 {
+			t.Fatalf("refreshed %s draft = %#v, original = %#v", tc.name, refreshed, draft)
 		}
-		service, err := skillworkspace.New(skillworkspacetest.NewMemoryRepository(), registry)
-		if err != nil {
-			t.Fatal(err)
+		published, publishErr := service.Publish(t.Context(), principal, skillworkspace.PublishRequest{WorkspaceID: "platform", CapabilityID: refreshed.ID, ExpectedRevision: refreshed.Revision})
+		if publishErr != nil {
+			t.Fatalf("publish %s without explicit version: %v", tc.name, publishErr)
 		}
-		principal := identity.Principal{SubjectID: "system-admin", Roles: []identity.Role{identity.RolePlatformAdmin}, WorkspaceIDs: []string{"platform"}}
-		names := make([]string, 0, len(catalog.Versions))
-		for name := range catalog.Versions {
-			names = append(names, name)
-		}
-		sort.Strings(names)
-		for _, name := range names {
-			if !strings.HasPrefix(name, "skymythos-") {
-				t.Fatalf("%s catalog contains non-SkyMythos System Skill %q", language, name)
-			}
-			version := catalog.Versions[name]
-			archivePath := catalog.Archives[name]
-			if archivePath != filepath.ToSlash(filepath.Join("zips", name+".zip")) {
-				t.Fatalf("%s catalog archive for %s = %q", language, name, archivePath)
-			}
-			archive, readErr := os.ReadFile(filepath.Join(outputRoot, language, "skills", archivePath))
-			if readErr != nil {
-				t.Fatalf("read %s/%s: %v", language, archivePath, readErr)
-			}
-			assertImportableZIPLayout(t, filepath.Join(language, "skills", archivePath), archive)
-			request := skillworkspace.UploadZIPRequest{
-				Scope:         capabilityregistry.ScopePublic,
-				WorkspaceID:   "platform",
-				Name:          name,
-				DisplayName:   name,
-				Owner:         "Fusion",
-				Filename:      name + ".zip",
-				ArchiveBase64: base64.StdEncoding.EncodeToString(archive),
-			}
-			draft, uploadErr := service.UploadZIP(t.Context(), principal, request)
-			if uploadErr != nil {
-				t.Fatalf("upload %s/%s: %v", language, archivePath, uploadErr)
-			}
-			if draft.Revision != 1 || draft.SourceKind != skillworkspace.SourceZIP || draft.Validation == nil || !draft.Validation.Valid || draft.Validation.Name != name || draft.Validation.Version != version {
-				t.Fatalf("%s/%s draft = %#v", language, archivePath, draft)
-			}
-			refreshed, refreshErr := service.UploadZIP(t.Context(), principal, request)
-			if refreshErr != nil {
-				t.Fatalf("refresh %s/%s: %v", language, archivePath, refreshErr)
-			}
-			if refreshed.ID != draft.ID || refreshed.Revision != 2 || refreshed.UploadEvidence == nil || refreshed.UploadEvidence.SHA256 != draft.UploadEvidence.SHA256 {
-				t.Fatalf("refreshed %s/%s draft = %#v, original = %#v", language, archivePath, refreshed, draft)
-			}
-			published, publishErr := service.Publish(t.Context(), principal, skillworkspace.PublishRequest{WorkspaceID: "platform", CapabilityID: refreshed.ID, ExpectedRevision: refreshed.Revision})
-			if publishErr != nil {
-				t.Fatalf("publish %s/%s without explicit version: %v", language, name, publishErr)
-			}
-			if got := published.Capability.Tags["latest"]; got != version {
-				t.Fatalf("%s/%s latest = %q, want %q", language, name, got, version)
-			}
+		if got := published.Capability.Tags["latest"]; got != tc.version {
+			t.Fatalf("%s latest = %q, want %q", tc.name, got, tc.version)
 		}
 	}
 }

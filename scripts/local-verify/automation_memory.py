@@ -7,7 +7,7 @@ import subprocess
 import sys
 from lib import BASE_URL, REPO, STATE
 
-sys.path.insert(0, str(REPO / "deploy/tests/agents_e2e"))
+sys.path.insert(0, str(REPO / "tests/e2e/agents/agents_e2e"))
 from client import poll_until
 
 HERE = Path(__file__).resolve().parent

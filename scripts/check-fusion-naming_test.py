@@ -10,7 +10,6 @@ import unittest
 
 CHECK = Path(__file__).with_name("check-fusion-naming.py")
 SDK_MODULES = {
-    "examples/feishu-temporal-showcase/temporal/go.mod": "example.com/fusion-temporal-showcase",
     "third_party/acp-go-sdk/go.mod": "github.com/coder/acp-go-sdk",
     "third_party/acp-go-sdk/cmd/generate/go.mod": "github.com/coder/acp-go-sdk/cmd/generate",
 }

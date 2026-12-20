@@ -1,6 +1,6 @@
 # 本地 minikube-ubuntu；fusion-nfs 由安装点的标准 NFS CSI 提供。
 environment: local
-publicURL: https://harness.dev.skymythos.ai
+publicURL: https://harness.example.com
 sandbox:
   runtimeClass: default
   installationID: fusion-local
@@ -33,8 +33,8 @@ embedding:
   storage: {storageClass: fusion-nfs, size: 5Gi}
 maas:
   enabled: true
-  consoleURL: https://maas.dev.skymythos.ai
-  controlPlaneURL: https://maas.dev.skymythos.ai
+  consoleURL: https://maas.example.com
+  controlPlaneURL: https://maas.example.com
   gatewayURL: http://fusion-maas-gateway.fusion.svc.cluster.local:8080/v1
   allowHTTP: true
   builtin:

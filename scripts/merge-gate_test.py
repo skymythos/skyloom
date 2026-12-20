@@ -26,7 +26,7 @@ class MergeGateTest(unittest.TestCase):
         self.root = Path(self.temporary.name)
 
     def write_report(self, name, payload):
-        directory = self.root / "docs" / "verification"
+        directory = self.root / "tests" / "formal"
         directory.mkdir(parents=True, exist_ok=True)
         text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
         (directory / f"{name}.json").write_text(text, encoding="utf-8")
@@ -135,14 +135,14 @@ class MergeGateTest(unittest.TestCase):
         self.assert_rejected(result, "报告缺失")
 
     def test_invalid_json_exits_nonzero(self):
-        directory = self.root / "docs" / "verification"
+        directory = self.root / "tests" / "formal"
         directory.mkdir(parents=True)
         (directory / f"{SHA}.json").write_text("{", encoding="utf-8")
         result = self.run_gate(SHA)
         self.assert_rejected(result, "报告无法解析")
 
     def test_non_object_report_exits_nonzero(self):
-        directory = self.root / "docs" / "verification"
+        directory = self.root / "tests" / "formal"
         directory.mkdir(parents=True)
         (directory / f"{SHA}.json").write_text("[]\n", encoding="utf-8")
         result = self.run_gate(SHA)

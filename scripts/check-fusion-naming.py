@@ -20,13 +20,10 @@ allowed = {
     'context-kg/_meta/log.md',
     'context-kg/technical/adr/fusion-naming-and-upgrade.md',
     'context-kg/tasks/lessons.md',
-    'deploy/tools/check-legacy-deployment.sh',
-    'deploy/tests/test-legacy-deployment-check.py',
 }
 # 本地维护的第三方适配器必须保留上游 module 身份，以匹配 go.mod replace。
 external_modules = {
     'components/control-plane/third_party/eino-claude/go.mod': 'github.com/cloudwego/eino-ext/components/model/claude',
-    'examples/feishu-temporal-showcase/temporal/go.mod': 'example.com/fusion-temporal-showcase',
     'third_party/acp-go-sdk/go.mod': 'github.com/coder/acp-go-sdk',
     'third_party/acp-go-sdk/cmd/generate/go.mod': 'github.com/coder/acp-go-sdk/cmd/generate',
 }

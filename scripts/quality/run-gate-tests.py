@@ -27,7 +27,6 @@ GATE_TESTS = [
     ("wait-sessions", ["node", "--test", "scripts/quality/wait-sessions.test.mjs"]),
     ("reachability-api", ["node", "--test", "scripts/quality/reachability-api.test.mjs"]),
     ("runtime-tools", [sys.executable, "scripts/quality/test-runtime-tools.py"]),
-    ("build-zips", [sys.executable, "ai-artifacts/scripts/test_build_zips.py"]),
     ("formal-sync", [sys.executable, "scripts/quality/test-formal-sync.py"]),
     ("ratchet-budget", [sys.executable, "scripts/quality/test-ratchet-budget.py"]),
     ("web-bundle-budget", [sys.executable, "scripts/quality/test-web-bundle-budget.py"]),

@@ -11,7 +11,7 @@ import re
 import subprocess
 import sys
 
-DOCS_VERIFICATION_REL = Path("docs/verification")
+DOCS_VERIFICATION_REL = Path("tests/formal")
 SOURCE_SUFFIXES = (".go", ".ts", ".tsx", ".rs", ".py", ".sh", ".sql", ".yaml", ".yml")
 EXCLUDED_TEST_SUFFIXES = ("_test.go", ".test.ts", ".test.tsx", "_test.py", "_test.sh")
 HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -219,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
     p_check.add_argument("--no-git", action="store_true", help="skip git ancestor check for sync_commit")
 
     p_stamp = sub.add_parser("stamp", help="refresh covered_sha256 and sync_commit for a verified dir")
-    p_stamp.add_argument("name", help="directory name under docs/verification/")
+    p_stamp.add_argument("name", help="directory name under tests/formal/")
     p_stamp.add_argument("--commit", default=None)
     p_stamp.add_argument("--root", type=Path, default=None)
 

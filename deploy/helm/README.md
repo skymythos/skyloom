@@ -11,7 +11,7 @@
 | 目标 | 入口 |
 | --- | --- |
 | 本地首次安装、一键升级或只读预检 | [本地 Kubernetes 部署指南](local.md) |
-| ACK / EKS 安装与外部数据库、对象存储 | 下文通用配置与云环境章节 |
+| 标准 Kubernetes 安装与外部数据库、对象存储 | 下文通用配置与生产 Kubernetes 章节 |
 | LightRAG、Automation、Embedding 详细配置 | [组件配置参考](components/README.md) |
 | 默认内置开源 MaaS、关闭开关与外部对接配置 | [内置 MaaS 部署](maas.md) |
 | 本地运行排障、数据备份与恢复 | [Minikube 运维 SOP](../../context-kg/technical/operations/local-minikube-service-deployment-sop.md)；原环境见 [OrbStack SOP](../../context-kg/technical/operations/local-orbstack-service-deployment-sop.md) |
@@ -52,7 +52,7 @@ python3 deploy/release/release.py package --tag v1.2.3 \
 ## 1. 集群前置条件
 
 - Helm 3、Kubernetes 1.26+，可用节点、StorageClass 和真正执行 NetworkPolicy 的 CNI。一个 namespace 只安装一个 Fusion 实例；资源名是当前运行协议的一部分。Chart 不接管已有同名资源。
-- 预装 OpenKruise Agents（标准 E2B 网关与 `agents.kruise.io` CRD，见 [OpenKruise Agents 前置安装](../prerequisites/openkruise-agents/README.md)）及 `agents.x-k8s.io/v1beta1` Agent Sandbox CRD/Controller（供 SkyBot 个人云电脑与群沙箱使用），并验证选用的 RuntimeClass 能创建实际 Pod。见 [Agent Sandbox 前置安装](../prerequisites/agent-sandbox/README.md)。本地 `default` 使用节点普通 runtime；ACK/EKS 预设 `gvisor` 需要事先准备有 runsc 的节点，可覆盖为已验证的其它 runtime。创建一个 RuntimeClass 对象不能安装节点运行时。
+- 预装 OpenKruise Agents（标准 E2B 网关与 `agents.kruise.io` CRD，见 [OpenKruise Agents 前置安装](../prerequisites/openkruise-agents/README.md)）及 `agents.x-k8s.io/v1beta1` Agent Sandbox CRD/Controller（供 SkyBot 个人云电脑与群沙箱使用），并验证选用的 RuntimeClass 能创建实际 Pod。见 [Agent Sandbox 前置安装](../prerequisites/agent-sandbox/README.md)。本地 `default` 使用节点普通 runtime；通用 Kubernetes 预设 `gvisor` 需要事先准备有 runsc 的节点，可覆盖为已验证的其它 runtime。创建一个 RuntimeClass 对象不能安装节点运行时。
 - Task Flow 与 Automations 统一使用标准 E2B 池（默认 `sandbox.taskProvider.type: e2b` 且 `managedAgents.e2b.enabled: true`）；个人云电脑（SkyBot）与群沙箱使用内置 Kubernetes Agent Sandbox（`sandbox.developmentProvider.type: agent-sandbox`）。已下线的 `sandbox.taskProvider.type: agent-sandbox`、`kubernetes`、`external` 及 `managedAgents.e2b.enabled: false` 均会被 Chart 拒绝，不会静默回退。
 - 准备控制面（单二进制与内置原生记忆引擎）及运行时（`images.runtime`）镜像，并在安装点 values 中填写可由集群拉取的 `repository@sha256:...`。Chart 不执行 Docker build。`images.runtime` 是任务 Pod（Workflow、Agents、Cowork）与开发机共用的镜像，必须固定 digest，且不能与控制面镜像相同。`images.developmentEnvironment` 默认为空，表示开发机复用 `images.runtime`；只有开发机需要单独发布时才填写。Skill 物化镜像默认复用 `images.controlPlane`，所有环境都要求其固定 digest；需要独立镜像时设置 `images.capabilityMaterializer`，其中必须包含可执行的 `/app/fusion-capability-materializer`。不要直接使用默认的 `:local` 标签安装，可配置 `images.pullSecrets`。
 - 云环境需要已存在的 S3 兼容服务和 bucket，默认使用明确的 HTTPS 公网 URL、Ingress/负载均衡及 TLS。短期无域名 ACK 验收可显式启用下文的公网 IP 例外；数据库、Collector 与 Gateway 的内部端口不经公网 Service 暴露。
@@ -116,17 +116,16 @@ postgresql:
 
 内置实例首次在空卷上创建平台 `fusion` 数据库。旧实例中的 `fusion_memory` 不由 Chart 删除，须先完成独立备份与迁移核对。内置数据库是单实例，账户用于本安装的初始化和业务；外部数据库推荐独立权限账户。PG 镜像主版本及首次初始化数据库名不可随意更改。修改密码 values 不会修改已有 PG 卷中的角色密码，应先执行受控数据库密码轮换再更新连接 Secret。
 
-## 4. 阿里云 ACK / AWS EKS 与其他云
+## 4. 通用 Kubernetes 部署
 
 替换安装命令中的环境文件，另提供 `site.yaml` 与私密 values：
 
 ```sh
 helm upgrade --install fusion deploy/helm/fusion-harness \
   --kube-context YOUR_CONTEXT --namespace fusion --create-namespace \
-  -f deploy/helm/environments/aws.yaml \
+  -f deploy/helm/environments/kubernetes.yaml \
   -f /secure/site.yaml -f /secure/helm-private.yaml \
   --wait --wait-for-jobs --timeout 15m
-# ACK 使用 deploy/helm/environments/aliyun.yaml
 ```
 
 `helm upgrade` 在安装、升级和回滚后通过 `fusion-runtime-catalog-sync` Hook 同步持久化镜像目录，并等待事务结果。仍指向上次部署摘要的镜像引用推进到本次目标；管理员改成其他摘要的项、资源规格、集群、启停和用户实例保持原值。Hook 保存部署基线，重复执行不增加目录版本；失败会使 Helm 返回失败，诊断保留在同名 Job。不要使用 `--no-hooks` 跳过同步。
@@ -142,7 +141,7 @@ runtimeCatalogSync:
 
 旧基线无法核实时同步拒绝接管。原来共用一个摘要、现在需要分离 runtime 和 developmentEnvironment，或目标摘要会造成目录重复时，先在管理员镜像目录拆分/合并用途引用，再发布。数据库连接角色需有目录更新及创建 `sandbox_runtime_deployment_images` 内部基线表的权限；Job 复用 PostgreSQL 客户端镜像和正式数据库 Secret，无需浏览器账号。回滚到尚未包含该 Hook 的旧 Chart 不会回滚数据库目录，应通过管理员目录 API 按 `expectedRevision` 显式恢复目标。
 
-发布后同时核对 Hook 成功、受管目录目标和存量开发机的升级计划。目录更新只恢复升级发现，不自动停止或升级用户开发机；实例仍通过正式升级流程保留 PVC 后更新。真实事务回归运行 `python3 deploy/helm/test-runtime-catalog-sync.py`，也纳入 `make test-postgres`；优先使用本地 `FUSION_TEST_DATABASE_URL` 创建隔离测试数据库，否则启动一次性 `postgres:16` 容器，不连接安装点数据库。
+发布后同时核对 Hook 成功、受管目录目标和存量开发机的升级计划。目录更新只恢复升级发现，不自动停止或升级用户开发机；实例仍通过正式升级流程保留 PVC 后更新。真实事务回归运行 `python3 tests/helm/test-runtime-catalog-sync.py`，也纳入 `make test-postgres`；优先使用本地 `FUSION_TEST_DATABASE_URL` 创建隔离测试数据库，否则启动一次性 `postgres:16` 容器，不连接安装点数据库。
 
 `site.yaml` 至少配置：
 
@@ -169,9 +168,7 @@ ingress:
 
 不要照抄示例摘要、域名或 ingressClass；这些值需要替换。默认公网流量统一进入 `fusion-http:8080`，控制面负责 Gateway 同源代理。
 
-两份云预设均关闭本地网络回包兼容规则和 insecure Cookie，默认要求 HTTPS。它们不创建集群、CSI、CNI、IAM、Ingress Controller 或云负载均衡。ACK 的 Sandbox 预设使用 `fusion-nas`：先完成 [官方 CSI 与 NAS 前置部署](../prerequisites/aliyun-nas/README.md)，独立 `fusion-aliyun-nas` Chart 创建 NAS StorageClass。其它组件使用延迟绑定的 `alicloud-disk-topology-alltype`，需确认集群实际存在并满足磁盘容量约束。[ACK 动态卷文档](https://help.aliyun.com/en/ack/ack-managed-and-ack-dedicated/user-guide/use-dynamically-provisioned-disk-volumes)
-
-ACK 测试安装点可按 [Server 节点本地卷流程](../prerequisites/aliyun-node-local/README.md)准备静态 PV/PVC，再叠加 `environments/aliyun-node-local.yaml`；Sandbox 继续使用 NAS。各组件 `existingClaim` 只引用已准备的 PVC，不会复制旧数据。面向 20 人轻量云电脑、amd64/ARM64、MCP Gateway 与 Task/Automation 按量弹性的阿里云独立部署目录与模板见 [deploy/aliyun/README.md](../aliyun/README.md)。公网固定带宽包月使用独立 EIP 与私网 CLB，配置和切换步骤见 [公网带宽流程](../prerequisites/aliyun-fixed-bandwidth/README.md)。`service.name` 默认为 `fusion-http`，可为新入口指定独立名称，Ingress 后端随之引用。
+`kubernetes.yaml` 预设关闭本地网络回包兼容规则和 insecure Cookie，默认要求 HTTPS，使用通用 `standard` StorageClass 与 `gvisor` RuntimeClass，不创建集群、CSI、CNI、IAM、Ingress Controller 或云负载均衡。部署时请按实际集群环境覆盖 StorageClass、IngressClass、镜像仓库与外部 S3 对象存储配置。`service.name` 默认为 `fusion-http`，可为新入口指定独立名称，Ingress 后端随之引用。
 
 ### 无域名 ACK 公网 IP 验收
 
@@ -196,7 +193,7 @@ ingress:
 在有可公开解析域名、LoadBalancer 的 80/443 入站以及可访问 Let's Encrypt 的出站网络时，可让 Chart 运行单副本 Caddy edge。它复用同名 `fusion-http` Service，因此既有 LoadBalancer 会改为选择 edge Pod：外部 `80 → 8080` 自动跳转 HTTPS，`443 → 8443` 反向代理控制面，既有 `8080 → 8081` 固定跳转到域名 HTTPS。Ingress 必须关闭。
 
 ```yaml
-publicURL: https://fusion-dev.skymythos.ai
+publicURL: https://skyloom.example.com
 service:
   type: LoadBalancer
 ingress:
@@ -205,10 +202,10 @@ sandbox:
   publicGateway: false
 edge:
   enabled: true
-  host: fusion-dev.skymythos.ai
+  host: skyloom.example.com
   image: ghcr.io/skymythos-ai/fusion-deps/caddy:2.11.4-alpine@sha256:98eb57d882ccd5213d1688764db10c1ca2c58a1ca3a6717a3411ad798f7a423a
   persistence:
-    storageClass: alicloud-disk-topology-alltype
+    storageClass: standard
     size: 20Gi
   # 默认 Let's Encrypt production；验证链路时才改为 staging。
   acmeDirectory: https://acme-v02.api.letsencrypt.org/directory
@@ -221,10 +218,6 @@ edge 开启时，Chart 要求 `publicURL` 精确为 `https://edge.host`、Caddy 
 Caddy 以 UID/GID `10001` 运行，`/data` 使用带 keep 注解的 20Gi PVC 保存账户和证书，`/config` 与 `/tmp` 为临时卷，Caddyfile 只读；Pod 的只读根文件系统不妨碍续期状态写入 `/data`。其 admin 仅监听 `127.0.0.1:2019`，readiness/liveness 使用独立的 `9090/healthz`，避免首张证书签发前因上游 TLS 状态互相阻塞。Caddyfile 仅配置 ACME issuer，不启用自签名或 on-demand TLS。
 
 该配置使 Caddy 按标准自动 HTTPS 行为申请和续期证书，但不证明真实证书已经签发或未来续期已经发生。目标环境仍须分别验收 DNS、HTTP-01 可达、首次签发、HTTPS 访问，以及重启 edge Pod 后 PVC 中证书仍被复用。
-
-EKS 预设使用管理员预建的 `gp3` StorageClass，面向有 EBS CSI 的 EC2 节点；普通 EBS CSI 与 EKS Auto Mode 的 provisioner 不同，Auto Mode 必须选择对应的 StorageClass。Fargate 不能直接套用此本地块存储及自定义 runtime 预设。[EBS CSI 文档](https://docs.aws.amazon.com/eks/latest/userguide/ebs-csi.html)、[Auto Mode StorageClass](https://docs.aws.amazon.com/eks/latest/userguide/create-storage-class.html)
-
-腾讯云没有专属 Helm preset。TKE 安装从与集群实际 CSI、Ingress、RuntimeClass、镜像仓库和对象存储匹配的 site values 开始；不要复用已退役清单或假定 ACK/EKS 的 StorageClass 名称适用。
 
 ## 5. 对象存储和 Knowledge
 

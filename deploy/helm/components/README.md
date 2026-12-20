@@ -119,7 +119,7 @@ Automation 与定时调度作为控制面内置能力始终启用，无启停开
 
 NVIDIA GPU 部署需要节点驱动、容器运行时 GPU 支持和设备插件均已就绪，且节点可分配 `nvidia.com/gpu`。将 `embedding.image` 替换为经过验证且固定 digest 的 CUDA 兼容镜像，再为 `embedding.resources.requests` 和 `embedding.resources.limits` 设置相同的 `nvidia.com/gpu: 1`。集群通过独立 NVIDIA RuntimeClass 提供 GPU 时，设置 `embedding.runtimeClassName: nvidia`，名称须与已有 RuntimeClass 一致；默认空值不渲染此字段，复用集群默认运行时。Chart 不安装驱动、设备插件或 RuntimeClass。切换后复用原模型文件、PVC、API Key 和服务地址，按安装点选择 `maxInputTokens`，并通过 CUDA offload 日志、实际显存使用及该上限内的长文向量调用验证加速与兼容性。
 
-`embedding.extraArgs` 默认为空数组，非空时在固定模型参数后按顺序追加独立 CLI 参数；token 上限使用 `maxInputTokens`，避免额外参数覆盖后与 LightRAG 的限制不一致。量化模型的 GPU 数值一致性须实测，可通过 `extraArgs: ["--flash-attn", "off"]` 关闭 Flash Attention，并复核长文结果；不能以短文本相似或 Pod Ready 代替精度验收。执行 `deploy/tests/test-embedding-runtime.py` 时，使用 `--max-input-tokens` 传入安装点的上限，默认仍为 8192；基础合同脚本不替代精确 token 边界与超限行为检查。
+`embedding.extraArgs` 默认为空数组，非空时在固定模型参数后按顺序追加独立 CLI 参数；token 上限使用 `maxInputTokens`，避免额外参数覆盖后与 LightRAG 的限制不一致。量化模型的 GPU 数值一致性须实测，可通过 `extraArgs: ["--flash-attn", "off"]` 关闭 Flash Attention，并复核长文结果；不能以短文本相似或 Pod Ready 代替精度验收。执行 `tests/e2e/knowledge/test-embedding-runtime.py` 时，使用 `--max-input-tokens` 传入安装点的上限，默认仍为 8192；基础合同脚本不替代精确 token 边界与超限行为检查。
 
 默认 NetworkPolicy 仅允许同 namespace 的控制面与 LightRAG。AI Gateway 可显式添加调用方：
 

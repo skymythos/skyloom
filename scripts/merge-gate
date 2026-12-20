@@ -31,7 +31,7 @@ def gate_error(sha, root):
     if not isinstance(sha, str) or FULL_SHA.fullmatch(sha) is None:
         return "sha 不是完整 git sha"
     # 只打开与参数同名的报告，再核对 JSON 里的 sha。三者必须相同。
-    path = Path(root) / "docs" / "verification" / f"{sha}.json"
+    path = Path(root) / "tests" / "formal" / f"{sha}.json"
     if not path.is_file():
         return "报告缺失"
     try:
@@ -103,7 +103,7 @@ def main(argv=None):
         "--root",
         type=Path,
         default=Path(__file__).resolve().parents[1],
-        help="仓库根目录，报告位于 docs/verification/",
+        help="仓库根目录，报告位于 tests/formal/",
     )
     parser.add_argument(
         "--body-file",

@@ -21,7 +21,7 @@ SOURCE_SCAN_DIRS = (
     "libraries",
     "components/control-plane",
     "components/agent-runner",
-    "ai-artifacts",
+    "templates",
 )
 
 IGNORED_DIR_NAMES = {"node_modules", "dist", "zips", ".git", "target", "__pycache__"}

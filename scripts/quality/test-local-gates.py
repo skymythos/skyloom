@@ -622,7 +622,7 @@ class LocalGatesTest(unittest.TestCase):
         self.assertEqual(self.run_push_job("ratchet-budget").returncode, 0)
 
     def test_push_formal_sync_blocks_orphan_model_and_passes_when_stamped(self):
-        ver = self.root / "docs/verification/sample"
+        ver = self.root / "tests/formal/sample"
         (ver / "mutants").mkdir(parents=True)
         (ver / "Model.tla").write_text("---- MODULE Model ----\n====\n")
         (ver / "Model.cfg").write_text("INVARIANT TypeOK\n")

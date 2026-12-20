@@ -184,32 +184,26 @@ test:
 	python3 scripts/local-verify/seed_test.py
 	python3 scripts/local-verify/accept/flows_test.py
 	python3 -m unittest discover -s deploy/images/ministack -p 'test_*.py'
-	python3 deploy/tests/test-legacy-deployment-check.py
-	python3 deploy/tests/test-capability-materializer-deployment-check.py
-	python3 deploy/tests/test-automation-dispatch.py
-	python3 deploy/helm/test-chart.py
-	python3 deploy/helm/test-retired-account-login.py
-	python3 deploy/helm/test-maas-integration.py
-	python3 deploy/helm/test-existing-claims.py
-	python3 deploy/helm/test-node-local.py
-	python3 deploy/helm/test-aliyun-cost-profile.py
-	python3 deploy/helm/test-aliyun-suite.py
-	./deploy/aliyun/build-arm64-images_test.sh
-	./deploy/aliyun/install-gvisor-ack_test.sh
-	./deploy/aliyun/install-openkruise-single_test.sh
-	./deploy/aliyun/sync-thirdparty-acr_test.sh
-	python3 deploy/helm/test-deploy-local.py
-	python3 deploy/helm/test-deploy-agents-e2e.py
-	python3 deploy/tests/test-agents-e2e-helpers.py
-	python3 deploy/tests/test-agents-e2e-brief.py
-	python3 deploy/tests/test-agents-e2e-fake-lark.py
-	python3 deploy/tests/test-agents-e2e-fake-llm.py
-	python3 deploy/tests/test-agents-e2e-flow-api.py
-	python3 deploy/tests/test-agents-e2e-refs.py
-	python3 deploy/tests/test-seed-flow.py
-	python3 deploy/helm/test-aliyun-nas.py
-	python3 deploy/helm/test-embedding-seed.py
-	python3 deploy/helm/test-lightrag-rotation.py
+	python3 tests/helm/test-capability-materializer-deployment-check.py
+	python3 tests/helm/test-automation-dispatch.py
+	python3 tests/helm/test-chart.py
+	python3 tests/helm/test-retired-account-login.py
+	python3 tests/helm/test-maas-integration.py
+	python3 tests/helm/test-existing-claims.py
+	python3 tests/helm/test-deploy-local.py
+	python3 tests/helm/test-local-orbstack-gateway.py
+	python3 tests/helm/test_post_deploy_probe.py
+	bash tests/helm/release-minikube_test.sh
+	python3 tests/e2e/agents/test-deploy-agents-e2e.py
+	python3 tests/e2e/agents/test-agents-e2e-helpers.py
+	python3 tests/e2e/agents/test-agents-e2e-brief.py
+	python3 tests/e2e/agents/test-agents-e2e-fake-lark.py
+	python3 tests/e2e/agents/test-agents-e2e-fake-llm.py
+	python3 tests/e2e/agents/test-agents-e2e-flow-api.py
+	python3 tests/e2e/agents/test-agents-e2e-refs.py
+	python3 tests/helm/test-seed-flow.py
+	python3 tests/helm/test-embedding-seed.py
+	python3 tests/helm/test-lightrag-rotation.py
 	@for module in $(GO_MODULES); do echo "go test $$module"; (cd $$module && GOWORK=off go test ./...) || exit 1; done
 	pnpm test:web
 
@@ -236,7 +230,7 @@ test:
 # database; they now call pgtest.Isolated(t) and get a fresh database per
 # test.
 test-postgres:
-	python3 deploy/helm/test-runtime-catalog-sync.py
+	python3 tests/helm/test-runtime-catalog-sync.py
 	@bash -eu -o pipefail -c '\
 	if [ -n "$${FUSION_TEST_DATABASE_URL:-}" ] || [ -n "$${TEST_COWORK_DATABASE_URL:-}" ] || [ -n "$${FUSION_TEST_POSTGRES_DSN:-}" ]; then \
 		echo "test-postgres: using externally configured Postgres DSN"; \
@@ -295,18 +289,18 @@ deploy-local:
 
 # deploy-agents-e2e 在 OrbStack 上安装 Fusion Agents e2e 环境。默认读取 ~/Downloads/apigo-key。
 deploy-agents-e2e:
-	./deploy/helm/deploy-agents-e2e.sh
+	./tests/e2e/agents/deploy-agents-e2e.sh
 
 # e2e-agents-smoke 在 deploy-agents-e2e 安装的环境上用真实模型跑单节点冒烟。不属于 make test。
 e2e-agents-smoke:
-	python3 deploy/tests/agents_e2e/smoke.py
+	python3 tests/e2e/agents/agents_e2e/smoke.py
 
 # e2e-agents 在同一环境上用真实模型运行全部场景，输出每个场景的 runId 和耗时。不属于 make test。
 # 场景分线并行运行，E2E_PARALLEL 设置线数（默认 4，设为 1 时全部串行）。
 # 用 E2E_SCENARIOS 只运行部分场景，例如 make e2e-agents E2E_SCENARIOS="manual trial"。
 # rerun 和 artifacts 读取 manual 的结果，选择它们时脚本自动加入 manual。
 e2e-agents:
-	python3 deploy/tests/agents_e2e/run.py $(E2E_SCENARIOS)
+	python3 tests/e2e/agents/agents_e2e/run.py $(E2E_SCENARIOS)
 
 clean:
 	@for module in $(GO_MODULES); do (cd $$module && GOWORK=off go clean) || exit 1; done

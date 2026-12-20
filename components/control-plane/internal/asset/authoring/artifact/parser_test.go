@@ -1,42 +1,57 @@
 package workflowartifact
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
 
-var platformStageVersions = map[string]string{
-	"backend-requirement-analysis.yaml":     "1.1.0",
-	"backend-tdd-implementation.yaml":       "1.1.0",
-	"backend-independent-review.yaml":       "1.1.0",
-	"backend-e2e-verification.yaml":         "1.1.0",
-	"backend-delivery.yaml":                 "1.2.0",
-	"backend-requirement-analysis-2.0.yaml": "2.0.0",
-	"backend-technical-design-2.0.yaml":     "2.0.0",
-	"backend-tdd-implementation-2.0.yaml":   "2.0.0",
-	"backend-independent-review-2.0.yaml":   "2.1.0",
-	"backend-e2e-verification-2.0.yaml":     "2.1.0",
-	"backend-delivery-2.0.yaml":             "2.0.0",
+var inlineWorkNodeArtifacts = map[string]struct {
+	version string
+	yaml    string
+}{
+	"backend-requirement-analysis.yaml": {
+		version: "1.1.0",
+		yaml: `apiVersion: fusion.io/v1alpha1
+kind: WorkNode
+metadata: {name: backend-requirement-analysis, version: 1.1.0}
+spec:
+  title: 需求分析
+  model: task-default
+  skills: []
+  mcp: []
+  allowSubagents: false
+  subagents: []
+  unitGate: test
+  timeout: 30 min
+  prompt: Analyze the task requirements and write structured outputs.
+`,
+	},
+	"backend-delivery.yaml": {
+		version: "1.2.0",
+		yaml: `apiVersion: fusion.io/v1alpha1
+kind: WorkNode
+metadata: {name: backend-delivery, version: 1.2.0}
+spec:
+  title: 交付
+  model: task-default
+  skills: []
+  mcp: []
+  allowSubagents: false
+  subagents: []
+  unitGate: test
+  timeout: 30 min
+  prompt: Return the WorkNode result for the Runner-controlled publication step.
+`,
+	},
 }
 
 func TestPlatformStageArtifactsParseIndependently(t *testing.T) {
-	files, err := filepath.Glob(filepath.Join("..", "..", "..", "..", "..", "..", "ai-artifacts", "zh-CN", "worknodes", "*.yaml"))
-	if err != nil || len(files) != len(platformStageVersions) {
-		t.Fatalf("WorkNode artifacts = %v, %v", files, err)
-	}
-	for _, filename := range files {
-		content, readErr := os.ReadFile(filename)
-		if readErr != nil {
-			t.Fatal(readErr)
-		}
-		artifact, parseErr := ParseWorkNode(content)
+	for filename, fixture := range inlineWorkNodeArtifacts {
+		artifact, parseErr := ParseWorkNode([]byte(fixture.yaml))
 		if parseErr != nil {
 			t.Fatalf("ParseWorkNode(%s): %v", filename, parseErr)
 		}
-		expectedVersion := platformStageVersions[filepath.Base(filename)]
-		if artifact.Name == "" || artifact.SuggestedVersion != expectedVersion || artifact.Spec.Title == "" {
+		if artifact.Name == "" || artifact.SuggestedVersion != fixture.version || artifact.Spec.Title == "" {
 			t.Fatalf("ParseWorkNode(%s) = %#v", filename, artifact)
 		}
 		if artifact.Name == "backend-delivery" && (!strings.Contains(artifact.Spec.Prompt, "Runner-controlled publication step") || !strings.Contains(artifact.Spec.Prompt, "WorkNode result")) {
@@ -68,27 +83,19 @@ spec:
 }
 
 func TestPlatformFlowArtifactTracksLatestWorkNodeReferences(t *testing.T) {
-	stageFiles, err := filepath.Glob(filepath.Join("..", "..", "..", "..", "..", "..", "ai-artifacts", "zh-CN", "worknodes", "*.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, filename := range stageFiles {
-		content, readErr := os.ReadFile(filename)
-		if readErr != nil {
-			t.Fatal(readErr)
-		}
-		worknode, parseErr := ParseWorkNode(content)
-		if parseErr != nil {
-			t.Fatal(parseErr)
-		}
-		if worknode.SuggestedVersion != platformStageVersions[filepath.Base(filename)] {
-			t.Fatalf("WorkNode %s version = %s", worknode.Name, worknode.SuggestedVersion)
-		}
-	}
-	content, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "..", "ai-artifacts", "zh-CN", "flows", "backend-tdd.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	content := []byte(`apiVersion: fusion.io/v1alpha1
+kind: Flow
+metadata: {name: backend-tdd, version: 1.3.0}
+spec:
+  title: Backend TDD
+  description: Five WorkNode pipeline ending with PR/MR delivery.
+  worknodes:
+    - {id: requirements, title: Requirements, kind: template, template: {name: backend-requirement-analysis}, outputs: [requirements]}
+    - {id: implement, title: Implement, kind: template, template: {name: backend-tdd-implementation}, outputs: [patch]}
+    - {id: review, title: Review, kind: template, template: {name: backend-independent-review}, outputs: [verdict]}
+    - {id: e2e, title: E2E, kind: template, template: {name: backend-e2e-verification}, outputs: [report]}
+    - {id: delivery, title: Delivery, kind: template, template: {name: backend-delivery}, outputs: [summary]}
+`)
 	artifact, err := ParseFlow(content)
 	if err != nil {
 		t.Fatal(err)
@@ -107,10 +114,30 @@ func TestPlatformFlowArtifactTracksLatestWorkNodeReferences(t *testing.T) {
 }
 
 func TestBackendTDDV2ArtifactCarriesSixStageContracts(t *testing.T) {
-	content, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "..", "ai-artifacts", "zh-CN", "flows", "backend-tdd-2.0.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	content := []byte(`apiVersion: fusion.io/v1alpha1
+kind: Flow
+metadata: {name: backend-tdd, version: 2.0.0}
+spec:
+  title: Backend TDD v2
+  worknodes:
+    - {id: requirements, title: Requirements, kind: template, template: {name: backend-requirement-analysis-2}, inputs: [task.requirements], outputs: [requirements-json]}
+    - {id: design, title: Design, kind: template, template: {name: backend-technical-design-2}, outputs: [design-json]}
+    - {id: implement, title: Implement, kind: template, template: {name: backend-tdd-implementation-2}, outputs: [patch]}
+    - {id: review, title: Review, kind: template, template: {name: backend-independent-review-2}, outputs: [verdict-json]}
+    - {id: e2e, title: E2E, kind: template, template: {name: backend-e2e-verification-2}, outputs: [report-json]}
+    - id: delivery
+      title: Delivery
+      kind: template
+      template: {name: backend-delivery-2}
+      outputs: [mr-publication-json]
+      outputContracts:
+        mr-publication-json:
+          mediaType: application/json
+          schemaRef: fusion.backend-tdd/mr-publication/v1
+          schemaDigest: 77b6f35c5005ea7c4c09d1a37da2ff4be5ba6d851a3fb5c84d8cbea5c7db450c
+          gateKind: mr-publication
+          required: true
+`)
 	artifact, err := ParseFlow(content)
 	if err != nil {
 		t.Fatal(err)

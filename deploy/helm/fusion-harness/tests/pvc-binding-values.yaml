@@ -1,5 +1,5 @@
 # 仅用于离线渲染。开启全部 Chart PVC，并给出与“已绑定现状”不同的 StorageClass 和容量。
-environment: aliyun
+environment: kubernetes
 gateway: {insecureCookie: false}
 networkPolicy: {localCompatibility: false}
 publicURL: https://fusion.example.com

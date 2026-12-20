@@ -5,7 +5,7 @@
 set -euo pipefail
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
-e2e="$root/deploy/tests/agents_e2e"
+e2e="$root/tests/e2e/agents/agents_e2e"
 export FUSION_KUBE_CONTEXT=kind-fusion
 
 step_docker() {
@@ -78,7 +78,7 @@ step_build() {
 step_deploy() {
   mkdir -p ~/Downloads
   [ -s ~/Downloads/apigo-key ] || printf 'sk-fake-local-only' > ~/Downloads/apigo-key
-  (cd "$root" && ./deploy/helm/deploy-agents-e2e.sh)
+  (cd "$root" && ./tests/e2e/agents/deploy-agents-e2e.sh)
 }
 
 step_fake_llm() { python3 "$e2e/use_fake_llm.py"; }

@@ -1,6 +1,0 @@
-apiVersion: v2
-name: fusion-node-local
-description: ACK 节点本地磁盘的静态 StorageClass、PV 与预绑定 PVC
-type: application
-version: 0.1.0
-kubeVersion: ">=1.26.0-0"

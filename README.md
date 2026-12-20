@@ -1,9 +1,9 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/hero-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="./docs/assets/hero-light.svg">
-  <img alt="Skyloom by SkyMythos — Autonomous Software Engineering Control Plane" src="./docs/assets/hero-light.svg" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/hero-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="./.github/assets/hero-light.svg">
+  <img alt="Skyloom by SkyMythos — Autonomous Software Engineering Control Plane" src="./.github/assets/hero-light.svg" width="100%">
 </picture>
 
 <br />
@@ -84,9 +84,9 @@ Coding agents can already generate code. What teams still lack is a reliable pla
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/architecture-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/architecture-light.svg">
-    <img alt="Skyloom End-to-End Execution Architecture" src="./docs/assets/architecture-light.svg" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/architecture-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./.github/assets/architecture-light.svg">
+    <img alt="Skyloom End-to-End Execution Architecture" src="./.github/assets/architecture-light.svg" width="100%">
   </picture>
 </p>
 
@@ -106,7 +106,7 @@ Every **Task** executes from an immutable, frozen input snapshot. Each **Stage**
 - **Lineage-Aware Snapshot & Stage Resume** — Preserve execution generations, attempts, and runtime snapshots so you can resume a task from an exact stage boundary instead of re-running everything.
 - **Project Knowledge & Personal Memory** — Maintain curated repository knowledge and project decisions recalled read-only into sandboxes, alongside native Go **Fusion Agent Memory** frozen per task.
 - **Skill Marketplace & MCP Connectors** — Package and distribute versioned Skills, MCP servers, and enterprise connectors so tasks consume only resolved, pinned capabilities.
-- **OpenTelemetry Observability & Formal Verification** — Deploy a stateless `fusion-otel-collector` (`collector-otel-ce.yaml`) paired with PostgreSQL run summaries and Grafana dashboards. Nine critical concurrency, isolation, and lifecycle subsystems are backed by **TLA+ and Lean 4** specs under [`docs/verification/`](docs/verification/).
+- **OpenTelemetry Observability & Formal Verification** — Deploy a stateless `fusion-otel-collector` (`collector-otel-ce.yaml`) paired with PostgreSQL run summaries and Grafana dashboards. Nine critical concurrency, isolation, and lifecycle subsystems are backed by **TLA+ and Lean 4** specs under [`tests/formal/`](tests/formal/).
 
 ---
 
@@ -125,8 +125,9 @@ Every **Task** executes from an immutable, frozen input snapshot. Each **Stage**
 | [`contracts/`](contracts/) | Protobuf contracts and generated Go types |
 | [`api/openapi/`](api/openapi/) | OpenAPI specifications, bundling config, and code generation |
 | [`libraries/`](libraries/) | Reusable Go libraries (`e2bclient`, workspace sync, harness runtime, etc.) |
-| [`deploy/`](deploy/) | Helm charts, local Kubernetes scripts, and `agent-sandbox` prerequisites |
-| [`docs/verification/`](docs/verification/) | 9 TLA+ and Lean 4 formal verification specs and SHA-256 sync manifests |
+| [`deploy/`](deploy/) | Helm charts, Kubernetes deployment scripts, observability templates, and `agent-sandbox` prerequisites |
+| [`tests/`](tests/) | E2E suites (`agents`, `bookworm`, `knowledge`, `smoke`), container & Helm contract tests, and 9 TLA+ / Lean 4 formal verification specs (`tests/formal/`) |
+| [`templates/`](templates/) | Reserved for optional community-imported Flow, WorkNode, and Skill templates |
 | [`context-kg/`](context-kg/) | Product strategy, architecture overview, ADRs, and engineering standards *(mostly zh-CN)* |
 
 ---
