@@ -1,6 +1,6 @@
 ARG IDE_BASE_IMAGE=ghcr.io/coder/code-server:4.121.0@sha256:ea5f42d99998e2ba44297eca9b8a38a101e718ef54caaa41d649f6c6f1c8c71e
 
-FROM golang:1.27.2-bookworm AS build
+FROM golang:1.27.5-bookworm AS build
 WORKDIR /src
 COPY contracts ./contracts
 COPY libraries ./libraries

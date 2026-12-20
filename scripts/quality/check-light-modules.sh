@@ -10,6 +10,7 @@ cover_root="${2:-}"
 [ -n "$cover_root" ] || { echo "用法：check-light-modules.sh <基点> <覆盖率目录>" >&2; exit 2; }
 cd "$(git rev-parse --show-toplevel)"
 command -v golangci-lint >/dev/null 2>&1 || { echo "未找到 golangci-lint" >&2; exit 1; }
+golangci-lint config verify
 
 mapfile -t modules < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "${LIGHT_MODULES:?}")
 [ "${#modules[@]}" -gt 0 ] || exit 0

@@ -72,7 +72,7 @@ FROM rust:1.89-bookworm AS rust-runtime
 FROM ghcr.io/coder/code-server:4.121.0@sha256:ea5f42d99998e2ba44297eca9b8a38a101e718ef54caaa41d649f6c6f1c8c71e AS code-server-runtime
 
 # 只取 Go 工具链本身，不放任何源码。
-FROM golang:1.27.2-bookworm AS go-runtime
+FROM golang:1.27.5-bookworm AS go-runtime
 
 FROM node:24-bookworm AS toolchain
 ARG npm_config_registry=https://registry.npmjs.org

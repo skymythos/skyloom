@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.19
 # 从仓库根目录执行 docker build -f components/mcp-gateway/Dockerfile .
-FROM golang:1.27.2-bookworm AS build
+FROM golang:1.27.5-bookworm AS build
 WORKDIR /src
 COPY contracts contracts
 COPY libraries libraries

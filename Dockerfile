@@ -23,7 +23,7 @@ COPY components/console/web components/console/web
 RUN --mount=type=cache,id=fusion-corepack,target=/root/.cache/node/corepack \
     NODE_USE_ENV_PROXY=1 COREPACK_NPM_REGISTRY="$npm_config_registry" npm_config_registry="$npm_config_registry" pnpm build:web
 
-FROM golang:1.27.2-bookworm AS go-build
+FROM golang:1.27.5-bookworm AS go-build
 ARG FUSION_SOURCE_COMMIT
 ARG FUSION_GOPROXY=https://proxy.golang.org,direct
 WORKDIR /src

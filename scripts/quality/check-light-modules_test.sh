@@ -31,6 +31,7 @@ chmod +x "$tmp/golangci-lint" "$tmp/go"
 export PATH="$tmp:$PATH" CALLS="$tmp/calls" LIGHT_MODULES='["components/helpers","contracts"]'
 : > "$CALLS"
 CI_EVENT=pull_request "$script" abc123 "$tmp/cover"
+grep -q 'lint config verify' "$CALLS" || fail "没有校验 lint 配置"
 grep -q 'lint run --allow-parallel-runners --new-from-merge-base=abc123' "$CALLS" || fail "lint 没有带基点"
 [ "$(grep -c 'go test' "$CALLS")" = 2 ] || fail "没有按模块测试"
 [ -f "$tmp/cover/components-helpers/cover.out" ] || fail "缺少 helpers 覆盖率"
