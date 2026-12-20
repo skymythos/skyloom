@@ -54,7 +54,7 @@ python3 scripts/formal/scripts/run_lean.py \
 
 ## 同步基线（sync_commit）
 
-- `sync_commit`: `1b3917d93f4eb82789f1f6b935e5a5add7820643`
+- `sync_commit`: `d24482d6e21d78824d21f9bfc96b1ff5dd048ce8`
 - 受保护源码与指纹校验清单见同目录 `manifest.json`，由 `python3 scripts/quality/check_formal_sync.py check` 在推送前强制核对。
 
 ### 2026-12-19 平台 IM 渠道定时任务交互与终态主动推送增量复验
