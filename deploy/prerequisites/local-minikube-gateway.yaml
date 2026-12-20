@@ -150,7 +150,7 @@ spec:
         - path: {type: PathPrefix, value: /}
       timeouts: {request: 3600s, backendRequest: 3600s}
       backendRefs:
-        - name: fusion-maas-control-plane
+        - name: lyra-ai-gateway-control-plane
           port: 18888
 ---
 apiVersion: gateway.networking.k8s.io/v1
@@ -170,5 +170,5 @@ spec:
         - path: {type: PathPrefix, value: /}
       timeouts: {request: 3600s, backendRequest: 3600s}
       backendRefs:
-        - name: fusion-maas-gateway
+        - name: lyra-ai-gateway-gateway
           port: 8080

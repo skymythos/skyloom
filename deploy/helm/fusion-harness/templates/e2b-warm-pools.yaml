@@ -57,10 +57,9 @@ spec:
             matchLabels:
               app.kubernetes.io/name: fusion-ministack
         {{- end }}
-        {{- if and .Values.maas.enabled .Values.maas.builtin.enabled }}
+        {{- if and .Values.maas.enabled (dig "networkPolicy" "enabled" true .Values.maas) (dig "networkPolicy" "podLabels" (dict) .Values.maas) }}
         - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: fusion-maas-gateway
+            matchLabels: {{ toJson .Values.maas.networkPolicy.podLabels }}
         {{- end }}
         {{- range $ns := default (list) $np.allowedNamespaces }}
         - namespaceSelector:

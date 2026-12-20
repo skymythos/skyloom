@@ -8,17 +8,22 @@ kube_context=${FUSION_KUBE_CONTEXT:-minikube-ubuntu}
 namespace=${FUSION_HELM_NAMESPACE:-fusion}
 release=${FUSION_HELM_RELEASE:-fusion}
 check_only=false
+with_lyra=${FUSION_WITH_LYRA:-false}
+lyra_chart=${FUSION_LYRA_CHART:-}
+maas_secrets=${FUSION_MAAS_SECRETS:-}
 extra_values=()
+extra_files=()
 positional_seen=false
 
 usage() {
   cat <<'EOF'
-用法：deploy/helm/deploy-local.sh [private-values.yaml] [-f site.yaml] [-f images.yaml] [--check]
+用法：deploy/helm/deploy-local.sh [private-values.yaml] [-f site.yaml] [-f images.yaml] [--with-lyra] [--lyra-chart path] [--maas-secrets file] [--check]
 
 在已有本地 Kubernetes 上一键安装或升级；默认 context=minikube-ubuntu、namespace/release=fusion。
 minikube-ubuntu 使用 minikube.yaml；其他 context 保持 local.yaml，可用安装点 -f 覆盖。
 私密文件也可通过 FUSION_HELM_VALUES 指定。-f/--values 可重复，按顺序覆盖配置；
 最终始终强制 lightrag.required=true，不允许把缺少 LightRAG 的 bootstrap 当成完整部署。
+--with-lyra 会自动桥接独立部署开源 lyra-gateway（ai-gateway Chart），共享 OIDC 与 integration Secret。
 --check 仅检查集群前置和服务端 Helm 渲染，不安装或升级，不输出清单或凭据。
 
 前置：已安装 Agent Sandbox Controller/CRD 和 NetworkPolicy 执行器，镜像已发布且固定 digest，
@@ -37,8 +42,12 @@ while [ "$#" -gt 0 ]; do
       [ "$#" -ge 2 ] || fail "$1 缺少文件路径"
       [ -f "$2" ] && [ -r "$2" ] || fail "附加 values 文件不可读：$2"
       extra_values+=(--values "$2")
+      extra_files+=(-f "$2")
       shift 2
       ;;
+    --with-lyra) with_lyra=true; shift ;;
+    --lyra-chart) [ "$#" -ge 2 ] || fail "$1 缺少目录路径"; lyra_chart=$2; shift 2 ;;
+    --maas-secrets) [ "$#" -ge 2 ] || fail "$1 缺少文件路径"; maas_secrets=$2; shift 2 ;;
     --check) check_only=true; shift ;;
     -h|--help) usage; exit 0 ;;
     -*) fail "未知参数 $1；使用 --help 查看用法" ;;
@@ -79,14 +88,32 @@ fi
 helm_args+=(--set lightrag.required=true
   --wait --wait-for-jobs --timeout "${FUSION_HELM_TIMEOUT:-10m}")
 
+bridge_args=(--context "$kube_context" --namespace "$namespace" --private-values "$private_values" -f "$environment_values")
+if [ "${#extra_files[@]}" -gt 0 ]; then
+  bridge_args+=("${extra_files[@]}")
+fi
+if [ -n "$lyra_chart" ]; then bridge_args+=(--lyra-chart "$lyra_chart"); fi
+if [ -n "$maas_secrets" ]; then bridge_args+=(--maas-secrets "$maas_secrets"); fi
+
 if [ "$check_only" = true ]; then
   # 服务端渲染执行 PVC/凭据 lookup；抑制 stdout，避免 ConfigMap/Notes 等间接泄露凭据。
   helm "${helm_args[@]}" --dry-run=server --hide-secret >/dev/null
+  if [ "$with_lyra" = true ]; then
+    "$project_root/deploy/tools/deploy-lyra-bridge.sh" --phase check "${bridge_args[@]}"
+  fi
   echo "预检通过；未执行安装/升级，未验证镜像拉取、Sandbox 隔离或模型业务。"
   exit 0
 fi
 
+if [ "$with_lyra" = true ]; then
+  "$project_root/deploy/tools/deploy-lyra-bridge.sh" --phase pre-secrets "${bridge_args[@]}"
+fi
+
 helm "${helm_args[@]}"
+
+if [ "$with_lyra" = true ]; then
+  "$project_root/deploy/tools/deploy-lyra-bridge.sh" --phase install "${bridge_args[@]}"
+fi
 
 "$project_root/deploy/tools/check-capability-materializer-deployment.sh" \
   --context "$kube_context" --namespace "$namespace" --release "$release"

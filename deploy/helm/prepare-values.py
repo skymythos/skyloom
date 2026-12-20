@@ -39,7 +39,7 @@ if args.with_components or args.components_only:
         'postgresql': {'password': secrets.token_urlsafe(32)},
     }
     values['embedding'] = {'apiKey': secrets.token_urlsafe(32)}
-    values['maas'] = {'builtin': {'secrets': {
+    values['lyra'] = {'secrets': {
         'postgresPassword': secrets.token_hex(24),
         'redisPassword': secrets.token_hex(24),
         'jwtSecret': secrets.token_hex(32),
@@ -51,7 +51,7 @@ if args.with_components or args.components_only:
         'lyraDelegationKey': secrets.token_hex(32),
         'integrationToken': secrets.token_hex(32),
         'oidcClientSecret': secrets.token_hex(32),
-    }}}
+    }}
 fd = os.open(args.output, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
 with os.fdopen(fd, 'w') as stream:
     json.dump(values, stream, ensure_ascii=False, indent=2)

@@ -14,11 +14,9 @@ CHART = ROOT / 'fusion-harness'
 BASE_VALUES = [CHART / 'ci/test-values.yaml', CHART / 'ci/components-values.yaml']
 CLAIMS = {
     'postgresql.existingClaim': 'pg-local',
-    'observability.greptimeDB.persistence.existingClaim': 'greptime-local',
-    'observability.collector.queuePersistence.existingClaim': 'collector-local',
     'ministack.storage.existingClaim': 'ministack-local',
-    'maas.builtin.persistence.existingClaim': 'maas-reports-local',
-    'maas.builtin.redis.existingClaim': 'maas-redis-local',
+    'lightrag.persistence.existingClaim': 'lightrag-local',
+    'embedding.storage.existingClaim': 'embedding-local',
 }
 
 
@@ -67,26 +65,19 @@ def pod_spec(objects, kind, name):
 class ExistingClaimsRenderTests(unittest.TestCase):
     def test_external_claims_replace_chart_owned_pvcs(self):
         objects = render(overrides_for_claims())
-        self.assertNotIn(('PersistentVolumeClaim', 'fusion-otel-collector-quality'), objects)
-        self.assertNotIn(('PersistentVolumeClaim', 'fusion-edge-data'), objects)
         self.assertNotIn(('PersistentVolumeClaim', 'fusion-ministack-data'), objects)
+        self.assertNotIn(('PersistentVolumeClaim', 'lightrag-data-plane-data'), objects)
+        self.assertNotIn(('PersistentVolumeClaim', 'fusion-embedding-models'), objects)
         self.assertNotIn(('PersistentVolumeClaim', 'fusion-maas-reports'), objects)
 
         pg = objects['StatefulSet', 'fusion-postgresql']['spec']
         self.assertNotIn('volumeClaimTemplates', pg)
         pg_volume = next(v for v in pg['template']['spec']['volumes'] if v['name'] == 'data')
         self.assertEqual(pg_volume['persistentVolumeClaim']['claimName'], CLAIMS['postgresql.existingClaim'])
-        self.assertNotIn('volumeClaimTemplates', objects['StatefulSet', 'fusion-greptimedb']['spec'])
-        self.assertNotIn('volumeClaimTemplates', objects['StatefulSet', 'fusion-maas-redis']['spec'])
-        self.assertEqual(
-            next(v for v in pod_spec(objects, 'StatefulSet', 'fusion-greptimedb')['volumes'] if v['name'] == 'data')['persistentVolumeClaim']['claimName'],
-            CLAIMS['observability.greptimeDB.persistence.existingClaim'])
-        self.assertTrue(any(v['name'] == 'config' for v in pod_spec(objects, 'StatefulSet', 'fusion-greptimedb')['volumes']))
         expected = {
             ('Deployment', 'fusion-ministack'): ('data', CLAIMS['ministack.storage.existingClaim']),
-            ('Deployment', 'fusion-otel-collector'): ('quality-queue', CLAIMS['observability.collector.queuePersistence.existingClaim']),
-            ('Deployment', 'fusion-maas-gateway'): ('reports', CLAIMS['maas.builtin.persistence.existingClaim']),
-            ('StatefulSet', 'fusion-maas-redis'): ('data', CLAIMS['maas.builtin.redis.existingClaim']),
+            ('Deployment', 'lightrag-data-plane'): ('runtime', CLAIMS['lightrag.persistence.existingClaim']),
+            ('Deployment', 'fusion-embedding-runtime'): ('models', CLAIMS['embedding.storage.existingClaim']),
         }
         for workload, (volume_name, claim_name) in expected.items():
             volumes = pod_spec(objects, *workload)['volumes']
@@ -95,10 +86,9 @@ class ExistingClaimsRenderTests(unittest.TestCase):
 
     def test_default_claim_rendering_is_preserved(self):
         objects = render()
-        for name in ('fusion-otel-collector-quality', 'fusion-ministack-data', 'fusion-maas-reports'):
+        for name in ('fusion-ministack-data', 'lightrag-data-plane-data', 'fusion-embedding-models'):
             self.assertIn(('PersistentVolumeClaim', name), objects)
-        for name in ('fusion-postgresql', 'fusion-greptimedb', 'fusion-maas-redis'):
-            self.assertIn('volumeClaimTemplates', objects['StatefulSet', name]['spec'])
+        self.assertIn('volumeClaimTemplates', objects['StatefulSet', 'fusion-postgresql']['spec'])
         external = render({'postgresql': {'external': {'host': 'db.example', 'password': 'test'}}})
         self.assertNotIn(('StatefulSet', 'fusion-postgresql'), external)
 

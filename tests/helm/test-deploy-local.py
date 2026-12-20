@@ -37,6 +37,9 @@ class LocalDeployTests(unittest.TestCase):
         guard.parent.mkdir(parents=True)
         guard.write_text(FAKE_TOOL)
         guard.chmod(0o755)
+        bridge = self.root / 'deploy/tools/deploy-lyra-bridge.sh'
+        bridge.write_text(FAKE_TOOL)
+        bridge.chmod(0o755)
         for name in ['helm', 'kubectl', 'jq']:
             path = self.bin / name
             path.write_text(FAKE_TOOL)
@@ -140,6 +143,25 @@ class LocalDeployTests(unittest.TestCase):
         result = self.run_script(self.private, FAIL_TOOL='check-capability-materializer-deployment.sh')
         self.assertEqual(result.returncode, 17)
         self.assertNotIn('安装/升级及部署配置检查通过', result.stdout)
+
+
+    def test_with_lyra_runs_bridge_phases_in_order(self):
+        result = self.run_script('--with-lyra', self.private, '-f', self.site)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        names = [row[0] for row in self.calls() if row[0] in ('deploy-lyra-bridge.sh', 'helm', 'check-capability-materializer-deployment.sh')]
+        self.assertEqual(names, ['deploy-lyra-bridge.sh', 'helm', 'deploy-lyra-bridge.sh', 'check-capability-materializer-deployment.sh'])
+        bridges = self.calls('deploy-lyra-bridge.sh')
+        self.assertEqual(bridges[0][1:3], ['--phase', 'pre-secrets'])
+        self.assertEqual(bridges[1][1:3], ['--phase', 'install'])
+
+    def test_with_lyra_check_runs_preflight_only_without_mutating(self):
+        result = self.run_script('--with-lyra', '--check', self.private)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        bridges = self.calls('deploy-lyra-bridge.sh')
+        self.assertEqual(len(bridges), 1)
+        self.assertEqual(bridges[0][1:3], ['--phase', 'check'])
+        self.assertEqual(self.calls('check-capability-materializer-deployment.sh'), [])
+        self.assertNotIn('fixture-secret', result.stdout + result.stderr)
 
 
 if __name__ == '__main__':

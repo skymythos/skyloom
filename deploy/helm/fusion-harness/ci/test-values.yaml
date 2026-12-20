@@ -39,24 +39,4 @@ lightrag:
     baseURL: https://embedding.example/v1
     apiKey: test-only-embedding-key
 maas:
-  consoleURL: https://maas.example.test
-  controlPlaneURL: https://maas.example.test
-  gatewayURL: https://models.example.test/v1
-  issuer: https://fusion.example.test/oidc
-  builtin:
-    images:
-      controlPlane: registry.example/maas-control-plane@sha256:1111111111111111111111111111111111111111111111111111111111111111
-      gateway: registry.example/maas-gateway@sha256:2222222222222222222222222222222222222222222222222222222222222222
-      migrations: registry.example/maas-migrations@sha256:3333333333333333333333333333333333333333333333333333333333333333
-    secrets:
-      postgresPassword: test-only-maas-pg-password
-      redisPassword: test-only-maas-redis-password
-      jwtSecret: test-only-maas-jwt-secret-0123456789abcdef
-      internalApiToken: test-only-maas-internal-api-token-012345
-      encryptionKey: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
-      gatewayCallbackToken: test-only-maas-gateway-callback-token
-      lyraEngineToken: test-only-maas-lyra-engine-token-01234
-      lyraGatewayToken: test-only-maas-lyra-gateway-token-0123
-      lyraDelegationKey: test-only-maas-lyra-delegation-key-01
-      integrationToken: test-only-maas-integration-token-0123456789
-      oidcClientSecret: test-only-maas-oidc-client-secret-0123456789
+  enabled: false

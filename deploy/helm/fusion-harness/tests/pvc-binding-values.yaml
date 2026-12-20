@@ -20,6 +20,3 @@ embedding:
 observability:
   collector:
     queuePersistence: {storageClass: sc-otel, size: 7Gi}
-maas:
-  builtin:
-    persistence: {storageClass: sc-maas, size: 8Gi}

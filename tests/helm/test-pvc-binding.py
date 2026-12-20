@@ -22,12 +22,6 @@ EMPTY_SPECS = {
     'lightrag-data-plane-data': '''spec:
   accessModes: [ReadWriteOnce]
   resources: {requests: {storage: "5Gi"}}''',
-    'fusion-otel-collector-quality': '''spec:
-  accessModes: [ReadWriteOnce]
-  resources: {requests: {storage: "2Gi"}}''',
-    'fusion-maas-reports': '''spec:
-  accessModes: [ReadWriteOnce]
-  resources: {requests: {storage: "5Gi"}}''',
 }
 
 CLASSED_SPECS = {
@@ -47,14 +41,6 @@ CLASSED_SPECS = {
   accessModes: [ReadWriteOnce]
   storageClassName: "sc-lr"
   resources: {requests: {storage: "6Gi"}}''',
-    'fusion-otel-collector-quality': '''spec:
-  accessModes: [ReadWriteOnce]
-  storageClassName: "sc-otel"
-  resources: {requests: {storage: "7Gi"}}''',
-    'fusion-maas-reports': '''spec:
-  accessModes: [ReadWriteOnce]
-  storageClassName: "sc-maas"
-  resources: {requests: {storage: "8Gi"}}''',
 }
 
 

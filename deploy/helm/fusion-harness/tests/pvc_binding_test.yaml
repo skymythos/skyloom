@@ -4,8 +4,6 @@ templates:
   - embedding.yaml
   - lightrag.yaml
   - integrations.yaml
-  - observability.yaml
-  - maas.yaml
   - secrets.yaml
 release:
   name: fusion
@@ -52,26 +50,6 @@ tests:
         template: integrations.yaml
         documentSelector: {path: metadata.name, value: fusion-ministack-data}
       - equal:
-          path: spec.volumeName
-          value: pv-maas
-        template: maas.yaml
-        documentSelector: {path: metadata.name, value: fusion-maas-reports}
-      - equal:
-          path: spec.volumeMode
-          value: Filesystem
-        template: maas.yaml
-        documentSelector: {path: metadata.name, value: fusion-maas-reports}
-      - equal:
-          path: spec.storageClassName
-          value: live-maas
-        template: maas.yaml
-        documentSelector: {path: metadata.name, value: fusion-maas-reports}
-      - equal:
-          path: spec.resources.requests.storage
-          value: 16Gi
-        template: maas.yaml
-        documentSelector: {path: metadata.name, value: fusion-maas-reports}
-      - equal:
           path: spec.storageClassName
           value: sc-lr
         template: lightrag.yaml
@@ -81,26 +59,6 @@ tests:
           value: 6Gi
         template: lightrag.yaml
         documentSelector: {path: metadata.name, value: lightrag-data-plane-data}
-      - equal:
-          path: spec.storageClassName
-          value: sc-otel
-        template: observability.yaml
-        documentSelector: {path: metadata.name, value: fusion-otel-collector-quality}
-      - equal:
-          path: spec.resources.requests.storage
-          value: 7Gi
-        template: observability.yaml
-        documentSelector: {path: metadata.name, value: fusion-otel-collector-quality}
-      - equal:
-          path: spec.storageClassName
-          value: sc-maas
-        template: maas.yaml
-        documentSelector: {path: metadata.name, value: fusion-maas-reports}
-      - equal:
-          path: spec.resources.requests.storage
-          value: 8Gi
-        template: maas.yaml
-        documentSelector: {path: metadata.name, value: fusion-maas-reports}
 
   - it: 已绑定 PVC 保留 volumeName、volumeMode、storageClass 和容量
     kubernetesProvider:
@@ -132,15 +90,6 @@ tests:
           status: {phase: Bound}
         - apiVersion: v1
           kind: PersistentVolumeClaim
-          metadata: {name: fusion-otel-collector-quality, namespace: fusion}
-          spec:
-            volumeName: pv-otel
-            volumeMode: Filesystem
-            storageClassName: live-otel
-            resources: {requests: {storage: 15Gi}}
-          status: {phase: Bound}
-        - apiVersion: v1
-          kind: PersistentVolumeClaim
           metadata: {name: fusion-ministack-data, namespace: fusion}
           spec:
             volumeName: pv-ignore
@@ -148,15 +97,6 @@ tests:
             storageClassName: live-mini
             resources: {requests: {storage: 8Gi}}
           status: {phase: Pending}
-        - apiVersion: v1
-          kind: PersistentVolumeClaim
-          metadata: {name: fusion-maas-reports, namespace: fusion}
-          spec:
-            volumeName: pv-maas
-            volumeMode: Filesystem
-            storageClassName: live-maas
-            resources: {requests: {storage: 16Gi}}
-          status: {phase: Bound}
     asserts:
       - equal:
           path: spec.volumeName
@@ -198,26 +138,6 @@ tests:
           value: 12Gi
         template: lightrag.yaml
         documentSelector: {path: metadata.name, value: lightrag-data-plane-data}
-      - equal:
-          path: spec.volumeName
-          value: pv-otel
-        template: observability.yaml
-        documentSelector: {path: metadata.name, value: fusion-otel-collector-quality}
-      - equal:
-          path: spec.volumeMode
-          value: Filesystem
-        template: observability.yaml
-        documentSelector: {path: metadata.name, value: fusion-otel-collector-quality}
-      - equal:
-          path: spec.storageClassName
-          value: live-otel
-        template: observability.yaml
-        documentSelector: {path: metadata.name, value: fusion-otel-collector-quality}
-      - equal:
-          path: spec.resources.requests.storage
-          value: 15Gi
-        template: observability.yaml
-        documentSelector: {path: metadata.name, value: fusion-otel-collector-quality}
       - notExists:
           path: spec.volumeName
         template: integrations.yaml
@@ -236,23 +156,3 @@ tests:
           value: 3Gi
         template: integrations.yaml
         documentSelector: {path: metadata.name, value: fusion-ministack-data}
-      - equal:
-          path: spec.volumeName
-          value: pv-maas
-        template: maas.yaml
-        documentSelector: {path: metadata.name, value: fusion-maas-reports}
-      - equal:
-          path: spec.volumeMode
-          value: Filesystem
-        template: maas.yaml
-        documentSelector: {path: metadata.name, value: fusion-maas-reports}
-      - equal:
-          path: spec.storageClassName
-          value: live-maas
-        template: maas.yaml
-        documentSelector: {path: metadata.name, value: fusion-maas-reports}
-      - equal:
-          path: spec.resources.requests.storage
-          value: 16Gi
-        template: maas.yaml
-        documentSelector: {path: metadata.name, value: fusion-maas-reports}

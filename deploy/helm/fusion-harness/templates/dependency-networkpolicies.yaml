@@ -28,9 +28,9 @@ spec:
         - podSelector:
             matchLabels: {app.kubernetes.io/name: fusion-mcp-gateway}
         {{- end }}
-        {{- if and $.Values.maas.enabled $.Values.maas.builtin.enabled (eq $target "fusion-postgresql") }}
+        {{- if and $.Values.maas.enabled (dig "networkPolicy" "enabled" true $.Values.maas) (dig "networkPolicy" "podLabels" (dict) $.Values.maas) (eq $target "fusion-postgresql") }}
         - podSelector:
-            matchLabels: {app.kubernetes.io/name: fusion-maas-control-plane}
+            matchLabels: {{ toJson $.Values.maas.networkPolicy.podLabels }}
         {{- end }}
         {{- if and $.Values.lightrag.enabled (has $target (list "fusion-postgresql" "fusion-ministack")) }}
         - podSelector:
@@ -41,9 +41,9 @@ spec:
             matchLabels: {app.kubernetes.io/name: fusion-otel-collector}
         - podSelector:
             matchLabels: {app.kubernetes.io/name: fusion-greptimedb-init}
-        {{- if and $.Values.maas.enabled $.Values.maas.builtin.enabled }}
+        {{- if and $.Values.maas.enabled (dig "networkPolicy" "enabled" true $.Values.maas) (dig "networkPolicy" "podLabels" (dict) $.Values.maas) }}
         - podSelector:
-            matchLabels: {app.kubernetes.io/name: fusion-maas-control-plane}
+            matchLabels: {{ toJson $.Values.maas.networkPolicy.podLabels }}
         {{- end }}
         {{- end }}
         {{- if eq $target "fusion-ministack" }}

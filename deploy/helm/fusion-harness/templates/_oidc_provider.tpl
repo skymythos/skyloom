@@ -1,5 +1,5 @@
 {{- define "fusion.oidcProviderEffectiveEnabled" -}}
-{{- if or .Values.oidcProvider.enabled (include "fusion.maasBuiltinEnabled" .) -}}true{{- end -}}
+{{- if .Values.oidcProvider.enabled -}}true{{- end -}}
 {{- end -}}
 
 {{- define "fusion.oidcProviderEnv" -}}

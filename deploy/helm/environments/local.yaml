@@ -36,7 +36,3 @@ automation:
     publicEndpoint: http://localhost:14566
 embedding:
   storage: {storageClass: local-path, size: 5Gi}
-maas:
-  builtin:
-    persistence: {storageClass: local-path, size: 5Gi}
-    redis: {storageClass: local-path, size: 1Gi}

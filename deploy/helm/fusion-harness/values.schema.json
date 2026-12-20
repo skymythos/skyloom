@@ -34,183 +34,19 @@
           "type": "boolean"
         },
         "builtin": {
+          "type": "object"
+        },
+        "networkPolicy": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
             "enabled": {
               "type": "boolean"
             },
-            "database": {
-              "type": "string",
-              "minLength": 1
-            },
-            "username": {
-              "type": "string",
-              "minLength": 1
-            },
-            "databaseExistingSecret": {
-              "type": "string"
-            },
-            "databaseDsnKey": {
-              "type": "string",
-              "minLength": 1
-            },
-            "installationID": {
-              "type": "string"
-            },
-            "oidcClientId": {
-              "type": "string",
-              "minLength": 1
-            },
-            "images": {
+            "podLabels": {
               "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "controlPlane": {
-                  "type": "string"
-                },
-                "gateway": {
-                  "type": "string"
-                },
-                "migrations": {
-                  "type": "string"
-                },
-                "redis": {
-                  "type": "string"
-                }
-              }
-            },
-            "existingSecret": {
-              "type": "string"
-            },
-            "secrets": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "postgresPassword": {
-                  "type": "string"
-                },
-                "redisPassword": {
-                  "type": "string"
-                },
-                "jwtSecret": {
-                  "type": "string"
-                },
-                "internalApiToken": {
-                  "type": "string"
-                },
-                "encryptionKey": {
-                  "type": "string"
-                },
-                "gatewayCallbackToken": {
-                  "type": "string"
-                },
-                "lyraEngineToken": {
-                  "type": "string"
-                },
-                "lyraGatewayToken": {
-                  "type": "string"
-                },
-                "lyraDelegationKey": {
-                  "type": "string"
-                },
-                "integrationToken": {
-                  "type": "string"
-                },
-                "oidcClientSecret": {
-                  "type": "string"
-                }
-              }
-            },
-            "migration": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "mode": {
-                  "type": "string",
-                  "enum": [
-                    "auto-initialize",
-                    "upgrade",
-                    "disabled"
-                  ]
-                }
-              }
-            },
-            "redis": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "address": {
-                  "type": "string"
-                },
-                "existingSecret": {
-                  "type": "string"
-                },
-                "passwordKey": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "db": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "tls": {
-                  "type": "boolean"
-                },
-                "storageClass": {
-                  "type": "string"
-                },
-                "size": {
-                  "type": "string"
-                },
-                "existingClaim": {
-                  "type": "string"
-                },
-                "resources": {
-                  "type": "object"
-                }
-              }
-            },
-            "persistence": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "existingClaim": {
-                  "type": "string"
-                },
-                "storageClass": {
-                  "type": "string"
-                },
-                "size": {
-                  "type": "string"
-                }
-              }
-            },
-            "controlPlane": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "resources": {
-                  "type": "object"
-                }
-              }
-            },
-            "gateway": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "resources": {
-                  "type": "object"
-                }
-              }
-            },
-            "engine": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "resources": {
-                  "type": "object"
-                }
+              "additionalProperties": {
+                "type": "string"
               }
             }
           }

@@ -273,7 +273,7 @@ class ChartTests(unittest.TestCase):
             {'name': 'fusion-gateway', 'sectionName': 'maas-https'},
         ])
         self.assertEqual(maas_console['rules'][0]['backendRefs'],
-                         [{'name': 'fusion-maas-control-plane', 'port': 18888}])
+                         [{'name': 'lyra-ai-gateway-control-plane', 'port': 18888}])
         maas_models = objects['HTTPRoute', 'fusion-maas-models']['spec']
         self.assertEqual(maas_models['hostnames'], ['models.dev.skymythos.ai'])
         self.assertEqual(maas_models['parentRefs'], [
@@ -281,7 +281,7 @@ class ChartTests(unittest.TestCase):
             {'name': 'fusion-gateway', 'sectionName': 'models-https'},
         ])
         self.assertEqual(maas_models['rules'][0]['backendRefs'],
-                         [{'name': 'fusion-maas-gateway', 'port': 8080}])
+                         [{'name': 'lyra-ai-gateway-gateway', 'port': 8080}])
 
     def test_all_container_budgets_allow_overcommit_and_keep_large_limits(self):
         values = component_values()
@@ -1256,9 +1256,9 @@ class ChartTests(unittest.TestCase):
             target = Path(temp) / 'components.json'
             subprocess.run(['python3', str(ROOT / 'prepare-values.py'), '--components-only', str(target)], check=True, capture_output=True)
             values = json.loads(target.read_text())
-            self.assertEqual(set(values), {'lightrag', 'embedding', 'maas'})
+            self.assertEqual(set(values), {'lightrag', 'embedding', 'lyra'})
             self.assertNotIn('orgId', values['lightrag'])
-            self.assertGreaterEqual(len(values['maas']['builtin']['secrets']['encryptionKey']), 64)
+            self.assertGreaterEqual(len(values['lyra']['secrets']['encryptionKey']), 64)
 
     def test_generated_credentials_do_not_overwrite(self):
         with tempfile.TemporaryDirectory() as temp:

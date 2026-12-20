@@ -35,8 +35,9 @@ maas:
   enabled: true
   consoleURL: https://maas.example.com
   controlPlaneURL: https://maas.example.com
-  gatewayURL: http://fusion-maas-gateway.fusion.svc.cluster.local:8080/v1
+  gatewayURL: http://lyra-ai-gateway-gateway.fusion.svc.cluster.local:8080/v1
+  existingSecret: fusion-maas-integration
   allowHTTP: true
-  builtin:
-    persistence: {storageClass: fusion-nfs, size: 5Gi}
-    redis: {storageClass: fusion-nfs, size: 1Gi}
+oidcProvider:
+  enabled: true
+  existingSecret: fusion-maas-oidc-clients
