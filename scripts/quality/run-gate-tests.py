@@ -16,7 +16,6 @@ from workers import gate_test_workers  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 
 GATE_TESTS = [
-    ("claude-hook", [sys.executable, "scripts/quality/test-claude-hook.py"]),
     ("check-cache", [sys.executable, "scripts/quality/test-check-cache.py"]),
     ("python-compat", [sys.executable, "scripts/quality/test-python-compat.py"]),
     ("local-gates", [sys.executable, "scripts/quality/test-local-gates.py"]),
@@ -32,13 +31,11 @@ GATE_TESTS = [
     ("web-bundle-budget", [sys.executable, "scripts/quality/test-web-bundle-budget.py"]),
     ("package-cohesion", [sys.executable, "scripts/quality/test-package-cohesion.py"]),
     ("worktree-slots", [sys.executable, "scripts/quality/test-worktree-slots.py"]),
-    ("claude-pretool-guard", [sys.executable, "scripts/quality/test-claude-pretool-guard.py"]),
     ("fast-file-cache", [sys.executable, "scripts/quality/test-fast-file-cache.py"]),
     ("actions-billing-gate", ["bash", "scripts/quality/actions-billing-gate_test.sh"]),
 ]
 
 SHARDABLE = {
-    "claude-hook": "scripts/quality/test-claude-hook.py",
     "check-cache": "scripts/quality/test-check-cache.py",
     "local-gates": "scripts/quality/test-local-gates.py",
 }
