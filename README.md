@@ -21,6 +21,7 @@
 
 <p>
   <a href="#why-skyloom">Why Skyloom</a> &nbsp;·&nbsp;
+  <a href="#editions">Editions</a> &nbsp;·&nbsp;
   <a href="#how-it-works">Architecture</a> &nbsp;·&nbsp;
   <a href="#key-capabilities">Capabilities</a> &nbsp;·&nbsp;
   <a href="#quick-start">Quick Start</a> &nbsp;·&nbsp;
@@ -35,7 +36,7 @@
 
 ## Overview
 
-**Skyloom** (by **SkyMythos**) is a self-hosted **autonomous software engineering control plane and agent harness** built for real engineering teams.
+**Skyloom** powers SkyMythos Harness, a self-hosted **autonomous software engineering control plane and agent harness** built for real engineering teams. This repository is **Skyloom Community Edition**, distributed under the SkyMythos Source-Available License. Skyloom Enterprise Edition is offered under a separate proprietary commercial agreement for private deployment and customization.
 
 Instead of wrapping a language model in a chat box, Skyloom turns every requirement or design document into a **governed, reproducible, and auditable engineering task**:
 
@@ -45,6 +46,21 @@ Instead of wrapping a language model in a chat box, Skyloom turns every requirem
 - Delivers reviewable **Git diffs, verification evidence, and merge-ready summaries**.
 
 > **Compatibility note:** Internal Go modules, API prefixes, CLI flags, storage keys, and Kubernetes resources retain `fusion` identifiers for backward compatibility.
+
+---
+
+## Editions
+
+| | Skyloom Community Edition | Skyloom Enterprise Edition |
+| --- | --- | --- |
+| **License** | [SkyMythos Source-Available License](LICENSE), including Additional Commercial Terms | Proprietary commercial license under a written agreement with SkyMythos |
+| **Deployment** | Self-hosted and self-managed; permitted personal, academic, evaluation, and internal organizational use is free under the license | Private deployment and customization scoped to the organization |
+| **Capabilities** | Core Flows, Tasks, Managed Agents, sandboxes, artifacts, knowledge, and connectors | Community capabilities plus enterprise security gateway, group collaboration, extended observability, and knowledge governance |
+| **Support** | Documentation and self-management | Delivery and support as agreed in the commercial agreement |
+
+Community Edition uses the SkyMythos Source-Available License, which combines Apache License 2.0 with Additional Commercial Terms. The exact terms are in [LICENSE](LICENSE). Enterprise evaluation, staging, and production use require an executed written Enterprise License Agreement.
+
+To start with Community Edition, follow [Quick Start](#quick-start). For Enterprise Edition, private deployment, customization, or commercial licensing, contact **`licensing@skymythos.ai`**. See the [Harness edition comparison](https://skymythos.ai/docs/licensing-and-support/#editions) for an overview.
 
 ---
 
@@ -224,8 +240,8 @@ Skyloom Community Edition is distributed under the **SkyMythos Source-Available 
 
 - **Permitted for free:** Personal/academic use, and **internal self-hosted deployment and modification** within your own organization for internal employees and engineering workflows.
 - **Separate commercial license required for:**
-  1. Hosting or operating the software as a multi-tenant service, managed cloud (SaaS / PaaS), or commercial API resale offering;
+  1. Offering the software to third parties as a managed service, multi-tenant platform, hosted agent runtime, or commercial API resale offering;
   2. Selling, OEM-bundling, or delivering the software as part of paid third-party outsourcing, system integration, or consulting engagements;
-  3. Removing, obscuring, or replacing SkyMythos branding, logos, or license controls (white-labeling).
+  3. Removing, obscuring, altering, or replacing SkyMythos branding, logos, or license controls, or circumventing license or edition controls (including white-labeling).
 
 For commercial licensing inquiries, contact **`licensing@skymythos.ai`**.
