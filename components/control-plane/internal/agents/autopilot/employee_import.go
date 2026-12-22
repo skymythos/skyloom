@@ -354,3 +354,21 @@ func (p *EmployeeImportPreview) addField(draft ManagedAgent, field string, curre
 	}
 	p.Fields = append(p.Fields, change)
 }
+
+func employeeImportSkillAssetIDs(workspaceID string, ref employee.CapabilityRef) []string {
+	if id := strings.TrimSpace(ref.AssetID); id != "" {
+		if strings.Contains(id, ":") {
+			return []string{automation.RegistrySkillAssetID(id)}
+		}
+		return []string{id}
+	}
+	name := strings.TrimSpace(ref.Name)
+	if name == "" {
+		return nil
+	}
+	ids := make([]string, 0, 2)
+	if ws := strings.TrimSpace(workspaceID); ws != "" {
+		ids = append(ids, automation.RegistrySkillAssetID("workspace_private:"+ws+":skill:"+name))
+	}
+	return append(ids, automation.RegistrySkillAssetID("public:skill:"+name))
+}

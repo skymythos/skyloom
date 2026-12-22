@@ -430,3 +430,42 @@ func TestRBACMiddlewareMemoryDistillationCE(t *testing.T) {
 		}
 	}
 }
+
+func TestRBACMiddlewareCECoreRoutesAndEEBoundaries(t *testing.T) {
+	ceAuthz := rbac.NewStaticAuthorizer(rbac.EditionCE)
+	handler := RBACMiddleware(ceAuthz, nil, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	run := func(method, path, body string, role iam.WorkspaceRole) int {
+		p := iam.Principal{
+			SubjectID: "u-ce", Status: iam.UserActive, PlatformRole: iam.PlatformRoleMember,
+			WorkspaceIDs: []string{"ws-1"}, Memberships: []iam.Membership{{WorkspaceID: "ws-1", Role: role}},
+		}
+		var req *http.Request
+		if body != "" {
+			req = httptest.NewRequest(method, path, bytes.NewBufferString(body))
+			req.Header.Set("Content-Type", "application/json")
+		} else {
+			req = httptest.NewRequest(method, path, nil)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req.WithContext(iam.WithPrincipal(req.Context(), p)))
+		return rec.Code
+	}
+	for _, tc := range []struct {
+		name, method, path, body string
+		role                     iam.WorkspaceRole
+		want                     int
+	}{
+		{"ce runs-list member", http.MethodGet, "/api/v1/observability/runs-list?workspaceId=ws-1", "", iam.WorkspaceMember, http.StatusOK},
+		{"ce sessions-list admin", http.MethodGet, "/api/v1/observability/sessions-list?workspaceId=ws-1", "", iam.WorkspaceAdmin, http.StatusOK},
+		{"ce experience resource-save", http.MethodPost, "/api/v1/experience/resource-save", `{"workspaceId":"ws-1","kind":"knowledge_base","resourceId":"kb-1"}`, iam.WorkspaceMember, http.StatusOK},
+		{"ce im-bindings write", http.MethodPost, "/api/v1/autopilot/agents/ma-1/im-bindings", `{"workspaceId":"ws-1"}`, iam.WorkspaceMember, http.StatusOK},
+		{"ce task-trace denied", http.MethodPost, "/api/v1/observability/task-trace", `{"workspaceId":"ws-1","taskId":"t-1"}`, iam.WorkspaceAdmin, http.StatusForbidden},
+		{"ce im-quota denied", http.MethodPut, "/api/v1/autopilot/agents/ma-1/im-quota", `{"workspaceId":"ws-1"}`, iam.WorkspaceAdmin, http.StatusForbidden},
+	} {
+		if got := run(tc.method, tc.path, tc.body, tc.role); got != tc.want {
+			t.Fatalf("%s: got %d want %d", tc.name, got, tc.want)
+		}
+	}
+}

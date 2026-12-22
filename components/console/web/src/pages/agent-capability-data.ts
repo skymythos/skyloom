@@ -24,6 +24,7 @@ export interface AgentCapabilityOption {
   personalParametersRequired?: boolean;
   builtin?: boolean;
   authType?: string;
+  projectedAssetId?: string;
 }
 
 export function useAgentCapabilityCatalog(workspaceId: string) {
@@ -65,7 +66,8 @@ export async function listAgentCapabilityCatalog(workspaceId: string): Promise<A
 
 /** 旧目录按服务端同名优先级处理；新资产始终携带精确 UUID。 */
 export function agentCapabilityOptions(registry: Capability[], assets: MarketplaceAsset[], drafts: SkillDraftSummaryView[] = []): AgentCapabilityOption[] {
-  const legacy = registry.filter(item => !isEmployeeInternalSkill(item)).map(capabilityOption);
+  const projectedIds = new Map(assets.filter(a => a.registryCapabilityId).map(a => [a.registryCapabilityId!, a.id]));
+  const legacy = registry.filter(item => !isEmployeeInternalSkill(item)).map(item => capabilityOption(item, projectedIds.get(item.id)));
   const order = { workspace: 0, public: 1 };
   for (const option of legacy) {
     const shadowed = legacy.some(other => other.kind === option.kind && other.name === option.name && order[other.scope] < order[option.scope]);
@@ -76,7 +78,7 @@ export function agentCapabilityOptions(registry: Capability[], assets: Marketpla
   return [...current, ...legacy, ...missingDrafts];
 }
 
-function capabilityOption(capability: Capability): AgentCapabilityOption {
+function capabilityOption(capability: Capability, projectedAssetId?: string): AgentCapabilityOption {
   const releases = capability.releases.filter(release => !release.deprecatedAt && !release.yankedAt);
   const release = releases.find(item => item.version === capability.tags.latest) ?? releases[0];
   const support = release && legacyMCPSupport(capability, release.manifest.raw);
@@ -84,7 +86,7 @@ function capabilityOption(capability: Capability): AgentCapabilityOption {
     key: capability.id, kind: capability.kind, scope: capability.scope === "workspace_private" ? "workspace" : capability.scope,
     workspaceId: capability.workspaceId, name: capability.name, displayName: capability.displayName || capability.name,
     description: capability.tags.description || capability.tags.summary || "", owner: capability.ownerDisplayName || capability.owner,
-    personalParametersRequired: Boolean(support?.parameters),
+    personalParametersRequired: Boolean(support?.parameters), ...(projectedAssetId ? { projectedAssetId } : {}),
     ...(release && support?.supported ? { reference: referenceFor(capability, release) } : { unavailableReason: release ? "unsupported" : "draft" }),
   };
 }

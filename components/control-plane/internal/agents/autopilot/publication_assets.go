@@ -94,15 +94,18 @@ func defaultImportedMCPCredentialMode(resolved assetlibrary.ResolvedCapability) 
 }
 
 func (s *Service) resolveEmployeeImportSkill(ctx context.Context, p iam.Principal, workspaceID string, ref employee.CapabilityRef) (string, error) {
-	raw := (automation.CapabilityRef{Kind: ref.Kind, AssetID: ref.AssetID, Version: ref.Version}).String()
-	skill, err := s.resolvePublishedSkill(ctx, p, workspaceID, raw)
-	if err != nil {
-		return "", err
+	wantDigest := strings.TrimPrefix(ref.Digest, "sha256:")
+	for _, assetID := range employeeImportSkillAssetIDs(workspaceID, ref) {
+		raw := (automation.CapabilityRef{Kind: ref.Kind, AssetID: assetID, Version: ref.Version}).String()
+		skill, err := s.resolvePublishedSkill(ctx, p, workspaceID, raw)
+		if errors.Is(err, ErrUnavailable) {
+			return "", err
+		}
+		if err == nil && skill.SHA256 == wantDigest {
+			return skill.Ref, nil
+		}
 	}
-	if skill.SHA256 != strings.TrimPrefix(ref.Digest, "sha256:") {
-		return "", ErrInvalid
-	}
-	return skill.Ref, nil
+	return "", ErrInvalid
 }
 
 func (s *Service) verifySkillLocks(ctx context.Context, p iam.Principal, workspaceID string, frozen []automation.Capability) error {

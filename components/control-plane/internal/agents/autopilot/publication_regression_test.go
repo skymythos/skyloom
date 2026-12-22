@@ -218,3 +218,38 @@ func TestEmployeeInitialImportRetainsValidMCPsOnPartialFailure(t *testing.T) {
 		t.Fatalf("expected workspace_mcp_unavailable warning: %+v", preview)
 	}
 }
+
+func TestEmployeeImportResolvesRegistrySkillByWorkspaceName(t *testing.T) {
+	owner := memberPrincipal("owner", "ws", iam.WorkspaceMember)
+	ctx := iam.WithPrincipal(t.Context(), owner)
+	digest := strings.Repeat("d", 64)
+	projectedID := automation.RegistrySkillAssetID("workspace_private:ws:skill:custom-skill")
+	source := employee.Instance{
+		EmployeeID: "emp-reg-skill", DisplayName: "RegSkill", OwnerUserID: owner.SubjectID,
+		Kind: employee.Professional, Lifecycle: employee.Active, Revision: 1,
+		Configuration: &employee.Configuration{Capabilities: []employee.CapabilityRef{
+			{Kind: "skill", Name: "custom-skill", Version: "1.0.1", Digest: "sha256:" + digest},
+		}},
+	}
+	service := &autopilot.Service{
+		Store:              autopilot.NewMemoryStore(),
+		LoadEmployeeSource: func(context.Context, iam.Principal, string, string) (employee.Instance, error) { return source, nil },
+		ResolvePublishedCapability: func(_ context.Context, _ iam.Principal, _ string, ref automation.CapabilityRef) (assetlibrary.ResolvedCapability, error) {
+			if ref.Kind == automation.CapabilitySkill && ref.AssetID == projectedID && ref.Version == "1.0.1" {
+				return assetlibrary.ResolvedCapability{Name: "custom-skill", Digest: digest}, nil
+			}
+			return assetlibrary.ResolvedCapability{}, assetlibrary.ErrNotFound
+		},
+	}
+	preview, err := service.PreviewEmployeeImport(ctx, owner, autopilot.EmployeeImportRequest{WorkspaceID: "ws", EmployeeID: "emp-reg-skill"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(preview.Unavailable, func(u autopilot.EmployeeUnavailableField) bool { return u.Field == "skills" }) {
+		t.Fatalf("unexpected skill unavailable warning: %+v", preview.Unavailable)
+	}
+	idx := slices.IndexFunc(preview.Fields, func(f autopilot.EmployeeFieldChange) bool { return f.Field == "skills" })
+	if idx < 0 || !strings.Contains(string(preview.Fields[idx].Incoming), "skill/"+projectedID+"@1.0.1") {
+		t.Fatalf("expected projected skill ref, got %+v", preview.Fields)
+	}
+}

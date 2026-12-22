@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Capability, MarketplaceAsset } from "../lib/types";
 import { agentCapabilityOptions, listAgentCapabilityCatalog } from "./agent-capability-data";
+import { applyCapabilitiesToDraft, toManagedAgentCapabilities } from "../components/fusion-agents/managed-agent-step-define";
+import type { AutopilotManagedAgent } from "../api/generated/models";
 import { emptyFusionManagedRole, fusionManagedRoleIssue, readFusionManagedRole } from "./fusion-managed-role";
 import { stringifyAgentDefinition } from "../lib/agent-definition-format";
 import { listCapabilities, listMarketplaceAssets, listSkillDrafts } from "../lib/http-api";
@@ -78,6 +80,17 @@ describe("Agent capability identity", () => {
     expect(options.find(option => option.key === "public/issues")?.unavailableReason).toBe("shadowed");
     expect(options.find(option => option.key === "workspace_private/issues")?.reference?.assetId).toBeUndefined();
     expect(options.find(option => option.kind === "mcp")?.unavailableReason).toBe("draft");
+    const wsAlias = { ...asset("skill", "2b6f2c1e-7a4d-4c1b-9f3e-2d5a6b7c8d9e"), name: "review", scope: "workspace" as const, registryCapabilityId: "workspace_private:ws:skill:review" };
+    const wsCap = { ...capability("workspace_private"), id: "workspace_private:ws:skill:review", name: "review" };
+    const mapped = agentCapabilityOptions([wsCap], [wsAlias]);
+    expect(mapped[0].projectedAssetId).toBe("2b6f2c1e-7a4d-4c1b-9f3e-2d5a6b7c8d9e");
+    expect(mapped[0].reference?.assetId).toBeUndefined();
+    const draftAgent = { skills: [], mcpBindings: [] } as unknown as AutopilotManagedAgent;
+    const saved = applyCapabilitiesToDraft(draftAgent, [mapped[0].reference!], mapped);
+    expect(saved.skills).toEqual(["skill/2b6f2c1e-7a4d-4c1b-9f3e-2d5a6b7c8d9e@1.0.0"]);
+    const roundtrip = toManagedAgentCapabilities({ ...draftAgent, skills: saved.skills }, mapped);
+    expect(roundtrip[0].name).toBe("review");
+    expect(roundtrip[0].version).toBe("1.0.0");
   });
   it("queries every scope and uses server authorization results", async () => {
     vi.mocked(listCapabilities).mockResolvedValue([]);

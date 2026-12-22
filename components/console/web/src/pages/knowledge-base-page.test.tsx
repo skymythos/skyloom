@@ -107,7 +107,7 @@ describe("KnowledgeBasePage 正式单库工作台", () => {
     expect(tree.className).toContain("overflow-auto");
     const root = within(tree).getByRole("button", { name: "根目录" });
     expect(root.getAttribute("aria-current")).toBe("page");
-    await user.click(within(tree).getByRole("button", { name: "architecture" }));
+    await user.click(await within(tree).findByRole("button", { name: "architecture" }));
     expect(root.getAttribute("aria-current")).toBeNull();
     expect(tree.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
     expect(within(tree).getByRole("button", { name: "architecture" }).getAttribute("title")).toBe("architecture");
@@ -345,7 +345,7 @@ describe("KnowledgeBasePage 正式单库工作台", () => {
     renderPage("/w/ws/knowledge/bases/base-a?tab=documents");
     const tree = await screen.findByRole("navigation", { name: "知识库目录" });
     const user = userEvent.setup();
-    await user.click(within(tree).getByRole("button", { name: "architecture" }));
+    await user.click(await within(tree).findByRole("button", { name: "architecture" }));
     expect(screen.getByRole("navigation", { name: "当前目录" }).textContent).toContain("architecture");
     expect(screen.getByRole("row", { name: /架构概览/ })).toBeTruthy();
     expect(screen.queryByRole("row", { name: /索引待确认/ })).toBeNull();
@@ -396,7 +396,7 @@ describe("KnowledgeBasePage 正式单库工作台", () => {
     renderPage("/w/ws/knowledge/bases/base-a?tab=documents&folder=architecture");
     const user = userEvent.setup();
     await screen.findByRole("navigation", { name: "知识库目录" });
-    await user.click(screen.getByRole("button", { name: "在目录 architecture 中新建内容" }));
+    await user.click(await screen.findByRole("button", { name: "在目录 architecture 中新建内容" }));
     await user.click(screen.getByRole("menuitem", { name: "新建文档" }));
     const title = screen.getByRole("textbox", { name: "文档标题" }) as HTMLInputElement;
     const content = screen.getByRole("textbox", { name: "正文" }) as HTMLTextAreaElement;
@@ -426,7 +426,7 @@ describe("KnowledgeBasePage 正式单库工作台", () => {
     const first = renderPage("/w/ws/knowledge/bases/base-a?tab=documents&folder=architecture");
     const user = userEvent.setup();
     await screen.findByRole("navigation", { name: "知识库目录" });
-    await user.click(screen.getByRole("button", { name: "在目录 architecture 中新建内容" }));
+    await user.click(await screen.findByRole("button", { name: "在目录 architecture 中新建内容" }));
     await user.click(screen.getByRole("menuitem", { name: "新建文档" }));
     await user.type(screen.getByRole("textbox", { name: "文档标题" }), "新资料");
     expect(api.saveKnowledgeDocument).not.toHaveBeenCalled();
@@ -489,7 +489,7 @@ it("新建文档与归档知识库弹窗使用统一轨道、标准控件高度�
   renderPage("/w/ws/knowledge/bases/base-a?tab=documents&folder=architecture");
   await screen.findByRole("navigation", { name: "知识库目录" });
 
-  await user.click(screen.getByRole("button", { name: "在目录 architecture 中新建内容" }));
+  await user.click(await screen.findByRole("button", { name: "在目录 architecture 中新建内容" }));
   await user.click(screen.getByRole("menuitem", { name: "新建文档" }));
   const createDialog = screen.getByRole("dialog", { name: "新建文档" });
   expect(createDialog.querySelector('[data-slot="dialog-body"]')?.className).not.toContain("p-0");
@@ -505,4 +505,15 @@ it("新建文档与归档知识库弹窗使用统一轨道、标准控件高度�
   expect(cancelButton.className).toContain("t-button--variant-outline");
   expect(confirmButton.className).toContain("t-button--theme-danger");
   await waitFor(() => expect(document.activeElement).toBe(cancelButton));
+});
+
+it("已归档知识库不请求文档与目录列表以避免 409", async () => {
+  vi.mocked(api.getKnowledgeBaseMetadata).mockResolvedValue({ knowledgeBase: { ...base, status: "archived" }, grants: [], canManage: true, canDelete: true });
+  vi.mocked(api.getManagedKnowledgeBase).mockResolvedValue({ knowledgeBase: { ...base, status: "archived" }, grants: [], canManage: true, canDelete: true });
+  vi.mocked(api.listKnowledgeDocuments).mockClear();
+  vi.mocked(api.listKnowledgeFolders).mockClear();
+  renderPage("/w/ws/knowledge/bases/base-a?tab=settings");
+  expect(await screen.findByText("已归档")).toBeTruthy();
+  expect(api.listKnowledgeDocuments).not.toHaveBeenCalled();
+  expect(api.listKnowledgeFolders).not.toHaveBeenCalled();
 });

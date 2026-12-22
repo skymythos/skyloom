@@ -80,11 +80,12 @@ export function KnowledgeBasePage() {
   });
   const indexAccessClosed = indexDetail.isError && !isTransientKnowledgeDetailError(indexDetail.error);
   const detailAccessClosed = metadataAccessClosed || indexAccessClosed;
+  const isArchived = (indexDetail.data?.knowledgeBase.status ?? detail.data?.knowledgeBase.status) === "archived";
   const documents = useQuery({
     queryKey: ["knowledge-documents", knowledgeBaseId],
     queryFn: () => api.listKnowledgeDocuments(knowledgeBaseId),
     retry: false,
-    enabled: !detailAccessClosed,
+    enabled: Boolean(detail.data) && !isArchived && !detailAccessClosed,
     refetchInterval: adaptivePollInterval({
       baseMs: 8_000,
       maxMs: 48_000,
@@ -95,7 +96,7 @@ export function KnowledgeBasePage() {
     queryKey: ["knowledge-folders", knowledgeBaseId],
     queryFn: () => api.listKnowledgeFolders(knowledgeBaseId),
     retry: false,
-    enabled: !detailAccessClosed,
+    enabled: Boolean(detail.data) && !isArchived && !detailAccessClosed,
   });
   const readySnapshot = useRef<{ knowledgeBaseId: string; count: number } | null>(null);
   const readyCount = detailAccessClosed ? undefined : indexDetail.data?.indexProgress?.ready;
@@ -238,7 +239,7 @@ export function KnowledgeBasePage() {
     mutationFn: () => api.archiveManagedKnowledgeBase(knowledgeBaseId),
     onSuccess: async () => {
       setArchiveOpen(false);
-      await invalidate();
+      await Promise.all([client.invalidateQueries({ queryKey: ["knowledge-base", knowledgeBaseId] }), client.invalidateQueries({ queryKey: ["knowledge-bases"] })]);
     },
   });
 

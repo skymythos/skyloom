@@ -166,10 +166,8 @@ var prefixRoutePolicies = []prefixRule{
 	{http.MethodGet, "/api/v1/employee/", workspaceRule(rbac.PermAgentEmployeeRead)},
 	{http.MethodGet, "/api/v1/cultivation/", workspaceRule(rbac.PermAgentEmployeeRead)},
 	{http.MethodGet, "/api/v1/learning/", workspaceRule(rbac.PermAgentEmployeeRead)},
-	{http.MethodGet, "/api/v1/experience/", workspaceRule(rbac.PermAgentEmployeeRead)},
 	{http.MethodPost, "/api/v1/cultivation/", workspaceRule(rbac.PermAgentEmployeeTrainingManage)},
 	{http.MethodPost, "/api/v1/learning/", workspaceRule(rbac.PermAgentEmployeeTrainingManage)},
-	{http.MethodPost, "/api/v1/experience/", workspaceRule(rbac.PermAgentEmployeeTrainingManage)},
 	{http.MethodPost, "/api/v1/employees/", workspaceRule(rbac.PermAgentEmployeeWrite)},
 	{http.MethodPost, "/api/v1/lark/chat-binding-", workspaceRule(rbac.PermAgentManagedGroupBindingMgmt)},
 	{http.MethodGet, "/api/v1/autopilot/", workspaceRule(rbac.PermAgentManagedRead)},
@@ -203,8 +201,8 @@ var prefixRoutePolicies = []prefixRule{
 	{http.MethodPost, "/api/v1/development-environment/", workspaceRule(rbac.PermEnvironmentCloudPCUse, rbac.PermEnvironmentCloudPCManageAny)},
 	{http.MethodGet, "/api/v1/openapi-keys/", workspaceRule(rbac.PermOpenAPIKeyManageOwn, rbac.PermOpenAPIKeyManageAny)},
 	{http.MethodPost, "/api/v1/openapi-keys/", workspaceRule(rbac.PermOpenAPIKeyManageOwn, rbac.PermOpenAPIKeyManageAny)},
-	{http.MethodGet, "/api/v1/observability/runs-", workspaceRule(rbac.PermObservabilityTraceRead)},
-	{http.MethodGet, "/api/v1/observability/sessions-", workspaceRule(rbac.PermObservabilityTraceRead)},
+	{http.MethodGet, "/api/v1/observability/runs-", workspaceRule(rbac.PermObservabilityMetricsRead, rbac.PermObservabilityTraceRead)},
+	{http.MethodGet, "/api/v1/observability/sessions-", workspaceRule(rbac.PermObservabilityMetricsRead, rbac.PermObservabilityTraceRead)},
 	{http.MethodPost, "/api/v1/chat/", workspaceRule(rbac.PermChatSessionUse)},
 	{http.MethodGet, "/api/v1/group-chats/", workspaceRule(rbac.PermGroupchatSessionRead)},
 	{http.MethodPost, "/api/v1/group-chats/", workspaceRule(rbac.PermGroupchatSessionManage)},
@@ -242,10 +240,11 @@ func matchDynamicRoute(method, path string) (routePolicy, bool) {
 }
 
 func matchAutopilotAgentRoute(method, path string) (routePolicy, bool) {
-	if strings.Contains(path, "/im-bindings") || strings.HasSuffix(path, "/im-quota") {
-		if method == http.MethodPost || method == http.MethodPut || method == http.MethodDelete {
-			return workspaceRule(rbac.PermAgentManagedGroupBindingMgmt), true
-		}
+	if strings.HasSuffix(path, "/im-quota") && (method == http.MethodPost || method == http.MethodPut || method == http.MethodDelete) {
+		return workspaceRule(rbac.PermAgentManagedGroupBindingMgmt), true
+	}
+	if strings.Contains(path, "/im-bindings") && (method == http.MethodPost || method == http.MethodPut || method == http.MethodDelete) {
+		return workspaceRule(rbac.PermAgentManagedWrite, rbac.PermAgentManagedGroupBindingMgmt), true
 	}
 	if method == http.MethodDelete {
 		return workspaceRule(rbac.PermAgentManagedDeleteOwn, rbac.PermAgentManagedDeleteAny), true

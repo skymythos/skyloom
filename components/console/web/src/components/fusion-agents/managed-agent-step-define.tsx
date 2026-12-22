@@ -32,8 +32,13 @@ export function serializeCapabilityRef(ref: FusionManagedCapabilityRef): string 
   return ref.name;
 }
 
-export function toManagedAgentCapabilities(draft: AutopilotManagedAgent): FusionManagedCapabilityRef[] {
-  const skillRefs = (draft.skills ?? []).map((s) => parseStoredCapabilityRef("skill", s));
+export function toManagedAgentCapabilities(draft: AutopilotManagedAgent, options: AgentCapabilityOption[] = []): FusionManagedCapabilityRef[] {
+  const skillRefs = (draft.skills ?? []).map((s) => {
+    const parsed = parseStoredCapabilityRef("skill", s);
+    if (!parsed.assetId) return parsed;
+    const matched = options.find((o) => o.kind === "skill" && o.projectedAssetId === parsed.assetId && o.reference?.version === parsed.version);
+    return matched?.reference ?? parsed;
+  });
   const mcpRefs = (draft.mcpBindings ?? []).map((b) => ({ ...parseStoredCapabilityRef("mcp", b.mcpId), toolPolicies: b.toolPolicies }));
   return [...skillRefs, ...mcpRefs];
 }
@@ -55,7 +60,13 @@ export function applyCapabilitiesToDraft(
   options: AgentCapabilityOption[] = [],
 ): Pick<AutopilotManagedAgent, "skills" | "mcpBindings"> {
   const existingMap = new Map((draft.mcpBindings ?? []).map((b) => [b.mcpId, b]));
-  const skills = next.filter((r) => r.kind === "skill").map(serializeCapabilityRef);
+  const skills = next.filter((r) => r.kind === "skill").map((r) => {
+    if (!r.assetId && r.version) {
+      const matched = options.find((o) => o.kind === "skill" && o.projectedAssetId && o.name === r.name && o.reference?.version === r.version);
+      if (matched?.projectedAssetId) return serializeCapabilityRef({ ...r, assetId: matched.projectedAssetId });
+    }
+    return serializeCapabilityRef(r);
+  });
   const seenMcp = new Set<string>();
   const mcpBindings: AutopilotMCPBinding[] = next
     .filter((r) => r.kind === "mcp")
@@ -93,7 +104,7 @@ export function ManagedAgentStepDefine({
     retry: false,
   });
 
-  const capabilities = toManagedAgentCapabilities(draft);
+  const capabilities = toManagedAgentCapabilities(draft, capabilityCatalog.data ?? []);
   const matchingModels = (modelsQuery.data?.models ?? []).filter(
     ({ modelRef }) => `${modelRef.gatewayId}::${modelRef.model}` === draft.model,
   );
