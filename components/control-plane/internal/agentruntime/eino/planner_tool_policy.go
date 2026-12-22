@@ -76,13 +76,16 @@ func (policy *plannerToolPolicy) validateBatchIdentity(calls []providerToolCall)
 	return nil
 }
 
-func (policy *plannerToolPolicy) diagnostic(call providerToolCall, issue string, size int) (json.RawMessage, error) {
+func (policy *plannerToolPolicy) diagnosticWithDetail(call providerToolCall, issue, fieldPath, reason string, size int) (json.RawMessage, error) {
 	// 不同工具名或错误类型仍属于连续无有效修复，不能通过 A→B→A 重置计数。
 	policy.noProgress++
 	if policy.noProgress >= 2 {
 		return nil, ErrToolNoProgress
 	}
-	return policy.marshalDiagnostic(agentruntime.PlannerToolDiagnostic{ToolName: call.name, CallID: call.id, RuleID: "tool_arguments." + issue, FieldPath: "$", ArgumentBytes: size})
+	if fieldPath == "" {
+		fieldPath = "$"
+	}
+	return policy.marshalDiagnostic(agentruntime.PlannerToolDiagnostic{ToolName: call.name, CallID: call.id, RuleID: "tool_arguments." + issue, FieldPath: fieldPath, Reason: reason, ArgumentBytes: size})
 }
 
 func (policy *plannerToolPolicy) dependencyDiagnostic(call providerToolCall) (json.RawMessage, error) {

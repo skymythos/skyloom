@@ -130,3 +130,34 @@ func (b *Bridge) notifyUserAuthLink(ctx context.Context, conn autopilot.IMConnec
 	}
 	return b.sendTextReply(ctx, conn, sender, ev, directFallback)
 }
+
+func (b *Bridge) notifyOBOAccountAndAuthGuide(ctx context.Context, conn autopilot.IMConnection, sender imgateway.ReplySender, ev imgateway.InboundEvent) error {
+	base := b.consoleBaseURL(ctx)
+	ws := url.PathEscape(conn.WorkspaceID)
+	var dmText, directFallback string
+	if base != "" {
+		loginURL := base + "/login"
+		profileURL := base + "/account/profile#login-methods"
+		connectorsURL := fmt.Sprintf("%s/w/%s/connectors?type=enterprise", base, ws)
+		dmText = fmt.Sprintf("该智能体绑定了需要个人身份授权的工具（如飞书 MCP）。请先登录并绑定 SkyMythos 平台账号：%s\n已有账号请前往「个人设置 → 登录方式」绑定飞书：%s\n并在「连接（企业连接）」完成个人授权：%s\n完成后回到群里重新提问即可。", loginURL, profileURL, connectorsURL)
+		directFallback = dmText
+	} else {
+		dmText = "该智能体绑定了需要个人身份授权的工具（如飞书 MCP）。请先登录 SkyMythos 控制台，在「个人设置 → 登录方式」绑定飞书账号，并在「连接（企业连接）」完成个人授权后重试。"
+		directFallback = dmText
+	}
+	groupFallback := "该智能体绑定了需要个人授权的工具（如飞书 MCP），请先在 SkyMythos 控制台绑定飞书账号并完成个人 MCP 授权后重试。"
+	return b.notifyUserAuthLink(ctx, conn, sender, ev, strings.TrimSpace(ev.SenderTenantKey), strings.TrimSpace(ev.SenderUnionID), dmText, "该智能体绑定了需要个人授权的工具，已通过平台助手私聊发送账号绑定与授权链接，完成后请重新提问。", directFallback, groupFallback, "obo:"+conn.ID+":"+ev.EventID)
+}
+
+func (b *Bridge) handleSessionAccessError(ctx context.Context, conn autopilot.IMConnection, sender imgateway.ReplySender, ev imgateway.InboundEvent, err error) (bool, error) {
+	if mcpAuthErr, ok := errors.AsType[*autopilot.MCPAuthorizationRequiredError](err); ok {
+		return true, b.notifyMCPAuthLink(ctx, conn, sender, ev, mcpAuthErr)
+	}
+	if errors.Is(err, autopilot.ErrOBOAccountLinkRequired) {
+		return true, b.notifyOBOAccountAndAuthGuide(ctx, conn, sender, ev)
+	}
+	if errors.Is(err, autopilot.ErrForbidden) {
+		return true, b.sendForbiddenReply(ctx, conn, sender, ev)
+	}
+	return false, nil
+}

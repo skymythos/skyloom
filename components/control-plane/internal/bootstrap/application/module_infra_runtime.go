@@ -114,6 +114,11 @@ func (o *infraOpener) openTaskStores() error {
 	}); err != nil {
 		return err
 	}
+	if o.stores.authorizer, err = edition.OpenAuthorizer(postgresPool, o.migrate, o.skipMigrations, func(code int, msg string, cause error) error {
+		return failStartup(code, msg, cause)
+	}); err != nil {
+		return err
+	}
 	return importLegacyTaskState(o.life.Context(), taskRepository)
 }
 

@@ -14,6 +14,7 @@ import (
 	taskcontract "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/task/contract"
 	conversationworkspace "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/workspace"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/rbac"
 	sandboxaccess "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/access"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/access/ide"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/authz"
@@ -137,6 +138,7 @@ type Services struct {
 	IDELauncher          IDELauncher
 	ObservabilityContent ObservabilityContentService
 	ContentAccessAudit   ContentAccessAuditor
+	Authorizer           rbac.Authorizer
 	AllowDemo            bool
 }
 

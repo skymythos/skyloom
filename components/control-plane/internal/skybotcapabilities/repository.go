@@ -15,6 +15,8 @@ var (
 	ErrNotFound = errors.New("skybot capability not found")
 	// ErrReservedSkill 表示目标 Skill 使用了系统保留名称，不能重复安装。
 	ErrReservedSkill = errors.New("reserved system skill cannot be installed")
+	// ErrInvalidSkillBundle 表示 Skill 包归档或完整性校验失败，无法安装。
+	ErrInvalidSkillBundle = errors.New("skill bundle archive is invalid or corrupted")
 	// ErrUnavailable 表示能力目录或仓储服务当前不可用。
 	ErrUnavailable = errors.New("skybot capability service unavailable")
 )

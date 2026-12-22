@@ -8,6 +8,8 @@ import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { PageFrame, PageColumn, PageFormField, PageFormGrid, PageHeader, PageSection, PageState } from "../components/product/page";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { canManageWorkspaceSettings } from "../lib/workspace-settings-api";
+import { activeEdition } from "../edition";
+import { hasPlatformPermission } from "../lib/permissions";
 import { formatIdentityWorkspaceName } from "../lib/workspace-name";
 import { AgentActionModeControl, useAgentActionModeSetting } from "../components/agent-action-mode-control";
 import { ResourceActionButton, ResourceActions } from "../components/resource-actions";
@@ -74,6 +76,11 @@ export function SettingsPage() { const { t } = useI18n();
   if (rawSection === "platform-knowledge") return lazyPanel(<KnowledgeAdminPage />);
   if (rawSection === "platform-home" && identity.data) return <Navigate replace to={`/w/${workspaceId}/${lastSettingsDestination(workspaceId)}`} />;
   if (rawSection === "platform-members") return canGovernTeam(identity.data) ? <SettingsShell title={t("settings.settingsPage.platformMembers")} eyebrow={t("settings.settingsPage.organizationsAndIntegrations")}>{lazyPanel(<WorkspaceMembersSettingsPage embedded scope="platform" workspaceId={workspaceId} currentUserId={identity.data!.userId} />)}</SettingsShell> : <PlatformAdminAccessDenied />;
+  if (rawSection === "platform-roles") {
+    const rolesPanel = activeEdition().renderPlatformRolesSettings({ workspaceId });
+    if (!rolesPanel) return <PlatformAdminAccessDenied />;
+    return hasPlatformPermission(identity.data, "platform.roles:read") ? <SettingsShell title={t("rbac.title.platform")}>{rolesPanel}</SettingsShell> : <PlatformAdminAccessDenied />;
+  }
   if (accountSection && identity.data) return lazyPanel(<AccountSettingsPage section={accountSection} workspaceId={workspaceId} identity={identity.data} />);
   if (platformSection === "memory" && !canGovernTeam(identity.data)) return <PlatformAdminAccessDenied />;
   if (platformSection && ["knowledge-models", "ai-gateway", "chat-agent", "memory", "agent-cli"].includes(platformSection)) return canOperatePlatform(identity.data) ? lazyPanel(<PlatformSettingsSectionPage section={platformSection} workspaceId={workspaceId} identity={identity.data!} organizations={organizations.data ?? []} />) : <PlatformAccessDenied />;

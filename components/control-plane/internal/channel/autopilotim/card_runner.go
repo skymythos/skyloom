@@ -376,7 +376,7 @@ func classifyManagedFailureMessage(raw string) string {
 		return "MCP 工具授权或凭据不可用"
 	case containsAny(lower, "rate limit", "quota", "429", "model", "gateway"):
 		return "模型服务异常或限流"
-	case containsAny(lower, "exclient", "e2b", "sandbox", "dial tcp", "connection refused", "no healthy"):
+	case containsAny(lower, "e2bclient", "e2b", "sandbox", "dial tcp", "connection refused", "no healthy"):
 		return "运行环境暂不可用"
 	case containsAny(lower, "forbidden", "status=403", "permission"):
 		return "权限校验未通过"

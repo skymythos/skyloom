@@ -18,6 +18,8 @@ import {
   type OpenApiKeyCreated,
 } from "../../lib/openapi-keys-api";
 import { useSettingsMutation } from "../../lib/settings-mutation";
+import { ActionGuard } from "../../components/permission-guard";
+import { hasWorkspacePermission } from "../../lib/permissions";
 import { canManageWorkspaceSettings } from "../../lib/workspace-settings-api";
 import { CreatedSecretDialog, RebindOwnerDialog, RevokeKeyDialog, RotateKeyDialog } from "./dialogs";
 
@@ -31,7 +33,7 @@ export function OpenApiKeyDetailPage() {
   const [rotatedSecret, setRotatedSecret] = useState<OpenApiKeyCreated | null>(null);
 
   const identity = useCurrentIdentity();
-  const isAdmin = canManageWorkspaceSettings(identity.data, workspaceId);
+  const isAdmin = hasWorkspacePermission(identity.data, workspaceId, "openapi.key:manage_any") || canManageWorkspaceSettings(identity.data, workspaceId);
 
   const keyQuery = useQuery({
     queryKey: openApiKeysQueryKeys.detail(workspaceId, keyId),
@@ -87,25 +89,27 @@ export function OpenApiKeyDetailPage() {
             </>
           ) : t("openApiKeys.title")}
           description={item?.description || undefined}
-          actions={item && isAdmin && !isRevoked ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {!item.ownerActive && (
-                <Button type="button" variant="outline" onClick={() => setRebinding(true)}>
-                  {t("openApiKeys.rebindAction")}
+          actions={item && !isRevoked ? (
+            <ActionGuard mode="hide" allowed={isAdmin}>
+              <div className="flex flex-wrap items-center gap-2">
+                {!item.ownerActive && (
+                  <Button type="button" variant="outline" onClick={() => setRebinding(true)}>
+                    {t("openApiKeys.rebindAction")}
+                  </Button>
+                )}
+                {item.hashScheme !== "legacy_ksk" && (
+                  <Button asChild variant="outline">
+                    <Link to={openApiKeyEditHref(workspaceId, item.id)}>{t("openApiKeys.editAction")}</Link>
+                  </Button>
+                )}
+                <Button type="button" variant="outline" onClick={() => setRotating(true)}>
+                  {t("openApiKeys.rotateAction")}
                 </Button>
-              )}
-              {item.hashScheme !== "legacy_ksk" && (
-                <Button asChild variant="outline">
-                  <Link to={openApiKeyEditHref(workspaceId, item.id)}>{t("openApiKeys.editAction")}</Link>
+                <Button type="button" variant="destructive" onClick={() => setRevoking(true)}>
+                  {t("openApiKeys.revokeAction")}
                 </Button>
-              )}
-              <Button type="button" variant="outline" onClick={() => setRotating(true)}>
-                {t("openApiKeys.rotateAction")}
-              </Button>
-              <Button type="button" variant="destructive" onClick={() => setRevoking(true)}>
-                {t("openApiKeys.revokeAction")}
-              </Button>
-            </div>
+              </div>
+            </ActionGuard>
           ) : undefined}
         />
 

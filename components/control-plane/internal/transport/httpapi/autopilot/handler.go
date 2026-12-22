@@ -1,6 +1,7 @@
 package autopilothttp
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -356,7 +357,22 @@ var autopilotErrorRules = []response.ErrorRule{
 	{Targets: []error{autopilot.ErrUnavailable}, Fault: response.Fault{Status: http.StatusServiceUnavailable, Code: "autopilot.unavailable"}, DynamicInfo: error.Error},
 }
 
+type imAppConflictFaultData struct {
+	HolderKind string `json:"holderKind"`
+	HolderName string `json:"holderName,omitempty"`
+	HolderID   string `json:"holderId,omitempty"`
+}
+
 func fail(w http.ResponseWriter, r *http.Request, err error) {
+	if boundErr, ok := errors.AsType[*autopilot.IMAppAlreadyBoundError](err); ok {
+		response.Failure(w, r, response.Fault{
+			Status: http.StatusConflict,
+			Code:   "autopilot.im_app_already_bound",
+			Info:   boundErr.Error(),
+			Data:   imAppConflictFaultData{HolderKind: boundErr.HolderKind, HolderName: boundErr.HolderName, HolderID: boundErr.HolderID},
+		})
+		return
+	}
 	defaultFault := response.Fault{Status: http.StatusInternalServerError, Code: "autopilot.failed", Info: "Autopilot operation failed."}
 	response.WriteMappedError(w, r, err, defaultFault, autopilotErrorRules...)
 }

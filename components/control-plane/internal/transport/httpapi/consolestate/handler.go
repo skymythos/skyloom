@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
@@ -21,11 +23,50 @@ import (
 type SubscribeFunc func(context.Context, notification.Scope) (notification.Snapshot, <-chan notification.Update, func(), error)
 
 // Config 的 Revalidate 同时重验 session 和当前主体权限；失败后不得继续输出缓存水位。
+type AuthzNotice struct {
+	UserIDs     []string
+	WorkspaceID string
+}
+
+type AuthzHub struct {
+	mu   sync.RWMutex
+	subs map[chan AuthzNotice]struct{}
+}
+
+func NewAuthzHub() *AuthzHub {
+	return &AuthzHub{subs: make(map[chan AuthzNotice]struct{})}
+}
+
+func (h *AuthzHub) Subscribe() (<-chan AuthzNotice, func()) {
+	ch := make(chan AuthzNotice, 8)
+	h.mu.Lock()
+	h.subs[ch] = struct{}{}
+	h.mu.Unlock()
+	return ch, func() {
+		h.mu.Lock()
+		delete(h.subs, ch)
+		h.mu.Unlock()
+	}
+}
+
+func (h *AuthzHub) Publish(userIDs []string, workspaceID string) {
+	notice := AuthzNotice{UserIDs: slices.Clone(userIDs), WorkspaceID: workspaceID}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for ch := range h.subs {
+		select {
+		case ch <- notice:
+		default:
+		}
+	}
+}
+
 type Config struct {
-	Subscribe  SubscribeFunc
-	Revalidate func(context.Context, *http.Request) (iam.Principal, bool)
-	Heartbeat  time.Duration
-	Lifetime   time.Duration
+	Subscribe      SubscribeFunc
+	SubscribeAuthz func() (<-chan AuthzNotice, func())
+	Revalidate     func(context.Context, *http.Request) (iam.Principal, bool)
+	Heartbeat      time.Duration
+	Lifetime       time.Duration
 }
 
 // Handler 只分发已授权的完整版本向量；没有订阅日志重放或业务写操作。
@@ -63,7 +104,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if stream.snapshot("state.ready", initial, changedTopics(previous, scope, initial)) != nil {
 		return
 	}
-	h.follow(ctx, r, stream, initial, updates)
+	var authzCh <-chan AuthzNotice
+	if h.config.SubscribeAuthz != nil {
+		ch, closeAuthz := h.config.SubscribeAuthz()
+		defer closeAuthz()
+		authzCh = ch
+	}
+	h.follow(ctx, r, stream, initial, updates, authzCh)
 }
 
 func (h *Handler) prepare(w http.ResponseWriter, r *http.Request) (notification.Scope, *checkpoint, bool) {
@@ -104,27 +151,49 @@ func (h *Handler) authorized(ctx context.Context, r *http.Request, scope notific
 	return ok && principal.SubjectID == scope.UserID && !principal.IsService() && principal.CanAccessWorkspace(scope.WorkspaceID)
 }
 
-func (h *Handler) follow(ctx context.Context, r *http.Request, stream stateWriter, previous notification.Snapshot, updates <-chan notification.Update) {
+func (h *Handler) follow(ctx context.Context, r *http.Request, stream stateWriter, previous notification.Snapshot, updates <-chan notification.Update, authzCh <-chan AuthzNotice) {
 	ticker := time.NewTicker(h.config.Heartbeat)
 	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			if !h.keepAlive(ctx, r, stream, previous) {
-				return
-			}
-		case update, open := <-updates:
-			if !open {
-				return
-			}
-			if !h.sendUpdate(ctx, r, stream, previous, update) {
-				return
-			}
-			previous = update.Snapshot
-		}
+	for h.followStep(ctx, r, stream, &previous, updates, &authzCh, ticker.C) {
 	}
+}
+
+func (h *Handler) followStep(ctx context.Context, r *http.Request, stream stateWriter, previous *notification.Snapshot, updates <-chan notification.Update, authzCh *<-chan AuthzNotice, ticks <-chan time.Time) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-ticks:
+		return h.keepAlive(ctx, r, stream, *previous)
+	case notice, open := <-*authzCh:
+		if !open {
+			*authzCh = nil
+			return true
+		}
+		return h.handleAuthzNotice(ctx, r, stream, *previous, notice)
+	case update, open := <-updates:
+		if !open || !h.sendUpdate(ctx, r, stream, *previous, update) {
+			return false
+		}
+		*previous = update.Snapshot
+		return true
+	}
+}
+
+func (h *Handler) handleAuthzNotice(ctx context.Context, r *http.Request, stream stateWriter, previous notification.Snapshot, notice AuthzNotice) bool {
+	if !matchesAuthzNotice(stream.scope, notice) {
+		return true
+	}
+	if !h.authorized(ctx, r, stream.scope) {
+		_ = stream.snapshot("state.access-revoked", previous, nil)
+		return false
+	}
+	return stream.snapshot("state.resync", previous, []string{"auth.permissions"}) == nil
+}
+
+func matchesAuthzNotice(scope notification.Scope, notice AuthzNotice) bool {
+	userMatch := len(notice.UserIDs) == 0 || slices.Contains(notice.UserIDs, scope.UserID)
+	wsMatch := notice.WorkspaceID == "" || notice.WorkspaceID == scope.WorkspaceID
+	return userMatch && wsMatch
 }
 
 func (h *Handler) keepAlive(ctx context.Context, r *http.Request, stream stateWriter, previous notification.Snapshot) bool {

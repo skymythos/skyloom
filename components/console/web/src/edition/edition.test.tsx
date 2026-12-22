@@ -27,6 +27,7 @@ describe("Console edition plugin boundary", () => {
     expect(activeEdition().capabilities.zeroPlaintextGateway).toBe(false);
     expect(activeEdition().capabilities.groupCollaboration).toBe(false);
     expect(activeEdition().capabilities.deepObservability).toBe(false);
+    expect(activeEdition().capabilities.customRbac).toBe(false);
 
     expect(activeEdition().isPrimaryDestinationVisible("chat") && workModeDestinationVisible("chat")).toBe(true);
     expect(activeEdition().isPrimaryDestinationVisible("workflow") && workModeDestinationVisible("workflow")).toBe(true);
@@ -46,6 +47,8 @@ describe("Console edition plugin boundary", () => {
     expect(ceEdition.isContextNavItemVisible("knowledge-sync")).toBe(false);
     expect(ceEdition.isContextNavItemVisible("knowledge-quality")).toBe(false);
     expect(ceEdition.isContextNavItemVisible("team-cost")).toBe(false);
+    expect(ceEdition.isContextNavItemVisible("workspace-roles")).toBe(false);
+    expect(ceEdition.isContextNavItemVisible("platform-roles")).toBe(false);
 
     expect(preloadMatchedRouteModules("/w/ws/observability")).toBe(2);
     expect(preloadMatchedRouteModules("/w/ws/observability/r1")).toBe(0);

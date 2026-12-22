@@ -69,55 +69,38 @@ import {
   defaultDisplayRole,
   identityWorkspaces,
   initialsFor,
+  isDestinationPermitted,
+  productShellGridClass,
   resolveChatLocation,
   resolvePrimaryTab,
+  type ContextNavigationGroup,
   type CoworkMode,
   type DisplayRole,
+  type PrimaryDestination,
   type PrimaryTab,
+  type ShellDestination,
   type WorkspaceOption,
 } from "./shell/navigation-helpers";
-type ShellIcon = ComponentType<{ size?: number; className?: string }>;
-export type ShellDestination = { id: string; label: string; labelEn: string; path: string; icon: ShellIcon; count?: number; keywords?: string };
-type PrimaryDestination = ShellDestination & { id: PrimaryTab };
-export type ContextNavigationGroup = { label: string; labelEn: string; description?: string; descriptionEn?: string; icon?: ShellIcon; items: ShellDestination[] };
+export type { ContextNavigationGroup, ShellDestination };
 /** 用户区通知条目：标题、可选的一行说明、动作词与目标地址。 */
 type PendingNotice = { id: string; title: string; description?: string; action: string; to: string };
 
 const RAIL_EXPANDED_STORAGE_KEY = "fusion-shell-rail-expanded";
 
-function productShellGridClass(railExpanded: boolean, hasSidebar: boolean, assistantPinned: boolean) {
-  if (hasSidebar && assistantPinned) {
-    return railExpanded
-      ? "grid-cols-[14.25rem_clamp(var(--shell-sidebar-min-width),var(--shell-sidebar-width),26vw)_minmax(0,1fr)_min(var(--assistant-panel-width),calc((100%_-_14.25rem_-_clamp(var(--shell-sidebar-min-width),var(--shell-sidebar-width),26vw))*0.4))]"
-      : "grid-cols-[3.5rem_clamp(var(--shell-sidebar-min-width),var(--shell-sidebar-width),26vw)_minmax(0,1fr)_min(var(--assistant-panel-width),calc((100%_-_3.5rem_-_clamp(var(--shell-sidebar-min-width),var(--shell-sidebar-width),26vw))*0.4))]";
-  }
-  if (hasSidebar) {
-    return railExpanded
-      ? "grid-cols-[14.25rem_clamp(var(--shell-sidebar-min-width),var(--shell-sidebar-width),32vw)_minmax(0,1fr)]"
-      : "grid-cols-[3.5rem_clamp(var(--shell-sidebar-min-width),var(--shell-sidebar-width),32vw)_minmax(0,1fr)]";
-  }
-  if (assistantPinned) {
-    return railExpanded
-      ? "grid-cols-[14.25rem_minmax(0,1fr)_min(var(--assistant-panel-width),calc((100%_-_14.25rem)*0.4))]"
-      : "grid-cols-[3.5rem_minmax(0,1fr)_min(var(--assistant-panel-width),calc((100%_-_3.5rem)*0.4))]";
-  }
-  return railExpanded ? "grid-cols-[14.25rem_minmax(0,1fr)]" : "grid-cols-[3.5rem_minmax(0,1fr)]";
-}
-
 const memberTabs: (t: Translator) => PrimaryDestination[] = (t: Translator) => ([
   { id: "overview", label: t("workOverview.title"), labelEn: t("workOverview.title"), path: "overview", icon: LayoutDashboard },
   { id: "inbox", label: t("shell.rail.navInbox"), labelEn: t("shell.rail.navInbox"), path: "inbox", icon: Inbox },
   { id: "chat", label: t("product.skybot"), labelEn: t("product.skybot"), path: "chat", icon: AgentAvatarIcon },
-  { id: "employees", label: t("shell.rail.navEmployees"), labelEn: t("shell.rail.navEmployees"), path: "my-ai?section=employees", icon: Users },
-  { id: "managedAgents", label: t("shell.rail.navManagedAgents"), labelEn: t("shell.rail.navManagedAgents"), path: "agents/managed", icon: Bot },
-  { id: "automations", label: t("shell.rail.navAutomations"), labelEn: t("shell.rail.navAutomations"), path: "agents/flows", icon: Cloud },
-  { id: "knowledge", label: t("shell.navigation.knowledge"), labelEn: t("shell.navigation.knowledge"), path: "knowledge", icon: BookOpen },
+  { id: "employees", label: t("shell.rail.navEmployees"), labelEn: t("shell.rail.navEmployees"), path: "my-ai?section=employees", icon: Users, requiredPermissions: ["agent.employee:read"] },
+  { id: "managedAgents", label: t("shell.rail.navManagedAgents"), labelEn: t("shell.rail.navManagedAgents"), path: "agents/managed", icon: Bot, requiredPermissions: ["agent.managed:read"] },
+  { id: "automations", label: t("shell.rail.navAutomations"), labelEn: t("shell.rail.navAutomations"), path: "agents/flows", icon: Cloud, requiredPermissions: ["automation.schedule:read"] },
+  { id: "knowledge", label: t("shell.navigation.knowledge"), labelEn: t("shell.navigation.knowledge"), path: "knowledge", icon: BookOpen, requiredPermissions: ["knowledge.base:read"] },
   { id: "marketplace", label: t("product.marketplace"), labelEn: t("product.marketplace"), path: "marketplace?type=mcp", icon: Store },
-  { id: "machines", label: t("shell.rail.navCloudPC"), labelEn: t("shell.rail.navCloudPC"), path: "development-environments", icon: Laptop },
-  { id: "environments", label: t("shell.rail.navEnvironments"), labelEn: t("shell.rail.navEnvironments"), path: "agents/environments", icon: Layers3 },
-  { id: "connectors", label: t("shell.navigation.connectors"), labelEn: t("shell.navigation.connectors"), path: "connectors", icon: PlugZap },
-  { id: "workflow", label: t("shell.navigation.tasks"), labelEn: t("shell.navigation.tasks"), path: "tasks", icon: Workflow },
-  { id: "observability", label: t("shell.navigation.observe"), labelEn: t("shell.navigation.observe"), path: "observability", icon: Activity },
+  { id: "machines", label: t("shell.rail.navCloudPC"), labelEn: t("shell.rail.navCloudPC"), path: "development-environments", icon: Laptop, requiredPermissions: ["environment.cloud_pc:use", "environment.cloud_pc:manage_any"] },
+  { id: "environments", label: t("shell.rail.navEnvironments"), labelEn: t("shell.rail.navEnvironments"), path: "agents/environments", icon: Layers3, requiredPermissions: ["environment.profile:read"] },
+  { id: "connectors", label: t("shell.navigation.connectors"), labelEn: t("shell.navigation.connectors"), path: "connectors", icon: PlugZap, requiredPermissions: ["connector.capability:read"] },
+  { id: "workflow", label: t("shell.navigation.tasks"), labelEn: t("shell.navigation.tasks"), path: "tasks", icon: Workflow, requiredPermissions: ["workflow.task:read", "workflow.flow:read"] },
+  { id: "observability", label: t("shell.navigation.observe"), labelEn: t("shell.navigation.observe"), path: "observability", icon: Activity, requiredPermissions: ["observability.metrics:read"] },
 ]);
 const teamTab: (t: Translator) => PrimaryDestination = (t: Translator) => ({ id: "team", label: t("shell.navigation.team"), labelEn: t("shell.navigation.team"), path: "settings?section=team-overview", icon: Users });
 const platformTab: (t: Translator) => PrimaryDestination = (t: Translator) => ({ id: "platform", label: t("shell.navigation.platform"), labelEn: t("shell.navigation.platform"), path: "settings?section=platform-home", icon: Server });
@@ -130,8 +113,8 @@ const contextNavigation: (t: Translator) => Record<PrimaryTab, ContextNavigation
   chat: [{ label: t("shell.navigation.chat"), labelEn: t("shell.navigation.chat"), items: [{ id: "chat-home", label: t("shell.navigation.newChat"), labelEn: t("shell.navigation.newChat"), path: "chat", icon: MessageCircle }] }],
   machines: [
     { label: t("shell.navigation.devMachine"), labelEn: t("shell.navigation.devMachine"), items: [
-      { id: "machine-list", label: t("shell.navigation.mySandboxes"), labelEn: t("shell.navigation.mySandboxes"), path: "development-environments", icon: Laptop },
-      { id: "group-sandboxes", label: t("groupSandbox.title"), labelEn: t("groupSandbox.title"), path: "group-chats", icon: Users },
+      { id: "machine-list", label: t("shell.navigation.mySandboxes"), labelEn: t("shell.navigation.mySandboxes"), path: "development-environments", icon: Laptop, requiredPermissions: ["environment.cloud_pc:use", "environment.cloud_pc:manage_any"] },
+      { id: "group-sandboxes", label: t("groupSandbox.title"), labelEn: t("groupSandbox.title"), path: "group-chats", icon: Users, requiredPermissions: ["groupchat.session:read"] },
     ] },
   ],
   workflow: [
@@ -148,15 +131,15 @@ const contextNavigation: (t: Translator) => Record<PrimaryTab, ContextNavigation
     { id: "observe-overview", label: t("shell.navigation.overview"), labelEn: t("shell.navigation.overview"), path: "observability", icon: LayoutDashboard },
     { id: "observe-runs", label: t("shell.navigation.executions"), labelEn: t("shell.navigation.executions"), path: "observability?scope=runs", icon: Activity },
     { id: "observe-cost", label: t("shell.navigation.usageAndCost"), labelEn: t("shell.navigation.usageAndCost"), path: "observability?scope=cost", icon: Workflow },
-    { id: "observe-collection", label: t("shell.navigation.collection"), labelEn: t("shell.navigation.collection"), path: "observability?scope=collection", icon: Laptop },
+    { id: "observe-collection", label: t("shell.navigation.collection"), labelEn: t("shell.navigation.collection"), path: "observability?scope=collection", icon: Laptop, requiredPermissions: ["observability.trace:read"] },
   ] }],
   knowledge: [{ label: t("shell.navigation.knowledgeScope"), labelEn: t("shell.navigation.knowledgeScope"), items: [
     { id: "knowledge-all", label: t("knowledge.navigationAll"), labelEn: t("knowledge.navigationAll"), path: "knowledge", icon: BookOpen },
     { id: "knowledge-workspace", label: t("knowledge.navigationWorkspace"), labelEn: t("knowledge.navigationWorkspace"), path: "knowledge?view=workspace", icon: Layers3 },
     { id: "knowledge-public", label: t("knowledge.navigationPublic"), labelEn: t("knowledge.navigationPublic"), path: "knowledge?view=public", icon: Globe2 },
   ] }, { label: t("shell.navigation.qualityAnalysis"), labelEn: t("shell.navigation.qualityAnalysis"), items: [
-    { id: "knowledge-sync", label: t("knowledgeSync.title"), labelEn: t("knowledgeSync.title"), path: "knowledge/sync", icon: KnowledgeSyncNavigationIcon },
-    { id: "knowledge-quality", label: t("shell.navigation.knowledgeQuality"), labelEn: t("shell.navigation.knowledgeQuality"), path: "knowledge/quality", icon: Activity },
+    { id: "knowledge-sync", label: t("knowledgeSync.title"), labelEn: t("knowledgeSync.title"), path: "knowledge/sync", icon: KnowledgeSyncNavigationIcon, requiredPermissions: ["knowledge.sync:read"] },
+    { id: "knowledge-quality", label: t("shell.navigation.knowledgeQuality"), labelEn: t("shell.navigation.knowledgeQuality"), path: "knowledge/quality", icon: Activity, requiredPermissions: ["knowledge.quality:read"] },
   ] }],
   marketplace: [
     { label: t("shell.navigation.byType"), labelEn: t("shell.navigation.byType"), items: [
@@ -171,15 +154,16 @@ const contextNavigation: (t: Translator) => Record<PrimaryTab, ContextNavigation
   ] }],
   team: [{ label: t("shell.navigation.team"), labelEn: t("shell.navigation.team"), items: [
     { id: "team-overview", label: t("shell.navigation.overview"), labelEn: t("shell.navigation.overview"), path: "settings?section=team-overview", icon: LayoutDashboard },
-    { id: "workspace-members", label: t("shell.navigation.members"), labelEn: t("shell.navigation.members"), path: "workspace-settings?section=members", icon: Users },
-    { id: "team-usage", label: t("shell.navigation.memberUsage"), labelEn: t("shell.navigation.memberUsage"), path: "settings?section=team-members", icon: Activity },
-    { id: "team-cost", label: t("shell.navigation.costAnalysis"), labelEn: t("shell.navigation.costAnalysis"), path: "settings?section=team-cost", icon: CircleGauge },
-    { id: "workspace-models", label: t("shell.navigation.modelsQuota"), labelEn: t("shell.navigation.modelsQuota"), path: "workspace-settings?section=models", icon: Bot },
+    { id: "workspace-members", label: t("shell.navigation.members"), labelEn: t("shell.navigation.members"), path: "workspace-settings?section=members", icon: Users, requiredPermissions: ["workspace.members:read"] },
+    { id: "workspace-roles", label: t("rbac.nav.roles"), labelEn: t("rbac.nav.roles"), path: "workspace-settings?section=roles", icon: Shield, requiredPermissions: ["workspace.roles:read"] },
+    { id: "team-usage", label: t("shell.navigation.memberUsage"), labelEn: t("shell.navigation.memberUsage"), path: "settings?section=team-members", icon: Activity, requiredPermissions: ["observability.metrics:read"] },
+    { id: "team-cost", label: t("shell.navigation.costAnalysis"), labelEn: t("shell.navigation.costAnalysis"), path: "settings?section=team-cost", icon: CircleGauge, requiredPermissions: ["workspace.billing_cost:read"] },
+    { id: "workspace-models", label: t("shell.navigation.modelsQuota"), labelEn: t("shell.navigation.modelsQuota"), path: "workspace-settings?section=models", icon: Bot, requiredPermissions: ["workspace.settings:read"] },
   ] }, { label: t("catalog.paired.productShell.settings"), labelEn: t("catalog.paired.productShell.settings"), items: [
-    { id: "workspace-basic", label: t("workspaceSettings.basic"), labelEn: t("workspaceSettings.basic"), path: "workspace-settings?section=basic", icon: LayoutDashboard },
-    { id: "workspace-credentials", label: t("workspaceSettings.credentials"), labelEn: t("workspaceSettings.credentials"), path: "workspace-settings?section=credentials", icon: LockKeyhole },
-    { id: "workspace-openapi-keys", label: t("openApiKeys.navTitle"), labelEn: t("openApiKeys.navTitle"), path: "openapi-keys", icon: KeyRound },
-    { id: "workspace-policy", label: t("workspaceSettings.policy"), labelEn: t("workspaceSettings.policy"), path: "workspace-settings?section=policy", icon: Shield },
+    { id: "workspace-basic", label: t("workspaceSettings.basic"), labelEn: t("workspaceSettings.basic"), path: "workspace-settings?section=basic", icon: LayoutDashboard, requiredPermissions: ["workspace.settings:read"] },
+    { id: "workspace-credentials", label: t("workspaceSettings.credentials"), labelEn: t("workspaceSettings.credentials"), path: "workspace-settings?section=credentials", icon: LockKeyhole, requiredPermissions: ["workspace.settings:manage"] },
+    { id: "workspace-openapi-keys", label: t("openApiKeys.navTitle"), labelEn: t("openApiKeys.navTitle"), path: "openapi-keys", icon: KeyRound, requiredPermissions: ["openapi.key:manage_own", "openapi.key:manage_any"] },
+    { id: "workspace-policy", label: t("workspaceSettings.policy"), labelEn: t("workspaceSettings.policy"), path: "workspace-settings?section=policy", icon: Shield, requiredPermissions: ["workspace.settings:manage"] },
   ] }],
   platform: [
     { label: t("shell.navigation.platformResources"), labelEn: t("shell.navigation.platformResources"), items: [
@@ -202,7 +186,8 @@ const contextNavigation: (t: Translator) => Record<PrimaryTab, ContextNavigation
       { id: "platform-knowledge", label: t("knowledgeAdmin.title"), labelEn: t("knowledgeAdmin.title"), path: "settings?section=platform-knowledge", icon: BookOpen },
     ] },
     { label: t("shell.navigation.organizationIntegrations"), labelEn: t("shell.navigation.organizationIntegrations"), items: [
-      { id: "platform-members", label: t("shell.navigation.globalMembers"), labelEn: t("shell.navigation.globalMembers"), path: "settings?section=platform-members", icon: Users },
+      { id: "platform-members", label: t("shell.navigation.globalMembers"), labelEn: t("shell.navigation.globalMembers"), path: "settings?section=platform-members", icon: Users, requiredPermissions: ["platform.users:read"], requiredScope: "platform" },
+      { id: "platform-roles", label: t("rbac.nav.platformRoles"), labelEn: t("rbac.nav.platformRoles"), path: "settings?section=platform-roles", icon: Shield, requiredPermissions: ["platform.roles:read"], requiredScope: "platform" },
       { id: "platform-im", label: t("shell.navigation.enterpriseIM"), labelEn: t("shell.navigation.enterpriseIM"), path: "settings?section=platform-im", icon: MessageCircle },
     ] },
     { label: t("shell.navigation.connectorProviders"), labelEn: t("shell.navigation.connectorProviders"), items: [
@@ -286,7 +271,8 @@ function ProductShellContent({ personal }: { personal: boolean }) { const { t } 
   const canManagePlatform = identity.data?.platformRole ? identity.data.platformRole === "admin" || identity.data.platformRole === "operations" : Boolean(identity.data?.isAdmin || identity.data?.isSystemAdmin);
   const canManageTeam = canManageWorkspaceSettings(identity.data, workspaceId);
   const displayRole = defaultDisplayRole(canGovernTeam, canManagePlatform);
-  const tabs = useMemo(() => [...memberTabs(t), ...(canManageTeam ? [teamTab(t)] : []), ...(canManagePlatform ? [platformTab(t)] : [])].filter((item) => activeEdition().isPrimaryDestinationVisible(item.id) && workModeDestinationVisible(item.id)), [canManageTeam, canManagePlatform, t]);
+  const tabs = useMemo(() => [...memberTabs(t), ...(canManageTeam ? [teamTab(t)] : []), ...(canManagePlatform ? [platformTab(t)] : [])].filter((item) =>
+    activeEdition().isPrimaryDestinationVisible(item.id) && workModeDestinationVisible(item.id) && isDestinationPermitted(identity.data, workspaceId, item)), [canManageTeam, canManagePlatform, identity.data, workspaceId, t]);
   const activeTab = resolvePrimaryTab(location.pathname, location.search);
   useEffect(() => {
     if (activeTab !== "chat" || !location.pathname.endsWith("/chat")) return;
@@ -700,7 +686,12 @@ function ContextNavigation({ activeTab, en, pathname, search, workspaceId }: { a
   const identity = useCurrentIdentity();
   const canGovern = identity.data?.platformRole ? identity.data.platformRole === "admin" : Boolean(identity.data?.isAdmin || identity.data?.isSystemAdmin);
   const groups = contextNavigation(t)[activeTab]
-    .map(group => ({ ...group, items: group.items.filter(item => activeEdition().isContextNavItemVisible(item.id) && ((item.id !== "platform-members" && item.id !== "platform-memory" && item.id !== "platform-knowledge") || canGovern) && (activeTab !== "platform" || `${item.label} ${item.labelEn} ${item.keywords ?? ""}`.toLowerCase().includes(settingsSearch.toLowerCase()))) })).filter(group => group.items.length);
+    .map(group => ({ ...group, items: group.items.filter(item => {
+      if (!activeEdition().isContextNavItemVisible(item.id)) return false;
+      if ((item.id === "platform-members" || item.id === "platform-memory" || item.id === "platform-knowledge") && !canGovern) return false;
+      if (!isDestinationPermitted(identity.data, workspaceId, item)) return false;
+      return activeTab !== "platform" || `${item.label} ${item.labelEn} ${item.keywords ?? ""}`.toLowerCase().includes(settingsSearch.toLowerCase());
+    }) })).filter(group => group.items.length);
   return <nav data-slot="role-shell-context-nav" className={cn("shell-slim-scroll min-h-0 flex-1 overflow-y-auto px-2 py-3", activeTab === "platform" && "py-5")} aria-label={`${contextNavigationLabel(t, activeTab, en)} ${t("catalog.paired.productShell.contextNavigation")}`}>
     {activeTab === "knowledge" && /^\/w\/[^/]+\/knowledge\/search(?:\/|$)/.test(pathname) && <KnowledgeRetrievalNavigation workspaceId={workspaceId} pathname={pathname} search={search} />}
     {activeTab === "platform" && <div className="mb-4 px-1"><h2 className="mb-3 px-2 text-sm font-semibold">{t("catalog.paired.productShell.settings")}</h2><Input aria-label={t("catalog.paired.productShell.searchSettings")} placeholder={t("catalog.paired.productShell.searchSettingsText")} value={settingsSearch} onChange={event => setSettingsSearch(event.target.value)} /></div>}

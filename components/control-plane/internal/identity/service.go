@@ -33,8 +33,11 @@ var (
 )
 
 type Service struct {
-	repository Repository
-	now        func() time.Time
+	repository               Repository
+	roleBindingLoader        RoleBindingLoader
+	invitationAcceptedBinder InvitationAcceptedBinder
+	externalLoginBinder      ExternalLoginBinder
+	now                      func() time.Time
 }
 
 type BootstrapInput struct {
@@ -149,6 +152,7 @@ func (s *Service) ExternalLogin(ctx context.Context, external ExternalIdentity, 
 	}
 
 	var result LoginResult
+	var loggedInUserID string
 	err := s.repository.WithTx(ctx, func(repo Repository) error {
 		organization, organizationErr := repo.FindOrganization(ctx, external.OrganizationID)
 		if organizationErr != nil || activeOrganization(organization) != nil {
@@ -163,6 +167,7 @@ func (s *Service) ExternalLogin(ctx context.Context, external ExternalIdentity, 
 			if upErr := backfillIdentityLinkUnionID(ctx, repo, link, external.ExternalUnionID); upErr != nil {
 				return upErr
 			}
+			loggedInUserID = user.ID
 			result, userErr = s.issueSession(ctx, repo, user.ID)
 			return userErr
 		}
@@ -172,6 +177,7 @@ func (s *Service) ExternalLogin(ctx context.Context, external ExternalIdentity, 
 		if unionUser, matched, unionErr := resolveUserByExternalUnionID(ctx, repo, external); unionErr != nil {
 			return unionErr
 		} else if matched {
+			loggedInUserID = unionUser.ID
 			result, unionErr = s.issueSession(ctx, repo, unionUser.ID)
 			return unionErr
 		}
@@ -218,6 +224,7 @@ func (s *Service) ExternalLogin(ctx context.Context, external ExternalIdentity, 
 		if membershipErr := repo.UpsertMembership(ctx, Membership{UserID: user.ID, WorkspaceID: publicWorkspace.ID, OrganizationID: organization.ID, Role: WorkspaceMember, CreatedAt: now}); membershipErr != nil {
 			return membershipErr
 		}
+		loggedInUserID = user.ID
 		result, idErr = s.issueSession(ctx, repo, user.ID)
 		return idErr
 	})
@@ -226,6 +233,11 @@ func (s *Service) ExternalLogin(ctx context.Context, external ExternalIdentity, 
 			return LoginResult{}, ErrAuthenticationFailed
 		}
 		return LoginResult{}, err
+	}
+	if s.externalLoginBinder != nil && loggedInUserID != "" && len(config.ExternalGroups) > 0 {
+		if bindErr := s.externalLoginBinder(ctx, loggedInUserID, external.Provider, config.ExternalGroups); bindErr != nil {
+			slog.WarnContext(ctx, "sync external identity groups failed", "provider", external.Provider, "user_id", loggedInUserID, "error", bindErr)
+		}
 	}
 	return result, nil
 }
@@ -354,6 +366,14 @@ func (s *Service) ResolveActivePrincipal(ctx context.Context, userID string) (Pr
 			activeOrganizationValues = append(activeOrganizationValues, organization)
 		}
 	}
+	var platformRoleIDs []string
+	var workspaceRoleIDs map[string][]string
+	if s.roleBindingLoader != nil {
+		platformRoleIDs, workspaceRoleIDs, err = s.roleBindingLoader.LoadUserRoleIDs(ctx, user.ID)
+		if err != nil {
+			return Principal{}, err
+		}
+	}
 	activeMemberships := make([]Membership, 0, len(memberships))
 	workspaceIDs := make([]string, 0, len(memberships))
 	for _, membership := range memberships {
@@ -369,36 +389,7 @@ func (s *Service) ResolveActivePrincipal(ctx context.Context, userID string) (Pr
 		activeMemberships = append(activeMemberships, membership)
 		workspaceIDs = append(workspaceIDs, membership.WorkspaceID)
 	}
-	return Principal{SubjectID: user.ID, Email: user.Email, DisplayName: user.DisplayName, Status: user.Status, Kind: user.Kind, PlatformRole: platformRole, Roles: roles, WorkspaceIDs: workspaceIDs, Memberships: activeMemberships, Organizations: activeOrganizationValues, OrganizationMemberships: organizationMemberships}, nil
-}
-
-func findPublicWorkspace(ctx context.Context, repository Repository, organizationID string) (Workspace, error) {
-	workspaces, err := repository.ListWorkspaces(ctx, organizationID, false)
-	if err != nil {
-		return Workspace{}, err
-	}
-	for _, workspace := range workspaces {
-		if workspace.Public {
-			return workspace, nil
-		}
-	}
-	return Workspace{}, ErrNotFound
-}
-
-func (s *Service) IsPublicWorkspace(ctx context.Context, workspaceID string) (bool, error) {
-	workspace, err := s.repository.FindWorkspace(ctx, strings.TrimSpace(workspaceID))
-	if err != nil {
-		return false, err
-	}
-	return workspace.Public, nil
-}
-
-func (s *Service) WorkspaceOrganization(ctx context.Context, workspaceID string) (string, error) {
-	workspace, err := s.repository.FindWorkspace(ctx, strings.TrimSpace(workspaceID))
-	if err != nil {
-		return "", err
-	}
-	return workspace.OrganizationID, nil
+	return Principal{SubjectID: user.ID, Email: user.Email, DisplayName: user.DisplayName, Status: user.Status, Kind: user.Kind, PlatformRole: platformRole, PlatformRoleIDs: platformRoleIDs, WorkspaceRoleIDs: workspaceRoleIDs, Roles: roles, WorkspaceIDs: workspaceIDs, Memberships: activeMemberships, Organizations: activeOrganizationValues, OrganizationMemberships: organizationMemberships}, nil
 }
 
 type SessionAuthenticator struct{ service *Service }

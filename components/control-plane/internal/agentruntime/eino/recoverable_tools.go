@@ -27,10 +27,13 @@ func (s *assistantRecoveryState) recoverable(name string) bool {
 	return ok
 }
 
-func (s *assistantRecoveryState) diagnostic(call providerToolCall, issue string, size int) (json.RawMessage, error) {
+func (s *assistantRecoveryState) diagnostic(call providerToolCall, issue, fieldPath, reason string, size int) (json.RawMessage, error) {
 	s.noProgress++
 	if s.noProgress >= 3 {
 		return nil, ErrToolNoProgress
+	}
+	if fieldPath == "" {
+		fieldPath = "$"
 	}
 	return json.Marshal(struct {
 		Status      string                               `json:"status"`
@@ -41,7 +44,8 @@ func (s *assistantRecoveryState) diagnostic(call providerToolCall, issue string,
 			ToolName:      call.name,
 			CallID:        call.id,
 			RuleID:        "tool_arguments." + issue,
-			FieldPath:     "$",
+			FieldPath:     fieldPath,
+			Reason:        reason,
 			ArgumentBytes: size,
 		}},
 	})
@@ -62,8 +66,20 @@ func tryRecoverToolArgumentFailure(
 	request agentruntime.RuntimeRequest,
 	ctx context.Context,
 ) (json.RawMessage, bool, error) {
+	return tryRecoverToolArgumentDetail(plannerPolicy, recovery, call, issue, "$", "", size, request, ctx)
+}
+
+func tryRecoverToolArgumentDetail(
+	plannerPolicy *plannerToolPolicy,
+	recovery *assistantRecoveryState,
+	call providerToolCall,
+	issue, fieldPath, reason string,
+	size int,
+	request agentruntime.RuntimeRequest,
+	ctx context.Context,
+) (json.RawMessage, bool, error) {
 	if plannerPolicy.recoverable(call.name) && issue != "too_large" {
-		diagnostic, err := plannerPolicy.diagnostic(call, issue, size)
+		diagnostic, err := plannerPolicy.diagnosticWithDetail(call, issue, fieldPath, reason, size)
 		if err != nil {
 			return nil, true, err
 		}
@@ -71,7 +87,7 @@ func tryRecoverToolArgumentFailure(
 		return diagnostic, true, nil
 	}
 	if recovery.recoverable(call.name) && issue != "too_large" {
-		diagnostic, err := recovery.diagnostic(call, issue, size)
+		diagnostic, err := recovery.diagnostic(call, issue, fieldPath, reason, size)
 		if err != nil {
 			return nil, true, err
 		}
@@ -93,5 +109,10 @@ func recoverBindError(
 	if !errors.Is(bindErr, agentruntime.ErrInvalidRuntimeTool) {
 		return nil, false, nil
 	}
-	return tryRecoverToolArgumentFailure(plannerPolicy, recovery, call, "schema_mismatch", size, request, ctx)
+	fieldPath, reason := "$", ""
+	if violation, ok := errors.AsType[*agentruntime.ToolSchemaViolationError](bindErr); ok {
+		fieldPath = violation.FieldPath
+		reason = violation.Constraint
+	}
+	return tryRecoverToolArgumentDetail(plannerPolicy, recovery, call, "schema_mismatch", fieldPath, reason, size, request, ctx)
 }

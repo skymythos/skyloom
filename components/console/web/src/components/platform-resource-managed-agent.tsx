@@ -46,12 +46,13 @@ export function PlatformResourceManagedAgent(props: PlatformResourceFormProps) {
   const [validationError, setValidationError] = useState("");
   const [draft, setDraft] = useState<AutopilotManagedAgent>(() => {
     const base = emptyPlatformManagedAgent(props.workspaceId);
-    return parsed ? applyManagedAgentCandidate(base, parsed) : base;
+    const next = parsed ? applyManagedAgentCandidate(base, parsed) : base;
+    return { ...next, sourceMode: "direct" };
   });
 
   useEffect(() => {
     if (!parsed) return;
-    setDraft((prev) => applyManagedAgentCandidate(prev, parsed));
+    setDraft((prev) => ({ ...applyManagedAgentCandidate(prev, parsed), sourceMode: "direct" }));
   }, [props.revision, props.source]);
 
   if (!parsed) {
@@ -83,15 +84,12 @@ export function PlatformResourceManagedAgent(props: PlatformResourceFormProps) {
       setValidationError(t("autopilot.editor.validationMissing"));
       return;
     }
-    if (draft.sourceMode === "employee" && !draft.employeeRefId?.trim()) {
-      setValidationError(t("autopilot.editor.validationEmployee"));
-      return;
-    }
     props.onBusyChange(true);
     saveMutation.mutate(
       {
         agent: {
           ...draft,
+          sourceMode: "direct",
           workspaceId: props.workspaceId,
           name: cleanName,
           slug: draft.slug.trim(),

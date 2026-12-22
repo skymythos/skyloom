@@ -162,30 +162,38 @@ type Membership struct {
 	CreatedAt       time.Time     `json:"createdAt"`
 }
 
-// WorkspaceMemberView lists one Workspace member. Kind lets the Console show
-// service users next to humans; the member mutators refuse kind=service, which
-// is read-only.
+type AssignedRoleSummary struct {
+	ID          string `json:"id"`
+	Slug        string `json:"slug"`
+	DisplayName string `json:"displayName"`
+	IsSystem    bool   `json:"isSystem"`
+}
+
 type WorkspaceMemberView struct {
-	UserID      string        `json:"userId"`
-	Email       string        `json:"email"`
-	DisplayName string        `json:"displayName"`
-	Status      UserStatus    `json:"status"`
-	Kind        UserKind      `json:"kind"`
-	Role        WorkspaceRole `json:"role"`
-	JoinedAt    time.Time     `json:"joinedAt"`
+	UserID      string                `json:"userId"`
+	Email       string                `json:"email"`
+	DisplayName string                `json:"displayName"`
+	Status      UserStatus            `json:"status"`
+	Kind        UserKind              `json:"kind"`
+	Role        WorkspaceRole         `json:"role"`
+	RoleIDs     []string              `json:"roleIds,omitempty"`
+	Roles       []AssignedRoleSummary `json:"roles,omitempty"`
+	JoinedAt    time.Time             `json:"joinedAt"`
 }
 
 type WorkspaceInvitation struct {
-	ID          string        `json:"id"`
-	WorkspaceID string        `json:"workspaceId"`
-	Email       string        `json:"email"`
-	Role        WorkspaceRole `json:"role"`
-	InvitedBy   string        `json:"invitedBy"`
-	TokenHash   []byte        `json:"-"`
-	CreatedAt   time.Time     `json:"createdAt"`
-	ExpiresAt   time.Time     `json:"expiresAt"`
-	AcceptedAt  *time.Time    `json:"acceptedAt,omitempty"`
-	RevokedAt   *time.Time    `json:"revokedAt,omitempty"`
+	ID          string                `json:"id"`
+	WorkspaceID string                `json:"workspaceId"`
+	Email       string                `json:"email"`
+	Role        WorkspaceRole         `json:"role"`
+	RoleIDs     []string              `json:"roleIds,omitempty"`
+	Roles       []AssignedRoleSummary `json:"roles,omitempty"`
+	InvitedBy   string                `json:"invitedBy"`
+	TokenHash   []byte                `json:"-"`
+	CreatedAt   time.Time             `json:"createdAt"`
+	ExpiresAt   time.Time             `json:"expiresAt"`
+	AcceptedAt  *time.Time            `json:"acceptedAt,omitempty"`
+	RevokedAt   *time.Time            `json:"revokedAt,omitempty"`
 }
 
 type Session struct {
@@ -232,6 +240,7 @@ type ExternalLoginConfig struct {
 	OrganizationID   string
 	ExternalTenantID string
 	AutoProvision    bool
+	ExternalGroups   []string
 }
 
 // ExternalIdentityReference is the full, non-secret key of an already linked

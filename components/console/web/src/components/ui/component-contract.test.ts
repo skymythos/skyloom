@@ -361,7 +361,8 @@ describe("Tailwind CSS v4 Console contract", () => {
 
   it("enforces desktop-only navigation and bounded content scrolling", () => {
     const shell = source("components/product-shell.tsx");
-    expect(shell).toContain("grid-cols-[3.5rem_clamp(var(--shell-sidebar-min-width),var(--shell-sidebar-width),32vw)_minmax(0,1fr)]");
+    const navigationHelpers = source("components/shell/navigation-helpers.ts");
+    expect(navigationHelpers).toContain("grid-cols-[3.5rem_clamp(var(--shell-sidebar-min-width),var(--shell-sidebar-width),32vw)_minmax(0,1fr)]");
     expect(shell).not.toContain("mobileNav");
     expect(shell).not.toContain("<Drawer");
     const layout = source("components/chat-workspace-layout.tsx");

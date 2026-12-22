@@ -6,11 +6,90 @@ import { PageSearch, PageState } from "./product/page";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
+import { Dialog } from "./ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { useI18n } from "./use-i18n";
 
 export type ArchiveTab = "all" | "quick" | "projects";
 export type ProjectWithPurgeState = ChatProject & { purgeState?: "purging" | "failed"; purgeError?: string };
+export type PendingArchiveDelete =
+  | { mode: "single"; item: ArchiveItem }
+  | { mode: "batch"; items: ArchiveItem[] };
+
+export function buildArchiveItems(
+  archivedConversations: ChatConversation[],
+  archivedProjects: ProjectWithPurgeState[],
+  noPreviewText: string,
+): ArchiveItem[] {
+  const quickItems: ArchiveItem[] = archivedConversations.map((conversation) => {
+    const preview = conversation.lastMessagePreview?.trim() ?? "";
+    return {
+      kind: "quick",
+      key: `quick:${conversation.id}`,
+      id: conversation.id,
+      title: conversation.title,
+      subtitle: preview || noPreviewText,
+      hasPreview: preview.length > 0,
+      updatedAt: conversation.updatedAt,
+      conversation,
+      restorable: true,
+    };
+  });
+  const projectItems: ArchiveItem[] = archivedProjects.map((project) => ({
+    kind: "project",
+    key: `project:${project.id}`,
+    id: project.id,
+    title: project.name,
+    subtitle: project.rootPath || "",
+    updatedAt: project.updatedAt,
+    project,
+    purgeState: project.purgeState,
+    restorable: project.purgeState !== "purging" && project.purgeState !== "failed",
+  }));
+  return [...quickItems, ...projectItems].sort((a, b) => {
+    const diff = Date.parse(b.updatedAt || "0") - Date.parse(a.updatedAt || "0");
+    return diff !== 0 ? diff : a.id.localeCompare(b.id);
+  });
+}
+
+export function SkybotArchiveDeleteDialog({
+  pending,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  pending: PendingArchiveDelete;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useI18n();
+  const description =
+    pending.mode === "single"
+      ? t("chat.archive.confirmDeleteSingleDescription", { name: pending.item.title })
+      : t("chat.archive.confirmDeleteBatchDescription", { count: pending.items.length });
+  return (
+    <Dialog
+      open
+      title={t("chat.archive.confirmDeleteTitle")}
+      busy={busy}
+      closeDisabled={busy}
+      onClose={() => !busy && onCancel()}
+      footer={
+        <>
+          <Button type="button" variant="outline" data-dialog-cancel="" disabled={busy} onClick={onCancel}>
+            {t("chat.archive.cancelDeleteAction")}
+          </Button>
+          <Button type="button" variant="destructive" disabled={busy} onClick={onConfirm}>
+            {t("chat.archive.confirmDeleteAction")}
+          </Button>
+        </>
+      }
+    >
+      <p className="m-0 text-sm leading-6 text-muted-foreground">{description}</p>
+    </Dialog>
+  );
+}
 
 export type ArchiveItem =
   | {

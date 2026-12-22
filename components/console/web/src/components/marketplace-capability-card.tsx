@@ -14,6 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { SkybotInstallButton } from "./skybot-install-button";
 import { useI18n } from "./use-i18n";
 import { formatDisplayVersion } from "../lib/format-version";
+import { isAutoSavedSnapshotVersion } from "../lib/workflow-resource-display";
 import { capabilityOwnerLabel } from "../lib/marketplace-catalog-helpers";
 import { marketplacePublisher } from "../lib/marketplace-publisher";
 import { readMCPAssetContent, type MCPConnection } from "../lib/mcp-assets-api";
@@ -174,6 +175,10 @@ export function RegistryCapabilityCard({
   const updatedRaw = item.skillDraft?.updatedAt ?? item.releases[0]?.publishedAt;
   const updated = updatedRaw ? new Date(updatedRaw).toLocaleDateString(locale) : "—";
   const version = item.tags.latest;
+  const isSnapshot = Boolean(version && isAutoSavedSnapshotVersion(version));
+  const latestFormalVersion = isSnapshot
+    ? item.releases.find((release) => !release.yankedAt && !isAutoSavedSnapshotVersion(release.version))?.version
+    : undefined;
   const resolvedOwner = ownerLabel ?? capabilityOwnerLabel(item, undefined, t);
 
   return (
@@ -189,7 +194,16 @@ export function RegistryCapabilityCard({
         <Badge tone={item.scope === "public" ? "info" : "default"}>
           {t(item.scope === "public" ? "catalog.marketplacePage.public" : "catalog.marketplacePage.workspace")}
         </Badge>
-        {version && <Badge tone="muted" className="max-w-44 truncate" title={version}>{t("taskQueue.version", { version: formatDisplayVersion(version) })}</Badge>}
+        {version && !isSnapshot && <Badge tone="muted" className="max-w-44 truncate" title={version}>{t("taskQueue.version", { version: formatDisplayVersion(version) })}</Badge>}
+        {isSnapshot && latestFormalVersion && (
+          <>
+            <Badge tone="muted" className="max-w-44 truncate" title={latestFormalVersion}>{t("taskQueue.version", { version: formatDisplayVersion(latestFormalVersion) })}</Badge>
+            <Badge tone="warning">{t("skill.lifecycle.hasUnpublishedChangesBadge")}</Badge>
+          </>
+        )}
+        {isSnapshot && !latestFormalVersion && (
+          <Badge tone="warning">{t("skill.lifecycle.unpublishedDraftBadge")}</Badge>
+        )}
         {tags.slice(0, 2).map((tag) => (
           <Badge key={tag} tone="muted">{tag}</Badge>
         ))}

@@ -9,17 +9,17 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ResourceActionLink, ResourceActions } from "../components/resource-actions";
 import { deleteMarketplaceAssetDraft } from "../lib/http-api";
 import { MCPAssetError, mcpAssetErrorMessage } from "../lib/mcp-assets-api";
-import { canDeleteWorkspaceResource, canMaintainWorkspaceResource } from "../lib/access";
+import { canDeleteByOwnership, hasWorkspacePermission } from "../lib/permissions";
 import type { AuthIdentity, MarketplaceAsset } from "../lib/types";
 
 export function canDeleteMCPAsset(asset: MarketplaceAsset, identity?: AuthIdentity) {
   if (asset.builtin || !identity || asset.status !== "active") return false;
-  return canDeleteWorkspaceResource(identity, asset.maintenanceWorkspaceId || asset.originWorkspaceId, asset.authorUserId);
+  return canDeleteByOwnership(identity, asset.maintenanceWorkspaceId || asset.originWorkspaceId, "connector.capability:delete_any", "connector.capability:delete_own", asset.authorUserId).allowed;
 }
 
 export function canMaintainMCPAsset(asset: MarketplaceAsset, identity?: AuthIdentity) {
   if (asset.builtin || !identity || asset.status !== "active") return false;
-  return canMaintainWorkspaceResource(identity, asset.maintenanceWorkspaceId || asset.originWorkspaceId, asset.authorUserId);
+  return hasWorkspacePermission(identity, asset.maintenanceWorkspaceId || asset.originWorkspaceId, "connector.capability:write");
 }
 
 export function MarketplaceAssetActions({ asset, identity, workspaceId, compact = false, hideEditLink = false }: { asset: MarketplaceAsset; identity?: AuthIdentity; workspaceId: string; compact?: boolean; hideEditLink?: boolean }) { const { t, formatError } = useI18n();

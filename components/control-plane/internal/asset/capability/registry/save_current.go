@@ -71,13 +71,14 @@ func (r *Registry) SaveCurrent(ctx context.Context, principal identity.Principal
 	value.Scope, value.WorkspaceID = request.Scope, request.WorkspaceID
 	value.Deleted = false
 	value.DisplayName, value.Owner, value.SourceRevision = request.DisplayName, request.Owner, request.Revision
-	manifest := currentManifest(request, version)
+	internal := isEmployeeInternalRequest(value, request)
+	manifest := currentManifest(request, version, internal)
 	if _, found := releaseByVersion(value.Releases, version); !found {
 		digest := sha256.Sum256([]byte(manifest.Raw))
 		value.Releases = append([]Release{{Version: version, SHA256: blob.SHA256, Manifest: manifest, ManifestSHA: hex.EncodeToString(digest[:]), Size: blob.Size, PublishedAt: r.now().UTC()}}, value.Releases...)
 	}
 	value.Draft = nil
-	value.Tags = savedCurrentTags(value.Tags, version, compiled.Metadata.Description)
+	value.Tags = savedCurrentTags(value.Tags, version, compiled.Metadata.Description, internal)
 	value.TagRevision++
 	r.recordUpdate(&value, principal)
 	if err := r.metadata.Store(ctx, value, ExpectedRevisions{Draft: &previousDraft, Tag: &previousTag}); err != nil {
@@ -144,8 +145,23 @@ func (r *Registry) currentTarget(ctx context.Context, principal identity.Princip
 	return value, nil
 }
 
-func currentManifest(request SaveCurrentRequest, version string) Manifest {
+func isEmployeeInternalRequest(value Capability, request SaveCurrentRequest) bool {
+	if IsEmployeeInternalSkill(value) || manifestOriginInternalPattern.MatchString(request.SourceManifest) {
+		return true
+	}
+	for _, file := range request.Files {
+		if strings.EqualFold(strings.TrimSpace(file.Path), "manifest.yaml") && manifestOriginInternalPattern.Match(file.Content) {
+			return true
+		}
+	}
+	return false
+}
+
+func currentManifest(request SaveCurrentRequest, version string, internal bool) Manifest {
 	raw := fmt.Sprintf("apiVersion: fusion.io/v1alpha1\nkind: Skill\nmetadata:\n  name: %s\n  owner: %q\n  version: %s\n", request.Name, request.Owner, version)
+	if internal && !manifestOriginInternalPattern.MatchString(request.SourceManifest) {
+		raw += "  origin: employee_internal\n"
+	}
 	raw += request.SourceManifest
 	return Manifest{APIVersion: "fusion.io/v1alpha1", Kind: KindSkill, Name: request.Name, Owner: strings.TrimSpace(request.Owner), Version: version, Raw: raw}
 }
@@ -221,14 +237,17 @@ func preferredCurrentVersion(value Capability, digest, preferred string) string 
 	return version
 }
 
-func savedCurrentTags(existing map[string]string, version, description string) map[string]string {
-	tags := make(map[string]string, len(existing)+2)
+func savedCurrentTags(existing map[string]string, version, description string, internal bool) map[string]string {
+	tags := make(map[string]string, len(existing)+3)
 	for k, v := range existing {
 		if k != "latest" && k != "description" {
 			tags[k] = v
 		}
 	}
 	tags["latest"] = version
+	if internal {
+		tags["origin"] = "employee_internal"
+	}
 	if desc := strings.TrimSpace(description); desc != "" {
 		tags["description"] = desc
 	}

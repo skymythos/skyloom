@@ -198,13 +198,15 @@ func (a *LarkAdapter) userInfo(ctx context.Context, accessToken string) (Externa
 		Code int    `json:"code"`
 		Msg  string `json:"msg"`
 		Data struct {
-			OpenID          string `json:"open_id"`
-			UnionID         string `json:"union_id"`
-			UserID          string `json:"user_id"`
-			Email           string `json:"email"`
-			EnterpriseEmail string `json:"enterprise_email"`
-			Name            string `json:"name"`
-			TenantKey       string `json:"tenant_key"`
+			OpenID          string   `json:"open_id"`
+			UnionID         string   `json:"union_id"`
+			UserID          string   `json:"user_id"`
+			Email           string   `json:"email"`
+			EnterpriseEmail string   `json:"enterprise_email"`
+			Name            string   `json:"name"`
+			TenantKey       string   `json:"tenant_key"`
+			DepartmentIDs   []string `json:"department_ids"`
+			Groups          []string `json:"groups"`
 		} `json:"data"`
 	}
 	if err := a.requestJSON(ctx, http.MethodGet, "/open-apis/authen/v1/user_info", nil, "", accessToken, &response); err != nil {
@@ -227,7 +229,26 @@ func (a *LarkAdapter) userInfo(ctx context.Context, accessToken string) (Externa
 	if email == "" {
 		email = strings.TrimSpace(response.Data.EnterpriseEmail)
 	}
-	return ExternalIdentity{Provider: a.ID(), ExternalTenantID: strings.TrimSpace(response.Data.TenantKey), Issuer: a.config.Issuer, Subject: subject, UnionID: strings.TrimSpace(response.Data.UnionID), Email: email, DisplayName: response.Data.Name}, nil
+	return ExternalIdentity{Provider: a.ID(), ExternalTenantID: strings.TrimSpace(response.Data.TenantKey), Issuer: a.config.Issuer, Subject: subject, UnionID: strings.TrimSpace(response.Data.UnionID), Email: email, DisplayName: response.Data.Name, Groups: mergeUniqueStrings(response.Data.DepartmentIDs, response.Data.Groups)}, nil
+}
+
+func mergeUniqueStrings(slicesList ...[]string) []string {
+	seen := make(map[string]struct{})
+	var out []string
+	for _, list := range slicesList {
+		for _, raw := range list {
+			item := strings.TrimSpace(raw)
+			if item == "" {
+				continue
+			}
+			if _, ok := seen[item]; ok {
+				continue
+			}
+			seen[item] = struct{}{}
+			out = append(out, item)
+		}
+	}
+	return out
 }
 
 func (a *LarkAdapter) FetchDocument(ctx context.Context, credential grantedCredential, rawURL string) (fetchedDocument, error) {

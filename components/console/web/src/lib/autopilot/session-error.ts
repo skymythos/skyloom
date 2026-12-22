@@ -19,7 +19,7 @@ const SESSION_ERROR_RULES: readonly { patterns: readonly string[]; key: MessageK
     key: "autopilot.sessionDetail.errorModel",
   },
   {
-    patterns: ["exclient", "e2b", "sandbox", "method not allowed", "status=405", "dial tcp", "connection refused", "no healthy"],
+    patterns: ["e2bclient", "e2b", "sandbox", "method not allowed", "status=405", "dial tcp", "connection refused", "no healthy"],
     key: "autopilot.sessionDetail.errorSandboxInfra",
   },
 ];

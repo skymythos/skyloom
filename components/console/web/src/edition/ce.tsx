@@ -9,6 +9,8 @@ const EE_ONLY_CONTEXT_NAV_ITEMS = new Set([
   "knowledge-sync",
   "knowledge-quality",
   "team-cost",
+  "workspace-roles",
+  "platform-roles",
 ]);
 
 export const ceEdition: ConsoleEditionPlugin = {
@@ -21,6 +23,7 @@ export const ceEdition: ConsoleEditionPlugin = {
     knowledgeGovernance: false,
     teamCostGovernance: false,
     employeeAutonomousTraining: false,
+    customRbac: false,
   },
   isPrimaryDestinationVisible: () => true,
   isContextNavItemVisible: (id) => !EE_ONLY_CONTEXT_NAV_ITEMS.has(id),
@@ -35,5 +38,9 @@ export const ceEdition: ConsoleEditionPlugin = {
   renderManagedSessionTrace: ({ fallback }) => fallback(),
   renderKnowledgeQualityPanel: () => null,
   renderKnowledgeSyncCapabilityControl: () => null,
+  renderPlatformRolesSettings: () => null,
+  renderWorkspaceRolesSettings: () => null,
+  renderMemberRolesCell: () => null,
+  renderInvitationRolesField: () => null,
   preloadRoutes: [],
 };

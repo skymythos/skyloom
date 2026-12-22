@@ -19,7 +19,8 @@ var (
 	HashPassword              = hashPassword
 	NewUUID                   = newUUID
 	AdvanceOnboarding         = advanceOnboarding
-	IdentityMigrations        = identityMigrations
+	IdentityMigrations            = identityMigrations
+	DefaultWorkspaceNameMigration = defaultWorkspaceNameMigration
 )
 
 func Now(s *Service) time.Time { return s.now() }

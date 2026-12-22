@@ -217,7 +217,11 @@ export class ConsoleStateConnection {
       if (frame.payload.modes !== undefined) this.applyModes(frame, started);
       const epoch = typeof frame.payload.epoch === "string" ? frame.payload.epoch : undefined;
       const epochChanged = frame.type === "state.resync" && epoch !== undefined && this.stateEpoch !== undefined && epoch !== this.stateEpoch;
-      const topics = (Array.isArray(frame.payload.topics) ? frame.payload.topics : [frame.payload.topic]) as StateTopic[];
+      const rawTopics = Array.isArray(frame.payload.topics) ? frame.payload.topics : [frame.payload.topic];
+      if (rawTopics.includes("auth.permissions")) {
+        this.coordinator.invalidateAuthIdentity();
+      }
+      const topics = rawTopics.filter((topic): topic is StateTopic => typeof topic === "string" && (stateTopics as readonly string[]).includes(topic));
       this.coordinator.changed(topics, epochChanged);
       if (epoch !== undefined) this.stateEpoch = epoch;
       if (frame.payload.versions && typeof frame.payload.versions === "object") this.versions = frame.payload.versions as Record<string, unknown>;

@@ -322,9 +322,27 @@ func firstNonEmptyTrimmed(val, fallback string) string {
 	return fallback
 }
 
+func checkOBOMCPContext(ctx context.Context, mode CredentialMode) error {
+	if mode != CredentialModeOBO {
+		return nil
+	}
+	if IsUnattendedGroupExecutionContext(ctx) {
+		return ErrForbidden
+	}
+	if IsOpenGroupCallerContext(ctx) {
+		return ErrOBOAccountLinkRequired
+	}
+	return nil
+}
+
 func applySessionMCPResolution(ctx context.Context, resolve SessionMCPResolver, workspaceID, actorID, sessionID string, snap ManagedAgent, spec *managed.RunSpec) error {
 	if resolve == nil || len(snap.MCPBindings) == 0 || len(spec.Nodes) == 0 {
 		return nil
+	}
+	for _, binding := range snap.MCPBindings {
+		if err := checkOBOMCPContext(ctx, binding.CredentialMode); err != nil {
+			return err
+		}
 	}
 	mcpServers, mcpPolicies, err := resolve(ctx, workspaceID, actorID, snap.EnvironmentID, sessionID, snap.MCPBindings)
 	if err != nil {

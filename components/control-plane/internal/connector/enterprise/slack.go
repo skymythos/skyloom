@@ -101,7 +101,8 @@ func (a *SlackAdapter) ExchangeLogin(ctx context.Context, code, verifier, nonce 
 		return ExternalIdentity{}, ErrAuthorization
 	}
 	var claims struct {
-		Nonce string `json:"nonce"`
+		Nonce  string   `json:"nonce"`
+		Groups []string `json:"groups"`
 	}
 	if err = idToken.Claims(&claims); err != nil || nonce == "" || claims.Nonce != nonce {
 		return ExternalIdentity{}, ErrAuthorization
@@ -109,12 +110,13 @@ func (a *SlackAdapter) ExchangeLogin(ctx context.Context, code, verifier, nonce 
 	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, a.config.APIBaseURL+"/openid.connect.userInfo", nil)
 	request.Header.Set("Authorization", "Bearer "+token.AccessToken)
 	var user struct {
-		OK      bool   `json:"ok"`
-		Subject string `json:"sub"`
-		Email   string `json:"email"`
-		Name    string `json:"name"`
-		TeamID  string `json:"https://slack.com/team_id"`
-		UserID  string `json:"https://slack.com/user_id"`
+		OK      bool     `json:"ok"`
+		Subject string   `json:"sub"`
+		Email   string   `json:"email"`
+		Name    string   `json:"name"`
+		TeamID  string   `json:"https://slack.com/team_id"`
+		UserID  string   `json:"https://slack.com/user_id"`
+		Groups  []string `json:"groups"`
 	}
 	if err = a.requestJSON(request, &user); err != nil || !user.OK || user.TeamID != a.config.WorkspaceID {
 		if err != nil {
@@ -129,7 +131,7 @@ func (a *SlackAdapter) ExchangeLogin(ctx context.Context, code, verifier, nonce 
 	if subject == "" {
 		return ExternalIdentity{}, ErrAuthorization
 	}
-	return ExternalIdentity{Provider: a.ID(), ExternalTenantID: user.TeamID, Issuer: a.config.Issuer, Subject: subject, Email: user.Email, DisplayName: user.Name}, nil
+	return ExternalIdentity{Provider: a.ID(), ExternalTenantID: user.TeamID, Issuer: a.config.Issuer, Subject: subject, Email: user.Email, DisplayName: user.Name, Groups: mergeUniqueStrings(claims.Groups, user.Groups)}, nil
 }
 
 func (a *SlackAdapter) ExchangeContentGrant(ctx context.Context, code, verifier string) (grantedCredential, error) {

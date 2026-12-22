@@ -17,6 +17,7 @@ var (
 	ErrVersionExists    = errors.New("capability release already exists")
 	ErrResolution       = errors.New("capability resolution failed")
 	ErrYanked           = errors.New("capability release is yanked")
+	ErrCorruptedBundle  = errors.New("skill bundle archive is invalid or corrupted")
 )
 
 type Scope string

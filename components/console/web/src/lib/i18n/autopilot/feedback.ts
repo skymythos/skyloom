@@ -132,6 +132,14 @@ export const autopilotFeedbackMessages = {
     "zh-CN": "该企业 IM 应用（App ID）已绑定到其他 Managed Agent 或平台全局机器人，请先解绑或更换新的应用凭据。",
     en: "This IM app (App ID) is already bound to another Managed Agent or the platform bot. Unbind it first or use a different app.",
   },
+  "autopilot.error.imAppAlreadyBoundToAgent": {
+    "zh-CN": "该企业 IM 应用（App ID）已被 Managed Agent「{{name}}」占用，请先解绑或更换新的应用凭据。",
+    en: "This IM app (App ID) is already bound to Managed Agent \"{{name}}\". Unbind it first or use a different app.",
+  },
+  "autopilot.error.imAppAlreadyBoundToPlatform": {
+    "zh-CN": "该企业 IM 应用（App ID）已被平台全局共享 IM 连接器占用，请更换新的应用凭据。",
+    en: "This IM app (App ID) is already bound to the platform shared IM connector. Use a different app.",
+  },
   "autopilot.error.imCredentialInvalid": {
     "zh-CN": "IM 机器人凭据被平台拒绝，请核对 App ID 与密钥是否正确。",
     en: "IM bot credentials were rejected by the provider. Check the App ID and secret.",

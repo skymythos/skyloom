@@ -87,16 +87,31 @@ export function useChatPromptCandidates(input: CandidateStateInput) {
     const selected = new Set(skillReferences.map((reference) => reference.capabilityId));
     const items: Extract<SlashCandidate, { kind: "skill" }>[] = [];
     for (const skill of skills) {
-      const release = savedSkillContent(skill);
-      if (!release) continue;
       const label = skill.draft?.displayName || skill.displayName || skill.name;
+      const scope = t(skill.scope === "public" ? "catalog.marketplacePage.public" : "catalog.marketplacePage.workspace");
+      const release = savedSkillContent(skill);
+      if (!release) {
+        const unavailableDescription = t("chat.chatPromptInput.skillReleaseUnavailable");
+        items.push({
+          kind: "skill",
+          id: `${skill.id}:unavailable`,
+          label,
+          description: unavailableDescription,
+          scope,
+          searchText: `Skill ${skill.name} ${label} ${unavailableDescription}`,
+          selected: false,
+          reference: { capabilityId: skill.id, releaseVersion: "" },
+          disabled: true,
+        });
+        continue;
+      }
       const description = descriptionFor(release.manifest.raw, skill.owner);
       items.push({
         kind: "skill",
         id: `${skill.id}:${release.version}`,
         label,
         description,
-        scope: t(skill.scope === "public" ? "catalog.marketplacePage.public" : "catalog.marketplacePage.workspace"),
+        scope,
         searchText: `Skill ${skill.name} ${label} ${description}`,
         selected: selected.has(skill.id),
         reference: { capabilityId: skill.id, releaseVersion: release.version },

@@ -7,10 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
 	jsonschemavalidator "github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 )
 
 var (
@@ -111,6 +113,104 @@ func (tool RuntimeTool) ValidateArguments(value any) bool {
 	return tool.inputSchema != nil && tool.inputSchema.Validate(value) == nil
 }
 
+// ToolSchemaViolationError carries a sanitized field path and schema constraint
+// without echoing raw argument values or unknown keys.
+type ToolSchemaViolationError struct {
+	FieldPath  string
+	Constraint string
+}
+
+func (e *ToolSchemaViolationError) Error() string {
+	if e.Constraint == "" {
+		return ErrInvalidRuntimeTool.Error()
+	}
+	return fmt.Sprintf("%s: %s %s", ErrInvalidRuntimeTool.Error(), e.FieldPath, e.Constraint)
+}
+
+func (e *ToolSchemaViolationError) Unwrap() error { return ErrInvalidRuntimeTool }
+
+type schemaPathNode struct {
+	Properties map[string]schemaPathNode `json:"properties"`
+	Items      *schemaPathNode           `json:"items"`
+}
+
+func (tool RuntimeTool) validateArgumentsWithDiagnostic(value any) error {
+	if tool.inputSchema == nil {
+		return ErrInvalidRuntimeTool
+	}
+	err := tool.inputSchema.Validate(value)
+	if err == nil {
+		return nil
+	}
+	var validationErr *jsonschemavalidator.ValidationError
+	if !errors.As(err, &validationErr) {
+		return ErrInvalidRuntimeTool
+	}
+	leaf := deepestValidationError(validationErr)
+	var root schemaPathNode
+	_ = json.Unmarshal(tool.definition.InputSchema, &root)
+	return &ToolSchemaViolationError{
+		FieldPath:  safeSchemaFieldPath(root, leaf.InstanceLocation),
+		Constraint: safeSchemaConstraint(leaf.ErrorKind),
+	}
+}
+
+func deepestValidationError(err *jsonschemavalidator.ValidationError) *jsonschemavalidator.ValidationError {
+	cur := err
+	for len(cur.Causes) > 0 {
+		cur = cur.Causes[0]
+	}
+	return cur
+}
+
+func safeSchemaFieldPath(root schemaPathNode, loc []string) string {
+	node := root
+	var b strings.Builder
+	b.WriteByte('$')
+	for _, seg := range loc {
+		if index, err := strconv.Atoi(seg); err == nil && index >= 0 && node.Items != nil {
+			b.WriteByte('[')
+			b.WriteString(strconv.Itoa(index))
+			b.WriteByte(']')
+			node = *node.Items
+			continue
+		}
+		next, ok := node.Properties[seg]
+		if !ok {
+			break
+		}
+		b.WriteByte('.')
+		b.WriteString(seg)
+		node = next
+	}
+	return b.String()
+}
+
+func safeSchemaConstraint(errKind jsonschemavalidator.ErrorKind) string {
+	switch k := errKind.(type) {
+	case *kind.MaxLength:
+		return fmt.Sprintf("exceeds maxLength %d", k.Want)
+	case *kind.MinLength:
+		return fmt.Sprintf("below minLength %d", k.Want)
+	case *kind.MaxItems:
+		return fmt.Sprintf("exceeds maxItems %d", k.Want)
+	case *kind.MinItems:
+		return fmt.Sprintf("below minItems %d", k.Want)
+	case *kind.Required:
+		return "missing required properties: " + strings.Join(k.Missing, ", ")
+	case *kind.Type:
+		return "expected type " + strings.Join(k.Want, " or ")
+	case *kind.Pattern:
+		return "does not match required pattern"
+	case *kind.Enum:
+		return "value is not one of the allowed enum values"
+	case *kind.AdditionalProperties:
+		return "additional properties are not allowed"
+	default:
+		return ""
+	}
+}
+
 // BindArguments 校验模型参数，并为 Workspace 工具注入不可变的会话归属。
 // identity 工具保留自身参数且不注入 Workspace；其当前用户由可信执行器绑定。
 // 例如 identity 工具的 {} 在无 Workspace 时仍有效；旧工具的跨 Workspace 输入仍拒绝。
@@ -124,8 +224,8 @@ func (tool RuntimeTool) BindArguments(workspaceID string, raw json.RawMessage) (
 		return nil, nil, ErrInvalidRuntimeTool
 	}
 	if tool.definition.Scope == RuntimeToolScopeIdentity {
-		if !tool.ValidateArguments(arguments) {
-			return nil, nil, ErrInvalidRuntimeTool
+		if err := tool.validateArgumentsWithDiagnostic(arguments); err != nil {
+			return nil, nil, err
 		}
 		return bytes.Clone(raw), arguments, nil
 	}
@@ -142,8 +242,8 @@ func (tool RuntimeTool) BindArguments(workspaceID string, raw json.RawMessage) (
 	// choice. Remove an idempotently rebound value before validating the
 	// model-visible schema, then inject the immutable Conversation binding.
 	delete(arguments, "workspaceId")
-	if !tool.ValidateArguments(arguments) {
-		return nil, nil, ErrInvalidRuntimeTool
+	if err := tool.validateArgumentsWithDiagnostic(arguments); err != nil {
+		return nil, nil, err
 	}
 	arguments["workspaceId"] = workspaceID
 	bound, err := json.Marshal(arguments)

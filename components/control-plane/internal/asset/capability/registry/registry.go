@@ -35,7 +35,7 @@ func New(metadata MetadataRepository, blobs BlobStore) (*Registry, error) {
 }
 
 var (
-	employeeCultivationSkillNamePattern = regexp.MustCompile(`(?i)^employee-[a-z0-9]+-cultivation-[a-z0-9]+$`)
+	employeeCultivationSkillNamePattern = regexp.MustCompile(`(?i)^employee-[a-z0-9]+-cultivation-[a-z0-9-]+$`)
 	formedEmployeeSkillNamePattern      = regexp.MustCompile(`(?i)^formed-[a-z0-9-]{20,}$`)
 	trainedEmployeeSkillNamePattern     = regexp.MustCompile(`(?i)^trained-[a-z0-9]{20,}$`)
 	manifestOriginInternalPattern       = regexp.MustCompile(`(?m)^\s*origin:\s*employee_internal(?:\s|$)`)
@@ -57,7 +57,8 @@ func IsEmployeeInternalSkill(c Capability) bool {
 	if c.Draft != nil && manifestOriginInternalPattern.MatchString(c.Draft.Manifest.Raw) {
 		return true
 	}
-	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(c.Owner)), "employee-") {
+	owner := strings.ToLower(strings.TrimSpace(c.Owner))
+	if strings.HasPrefix(owner, "employee-") || strings.HasPrefix(owner, "employee:") {
 		return true
 	}
 	name := strings.TrimSpace(c.Name)

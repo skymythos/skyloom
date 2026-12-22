@@ -82,6 +82,7 @@ type infra struct {
 	taskRepository                   *remotetask.PostgresRepository
 	observabilityRunService          *observabilityrun.Service
 	contentAccessAudit               httptaskruntime.ContentAccessAuditor
+	authorizer                       edition.AuthorizerHandle
 	openApiKeys                      *openapikey.Service
 	secretVault                      edition.SecretVaultHandle
 	conversationStore                *conversationpg.PostgresStore

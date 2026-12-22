@@ -276,3 +276,30 @@ func TestQuietStreamRevalidatesSessionOnHeartbeat(t *testing.T) {
 		t.Fatalf("quiet revoked stream kept alive: %+v", event)
 	}
 }
+
+func TestStreamPushesAuthzResyncAndRevokesOnLoss(t *testing.T) {
+	authzCh := make(chan AuthzNotice, 4)
+	config := streamConfig(fixtureSnapshot(), make(chan notification.Update))
+	config.SubscribeAuthz = func() (<-chan AuthzNotice, func()) {
+		return authzCh, func() {}
+	}
+	var revoked atomic.Bool
+	config.Revalidate = func(context.Context, *http.Request) (iam.Principal, bool) {
+		return principal(), !revoked.Load()
+	}
+	reader, _ := openStream(t, config, "")
+	_ = readEvent(t, reader)
+
+	authzCh <- AuthzNotice{UserIDs: []string{"other-user"}, WorkspaceID: "workspace-1"}
+	authzCh <- AuthzNotice{UserIDs: []string{principal().SubjectID}, WorkspaceID: "workspace-1"}
+	event := readEvent(t, reader)
+	if event.Type != "state.resync" || !reflect.DeepEqual(event.Payload.Payload.Topics, []string{"auth.permissions"}) {
+		t.Fatalf("unexpected authz resync event: %+v", event)
+	}
+
+	revoked.Store(true)
+	authzCh <- AuthzNotice{UserIDs: nil, WorkspaceID: ""}
+	if revokedEvent := readEvent(t, reader); revokedEvent.Type != "state.access-revoked" {
+		t.Fatalf("expected state.access-revoked after authz loss, got %+v", revokedEvent)
+	}
+}

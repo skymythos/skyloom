@@ -1,7 +1,9 @@
+import type { ComponentType } from "react";
 import { readChatLocation, type ChatLocation } from "../../lib/chat-location";
 import type { listChatConversations } from "../../lib/http-api";
 import type { Translator } from "../../lib/i18n";
 import { knowledgeCatalogParams, readKnowledgeCatalog } from "../../lib/knowledge-catalog";
+import { hasAnyPlatformPermission, hasAnyWorkspacePermission, type PermissionKey } from "../../lib/permissions";
 import { readResourceScope } from "../../lib/resource-scope";
 import type { AuthIdentity } from "../../lib/types";
 import { formatWorkspaceName } from "../../lib/workspace-name";
@@ -24,6 +26,36 @@ export type PrimaryTab =
   | "connectors"
   | "team"
   | "platform";
+export type ShellIcon = ComponentType<{ size?: number; className?: string }>;
+export type ShellDestination = { id: string; label: string; labelEn: string; path: string; icon: ShellIcon; count?: number; keywords?: string; requiredPermissions?: readonly PermissionKey[]; requiredScope?: "workspace" | "platform" };
+export type PrimaryDestination = ShellDestination & { id: PrimaryTab };
+export type ContextNavigationGroup = { label: string; labelEn: string; description?: string; descriptionEn?: string; icon?: ShellIcon; items: ShellDestination[] };
+
+export function isDestinationPermitted(identity: AuthIdentity | undefined, workspaceId: string, item: ShellDestination): boolean {
+  if (!item.requiredPermissions?.length) return true;
+  if (item.requiredScope === "platform") return hasAnyPlatformPermission(identity, item.requiredPermissions);
+  return !identity || !workspaceId ? true : hasAnyWorkspacePermission(identity, workspaceId, item.requiredPermissions);
+}
+
+export function productShellGridClass(railExpanded: boolean, hasSidebar: boolean, assistantPinned: boolean) {
+  if (hasSidebar && assistantPinned) {
+    return railExpanded
+      ? "grid-cols-[14.25rem_clamp(var(--shell-sidebar-min-width),var(--shell-sidebar-width),26vw)_minmax(0,1fr)_min(var(--assistant-panel-width),calc((100%_-_14.25rem_-_clamp(var(--shell-sidebar-min-width),var(--shell-sidebar-width),26vw))*0.4))]"
+      : "grid-cols-[3.5rem_clamp(var(--shell-sidebar-min-width),var(--shell-sidebar-width),26vw)_minmax(0,1fr)_min(var(--assistant-panel-width),calc((100%_-_3.5rem_-_clamp(var(--shell-sidebar-min-width),var(--shell-sidebar-width),26vw))*0.4))]";
+  }
+  if (hasSidebar) {
+    return railExpanded
+      ? "grid-cols-[14.25rem_clamp(var(--shell-sidebar-min-width),var(--shell-sidebar-width),32vw)_minmax(0,1fr)]"
+      : "grid-cols-[3.5rem_clamp(var(--shell-sidebar-min-width),var(--shell-sidebar-width),32vw)_minmax(0,1fr)]";
+  }
+  if (assistantPinned) {
+    return railExpanded
+      ? "grid-cols-[14.25rem_minmax(0,1fr)_min(var(--assistant-panel-width),calc((100%_-_14.25rem)*0.4))]"
+      : "grid-cols-[3.5rem_minmax(0,1fr)_min(var(--assistant-panel-width),calc((100%_-_3.5rem)*0.4))]";
+  }
+  return railExpanded ? "grid-cols-[14.25rem_minmax(0,1fr)]" : "grid-cols-[3.5rem_minmax(0,1fr)]";
+}
+
 export type DisplayRole = "Member" | "Ops" | "Admin";
 export type WorkspaceOption = { id: string; name: string; initials: string };
 export type CoworkMode = "chat" | "workflow" | "staff";

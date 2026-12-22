@@ -102,6 +102,7 @@ export const chatMessages2 = {
   "chat.chatPromptInput.slashCommand": { "zh-CN": "Slash 命令", en: "Slash command" },
   "chat.chatPromptInput.optionalSkill": { "zh-CN": "可选 Skill", en: "Optional Skill" },
   "chat.chatPromptInput.useSkill": { "zh-CN": "使用 Skill", en: "Use Skill" },
+  "chat.chatPromptInput.skillReleaseUnavailable": { "zh-CN": "当前无可用发布版本，请前往能力市场重新保存或发布", en: "No usable release version is available. Re-save or publish in Capabilities." },
   "chat.chatPromptInput.dropFilesToUpload": { "zh-CN": "松开鼠标即可上传文件到当前会话", en: "Drop files to upload to this session" },
   "chat.chatWorkflowPanel.creating": { "zh-CN": "创建中", en: "Creating" },
   "chat.chatWorkflowPanel.running": { "zh-CN": "运行中", en: "Running" },

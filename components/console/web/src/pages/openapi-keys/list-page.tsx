@@ -22,6 +22,8 @@ import {
   type OpenApiKeyStatus,
 } from "../../lib/openapi-keys-api";
 import { useSettingsMutation } from "../../lib/settings-mutation";
+import { ActionGuard } from "../../components/permission-guard";
+import { hasWorkspacePermission } from "../../lib/permissions";
 import { canManageWorkspaceSettings, getWorkspaceSettings } from "../../lib/workspace-settings-api";
 import { formatWorkspaceName } from "../../lib/workspace-name";
 
@@ -34,7 +36,7 @@ export function OpenApiKeysListPage() {
   const [status, setStatus] = useState<"" | OpenApiKeyStatus>("");
 
   const identity = useCurrentIdentity();
-  const isAdmin = canManageWorkspaceSettings(identity.data, workspaceId);
+  const isAdmin = hasWorkspacePermission(identity.data, workspaceId, "openapi.key:manage_any") || canManageWorkspaceSettings(identity.data, workspaceId);
   const workspace = useQuery({
     queryKey: ["workspace-settings", workspaceId],
     queryFn: () => getWorkspaceSettings(workspaceId),
@@ -96,21 +98,23 @@ export function OpenApiKeysListPage() {
           breadcrumb={(workspace.data ? formatWorkspaceName(t, workspace.data.name, workspace.data.public) : "") || t("workspaceSettings.title")}
           title={t("openApiKeys.title")}
           description={t("openApiKeys.description")}
-          actions={isAdmin ? (
-            quotaReached ? (
-              <Button type="button" disabled title={t("openApiKeys.quotaReached", { max: maxActive })}>
-                <Plus className="size-4" aria-hidden="true" />
-                {t("openApiKeys.create")}
-              </Button>
-            ) : (
-              <Button asChild>
-                <Link to={openApiKeyCreateHref(workspaceId)}>
+          actions={
+            <ActionGuard mode="hide" allowed={isAdmin}>
+              {quotaReached ? (
+                <Button type="button" disabled title={t("openApiKeys.quotaReached", { max: maxActive })}>
                   <Plus className="size-4" aria-hidden="true" />
                   {t("openApiKeys.create")}
-                </Link>
-              </Button>
-            )
-          ) : undefined}
+                </Button>
+              ) : (
+                <Button asChild>
+                  <Link to={openApiKeyCreateHref(workspaceId)}>
+                    <Plus className="size-4" aria-hidden="true" />
+                    {t("openApiKeys.create")}
+                  </Link>
+                </Button>
+              )}
+            </ActionGuard>
+          }
         />
 
         {identity.data && !isAdmin && (

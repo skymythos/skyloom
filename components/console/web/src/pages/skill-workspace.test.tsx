@@ -306,7 +306,7 @@ it("支持从快照版本发布正式 SemVer 版本并自动同步 SKILL.md fron
   expect(screen.queryByText("0.0.0-saved.4ac6870b899a")).toBeNull();
   await user.click(screen.getByRole("button", { name: "发布版本" }));
   const versionInput = await screen.findByLabelText<HTMLInputElement>("目标版本号");
-  expect(versionInput.value).toBe("1.0.0");
+  expect(versionInput.value).toBe("1.0.1");
 
   await user.clear(versionInput);
   await user.type(versionInput, "invalid");
@@ -322,4 +322,65 @@ it("支持从快照版本发布正式 SemVer 版本并自动同步 SKILL.md fron
   expect(onPublished).toHaveBeenCalledWith("1.2.0");
   expect(await screen.findByText("已发布版本 1.2.0")).toBeTruthy();
   await waitFor(() => expect(tryAutoInstallSkybotSkill).toHaveBeenCalledWith("viewing-workspace", "stable-skill-id"));
+});
+
+it("无 frontmatter version 时保存后自动递增已发布版本号，并精准展示 409 冲突错误", async () => {
+  const noVersionDraft: SkillDraftView = {
+    ...draft,
+    files: [{ path: "SKILL.md", kind: "text", content: "---\nname: verification\ndescription: Verify\n---\n# Verification" }],
+  };
+  const savedV1: SkillDraftView = {
+    ...noVersionDraft,
+    revision: 2,
+    files: [{ path: "SKILL.md", kind: "text", content: "---\nname: verification\ndescription: Verify\n---\n# Verification v2" }],
+  };
+  const savedV2: SkillDraftView = {
+    ...savedV1,
+    revision: 3,
+    files: [{ path: "SKILL.md", kind: "text", content: "---\nname: verification\ndescription: Verify\n---\n# Verification v3" }],
+  };
+  vi.mocked(saveSkillDraftFile).mockResolvedValueOnce(savedV1).mockResolvedValueOnce(savedV2);
+  vi.mocked(saveSkillDraft).mockResolvedValueOnce(savedV1).mockResolvedValueOnce(savedV2);
+  vi.mocked(publishSkillDraft)
+    .mockRejectedValueOnce(Object.assign(new Error("exists"), { code: "capability.version_exists", status: 409 }))
+    .mockResolvedValueOnce({
+      draft: savedV1,
+      capability: { id: "stable-skill-id", scope: "workspace_private", kind: "skill", name: "verification", displayName: "Verification", owner: "Owner", releases: [], tags: { latest: "1.0.1" }, tagRevision: 2 },
+    });
+
+  const user = userEvent.setup();
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>
+      <SkillWorkspace
+        workspaceId="viewing-workspace"
+        initialDraft={noVersionDraft}
+        currentVersion="1.0.0"
+        publishedVersions={["1.0.0"]}
+        onClose={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+
+  await user.click(screen.getByRole("button", { name: "新建文件或文件夹" }));
+  await user.type(screen.getByRole("textbox", { name: "新文件路径" }), "v2.md");
+  await user.click(screen.getByRole("button", { name: "添加" }));
+  await user.click(screen.getByRole("button", { name: "保存" }));
+  expect(await screen.findByRole("button", { name: "发布正式版本" })).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "发布正式版本" }));
+  const versionInput = await screen.findByLabelText<HTMLInputElement>("目标版本号");
+  expect(versionInput.value).toBe("1.0.1");
+
+  await user.click(screen.getByRole("button", { name: "确认发布" }));
+  expect(await screen.findByText("该版本号已存在，请输入更高的语义化版本号（例如 1.0.1）。")).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "确认发布" }));
+  expect(await screen.findByText("已发布版本 1.0.1")).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "新建文件或文件夹" }));
+  await user.type(screen.getByRole("textbox", { name: "新文件路径" }), "v3.md");
+  await user.click(screen.getByRole("button", { name: "添加" }));
+  await user.click(screen.getByRole("button", { name: "保存" }));
+  await user.click(await screen.findByRole("button", { name: "发布正式版本" }));
+  expect((await screen.findByLabelText<HTMLInputElement>("目标版本号")).value).toBe("1.0.2");
 });

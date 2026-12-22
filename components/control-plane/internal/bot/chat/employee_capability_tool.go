@@ -62,7 +62,7 @@ type EmployeeCapabilityCatalog interface {
 }
 
 var (
-	employeeCapabilityRefSchema       = json.RawMessage(`{"type":"object","required":["kind","name","version","digest"],"properties":{"kind":{"type":"string","enum":["skill","mcp"]},"name":{"type":"string","minLength":1,"maxLength":128},"version":{"type":"string","minLength":1,"maxLength":128},"digest":{"type":"string","pattern":"^(?:[Ss][Hh][Aa]256:)?[0-9a-fA-F]{64}$"},"assetId":{"type":"string","maxLength":64}},"additionalProperties":false}`)
+	employeeCapabilityRefSchema       = json.RawMessage(`{"type":"object","required":["kind","name","version","digest"],"properties":{"kind":{"type":"string","enum":["skill","mcp"]},"name":{"type":"string","minLength":1,"maxLength":128},"version":{"type":"string","minLength":1,"maxLength":128},"digest":{"type":"string","pattern":"^(?:[Ss][Hh][Aa]256:)?[0-9a-fA-F]{64}$"},"assetId":{"type":"string","maxLength":256}},"additionalProperties":false}`)
 	employeeCapabilityCandidateSchema = json.RawMessage(`{"type":"object","required":["kind","name","version","digest"],"properties":{"kind":{"type":"string","enum":["skill","mcp","agent"]},"name":{"type":"string","minLength":1},"displayName":{"type":"string"},"description":{"type":"string"},"version":{"type":"string","minLength":1},"digest":{"type":"string","pattern":"^sha256:[a-f0-9]{64}$"},"assetId":{"type":"string"},"scope":{"type":"string"},"capabilityRefs":{"type":"array","items":` + string(employeeCapabilityRefSchema) + `}},"additionalProperties":false}`)
 )
 
@@ -144,7 +144,7 @@ func NewEmployeeCapabilityGetTool(catalog EmployeeCapabilityCatalog) (QueryToolR
 	return QueryToolRegistration{Definition: QueryToolDefinition{
 		Name: EmployeeCapabilityGetToolName, Version: EmployeeCapabilityToolVersion,
 		Description:  "Read one exact selectable catalog entry visible to the current user. For kind=skill or kind=mcp supply name, version and sha256 digest, plus assetId when the candidate has one. For kind=agent supply the Marketplace assetId returned by employee_capability_search; the result includes that published Employee's currently selectable capabilityRefs. Only references returned here may be placed in an Employee creation proposal; the server revalidates every reference with the current user's permissions.",
-		InputSchema:  json.RawMessage(`{"type":"object","required":["kind"],"properties":{"kind":{"type":"string","enum":["skill","mcp","agent"]},"name":{"type":"string","maxLength":128},"version":{"type":"string","maxLength":128},"digest":{"type":"string","maxLength":80},"assetId":{"type":"string","maxLength":64}},"additionalProperties":false}`),
+		InputSchema:  json.RawMessage(`{"type":"object","required":["kind"],"properties":{"kind":{"type":"string","enum":["skill","mcp","agent"]},"name":{"type":"string","maxLength":128},"version":{"type":"string","maxLength":128},"digest":{"type":"string","maxLength":80},"assetId":{"type":"string","maxLength":256}},"additionalProperties":false}`),
 		OutputSchema: employeeCapabilityCandidateSchema,
 		Timeout:      15 * time.Second, MaxOutputBytes: 64 << 10,
 	}, Executor: executor}, nil

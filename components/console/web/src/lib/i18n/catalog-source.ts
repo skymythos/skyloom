@@ -84,9 +84,11 @@ import { catalogMessages } from "./catalog";
 import { commonMessages } from "./common";
 import { recallGraphMessages } from "./recall-graph";
 import { employeeRecallMessages } from "./employee-recall";
+import { rbacMessages } from "./rbac/messages";
 import type { MessageCatalog } from "../i18n-types";
 
 const coreMessages = {
+  ...rbacMessages,
   ...knowledgeAdminMessages,
   ...historyNavigationMessages,
   ...taskCreationMessages,

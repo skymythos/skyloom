@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/agentruntime"
+	capabilityregistry "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/capability/registry"
 	assetlibrary "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/library"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/versioned"
 	identity "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
@@ -31,7 +32,7 @@ const (
 )
 
 var (
-	employeeCapabilityNamePattern   = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
+	employeeCapabilityNamePattern   = regexp.MustCompile(`^[a-z][a-z0-9-]{0,127}$`)
 	employeeCapabilityDigestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 )
 
@@ -118,8 +119,13 @@ func validEmployeeCapabilityRef(ref EmployeeCapabilityRef) bool {
 	if ref.AssetID == "" {
 		return true
 	}
-	_, err := uuid.Parse(ref.AssetID)
-	return err == nil
+	if len(ref.AssetID) > 256 {
+		return false
+	}
+	if _, err := uuid.Parse(ref.AssetID); err == nil {
+		return true
+	}
+	return capabilityregistry.ValidCapabilityID(ref.AssetID)
 }
 
 type employeeCapabilityRefSet struct {

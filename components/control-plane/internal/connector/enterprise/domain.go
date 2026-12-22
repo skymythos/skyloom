@@ -328,12 +328,12 @@ type BootstrapProviderConfigRequest struct {
 // seams.  identity and projectknowledge can evolve independently while this
 // module remains testable with local adapters.
 type ExternalIdentity struct {
-	Provider         string
-	ExternalTenantID string
-	Issuer           string
-	Subject, UnionID string
-	Email            string
-	DisplayName      string
+	Provider           string
+	ExternalTenantID   string
+	Issuer             string
+	Subject, UnionID   string
+	Email, DisplayName string
+	Groups             []string
 }
 
 type LoginIssuer interface {

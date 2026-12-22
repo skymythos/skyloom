@@ -83,6 +83,7 @@ if [ "${#val_files[@]}" -gt 0 ]; then BRIDGE_ARGS+=("${val_files[@]}"); fi
 
 python3 - "${BRIDGE_ARGS[@]}" <<'PY'
 import base64
+import hashlib
 import json
 import os
 import secrets
@@ -352,7 +353,45 @@ def ensure_postgres_and_detect_mode(pg_pass):
     return "upgrade" if res.stdout.decode().strip() == "t" else "initialize"
 
 
-def ensure_redis(storage_class):
+def resolve_redis_image(merged):
+    explicit = os.environ.get("FUSION_LYRA_REDIS_IMAGE") or get_nested(merged, "lyra", "images", "redis")
+    if explicit:
+        return str(explicit)
+    cur = kubectl("get", "statefulset", "lyra-redis", "-o", "jsonpath={.spec.template.spec.containers[0].image}", check=False)
+    if cur.returncode == 0:
+        existing = cur.stdout.decode().strip()
+        if existing:
+            return existing
+    return DEFAULT_REDIS_IMAGE
+
+
+def migrate_legacy_managed_maas(merged):
+    _, _, issuer, _, _, _, _, _ = extract_bridge_config(merged)
+    gw_url = str(get_nested(merged, "maas", "gatewayURL", default="")).strip()
+    cp_url = str(get_nested(merged, "maas", "controlPlaneURL", default="")).strip()
+    legacy_urls = {f"http://fusion-maas-gateway.{ns}.svc.cluster.local:8080/v1", f"http://fusion-maas-gateway.{ns}.svc:8080/v1", "http://fusion-maas-gateway:8080/v1"}
+    if not gw_url or not cp_url or not issuer or gw_url in legacy_urls:
+        return
+    probe = kubectl("exec", "fusion-postgresql-0", "--", "psql", "-X", "-U", "fusion", "-d", "fusion", "-Atc", "SELECT CASE WHEN to_regclass('public.llm_gateways') IS NOT NULL THEN COALESCE((SELECT base_url FROM llm_gateways WHERE id = 'managed-maas'), '') ELSE '' END;", check=False)
+    if probe.returncode != 0 or probe.stdout.decode().strip() not in legacy_urls:
+        return
+    binding = hashlib.sha256(f"{issuer}\x00{cp_url}\x00{gw_url}".encode("utf-8")).hexdigest()
+    esc_gw, esc_binding = gw_url.replace("'", "''"), binding.replace("'", "''")
+    sql = (
+        f"\\set gw_url '{esc_gw}'\n\\set binding '{esc_binding}'\n"
+        "BEGIN;\n"
+        "UPDATE llm_gateways SET base_url = :'gw_url', revision = revision + 1 WHERE id = 'managed-maas';\n"
+        "DELETE FROM platform_llm_credentials WHERE gateway_id = 'managed-maas' AND revision = COALESCE((SELECT credential_revision FROM maas_integration_selection WHERE id), 0);\n"
+        "DELETE FROM user_llm_credentials u USING maas_integration_accounts a WHERE u.gateway_id = 'managed-maas' AND u.user_id::text = a.user_id AND u.revision = a.credential_revision;\n"
+        "UPDATE maas_integration_selection SET binding = :'binding', ready = false, credential_revision = 0, last_error = '' WHERE id AND selected;\n"
+        "UPDATE maas_integration_accounts SET state = 'pending', credential_revision = 0, last_error = '' WHERE state <> 'suspended';\n"
+        "COMMIT;\n"
+    )
+    kubectl("exec", "-i", "fusion-postgresql-0", "--", "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "fusion", "-d", "fusion", input_bytes=sql.encode("utf-8"), check=True)
+    print(f"Migrated legacy managed-maas gateway endpoint to {gw_url} (binding={binding[:12]}...)")
+
+
+def ensure_redis(merged, storage_class):
     use_existing = pvc_is_bound("data-fusion-maas-redis-0")
     svc = {
         "apiVersion": "v1",
@@ -376,7 +415,7 @@ def ensure_redis(storage_class):
         "securityContext": {"fsGroup": 999, "fsGroupChangePolicy": "OnRootMismatch", "runAsNonRoot": True, "runAsUser": 999, "runAsGroup": 999},
         "containers": [{
             "name": "redis",
-            "image": DEFAULT_REDIS_IMAGE,
+            "image": resolve_redis_image(merged),
             "imagePullPolicy": "IfNotPresent",
             "command": ["sh", "-ec"],
             "args": ['exec redis-server --appendonly yes --dir /data --requirepass "$REDIS_PASSWORD"'],
@@ -440,7 +479,8 @@ elif phase == "install":
     if not pg_pass:
         raise SystemExit("deploy-lyra-bridge: missing lyra-database secret; run --phase pre-secrets first")
     mode = ensure_postgres_and_detect_mode(pg_pass)
-    ensure_redis(storage_class)
+    migrate_legacy_managed_maas(merged)
+    ensure_redis(merged, storage_class)
     reports_claim = "fusion-maas-reports" if pvc_is_bound("fusion-maas-reports") else ""
     run_helm(build_lyra_values(merged, mode, svc_exists("fusion-greptimedb"), reports_claim), dry_run=False)
 PY

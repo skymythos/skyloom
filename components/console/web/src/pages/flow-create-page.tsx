@@ -14,7 +14,7 @@ import { Input } from "../components/ui/input";
 import { SelectControl } from "../components/ui/select";
 import { Textarea } from "../components/ui/textarea";
 import { useI18n } from "../components/use-i18n";
-import { canManageWorkspaceResource } from "../lib/access";
+import { hasWorkspacePermission } from "../lib/permissions";
 import { useClientDraftScope } from "../lib/client-draft-scope";
 import { importFlowArtifact, type FlowDefinitionView } from "../lib/http-api";
 import { useCurrentIdentity } from "../lib/auth-api";
@@ -37,7 +37,7 @@ export function FlowCreatePage(props: Props) {
   if (identity.isPending) return <PageFrame><PageState kind="loading" title={t("common.loading")} /></PageFrame>;
   if (identity.isError) return <PageFrame><PageState kind="error" title={t("feedback.loadFailed.title")} action={<Button variant="outline" onClick={() => void identity.refetch()}>{t("common.retry")}</Button>} /></PageFrame>;
   if (!draftScope.isActive || draftScope.workspaceId !== props.workspaceId || (draftScope.userId !== "standalone" && draftScope.userId !== identity.data.userId)) return <PageFrame><PageState kind="loading" title={t("common.loading")} /></PageFrame>;
-  if (!canManageWorkspaceResource(identity.data, props.workspaceId)) return <PageFrame><PageState kind="error" title={t("workspaceSettings.denied")} /></PageFrame>;
+  if (!hasWorkspacePermission(identity.data, props.workspaceId, "workflow.flow:write")) return <PageFrame><PageState kind="error" title={t("workspaceSettings.denied")} /></PageFrame>;
   return <CreationForm key={`${identity.data.userId}:${props.workspaceId}`} {...props} userId={identity.data.userId} />;
 }
 

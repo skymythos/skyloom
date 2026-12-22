@@ -8,6 +8,7 @@ import { Dialog } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
 import { SelectControl } from "../components/ui/select";
 import { formatDisplayVersion } from "../lib/format-version";
+import { formatTranslatedError } from "../lib/i18n-errors";
 import { isAutoSavedSnapshotVersion } from "../lib/workflow-resource-display";
 import { deleteSkillDraft, deleteSkillDraftFile, getSkillDraft, publishSkillDraft, saveSkillDraftFile, saveSkillDraft } from "../lib/http-api";
 import { tryAutoInstallSkybotSkill } from "../lib/skybot-capabilities-api";
@@ -19,8 +20,9 @@ type SkillValidationView = { valid: boolean; version?: string; checkedAt?: strin
 type EditorFile = SkillDraftFile & { dataBase64?: string };
 
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const EMPTY_VERSIONS: readonly string[] = [];
 
-export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, onPublished, onClose, canDelete = false, onDeleted }: { workspaceId: string; initialDraft: SkillDraftView; currentVersion?: string; onPublished?: (version: string) => void; onClose: () => void; canDelete?: boolean; onDeleted?: () => void }) {
+export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, publishedVersions = EMPTY_VERSIONS, onPublished, onClose, canDelete = false, onDeleted }: { workspaceId: string; initialDraft: SkillDraftView; currentVersion?: string; publishedVersions?: readonly string[]; onPublished?: (version: string) => void; onClose: () => void; canDelete?: boolean; onDeleted?: () => void }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState(initialDraft);
@@ -36,7 +38,10 @@ export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, onPu
   const [readingFile, setReadingFile] = useState(false);
   const [needsFinalSave, setNeedsFinalSave] = useState(false);
   const [activeVersion, setActiveVersion] = useState(currentVersion);
-  const visibleActiveVersion = activeVersion && !isAutoSavedSnapshotVersion(activeVersion) ? activeVersion : undefined;
+  const [locallyPublishedVersions, setLocallyPublishedVersions] = useState<string[]>([]);
+  const knownPublishedVersions = mergePublishedVersions([...publishedVersions, ...locallyPublishedVersions], currentVersion);
+  const isSnapshotVersion = Boolean(activeVersion && isAutoSavedSnapshotVersion(activeVersion));
+  const visibleActiveVersion = activeVersion && !isSnapshotVersion ? activeVersion : undefined;
   const [publishOpen, setPublishOpen] = useState(false);
   const [publishVersionInput, setPublishVersionInput] = useState("");
   const [publishedNotice, setPublishedNotice] = useState("");
@@ -97,6 +102,7 @@ export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, onPu
     onSuccess: next => {
       setDraft(next); setFiles(next.files); setScope(next.scope === "public" ? "public" : "workspace_private");
       setDeletedFolders([]); setNeedsFinalSave(false); setPublishedNotice("");
+      setActiveVersion((prev) => (prev && isAutoSavedSnapshotVersion(prev) ? prev : "0.0.0-saved.local"));
       invalidateSkillCaches();
       autoInstallToSkybot(next.capabilityId);
     },
@@ -129,6 +135,7 @@ export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, onPu
       setDeletedFolders([]);
       setNeedsFinalSave(false);
       setActiveVersion(publishedVersion);
+      setLocallyPublishedVersions((prev) => mergePublishedVersions(prev, publishedVersion));
       setPublishedNotice(publishedVersion);
       setPublishOpen(false);
       invalidateSkillCaches();
@@ -149,7 +156,7 @@ export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, onPu
 
   function openPublishDialog() {
     publish.reset();
-    setPublishVersionInput(suggestPublishVersion(activeVersion, extractFrontmatterVersion(files)));
+    setPublishVersionInput(suggestPublishVersion(activeVersion, extractFrontmatterVersion(files), knownPublishedVersions));
     setPublishOpen(true);
   }
 
@@ -180,6 +187,7 @@ export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, onPu
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="break-words text-base font-semibold">{draft.displayName || draft.name}</h2>
           {visibleActiveVersion && <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground" title={visibleActiveVersion}>{formatDisplayVersion(visibleActiveVersion)}</span>}
+          {isSnapshotVersion && <span className="rounded-md bg-warning/15 px-2 py-0.5 text-xs text-warning">{t("skill.lifecycle.unpublishedDraftBadge")}</span>}
         </div>
         <p role="status" className="mt-1 text-xs text-muted-foreground">
           {publishedNotice
@@ -204,6 +212,14 @@ export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, onPu
         <Button variant="ghost" size="sm" type="button" disabled={busy || dirty} onClick={onClose}>{t("skill.skillWorkspace.close")}</Button>
       </div>
     </header>
+    {!readonly && isSnapshotVersion && (
+      <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/30 bg-warning/10 px-5 py-2.5 text-xs text-foreground">
+        <span>{t("skill.lifecycle.snapshotBanner")}</span>
+        <Button variant="outline" size="sm" type="button" disabled={busy} onClick={openPublishDialog}>
+          <Tag size={14} />{t("skill.lifecycle.publishFormalVersion")}
+        </Button>
+      </div>
+    )}
     {publishOpen && (
       <Dialog
         open
@@ -241,7 +257,7 @@ export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, onPu
           </label>
           <p className="m-0 text-muted-foreground">{t("skill.lifecycle.versionHint")}</p>
           {trimmedPublishVersion !== "" && !publishVersionValid && <p role="alert" className="m-0 text-destructive">{t("skill.lifecycle.versionInvalid")}</p>}
-          {publish.isError && <p role="alert" className="m-0 text-destructive">{t("skill.lifecycle.publishFailed")}</p>}
+          {publish.isError && <p role="alert" className="m-0 text-destructive">{formatTranslatedError(t, publish.error, "skill.lifecycle.publishFailed")}</p>}
         </div>
       </Dialog>
     )}
@@ -310,12 +326,46 @@ function syncFrontmatterVersion(files: EditorFile[], nextVersion: string): Edito
   return files.map((file, i) => (i === index ? { ...file, content: updatedContent } : file));
 }
 
-function suggestPublishVersion(currentVersion?: string, frontmatterVersion?: string): string {
-  if (frontmatterVersion && SEMVER_RE.test(frontmatterVersion) && !frontmatterVersion.startsWith("0.0.0-saved.") && frontmatterVersion !== currentVersion) {
-    return frontmatterVersion;
+type SemverParts = { major: number; minor: number; patch: number; raw: string };
+
+function parseSemver(value?: string): SemverParts | null {
+  if (!value || isAutoSavedSnapshotVersion(value)) return null;
+  const match = value.trim().match(/^(\d+)\.(\d+)\.(\d+)/);
+  if (!match || !SEMVER_RE.test(value.trim())) return null;
+  return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]), raw: value.trim() };
+}
+
+function compareSemver(a: SemverParts, b: SemverParts): number {
+  if (a.major !== b.major) return a.major - b.major;
+  if (a.minor !== b.minor) return a.minor - b.minor;
+  return a.patch - b.patch;
+}
+
+function mergePublishedVersions(versions: readonly string[], candidate?: string): string[] {
+  const seen = new Set<string>();
+  for (const item of [...versions, ...(candidate ? [candidate] : [])]) {
+    if (item && SEMVER_RE.test(item.trim()) && !isAutoSavedSnapshotVersion(item.trim())) {
+      seen.add(item.trim());
+    }
   }
-  if (!currentVersion || currentVersion.startsWith("0.0.0-saved.")) return "1.0.0";
-  const match = currentVersion.match(/^(\d+)\.(\d+)\.(\d+)/);
-  if (match) return `${match[1]}.${match[2]}.${Number(match[3]) + 1}`;
+  return Array.from(seen);
+}
+
+function suggestPublishVersion(currentVersion?: string, frontmatterVersion?: string, publishedVersions: readonly string[] = []): string {
+  const isSnapshot = Boolean(currentVersion && isAutoSavedSnapshotVersion(currentVersion));
+  const published = mergePublishedVersions(publishedVersions, currentVersion);
+  const publishedSet = new Set(published);
+  let highest: SemverParts | null = null;
+  for (const value of published) {
+    const parsed = parseSemver(value);
+    if (parsed && (!highest || compareSemver(parsed, highest) > 0)) highest = parsed;
+  }
+  const front = parseSemver(frontmatterVersion);
+  if (front && !publishedSet.has(front.raw)) {
+    if (highest && compareSemver(front, highest) > 0) return front.raw;
+    if (!highest && !isSnapshot) return front.raw;
+  }
+  if (highest) return `${highest.major}.${highest.minor}.${highest.patch + 1}`;
+  if (front && isSnapshot) return `${front.major}.${front.minor}.${front.patch + 1}`;
   return "1.0.0";
 }

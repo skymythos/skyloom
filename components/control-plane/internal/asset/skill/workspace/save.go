@@ -46,6 +46,9 @@ func (s *Service) Save(ctx context.Context, principal identity.Principal, reques
 	if compileErr != nil || compiled.Metadata.Name != value.Name {
 		return Draft{}, ErrInvalid
 	}
+	if preferred := strings.TrimSpace(compiled.Metadata.Version); preferred != "" {
+		return s.storeCurrentWithVersion(ctx, principal, value, request.ExpectedRevision, preferred)
+	}
 	return s.storeCurrent(ctx, principal, value, request.ExpectedRevision)
 }
 

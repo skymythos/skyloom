@@ -336,10 +336,17 @@ func TestAutopilotIMBindingAndManagedAgentKeyScope(t *testing.T) {
 	}
 	var dupErrEnv struct {
 		Code string `json:"code"`
+		Data struct {
+			HolderKind string `json:"holderKind"`
+			HolderName string `json:"holderName"`
+		} `json:"data"`
 	}
 	_ = json.Unmarshal(dupBindRec.Body.Bytes(), &dupErrEnv)
 	if dupErrEnv.Code != "autopilot.im_app_already_bound" {
 		t.Fatalf("duplicate bind code = %q, want autopilot.im_app_already_bound", dupErrEnv.Code)
+	}
+	if dupErrEnv.Data.HolderKind != "managed_agent" || dupErrEnv.Data.HolderName == "" {
+		t.Fatalf("duplicate bind missing holder details: %+v", dupErrEnv.Data)
 	}
 	getRec := doReq(h, http.MethodGet, "/api/v1/autopilot/agents/"+agentID+"?workspaceId=ws-1", "", &admin, "")
 	if getRec.Code != http.StatusOK {

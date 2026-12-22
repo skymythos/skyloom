@@ -302,11 +302,13 @@ func toolchainReleaseList(h *Handler, w http.ResponseWriter, r *http.Request) {
 func skillDraftFailure(h *Handler, w http.ResponseWriter, r *http.Request, err error) {
 	var bundleErr *skillworkspace.BundleValidationError
 	switch {
-	case errors.Is(err, skillworkspace.ErrForbidden):
+	case errors.Is(err, skillworkspace.ErrForbidden), errors.Is(err, capabilityregistry.ErrForbidden):
 		h.authFailure(w, r, authz.ErrForbidden)
-	case errors.Is(err, skillworkspace.ErrNotFound):
+	case errors.Is(err, skillworkspace.ErrNotFound), errors.Is(err, capabilityregistry.ErrNotFound):
 		response.Failure(w, r, response.Fault{Status: 404, Code: "capability.skill_draft.not_found", Info: "The Skill Draft was not found."})
-	case errors.Is(err, skillworkspace.ErrRevisionConflict):
+	case errors.Is(err, capabilityregistry.ErrVersionExists):
+		response.Failure(w, r, response.Fault{Status: 409, Code: "capability.version_exists", Info: "The Skill version already exists."})
+	case errors.Is(err, skillworkspace.ErrRevisionConflict), errors.Is(err, capabilityregistry.ErrRevisionConflict):
 		response.Failure(w, r, response.Fault{Status: 409, Code: "capability.skill_draft.revision_conflict", Info: "The Skill Draft has changed since it was loaded."})
 	case errors.As(err, &bundleErr):
 		response.Failure(w, r, response.Fault{
@@ -315,7 +317,7 @@ func skillDraftFailure(h *Handler, w http.ResponseWriter, r *http.Request, err e
 			Info:   bundleErr.Error(),
 			Data:   validationIssuesData{Issues: bundleErr.Issues},
 		})
-	case errors.Is(err, skillworkspace.ErrInvalid):
+	case errors.Is(err, skillworkspace.ErrInvalid), errors.Is(err, capabilityregistry.ErrInvalid):
 		h.invalid(w, r)
 	default:
 		h.operationFailed(w, r, "capability.skill_draft.operation_failed", "Skill Draft operation failed.")

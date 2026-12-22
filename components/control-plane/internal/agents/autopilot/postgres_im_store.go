@@ -3,7 +3,6 @@ package autopilot
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -286,12 +285,12 @@ func (s PostgresStore) imClaimConflictError(ctx context.Context, providerFamily,
 	}
 	switch table {
 	case "autopilot_im_connections":
-		var name string
-		if qErr := s.query.QueryRow(ctx, `SELECT COALESCE(a.body->>'name', a.slug, a.id) FROM autopilot_im_connections c JOIN autopilot_managed_agents a ON a.workspace_id=c.workspace_id AND a.id=c.agent_id WHERE c.id=$1`, connID).Scan(&name); qErr == nil && name != "" {
-			return fmt.Errorf("%w: already bound to Managed Agent %q", ErrIMAppAlreadyBound, name)
+		var name, agentID string
+		if qErr := s.query.QueryRow(ctx, `SELECT a.id, COALESCE(a.body->>'name', a.slug, a.id) FROM autopilot_im_connections c JOIN autopilot_managed_agents a ON a.workspace_id=c.workspace_id AND a.id=c.agent_id WHERE c.id=$1`, connID).Scan(&agentID, &name); qErr == nil && name != "" {
+			return &IMAppAlreadyBoundError{AppID: appID, HolderKind: "managed_agent", HolderName: name, HolderID: agentID}
 		}
 	case "enterprise_connector_provider_configs":
-		return fmt.Errorf("%w: already bound to platform shared IM connector", ErrIMAppAlreadyBound)
+		return &IMAppAlreadyBoundError{AppID: appID, HolderKind: "platform_bot", HolderID: connID}
 	}
 	return ErrIMAppAlreadyBound
 }

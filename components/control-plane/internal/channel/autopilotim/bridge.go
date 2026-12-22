@@ -244,11 +244,8 @@ func (b *Bridge) appendExistingTurn(ctx context.Context, conn autopilot.IMConnec
 	if errors.Is(err, autopilot.ErrConflict) {
 		return true, b.sendTextReply(ctx, conn, sender, ev, "上一轮请求仍在处理中，请稍后再试。")
 	}
-	if mcpAuthErr, ok := errors.AsType[*autopilot.MCPAuthorizationRequiredError](err); ok {
-		return true, b.notifyMCPAuthLink(ctx, conn, sender, ev, mcpAuthErr)
-	}
-	if errors.Is(err, autopilot.ErrForbidden) {
-		return true, b.sendForbiddenReply(ctx, conn, sender, ev)
+	if handled, accessErr := b.handleSessionAccessError(ctx, conn, sender, ev, err); handled {
+		return true, accessErr
 	}
 	return false, nil
 }
@@ -271,11 +268,8 @@ func (b *Bridge) handleApprovalReply(ctx context.Context, conn autopilot.IMConne
 		Approved:             &approved,
 		Reason:               text,
 	})
-	if mcpAuthErr, ok := errors.AsType[*autopilot.MCPAuthorizationRequiredError](err); ok {
-		return b.notifyMCPAuthLink(ctx, conn, sender, ev, mcpAuthErr)
-	}
-	if errors.Is(err, autopilot.ErrForbidden) {
-		return b.sendForbiddenReply(ctx, conn, sender, ev)
+	if handled, accessErr := b.handleSessionAccessError(ctx, conn, sender, ev, err); handled {
+		return accessErr
 	}
 	if err != nil {
 		return b.sendTextReply(ctx, conn, sender, ev, "审批状态已变更，请稍后重试。")
@@ -314,11 +308,8 @@ func (b *Bridge) startNewSession(ctx context.Context, conn autopilot.IMConnectio
 		InitialMessage: text,
 	})
 	if err != nil {
-		if mcpAuthErr, ok := errors.AsType[*autopilot.MCPAuthorizationRequiredError](err); ok {
-			return b.notifyMCPAuthLink(ctx, conn, sender, ev, mcpAuthErr)
-		}
-		if errors.Is(err, autopilot.ErrForbidden) {
-			return b.sendForbiddenReply(ctx, conn, sender, ev)
+		if handled, accessErr := b.handleSessionAccessError(ctx, conn, sender, ev, err); handled {
+			return accessErr
 		}
 		b.logger.Warn("autopilot IM create session failed", "connection_id", conn.ID, "agent_id", conn.AgentID, "error", err)
 		return b.sendTextReply(ctx, conn, sender, ev, "当前无法启动托管会话，请稍后再试。")

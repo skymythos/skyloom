@@ -176,7 +176,7 @@ beforeEach(() => {
 });
 
 describe("SkyBot 统一已归档主画布工作台 (方案 A)", () => {
-  it("从侧栏归档 Quick Chat，点底部统一入口进入方案 A，查看同名摘要与无确认单删/清空", async () => {
+  it("从侧栏归档 Quick Chat，点底部统一入口进入方案 A，查看同名摘要并二次确认单删/清空", async () => {
     const state: HarnessState = {
       conversations: [
         makeConversation({ id: "qc-live", title: "活跃会话", archived: false, lastMessagePreview: "刚发的消息" }),
@@ -221,20 +221,33 @@ describe("SkyBot 统一已归档主画布工作台 (方案 A)", () => {
     expect(screen.getByText("/workspace/projects/local-verify-67654")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    // 4. 切换 Tab 与搜索栏测试 + 无二次确认删除项目
+    // 4. 切换 Tab 与搜索栏测试 + 二次确认删除项目（取消不删除，确认才删除）
     await user.click(screen.getByRole("tab", { name: "Projects (1)" }));
     expect(screen.queryByText("活跃会话")).toBeNull();
     const deleteProjectBtn = screen.getByRole("button", { name: "彻底删除：LocalVerify-67654" });
     await user.click(deleteProjectBtn);
-    expect(screen.queryByRole("alertdialog")).toBeNull();
+    let confirmDialog = await screen.findByRole("dialog");
+    expect(within(confirmDialog).getByText(/LocalVerify-67654/)).toBeTruthy();
+    expect(projectApi.purgeChatProject).toHaveBeenCalledTimes(0);
+    await user.click(within(confirmDialog).getByRole("button", { name: "取消" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(projectApi.purgeChatProject).toHaveBeenCalledTimes(0);
+    expect(screen.getByText("LocalVerify-67654")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "彻底删除：LocalVerify-67654" }));
+    confirmDialog = await screen.findByRole("dialog");
+    await user.click(within(confirmDialog).getByRole("button", { name: "确认彻底删除" }));
     await waitFor(() => expect(projectApi.purgeChatProject).toHaveBeenCalledTimes(1));
     await screen.findByText("暂无已归档内容");
 
-    // 5. 切回 Quick Chat Tab 并执行“清空 Quick Chat (3)”——无确认弹窗直接清空
+    // 5. 切回 Quick Chat Tab 并执行“清空 Quick Chat (3)”——弹窗确认后清空
     await user.click(screen.getByRole("tab", { name: "Quick Chat (3)" }));
     const clearQuickBtn = await screen.findByRole("button", { name: "清空 Quick Chat (3)" });
     await user.click(clearQuickBtn);
-    expect(screen.queryByRole("alertdialog")).toBeNull();
+    confirmDialog = await screen.findByRole("dialog");
+    expect(within(confirmDialog).getByText(/3 项/)).toBeTruthy();
+    expect(httpApi.deleteChatConversation).toHaveBeenCalledTimes(0);
+    await user.click(within(confirmDialog).getByRole("button", { name: "确认彻底删除" }));
     await waitFor(() => expect(httpApi.deleteChatConversation).toHaveBeenCalledTimes(3));
     await screen.findByText("暂无已归档内容");
   });
@@ -282,6 +295,8 @@ describe("SkyBot 统一已归档主画布工作台 (方案 A)", () => {
     vi.mocked(projectApi.purgeChatProject).mockRejectedValueOnce(new Error("容器删除中"));
     await user.click(screen.getByRole("checkbox", { name: "全选" }));
     await user.click(screen.getByRole("button", { name: "彻底删除 (2)" }));
+    const batchDialog = await screen.findByRole("dialog");
+    await user.click(within(batchDialog).getByRole("button", { name: "确认彻底删除" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("已完成 1 项，1 项删除失败并已保留勾选");
     expect(screen.getByText("已选 1 项")).toBeTruthy();

@@ -56,7 +56,7 @@ $defs:
     type: object
     additionalProperties: false
     required: [userId, displayName, isSystemAdmin, isAdmin, workspaceMemberships, organizations, organizationMemberships]
-    properties: { userId: { type: string }, email: { type: string }, displayName: { type: string }, status: { type: string }, isSystemAdmin: { type: boolean }, isAdmin: { type: boolean }, platformRole: { type: string, enum: [admin, operations, member] }, workspaceMemberships: { type: array, items: { $ref: '#/$defs/Membership' } }, organizations: { type: array, items: { $ref: '#/$defs/Organization' } }, organizationMemberships: { type: array, items: { $ref: '#/$defs/OrganizationMembership' } } }
+    properties: { userId: { type: string }, email: { type: string }, displayName: { type: string }, status: { type: string }, isSystemAdmin: { type: boolean }, isAdmin: { type: boolean }, platformRole: { type: string, enum: [admin, operations, member] }, platformRoles: { type: array, items: { $ref: '#/$defs/AssignedRoleSummary' } }, platformPermissions: { type: array, items: { type: string } }, globalWorkspacePermissions: { type: array, items: { type: string } }, workspaceMemberships: { type: array, items: { $ref: '#/$defs/Membership' } }, organizations: { type: array, items: { $ref: '#/$defs/Organization' } }, organizationMemberships: { type: array, items: { $ref: '#/$defs/OrganizationMembership' } } }
   AccountProfile:
     type: object
     additionalProperties: false
@@ -84,11 +84,16 @@ $defs:
     additionalProperties: false
     required: [id, organizationId, name, region, status, revision, public, createdAt, updatedAt]
     properties: { id: { type: string }, organizationId: { type: string }, name: { type: string }, description: { type: string }, region: { type: string }, status: { type: string }, revision: { type: integer, minimum: 0 }, public: { type: boolean }, createdAt: { type: string, format: date-time }, updatedAt: { type: string, format: date-time }, archivedAt: { type: string, format: date-time } }
+  AssignedRoleSummary:
+    type: object
+    additionalProperties: false
+    required: [id, slug, displayName, isSystem]
+    properties: { id: { type: string }, slug: { type: string }, displayName: { type: string }, isSystem: { type: boolean } }
   Membership:
     type: object
     additionalProperties: false
     required: [userId, workspaceId, role, createdAt]
-    properties: { userId: { type: string }, workspaceId: { type: string }, workspaceName: { type: string }, workspacePublic: { type: boolean }, organizationId: { type: string }, role: { type: string, enum: [workspace_admin, workspace_member, workspace_viewer] }, createdAt: { type: string, format: date-time } }
+    properties: { userId: { type: string }, workspaceId: { type: string }, workspaceName: { type: string }, workspacePublic: { type: boolean }, organizationId: { type: string }, role: { type: string, enum: [workspace_admin, workspace_member, workspace_viewer] }, roles: { type: array, items: { $ref: '#/$defs/AssignedRoleSummary' } }, permissions: { type: array, items: { type: string } }, createdAt: { type: string, format: date-time } }
   OrganizationMembership:
     type: object
     additionalProperties: false
@@ -98,7 +103,7 @@ $defs:
     type: object
     additionalProperties: false
     required: [userId, email, displayName, status, kind, platformRole, workspaceMemberships]
-    properties: { userId: { type: string }, email: { type: string }, displayName: { type: string }, status: { type: string, enum: [active, suspended, deactivated] }, kind: { $ref: '#/$defs/UserKind' }, platformRole: { type: string, enum: [admin, operations, member] }, workspaceMemberships: { type: array, items: { $ref: '#/$defs/Membership' } } }
+    properties: { userId: { type: string }, email: { type: string }, displayName: { type: string }, status: { type: string, enum: [active, suspended, deactivated] }, kind: { $ref: '#/$defs/UserKind' }, platformRole: { type: string, enum: [admin, operations, member] }, platformRoles: { type: array, items: { $ref: '#/$defs/AssignedRoleSummary' } }, platformRoleIds: { type: array, items: { type: string } }, workspaceMemberships: { type: array, items: { $ref: '#/$defs/Membership' } } }
   RequirementSource:
     type: object
     additionalProperties: false
@@ -119,18 +124,18 @@ $defs:
   SetUserStatusInput: { type: object, additionalProperties: false, required: [userId, status], properties: { userId: { type: string }, status: { type: string, enum: [active, suspended, deactivated] } } }
   WorkspaceRole: { type: string, enum: [workspace_admin, workspace_member, workspace_viewer] }
   UserKind: { type: string, description: 'human is a login member; service is the read-only, non-login identity of the retired Agent Cowork assistant; member and platform-user commands refuse it.', enum: [human, service] }
-  WorkspaceMember: { type: object, additionalProperties: false, required: [userId, email, displayName, status, kind, role, joinedAt], properties: { userId: { type: string }, email: { type: string }, displayName: { type: string }, status: { type: string, enum: [active, suspended, deactivated] }, kind: { $ref: '#/$defs/UserKind' }, role: { $ref: '#/$defs/WorkspaceRole' }, joinedAt: { type: string, format: date-time } } }
+  WorkspaceMember: { type: object, additionalProperties: false, required: [userId, email, displayName, status, kind, role, joinedAt], properties: { userId: { type: string }, email: { type: string }, displayName: { type: string }, status: { type: string, enum: [active, suspended, deactivated] }, kind: { $ref: '#/$defs/UserKind' }, role: { $ref: '#/$defs/WorkspaceRole' }, roles: { type: array, items: { $ref: '#/$defs/AssignedRoleSummary' } }, roleIds: { type: array, items: { type: string } }, joinedAt: { type: string, format: date-time } } }
   WorkspaceDirectoryMember: { type: object, additionalProperties: false, required: [userId, displayName, kind, status], description: Read-only view of an active Workspace member. It never carries email or role., properties: { userId: { type: string }, displayName: { type: string }, kind: { $ref: '#/$defs/UserKind' }, status: { type: string, enum: [active] } } }
   WorkspaceCandidate: { type: object, additionalProperties: false, required: [userId, email, displayName, status], properties: { userId: { type: string }, email: { type: string }, displayName: { type: string }, status: { type: string, enum: [active, suspended, deactivated] } } }
   PlatformAccountCreationResult: { type: object, additionalProperties: false, required: [user], properties: { user: { $ref: '#/$defs/PlatformUser' } } }
-  WorkspaceInvitation: { type: object, additionalProperties: true, required: [id, workspaceId, email, role, createdAt, expiresAt], properties: { id: { type: string }, workspaceId: { type: string }, email: { type: string }, role: { $ref: '#/$defs/WorkspaceRole' }, createdAt: { type: string, format: date-time }, expiresAt: { type: string, format: date-time } } }
+  WorkspaceInvitation: { type: object, additionalProperties: true, required: [id, workspaceId, email, role, createdAt, expiresAt], properties: { id: { type: string }, workspaceId: { type: string }, email: { type: string }, role: { $ref: '#/$defs/WorkspaceRole' }, roles: { type: array, items: { $ref: '#/$defs/AssignedRoleSummary' } }, roleIds: { type: array, items: { type: string } }, createdAt: { type: string, format: date-time }, expiresAt: { type: string, format: date-time } } }
   WorkspaceAccess: { type: object, additionalProperties: false, required: [members, invitations], properties: { members: { type: array, items: { $ref: '#/$defs/WorkspaceMember' } }, invitations: { type: array, items: { $ref: '#/$defs/WorkspaceInvitation' } } } }
   WorkspaceInvitationResult: { type: object, additionalProperties: false, required: [invitation, token], properties: { invitation: { $ref: '#/$defs/WorkspaceInvitation' }, token: { type: string } } }
-  WorkspaceAccessInviteInput: { type: object, additionalProperties: false, required: [workspaceId, email, role], properties: { workspaceId: { type: string }, email: { type: string }, role: { $ref: '#/$defs/WorkspaceRole' } } }
+  WorkspaceAccessInviteInput: { type: object, additionalProperties: false, required: [workspaceId, email, role], properties: { workspaceId: { type: string }, email: { type: string }, role: { $ref: '#/$defs/WorkspaceRole' }, roleIds: { type: array, items: { type: string } } } }
   WorkspaceAccessMemberCreateInput: { type: object, additionalProperties: false, required: [workspaceId, email, displayName, role], properties: { workspaceId: { type: string, minLength: 1 }, email: { type: string, format: email, maxLength: 254 }, displayName: { type: string, minLength: 1, maxLength: 128 }, role: { $ref: '#/$defs/WorkspaceRole' } } }
-  WorkspaceAccessMemberAddInput: { type: object, additionalProperties: false, required: [workspaceId, userId, role], properties: { workspaceId: { type: string, minLength: 1 }, userId: { type: string, minLength: 1 }, role: { $ref: '#/$defs/WorkspaceRole' } } }
+  WorkspaceAccessMemberAddInput: { type: object, additionalProperties: false, required: [workspaceId, userId, role], properties: { workspaceId: { type: string, minLength: 1 }, userId: { type: string, minLength: 1 }, role: { $ref: '#/$defs/WorkspaceRole' }, roleIds: { type: array, items: { type: string } } } }
   WorkspaceMemberCreationResult: { type: object, additionalProperties: false, required: [member, initialPassword], properties: { member: { $ref: '#/$defs/WorkspaceMember' }, initialPassword: { type: string, minLength: 12, writeOnly: true, description: Returned once after account creation and never persisted as plaintext. } } }
-  WorkspaceAccessMemberUpdateInput: { type: object, additionalProperties: false, required: [workspaceId, userId, role], properties: { workspaceId: { type: string }, userId: { type: string }, role: { $ref: '#/$defs/WorkspaceRole' } } }
+  WorkspaceAccessMemberUpdateInput: { type: object, additionalProperties: false, required: [workspaceId, userId, role], properties: { workspaceId: { type: string }, userId: { type: string }, role: { $ref: '#/$defs/WorkspaceRole' }, roleIds: { type: array, items: { type: string } } } }
   WorkspaceAccessMemberRemoveInput: { type: object, additionalProperties: false, required: [workspaceId, userId], properties: { workspaceId: { type: string }, userId: { type: string } } }
   WorkspaceAccessInvitationRevokeInput: { type: object, additionalProperties: false, required: [workspaceId, invitationId], properties: { workspaceId: { type: string }, invitationId: { type: string } } }
   Deleted: { type: object, additionalProperties: false, required: [deleted], properties: { deleted: { type: boolean, const: true } } }

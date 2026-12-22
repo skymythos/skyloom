@@ -76,6 +76,7 @@ export const commonMessages = {
   "errors.skillRevisionConflict": { "zh-CN": "Skill 草稿已更新，请刷新后重试。", en: "The Skill draft has changed. Refresh and try again." },
   "errors.skillTooLarge": { "zh-CN": "Skill ZIP 超过上传大小限制。", en: "The Skill ZIP exceeds the upload size limit." },
   "errors.skillInvalidBundle": { "zh-CN": "ZIP 内容不符合 Skill Bundle 规范。", en: "The ZIP does not meet the Skill Bundle specification." },
+  "errors.skillBundleCorrupted": { "zh-CN": "该 Skill 包内容校验异常或版本已损坏，请打开 Skill 编辑器重新保存并发布后再安装。", en: "Skill bundle integrity check failed. Re-save or republish this Skill before installing." },
   "errors.skillInvalidBundleDetail": { "zh-CN": "{{detail}}", en: "{{detail}}" },
   "errors.skillInvalidBundleDetails": { "zh-CN": "{{detail}}（另有 {{more}} 项问题）", en: "{{detail}} ({{more}} more)" },
   "errors.skillUploadFailed": { "zh-CN": "Skill ZIP 上传失败，请稍后重试。", en: "The Skill ZIP upload failed. Try again later." },

@@ -11,6 +11,7 @@ import (
 	enterpriseconnector "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/connector/enterprise"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/observability/telemetry"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/rbac"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/authz"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/decode"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/response"
@@ -71,6 +72,8 @@ type Config struct {
 	PersonalInstructions PersonalInstructions
 	EnterpriseConnectors EnterpriseConnectors
 	PlatformTelemetry    PlatformTelemetry
+	Authorizer           rbac.Authorizer
+	WorkspaceRoles       WorkspaceRoleExtension
 	RequirementSources   []string
 	// TrackerRequirementSources 是 tracker Connector 目录的只读端口；为 nil 时
 	// 需求来源列表保持环境变量白名单的旧行为。
@@ -85,11 +88,17 @@ type Handler struct {
 	personalInstructions PersonalInstructions
 	enterpriseConnectors EnterpriseConnectors
 	platformTelemetry    PlatformTelemetry
+	authorizer           rbac.Authorizer
+	workspaceRoles       WorkspaceRoleExtension
 	requirementSources   []RequirementSource
 	trackerSources       TrackerRequirementSources
 }
 
 func New(config Config) *Handler {
+	authorizer := config.Authorizer
+	if authorizer == nil {
+		authorizer = rbac.NewStaticAuthorizer(rbac.EditionCE)
+	}
 	return &Handler{
 		embeddingRequired:    config.EmbeddingRequired,
 		onboarding:           config.Onboarding,
@@ -98,6 +107,8 @@ func New(config Config) *Handler {
 		personalInstructions: config.PersonalInstructions,
 		enterpriseConnectors: config.EnterpriseConnectors,
 		platformTelemetry:    config.PlatformTelemetry,
+		authorizer:           authorizer,
+		workspaceRoles:       config.WorkspaceRoles,
 		requirementSources:   AvailableRequirementSources(config.RequirementSources),
 		trackerSources:       config.TrackerRequirementSources,
 	}
@@ -162,51 +173,6 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *Handler) workspaceAccessGet(w http.ResponseWriter, r *http.Request) {
-	principal, workspaceID, ok := h.workspaceQuery(w, r)
-	if !ok {
-		return
-	}
-	value, err := h.organizations.ListWorkspaceAccess(r.Context(), principal, workspaceID)
-	if err != nil {
-		identityFailure(w, r, err)
-		return
-	}
-	response.OK(w, r, value)
-}
-
-type workspaceAccessCommand struct {
-	WorkspaceID  string            `json:"workspaceId"`
-	UserID       string            `json:"userId,omitempty"`
-	InvitationID string            `json:"invitationId,omitempty"`
-	Email        string            `json:"email,omitempty"`
-	DisplayName  string            `json:"displayName,omitempty"`
-	Role         iam.WorkspaceRole `json:"role,omitempty"`
-}
-
-func (h *Handler) workspaceAccessMemberCreate(w http.ResponseWriter, r *http.Request) {
-	// Every outcome is non-cacheable because a successful response contains
-	// the only plaintext copy of the generated initial password.
-	w.Header().Set("Cache-Control", "no-store")
-	input, principal, ok := h.workspaceAccessCommand(w, r)
-	if !ok || strings.TrimSpace(input.Email) == "" || strings.TrimSpace(input.DisplayName) == "" || input.Role == "" {
-		if ok {
-			invalidRequest(w, r)
-		}
-		return
-	}
-	value, err := h.organizations.CreateWorkspaceMember(r.Context(), principal, input.WorkspaceID, input.Email, input.DisplayName, input.Role)
-	if err != nil {
-		if errors.Is(err, iam.ErrConflict) {
-			response.Failure(w, r, response.Fault{Status: http.StatusConflict, Code: "workspace_access.account_exists", Info: "该邮箱已存在账户，原密码未被修改。"})
-			return
-		}
-		identityFailure(w, r, err)
-		return
-	}
-	response.Created(w, r, value)
-}
-
 func (h *Handler) workspaceAccessCandidates(w http.ResponseWriter, r *http.Request) {
 	principal, workspaceID, ok := h.workspaceQuery(w, r)
 	if !ok {
@@ -218,68 +184,6 @@ func (h *Handler) workspaceAccessCandidates(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	response.OK(w, r, result)
-}
-
-func (h *Handler) workspaceAccessMemberAdd(w http.ResponseWriter, r *http.Request) {
-	input, principal, ok := h.workspaceAccessCommand(w, r)
-	if !ok || strings.TrimSpace(input.UserID) == "" || input.Role == "" {
-		if ok {
-			invalidRequest(w, r)
-		}
-		return
-	}
-	result, err := h.organizations.AddExistingWorkspaceMember(r.Context(), principal, input.WorkspaceID, input.UserID, input.Role)
-	if err != nil {
-		identityFailure(w, r, err)
-		return
-	}
-	response.Created(w, r, result)
-}
-
-func (h *Handler) workspaceAccessCommand(w http.ResponseWriter, r *http.Request) (workspaceAccessCommand, iam.Principal, bool) {
-	if !requireMethod(w, r, http.MethodPost) || !h.hasOrganizations(w, r) {
-		return workspaceAccessCommand{}, iam.Principal{}, false
-	}
-	principal, ok := h.principal(w, r)
-	if !ok {
-		return workspaceAccessCommand{}, iam.Principal{}, false
-	}
-	var input workspaceAccessCommand
-	if !jsonBody(w, r, &input) || strings.TrimSpace(input.WorkspaceID) == "" {
-		return workspaceAccessCommand{}, iam.Principal{}, false
-	}
-	return input, principal, true
-}
-
-func (h *Handler) workspaceAccessInvite(w http.ResponseWriter, r *http.Request) {
-	input, principal, ok := h.workspaceAccessCommand(w, r)
-	if !ok || strings.TrimSpace(input.Email) == "" || input.Role == "" {
-		if ok {
-			invalidRequest(w, r)
-		}
-		return
-	}
-	value, err := h.organizations.InviteWorkspaceMember(r.Context(), principal, input.WorkspaceID, input.Email, input.Role)
-	if err != nil {
-		identityFailure(w, r, err)
-		return
-	}
-	response.Created(w, r, value)
-}
-
-func (h *Handler) workspaceAccessMemberUpdate(w http.ResponseWriter, r *http.Request) {
-	input, principal, ok := h.workspaceAccessCommand(w, r)
-	if !ok || strings.TrimSpace(input.UserID) == "" || input.Role == "" {
-		if ok {
-			invalidRequest(w, r)
-		}
-		return
-	}
-	if err := h.organizations.UpdateWorkspaceMember(r.Context(), principal, input.WorkspaceID, input.UserID, input.Role); err != nil {
-		identityFailure(w, r, err)
-		return
-	}
-	response.OK(w, r, map[string]bool{"updated": true})
 }
 
 func (h *Handler) workspaceAccessMemberRemove(w http.ResponseWriter, r *http.Request) {
@@ -320,7 +224,12 @@ func (h *Handler) authMe(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	response.OK(w, r, newAuthMeResponse(principal))
+	eff, err := h.authorizer.Effective(r.Context(), principal)
+	if err != nil {
+		identityFailure(w, r, err)
+		return
+	}
+	response.OK(w, r, newAuthMeResponse(principal, eff))
 }
 
 func (h *Handler) accountProfileGet(w http.ResponseWriter, r *http.Request) {
@@ -381,15 +290,15 @@ type accountProfileInput struct {
 	ChatDetailMode         *string `json:"chatDetailMode"`
 	GitCloneTimeoutMinutes *int    `json:"gitCloneTimeoutMinutes"`
 	DisplayName            string  `json:"displayName"`
-	Title                  string `json:"title,omitempty"`
-	Department             string `json:"department,omitempty"`
-	EmployeeID             string `json:"employeeId,omitempty"`
-	Manager                string `json:"manager,omitempty"`
-	Timezone               string `json:"timezone"`
-	Language               string `json:"language"`
-	Theme                  string `json:"theme"`
-	TaskNotifications      *bool  `json:"taskNotifications"`
-	ApprovalNotifications  *bool  `json:"approvalNotifications"`
+	Title                  string  `json:"title,omitempty"`
+	Department             string  `json:"department,omitempty"`
+	EmployeeID             string  `json:"employeeId,omitempty"`
+	Manager                string  `json:"manager,omitempty"`
+	Timezone               string  `json:"timezone"`
+	Language               string  `json:"language"`
+	Theme                  string  `json:"theme"`
+	TaskNotifications      *bool   `json:"taskNotifications"`
+	ApprovalNotifications  *bool   `json:"approvalNotifications"`
 }
 
 func (input accountProfileInput) accountProfile() iam.AccountProfile {
@@ -583,6 +492,13 @@ func (h *Handler) teamList(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		identityFailure(w, r, err)
 		return
+	}
+	if h.workspaceRoles != nil {
+		result, err = h.workspaceRoles.HydratePlatformUsers(r.Context(), result)
+		if err != nil {
+			identityFailure(w, r, err)
+			return
+		}
 	}
 	page, total := pageSlice(result, values)
 	response.List(w, r, http.StatusOK, page, total)

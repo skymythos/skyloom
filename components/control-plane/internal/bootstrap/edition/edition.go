@@ -9,8 +9,22 @@ import (
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	memoryengine "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/memory/engine"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/rbac"
 	environmentconfig "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/profile"
+	httpidentity "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/identity"
+	"net/http"
 )
+
+type AuthorizerHandle struct {
+	Authorizer               rbac.Authorizer
+	RoleLoader               iam.RoleBindingLoader
+	InvitationAcceptedBinder iam.InvitationAcceptedBinder
+	ExternalLoginBinder      iam.ExternalLoginBinder
+	WorkspaceRoles           httpidentity.WorkspaceRoleExtension
+	MountRoutes              func(mux *http.ServeMux, protect func(http.Handler) http.Handler)
+	RunSync                  func(ctx context.Context)
+	SetNotifier              func(fn func(ctx context.Context, userIDs []string, workspaceID string))
+}
 
 const (
 	CE = "ce"

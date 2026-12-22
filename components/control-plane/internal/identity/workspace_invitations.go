@@ -41,6 +41,11 @@ func (s *Service) AcceptWorkspaceInvitation(ctx context.Context, token, displayN
 	if err != nil {
 		return LoginResult{}, err
 	}
+	if s.invitationAcceptedBinder != nil {
+		if bindErr := s.invitationAcceptedBinder(ctx, invitation.ID, invitation.WorkspaceID, invitation.Email); bindErr != nil {
+			return LoginResult{}, bindErr
+		}
+	}
 	return s.Login(ctx, invitation.Email, password)
 }
 

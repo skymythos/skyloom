@@ -39,6 +39,8 @@ type Principal struct {
 	Status                  UserStatus
 	Kind                    UserKind
 	PlatformRole            PlatformRole
+	PlatformRoleIDs         []string
+	WorkspaceRoleIDs        map[string][]string
 	Roles                   []Role
 	WorkspaceIDs            []string
 	Memberships             []Membership
@@ -110,6 +112,9 @@ func (principal Principal) CanWriteWorkspace(workspaceID string) bool {
 	}
 	for _, membership := range principal.Memberships {
 		if membership.WorkspaceID == workspaceID {
+			if membership.Role == WorkspaceViewer {
+				return false
+			}
 			return membership.Role == WorkspaceMember || membership.Role == WorkspaceAdmin
 		}
 	}
@@ -180,7 +185,20 @@ func (principal Principal) HasRole(role Role) bool {
 
 type principalContextKey struct{}
 
+func cloneWorkspaceRoleIDs(src map[string][]string) map[string][]string {
+	if src == nil {
+		return nil
+	}
+	out := make(map[string][]string, len(src))
+	for k, v := range src {
+		out[k] = slices.Clone(v)
+	}
+	return out
+}
+
 func WithPrincipal(ctx context.Context, principal Principal) context.Context {
+	principal.PlatformRoleIDs = slices.Clone(principal.PlatformRoleIDs)
+	principal.WorkspaceRoleIDs = cloneWorkspaceRoleIDs(principal.WorkspaceRoleIDs)
 	principal.Roles = append([]Role(nil), principal.Roles...)
 	principal.WorkspaceIDs = append([]string(nil), principal.WorkspaceIDs...)
 	principal.Memberships = append([]Membership(nil), principal.Memberships...)
@@ -194,6 +212,8 @@ func PrincipalFromContext(ctx context.Context) (Principal, bool) {
 	if !ok {
 		return Principal{}, false
 	}
+	principal.PlatformRoleIDs = slices.Clone(principal.PlatformRoleIDs)
+	principal.WorkspaceRoleIDs = cloneWorkspaceRoleIDs(principal.WorkspaceRoleIDs)
 	principal.Roles = append([]Role(nil), principal.Roles...)
 	principal.WorkspaceIDs = append([]string(nil), principal.WorkspaceIDs...)
 	principal.Memberships = append([]Membership(nil), principal.Memberships...)

@@ -13,7 +13,7 @@ import { SelectControl } from "../components/ui/select";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { useI18n } from "../components/use-i18n";
-import { canManageWorkspaceResource } from "../lib/access";
+import { hasWorkspacePermission } from "../lib/permissions";
 import { importWorkNodeArtifact, listAgentRuntimeCatalog, listAvailableModels, listCapabilities, listWorkNodeDefinitions, saveWorkNodeDraft } from "../lib/http-api";
 import { useCurrentIdentity } from "../lib/auth-api";
 import type { WorkNodeDefinition } from "../lib/types";
@@ -44,7 +44,7 @@ export function useCreationCatalog(workspaceId: string) {
 export function WorkNodeCreatePage(props: Props) {
   const { t } = useI18n();
   const catalog = useCreationCatalog(props.workspaceId);
-  const allowed = canManageWorkspaceResource(catalog.identity.data, props.workspaceId);
+  const allowed = hasWorkspacePermission(catalog.identity.data, props.workspaceId, "workflow.flow:write");
   if (catalog.identity.isSuccess && !allowed) {
     return <PageFrame><PageColumn className="gap-5"><PageHeader title={t("workflow.worknodesPage.newWorknode")} description={t(props.generated ? "task.taskDetailPage.generatedWorkNodeSourceHint" : "workflow.worknodesPage.createFormHint")} back={{ label: t("cowork.agentCoworkPage.backToList"), to: props.returnHref }} /><PageState kind="error" title={t("workspaceSettings.denied")} /></PageColumn></PageFrame>;
   }

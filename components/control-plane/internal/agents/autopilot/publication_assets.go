@@ -359,8 +359,8 @@ func (s *Service) verifyMCPLocks(ctx context.Context, caller iam.Principal, ver 
 	}
 	bindings := make([]MCPBinding, 0, len(frozen))
 	for _, lock := range frozen {
-		if isOpenOrUnattendedGroupContext(ctx) && lock.Binding.CredentialMode == CredentialModeOBO {
-			return nil, ErrForbidden
+		if err := checkOBOMCPContext(ctx, lock.Binding.CredentialMode); err != nil {
+			return nil, err
 		}
 		if err := s.verifyMCPLock(ctx, caller, ver.WorkspaceID, lock); err != nil {
 			return nil, err

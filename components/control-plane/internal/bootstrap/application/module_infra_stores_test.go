@@ -44,6 +44,7 @@ var infraMigrationOrder = []string{
 	"migrate PostgreSQL Task orchestration",
 	"migrate PostgreSQL Observability Run index",
 	"migrate observation content audit",
+	"migrate RBAC store",
 }
 
 func testKeyProvider(t *testing.T) *llmgateway.AESKeyProvider {
@@ -94,6 +95,7 @@ func requireInfraStores(t *testing.T, stores *infra) {
 		stores.recoveryCommands.Pool != nil, stores.serverlessRepository != nil,
 		stores.sandboxRuntimeRepository != nil, stores.sandboxCatalogRepository != nil, stores.toolchainRepository != nil,
 		stores.taskRepository != nil, stores.observabilityRunService != nil, stores.contentAccessAudit != nil,
+		stores.authorizer.Authorizer != nil,
 	}
 	if index := slices.Index(present, false); index >= 0 {
 		t.Fatalf("infra field %d is nil", index)

@@ -33640,6 +33640,23 @@ components:
         info:
           type: string
         data: {}
+    AssignedRoleSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - slug
+        - displayName
+        - isSystem
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        displayName:
+          type: string
+        isSystem:
+          type: boolean
     Membership:
       type: object
       additionalProperties: false
@@ -33665,6 +33682,14 @@ components:
             - workspace_admin
             - workspace_member
             - workspace_viewer
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssignedRoleSummary'
+        permissions:
+          type: array
+          items:
+            type: string
         createdAt:
           type: string
           format: date-time
@@ -33757,6 +33782,18 @@ components:
             - admin
             - operations
             - member
+        platformRoles:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssignedRoleSummary'
+        platformPermissions:
+          type: array
+          items:
+            type: string
+        globalWorkspacePermissions:
+          type: array
+          items:
+            type: string
         workspaceMemberships:
           type: array
           items:
@@ -34375,6 +34412,14 @@ components:
             - admin
             - operations
             - member
+        platformRoles:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssignedRoleSummary'
+        platformRoleIds:
+          type: array
+          items:
+            type: string
         workspaceMemberships:
           type: array
           items:
@@ -34530,6 +34575,14 @@ components:
           $ref: '#/components/schemas/UserKind'
         role:
           $ref: '#/components/schemas/WorkspaceRole'
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssignedRoleSummary'
+        roleIds:
+          type: array
+          items:
+            type: string
         joinedAt:
           type: string
           format: date-time
@@ -34552,6 +34605,14 @@ components:
           type: string
         role:
           $ref: '#/components/schemas/WorkspaceRole'
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssignedRoleSummary'
+        roleIds:
+          type: array
+          items:
+            type: string
         createdAt:
           type: string
           format: date-time
@@ -34593,6 +34654,10 @@ components:
           type: string
         role:
           $ref: '#/components/schemas/WorkspaceRole'
+        roleIds:
+          type: array
+          items:
+            type: string
     WorkspaceInvitationResult:
       type: object
       additionalProperties: false
@@ -34725,6 +34790,10 @@ components:
           minLength: 1
         role:
           $ref: '#/components/schemas/WorkspaceRole'
+        roleIds:
+          type: array
+          items:
+            type: string
     EnvelopeWorkspaceMember:
       allOf:
         - $ref: '#/components/schemas/EnvelopeBase'
@@ -34745,6 +34814,10 @@ components:
           type: string
         role:
           $ref: '#/components/schemas/WorkspaceRole'
+        roleIds:
+          type: array
+          items:
+            type: string
     WorkspaceAccessMemberRemoveInput:
       type: object
       additionalProperties: false

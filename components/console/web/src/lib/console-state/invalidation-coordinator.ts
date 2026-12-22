@@ -139,6 +139,10 @@ export class InvalidationCoordinator {
       return topic !== undefined && topics.includes(topic);
     } });
   }
+  invalidateAuthIdentity() {
+    if (!this.isActive || this.paused) return;
+    void this.client.invalidateQueries({ queryKey: AUTH_ME_QUERY_KEY, exact: true });
+  }
   invalidate(filters: InvalidateQueryFilters = {}) {
     for (const query of this.client.getQueryCache().findAll(filters)) {
       if (!matchesScope(query.queryKey, this.scope)) continue;

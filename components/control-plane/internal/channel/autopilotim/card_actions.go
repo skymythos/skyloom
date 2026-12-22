@@ -232,6 +232,12 @@ func (b *Bridge) mapCardApprovalError(ctx context.Context, conn autopilot.IMConn
 		}
 		return &imgateway.ActionRejection{Message: "调用该工具前需要完成个人凭据授权，已为你发送授权链接。"}
 	}
+	if errors.Is(err, autopilot.ErrOBOAccountLinkRequired) {
+		if notifyErr := b.notifyOBOAccountAndAuthGuide(ctx, conn, sender, ev); notifyErr != nil {
+			b.logger.Warn("autopilot IM card approval obo guide notify failed", "connection_id", conn.ID, "error", notifyErr)
+		}
+		return &imgateway.ActionRejection{Message: "该智能体绑定的工具需要先绑定平台账号并完成个人授权，已为你发送引导链接。"}
+	}
 	if errors.Is(err, autopilot.ErrForbidden) {
 		return &imgateway.ActionRejection{Message: "当前账号无权审批该工具调用。"}
 	}
@@ -357,6 +363,12 @@ func (b *Bridge) mapPromptActionError(ctx context.Context, conn autopilot.IMConn
 			b.logger.Warn("autopilot IM card prompt mcp auth notify failed", "connection_id", conn.ID, "error", notifyErr)
 		}
 		return &imgateway.ActionRejection{Message: "调用该工具前需要完成个人凭据授权，已为你发送授权链接。"}
+	}
+	if errors.Is(err, autopilot.ErrOBOAccountLinkRequired) {
+		if notifyErr := b.notifyOBOAccountAndAuthGuide(ctx, conn, sender, ev); notifyErr != nil {
+			b.logger.Warn("autopilot IM card prompt obo guide notify failed", "connection_id", conn.ID, "error", notifyErr)
+		}
+		return &imgateway.ActionRejection{Message: "该智能体绑定的工具需要先绑定平台账号并完成个人授权，已为你发送引导链接。"}
 	}
 	if errors.Is(err, autopilot.ErrForbidden) {
 		return &imgateway.ActionRejection{Message: "当前账号暂无权使用该托管 Agent。"}

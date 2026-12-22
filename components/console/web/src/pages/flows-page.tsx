@@ -12,7 +12,8 @@ import { SelectControl } from "../components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useI18n } from "../components/use-i18n";
 import { WorkNodeCatalogSection, type CatalogScopeFilter, type CatalogViewMode } from "../components/worknode-catalog-section";
-import { canManageWorkspaceResource } from "../lib/access";
+import { ActionGuard } from "../components/permission-guard";
+import { hasWorkspacePermission } from "../lib/permissions";
 import { flowDefinitionYAML, flowDraftYAML, selectedFlowRelease } from "../lib/flow-registry-definition";
 import { importFlowArtifact, listFlowDefinitions, type FlowDefinitionView } from "../lib/http-api";
 import { useCurrentIdentity } from "../lib/auth-api";
@@ -58,7 +59,7 @@ export function FlowsPage({ context }: { context?: FlowPageContext }) {
   };
 
   const identity = useCurrentIdentity();
-  const canManage = canManageWorkspaceResource(identity.data, workspaceId);
+  const canManage = hasWorkspacePermission(identity.data, workspaceId, "workflow.flow:write");
 
   const listSearch = new URLSearchParams(searchParams);
   for (const key of ["create", "method", "employeeTarget", "createdEmployee", "createdEmployeeRevision"]) listSearch.delete(key);
@@ -122,12 +123,12 @@ export function FlowsPage({ context }: { context?: FlowPageContext }) {
                 </Link>
               </Button>
             )}
-            {canManage && (
+            <ActionGuard mode="hide" allowed={canManage}>
               <Button onClick={openCreate}>
                 <Plus size={16} />
                 {activeTab === "nodes" ? t("workflow.worknodesPage.newWorknode") : t("workflow.flowsPage.newFlowTemplate")}
               </Button>
-            )}
+            </ActionGuard>
           </>
         }
       />
@@ -193,7 +194,7 @@ export function FlowDetailPage({ context }: { context?: FlowPageContext }) {
     enabled: Boolean(workspaceId && flowId && flowId !== "new"),
     retry: false,
   });
-  const canManage = canManageWorkspaceResource(identity.data, registryFlow.data?.workspaceId || workspaceId);
+  const canManage = hasWorkspacePermission(identity.data, registryFlow.data?.workspaceId || workspaceId, "workflow.flow:write");
   const editing = canManage && searchParams.get("mode") === "edit";
 
   if (flowId === "new" && workspaceId) {

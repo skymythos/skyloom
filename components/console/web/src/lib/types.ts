@@ -396,20 +396,17 @@ export interface AgentRuntimeInstance {
   retainUntil?: string;
 }
 
+export type { AssignedRoleSummary } from "./permissions";
+
 export interface AuthIdentity {
-  userId: string;
-  displayName: string;
-  email?: string;
-  status?: "active" | "suspended" | "deactivated";
-  isSystemAdmin?: boolean;
-  isAdmin: boolean;
-	platformRole?: "admin" | "operations" | "member";
+  userId: string; displayName: string; email?: string; status?: "active" | "suspended" | "deactivated";
+  isSystemAdmin?: boolean; isAdmin: boolean;
+	platformRole?: "admin" | "operations" | "member"; platformRoles?: import("./permissions").AssignedRoleSummary[];
+	platformPermissions?: string[]; globalWorkspacePermissions?: string[];
 	workspaceMemberships?: Array<{
-		workspaceId: string;
-		workspaceName?: string;
-		workspacePublic?: boolean;
-		organizationId?: string;
+		workspaceId: string; workspaceName?: string; workspacePublic?: boolean; organizationId?: string;
     role: "workspace_admin" | "workspace_member" | "workspace_viewer";
+    roles?: import("./permissions").AssignedRoleSummary[]; permissions?: string[];
 	}>;
 	organizations?: Organization[];
 	organizationMemberships?: Array<{ organizationId: string; userId: string; role: "organization_admin" | "organization_member" }>;

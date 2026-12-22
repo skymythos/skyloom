@@ -15,7 +15,9 @@ import { WorkNodeCatalogSection } from "../components/worknode-catalog-section";
 import { WorkNodeReferencingFlowsPanel, WorkNodeReleasesPanel } from "../components/worknode-detail-tabs";
 import { WorkNodeContractStrip, WorkNodeDefinitionSplit } from "../components/worknode-detail-workbench";
 import type { FlowReturnContext } from "../components/worknode-reference-details";
-import { canDeleteWorkspaceResource, canManageWorkspaceResource } from "../lib/access";
+import { ActionGuard } from "../components/permission-guard";
+import { canDeleteWorkspaceResource } from "../lib/access";
+import { hasWorkspacePermission } from "../lib/permissions";
 import {
   applyWorkNodeDesignChanges,
   deleteWorkNode,
@@ -55,7 +57,7 @@ export function WorkNodesPage({ context }: { context?: WorkNodePageContext }) {
     `${marketplaceContext ? `/w/${workspaceId}/marketplace/worknodes` : `/w/${workspaceId}/worknodes`}/${encodeURIComponent(name)}${sourceWorkspaceId !== workspaceId ? `?${new URLSearchParams({ sourceWorkspaceId })}` : ""}`;
 
   const identity = useCurrentIdentity();
-  const canManage = canManageWorkspaceResource(identity.data, workspaceId);
+  const canManage = hasWorkspacePermission(identity.data, workspaceId, "workflow.flow:write");
 
   if (search.get("create") === "1") {
     return (
@@ -90,7 +92,7 @@ export function WorkNodesPage({ context }: { context?: WorkNodePageContext }) {
                 {t("workflow.flowsPage.backToMarketplace")}
               </Link>
             </Button>
-            {canManage && (
+            <ActionGuard mode="hide" allowed={canManage}>
               <Button
                 onClick={() => {
                   const nextSearch = new URLSearchParams(location.search);
@@ -102,7 +104,7 @@ export function WorkNodesPage({ context }: { context?: WorkNodePageContext }) {
                 <Plus size={16} />
                 {t("workflow.worknodesPage.newWorknode")}
               </Button>
-            )}
+            </ActionGuard>
           </>
         }
       />
@@ -192,9 +194,7 @@ export function WorkNodesDetailPage({ context }: { context?: WorkNodePageContext
   const [sourceYAML, setSourceYAML] = useState("");
   const [pendingAgentChange, setPendingAgentChange] = useState<{ operations: WorkNodeDesignOperation[]; baseRevision: number; risk?: "low" | "high" }>();
 
-  useEffect(() => {
-    setTab(initialTab(location.search));
-  }, [location.search]);
+  useEffect(() => { setTab(initialTab(location.search)); }, [location.search]);
 
   useEffect(() => {
     editIntentHandledRef.current = false;
@@ -220,7 +220,7 @@ export function WorkNodesDetailPage({ context }: { context?: WorkNodePageContext
       : candidates.find((item) => item.workspaceId === workspaceId) ?? (candidates.length === 1 ? candidates[0] : undefined);
     setSelectedID(requested?.id ?? "");
     const modeEdit = new URLSearchParams(location.search).get("mode") === "edit";
-    setEditing(Boolean(requested && (requested.hasUnpublishedDraft || (modeEdit && canManageWorkspaceResource(identity.data, requested.workspaceId)))));
+    setEditing(Boolean(requested && (requested.hasUnpublishedDraft || (modeEdit && hasWorkspacePermission(identity.data, requested.workspaceId, "workflow.flow:write")))));
   }, [worknodeName, worknodeQuery.data, workspaceId, sourceWorkspaceId, locale]);
 
   useEffect(() => {
@@ -231,7 +231,7 @@ export function WorkNodesDetailPage({ context }: { context?: WorkNodePageContext
 
   const visibleRegistry = registryWorkspace === workspaceId ? registry : ([] as WorkNodeRecord[]);
   const selected = visibleRegistry.find((item) => item.id === selectedID);
-  const canManage = Boolean(selected) && canManageWorkspaceResource(identity.data, selected?.workspaceId);
+  const canManage = Boolean(selected) && hasWorkspacePermission(identity.data, selected?.workspaceId, "workflow.flow:write");
   const canDelete = Boolean(selected) && canDeleteWorkspaceResource(identity.data, selected?.workspaceId, selected?.createdBy);
   const ambiguousSource = !sourceWorkspaceId && !selected && visibleRegistry.filter((item) => item.name === worknodeName && item.scope === "public").length > 1;
   const viewingDraft = editing;

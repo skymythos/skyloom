@@ -41,9 +41,10 @@ export function SkillCreateDialog({ workspaceId, owner, initialScope, initialMod
         updateZip(item.id, { status: "working", message: undefined });
         try {
           let draft = await uploadSkillZip({ workspaceId, scope, file: item.file });
+          let versionConflict = "";
           if (draft.validation?.valid) {
             const explicitVersion = draft.validation.version?.trim();
-            const candidates = explicitVersion ? [explicitVersion] : ["1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5"];
+            const candidates = resolveZipPublishCandidates(explicitVersion);
             for (const version of candidates) {
               try {
                 const published = await publishSkillDraft({
@@ -56,6 +57,10 @@ export function SkillCreateDialog({ workspaceId, owner, initialScope, initialMod
                 break;
               } catch (publishErr) {
                 const isConflict = typeof publishErr === "object" && publishErr !== null && "status" in publishErr && publishErr.status === 409;
+                if (explicitVersion && isConflict) {
+                  versionConflict = explicitVersion;
+                  break;
+                }
                 if (explicitVersion || !isConflict) break;
               }
             }
@@ -64,7 +69,10 @@ export function SkillCreateDialog({ workspaceId, owner, initialScope, initialMod
           if (installed) {
             installedAny = true;
           }
-          updateZip(item.id, { status: "success", draft, message: new LocalizedError(installed ? "skill.lifecycle.imported" : "skill.lifecycle.importedOnly") });
+          const resultMessage = versionConflict
+            ? new LocalizedError("skill.lifecycle.importedSnapshotConflict", { version: versionConflict })
+            : new LocalizedError(installed ? "skill.lifecycle.imported" : "skill.lifecycle.importedOnly");
+          updateZip(item.id, { status: "success", draft, message: resultMessage });
           successful++;
         } catch (reason) {
           updateZip(item.id, { status: "error", message: reason });
@@ -187,3 +195,8 @@ export function SkillCreateDialog({ workspaceId, owner, initialScope, initialMod
 }
 
 function lines(value: string) { return value.split("\n").map((item) => item.trim()).filter(Boolean); }
+
+function resolveZipPublishCandidates(explicitVersion?: string): string[] {
+  if (explicitVersion) return [explicitVersion];
+  return Array.from({ length: 20 }, (_, index) => `1.0.${index}`);
+}

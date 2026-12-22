@@ -28,16 +28,20 @@ func cloneIMConnection(c IMConnection) IMConnection {
 	return c
 }
 
-func (s *MemoryStore) hasActiveAppClaimConflictLocked(conn IMConnection) bool {
+func (s *MemoryStore) activeAppClaimConflictLocked(conn IMConnection) error {
 	for _, existing := range s.imConns {
 		if existing.RevokedAt != nil || existing.ID == conn.ID {
 			continue
 		}
 		if existing.ProviderFamily == conn.ProviderFamily && existing.AppID == conn.AppID {
-			return true
+			name := existing.AgentID
+			if holder, ok := s.agents[scopedKey(existing.WorkspaceID, existing.AgentID)]; ok && holder.agent.Name != "" {
+				name = holder.agent.Name
+			}
+			return &IMAppAlreadyBoundError{AppID: conn.AppID, HolderKind: "managed_agent", HolderName: name, HolderID: existing.AgentID}
 		}
 	}
-	return false
+	return nil
 }
 
 func (s *MemoryStore) findAgentProviderConnLocked(workspaceID, agentID, provider string) (IMConnection, bool) {
@@ -66,8 +70,8 @@ func (s *MemoryStore) UpsertIMConnection(ctx context.Context, conn IMConnection)
 	} else {
 		conn.Revision = 1
 	}
-	if s.hasActiveAppClaimConflictLocked(conn) {
-		return IMConnection{}, ErrIMAppAlreadyBound
+	if err := s.activeAppClaimConflictLocked(conn); err != nil {
+		return IMConnection{}, err
 	}
 	s.imConns[conn.ID] = cloneIMConnection(conn)
 	return cloneIMConnection(conn), nil
@@ -91,8 +95,8 @@ func (s *MemoryStore) upsertIMBindingTx(ctx context.Context, workspaceID, agentI
 	} else {
 		conn.Revision = 1
 	}
-	if s.hasActiveAppClaimConflictLocked(conn) {
-		return IMConnection{}, ManagedAgent{}, ErrIMAppAlreadyBound
+	if err := s.activeAppClaimConflictLocked(conn); err != nil {
+		return IMConnection{}, ManagedAgent{}, err
 	}
 	stored := cloneIMConnection(conn)
 	s.imConns[stored.ID] = stored

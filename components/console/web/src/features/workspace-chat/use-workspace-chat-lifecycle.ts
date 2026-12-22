@@ -5,7 +5,7 @@ import { chatQueryKey } from "../../lib/execution-environment";
 import { isPlatformAssistantMention } from "../../lib/platform-assistant-employee";
 import type { ChatFeedback } from "../../lib/i18n/chat-feedback";
 import type { RoleWorkIntent } from "../../components/role-work-intent";
-import type { AgentWorkMode, ChatConversationTurn } from "../../lib/types";
+import type { AgentWorkMode, ChatConversationMessage, ChatConversationTurn, RoleAgentSession } from "../../lib/types";
 import type { FileReference } from "../../components/session-editor-state";
 import type { SidecarChatSource } from "../../components/sidecar-chat";
 import type { ChatTeamSelection } from "../../components/chat-team-picker";
@@ -39,6 +39,8 @@ export type UseWorkspaceChatLifecycleOptions = {
   workflowTaskKey: string;
   selectedMention?: ChatAgentMention;
   setSelectedMention?: (mention?: ChatAgentMention) => void;
+  roleAgentSessions?: RoleAgentSession[];
+  messages?: ChatConversationMessage[];
   setMentionWorkIntent: Dispatch<SetStateAction<RoleWorkIntent>>;
   mountedRef: MutableRefObject<boolean>;
   preparationAbortRef: MutableRefObject<AbortController | undefined>;
@@ -294,28 +296,35 @@ export function useWorkspaceChatLifecycle(opts: UseWorkspaceChatLifecycleOptions
     conversationId: opts.conversationId,
     selectedMention: opts.selectedMention,
     setSelectedMention: opts.setSelectedMention,
+    roleAgentSessions: opts.roleAgentSessions,
+    messages: opts.messages,
   });
 }
 
-function readStoredStickyMention(key: string): ChatAgentMention | undefined {
+const STICKY_MENTION_CLEARED_SENTINEL = "__cleared__";
+
+function readStickyMentionState(key: string): { mention?: ChatAgentMention; cleared?: boolean } {
   try {
     const raw = window.sessionStorage.getItem(key);
-    if (!raw) return undefined;
+    if (!raw) return {};
+    if (raw === STICKY_MENTION_CLEARED_SENTINEL) return { cleared: true };
     const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== "object") return undefined;
+    if (!parsed || typeof parsed !== "object") return {};
     const candidate = parsed as ChatAgentMention;
-    if (typeof candidate.displayName !== "string" || !candidate.displayName.trim()) return undefined;
-    if (isPlatformAssistantMention(candidate)) return undefined;
-    return candidate;
+    if (typeof candidate.displayName !== "string" || !candidate.displayName.trim()) return {};
+    if (isPlatformAssistantMention(candidate)) return {};
+    return { mention: candidate };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
-function writeStoredStickyMention(key: string, mention: ChatAgentMention | undefined) {
+function writeStoredStickyMention(key: string, mention: ChatAgentMention | undefined, markCleared = false) {
   try {
     if (mention && !isPlatformAssistantMention(mention)) {
       window.sessionStorage.setItem(key, JSON.stringify(mention));
+    } else if (markCleared && !key.endsWith(":__draft__")) {
+      window.sessionStorage.setItem(key, STICKY_MENTION_CLEARED_SENTINEL);
     } else {
       window.sessionStorage.removeItem(key);
     }
@@ -324,15 +333,66 @@ function writeStoredStickyMention(key: string, mention: ChatAgentMention | undef
   }
 }
 
-function useStickyMentionPersistence(input: {
+function removeStoredStickyMention(key: string) {
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch {
+    // ignore storage failures
+  }
+}
+
+export function deriveDirectRoleMention(
+  messages?: ChatConversationMessage[],
+  sessions?: RoleAgentSession[],
+): ChatAgentMention | undefined {
+  const userMessages = (messages ?? []).filter((message) => message.role === "user");
+  if (userMessages.length === 0) return undefined;
+  const firstSessionId = userMessages[0].recipient?.sessionId;
+  if (!firstSessionId || !userMessages.every((message) => message.recipient?.sessionId === firstSessionId)) {
+    return undefined;
+  }
+  const target = (sessions ?? []).find(
+    (session) => session.id === firstSessionId && !session.leftAt && session.status !== "left" && Boolean(session.agent?.releaseVersion),
+  );
+  if (!target?.agent?.displayName) return undefined;
+  const candidate: ChatAgentMention = {
+    agentAssetId: target.agent.assetId,
+    releaseVersion: target.agent.releaseVersion,
+    displayName: target.agent.displayName,
+    description: "",
+    scope: "",
+    sessionId: target.id,
+  };
+  return isPlatformAssistantMention(candidate) ? undefined : candidate;
+}
+
+function tryRestoreDerivedMention(
+  storageKey: string,
+  messages?: ChatConversationMessage[],
+  sessions?: RoleAgentSession[],
+  setSelectedMention?: (mention?: ChatAgentMention) => void,
+): boolean {
+  if (storageKey.endsWith(":__draft__")) return false;
+  const state = readStickyMentionState(storageKey);
+  if (state.mention || state.cleared) return false;
+  const derived = deriveDirectRoleMention(messages, sessions);
+  if (!derived) return false;
+  setSelectedMention?.(derived);
+  return true;
+}
+
+export function useStickyMentionPersistence(input: {
   enabled: boolean;
   userId?: string;
   workspaceId: string;
   conversationId: string;
   selectedMention?: ChatAgentMention;
   setSelectedMention?: (mention?: ChatAgentMention) => void;
+  roleAgentSessions?: RoleAgentSession[];
+  messages?: ChatConversationMessage[];
 }) {
   const syncedKeyRef = useRef("");
+  const hadMentionRef = useRef(false);
   const scopeId = input.conversationId || "__draft__";
   const storageKey =
     input.enabled && input.userId && input.workspaceId
@@ -342,22 +402,45 @@ function useStickyMentionPersistence(input: {
   useEffect(() => {
     if (!storageKey) {
       syncedKeyRef.current = "";
+      hadMentionRef.current = false;
       return;
     }
+    const isDraftKey = storageKey.endsWith(":__draft__");
     if (syncedKeyRef.current !== storageKey) {
+      const previousKey = syncedKeyRef.current;
       syncedKeyRef.current = storageKey;
+      const promotedFromDraft = previousKey.endsWith(":__draft__") && !isDraftKey;
+      const returnedToDraft = previousKey !== "" && !previousKey.endsWith(":__draft__") && isDraftKey;
+      if (promotedFromDraft) removeStoredStickyMention(previousKey);
+      if (returnedToDraft) removeStoredStickyMention(storageKey);
       if (input.selectedMention && !isPlatformAssistantMention(input.selectedMention)) {
+        hadMentionRef.current = true;
         writeStoredStickyMention(storageKey, input.selectedMention);
         return;
       }
-      if (!input.selectedMention) {
-        const stored = readStoredStickyMention(storageKey);
-        if (stored) input.setSelectedMention?.(stored);
+      hadMentionRef.current = false;
+      if (input.selectedMention || isDraftKey) return;
+      const state = readStickyMentionState(storageKey);
+      if (state.mention) {
+        hadMentionRef.current = true;
+        input.setSelectedMention?.(state.mention);
+      } else {
+        hadMentionRef.current = tryRestoreDerivedMention(storageKey, input.messages, input.roleAgentSessions, input.setSelectedMention);
       }
       return;
     }
-    writeStoredStickyMention(storageKey, input.selectedMention);
-  }, [storageKey, input.selectedMention, input.setSelectedMention]);
+    if (input.selectedMention && !isPlatformAssistantMention(input.selectedMention)) {
+      hadMentionRef.current = true;
+      writeStoredStickyMention(storageKey, input.selectedMention);
+      return;
+    }
+    if (hadMentionRef.current) {
+      hadMentionRef.current = false;
+      writeStoredStickyMention(storageKey, undefined, true);
+      return;
+    }
+    hadMentionRef.current = tryRestoreDerivedMention(storageKey, input.messages, input.roleAgentSessions, input.setSelectedMention);
+  }, [storageKey, input.selectedMention, input.setSelectedMention, input.roleAgentSessions, input.messages]);
 }
 
 export function findTurnEditingTarget(

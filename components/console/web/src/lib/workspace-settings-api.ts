@@ -1,4 +1,5 @@
 import { requestHTTP, getWorkspaceLLMCredentials, setWorkspaceLLMCredential, deleteWorkspaceLLMCredential } from "./http-api";
+import { hasAnyWorkspacePermission } from "./permissions";
 import type { AuthIdentity } from "./types";
 
 export type WorkspaceMetadata = { id: string; name: string; description?: string; revision: number; status: string; public?: boolean };
@@ -7,8 +8,12 @@ export type CredentialKind = "llm" | "git";
 export type WorkspaceCredential = { workspaceId: string; gatewayId?: string; connectorId?: string; configured: boolean; needsReauthorization?: boolean; revision: number };
 
 export function canManageWorkspaceSettings(identity: AuthIdentity | undefined, workspaceId: string): boolean {
-  const platformAdmin = identity?.platformRole ? identity.platformRole === "admin" : Boolean(identity?.isSystemAdmin || identity?.isAdmin);
-  return Boolean(workspaceId && (platformAdmin || identity?.workspaceMemberships?.some(item => item.workspaceId === workspaceId && item.role === "workspace_admin")));
+  return Boolean(workspaceId && hasAnyWorkspacePermission(identity, workspaceId, [
+    "workspace.settings:read",
+    "workspace.members:read",
+    "workspace.roles:read",
+    "workspace.billing_cost:read",
+  ]));
 }
 
 export function getWorkspaceSettings(workspaceId: string) {

@@ -19,10 +19,13 @@ import type { ChatConversation } from "../lib/types";
 import { useConsoleStateQuery as useQuery, useConsoleStateQueryClient as useQueryClient } from "../components/console-state-provider";
 import { PageFrame, PageColumn, PageHeader, PageState } from "../components/product/page";
 import {
+  buildArchiveItems,
   SkybotArchiveControls,
+  SkybotArchiveDeleteDialog,
   SkybotArchiveRows,
   type ArchiveItem,
   type ArchiveTab,
+  type PendingArchiveDelete,
   type ProjectWithPurgeState,
 } from "../components/skybot-archive-list";
 import { Button } from "../components/ui/button";
@@ -76,44 +79,6 @@ async function runBatchConcurrency<T>(
   return { succeeded, failed, firstError };
 }
 
-function buildArchiveItems(
-  archivedConversations: ChatConversation[],
-  archivedProjects: ProjectWithPurgeState[],
-  noPreviewText: string,
-): ArchiveItem[] {
-  const quickItems: ArchiveItem[] = archivedConversations.map((conversation) => {
-    const preview = conversation.lastMessagePreview?.trim() ?? "";
-    return {
-      kind: "quick",
-      key: `quick:${conversation.id}`,
-      id: conversation.id,
-      title: conversation.title,
-      subtitle: preview || noPreviewText,
-      hasPreview: preview.length > 0,
-      updatedAt: conversation.updatedAt,
-      conversation,
-      restorable: true,
-    };
-  });
-
-  const projectItems: ArchiveItem[] = archivedProjects.map((project) => ({
-    kind: "project",
-    key: `project:${project.id}`,
-    id: project.id,
-    title: project.name,
-    subtitle: project.rootPath || "",
-    updatedAt: project.updatedAt,
-    project,
-    purgeState: project.purgeState,
-    restorable: project.purgeState !== "purging" && project.purgeState !== "failed",
-  }));
-
-  return [...quickItems, ...projectItems].sort((a, b) => {
-    const diff = Date.parse(b.updatedAt || "0") - Date.parse(a.updatedAt || "0");
-    return diff !== 0 ? diff : a.id.localeCompare(b.id);
-  });
-}
-
 function filterArchiveItems(items: ArchiveItem[], tab: ArchiveTab, search: string): ArchiveItem[] {
   const term = search.trim().toLocaleLowerCase();
   return items.filter((item) => {
@@ -163,6 +128,7 @@ export function SkybotArchivePage() {
   const [pendingRowKey, setPendingRowKey] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [settingsProject, setSettingsProject] = useState<ProjectWithPurgeState>();
+  const [pendingDelete, setPendingDelete] = useState<PendingArchiveDelete | null>(null);
   const lastClickedIndex = useRef<number | null>(null);
   const purgeKeysRef = useRef<Map<string, string>>(new Map());
 
@@ -426,8 +392,8 @@ export function SkybotArchivePage() {
             lastClickedIndex.current = null;
           }}
           onRestoreSelected={() => void runBatchAction(restorableSelectedItems, "restore")}
-          onDeleteSelected={() => void runBatchAction(selectedVisibleItems, "delete")}
-          onDeleteAllVisible={() => void runBatchAction(visibleItems, "delete")}
+          onDeleteSelected={() => selectedVisibleItems.length > 0 && setPendingDelete({ mode: "batch", items: selectedVisibleItems })}
+          onDeleteAllVisible={() => visibleItems.length > 0 && setPendingDelete({ mode: "batch", items: visibleItems })}
         />
         {statusNotice && (
           <div
@@ -471,8 +437,21 @@ export function SkybotArchivePage() {
             onClearSearch={() => handleSearchChange("")}
             onToggleRow={handleToggleRow}
             onRestoreSingle={(item) => void runSingleAction(item, "restore")}
-            onDeleteSingle={(item) => void runSingleAction(item, "delete")}
+            onDeleteSingle={(item) => setPendingDelete({ mode: "single", item })}
             onOpenProjectSettings={(project) => setSettingsProject(project)}
+          />
+        )}
+        {pendingDelete && (
+          <SkybotArchiveDeleteDialog
+            pending={pendingDelete}
+            busy={busy || pendingRowKey !== null}
+            onCancel={() => setPendingDelete(null)}
+            onConfirm={() => {
+              const target = pendingDelete;
+              setPendingDelete(null);
+              if (target.mode === "single") void runSingleAction(target.item, "delete");
+              else void runBatchAction(target.items, "delete");
+            }}
           />
         )}
         {settingsProject && (

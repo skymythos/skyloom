@@ -196,6 +196,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		fault = response.Fault{Status: http.StatusNotFound, Code: "skybot_capabilities.not_found", Info: "SkyBot capability not found."}
 	case errors.Is(err, domain.ErrReservedSkill):
 		fault = response.Fault{Status: http.StatusConflict, Code: "skybot_capabilities.reserved_skill", Info: "System built-in skills cannot be installed or overwritten."}
+	case errors.Is(err, domain.ErrInvalidSkillBundle):
+		fault = response.Fault{Status: http.StatusUnprocessableEntity, Code: "skybot_capabilities.invalid_skill_bundle", Info: "Skill bundle integrity check failed. Re-save or republish the Skill before installing."}
 	case errors.Is(err, domain.ErrUnavailable):
 		fault = response.Fault{Status: http.StatusServiceUnavailable, Code: "skybot_capabilities.unavailable", Info: "SkyBot capability service is unavailable."}
 	}

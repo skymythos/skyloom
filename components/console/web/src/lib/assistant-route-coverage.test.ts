@@ -3,14 +3,41 @@ import { describe, expect, it } from "vitest";
 import { resolveAssistantPageContext } from "./assistant-page-context";
 
 /** 从真实 JSX 提取路由，新增正式页面必须显式声明页面语义。 */
+function readRouteTokens(source: string): string[] {
+  const tokens: string[] = [];
+  for (let i = 0; i < source.length; ) {
+    if (source.startsWith("</Route>", i)) {
+      tokens.push("</Route>");
+      i += 8;
+      continue;
+    }
+    if (source.startsWith("<Route", i) && /[\s>]/.test(source[i + 6] ?? "")) {
+      const start = i;
+      i += 6;
+      let braces = 0;
+      while (i < source.length) {
+        const ch = source[i];
+        if (ch === "{") braces++;
+        else if (ch === "}" && braces > 0) braces--;
+        else if (ch === ">" && braces === 0) {
+          tokens.push(source.slice(start, i + 1));
+          i++;
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+    i++;
+  }
+  return tokens;
+}
+
 function routes(file: string, prefix = ""): string[] {
   const source = readFileSync(new URL(file, import.meta.url), "utf8");
   const result: string[] = [];
   const parents: string[] = [prefix];
-  // 不导入 app，避免执行浏览器入口；扫描带 element 的 Route 声明（支持换行）。
-  // 排除纯跳转和没有助手壳的引导页，业务页必须留在库存中。
-  for (const match of source.matchAll(/<Route(?=[\s>])[\s\S]*?\}(?:\s*\/>|>)|<\/Route>/g)) {
-    const tag = match[0];
+  for (const tag of readRouteTokens(source)) {
     if (tag === "</Route>") { parents.pop(); continue; }
     const path = /\bpath="([^"]+)"/.exec(tag)?.[1] ?? "";
     const parent = parents.at(-1) ?? "";

@@ -79,6 +79,7 @@ func newConnectorLoops(s services, c collabLayer) connectorLoops {
 func startPlatformLoops(life *lifecycle, sv serving, f foundation, s services, x *execution, c collabLayer, srv *servers) {
 	startConnectorBackground(life, sv.ctx, sv.stop, newConnectorLoops(s, c))
 	startMaaSBackground(life, sv.ctx, f.maas)
+	startRBACBackground(life, sv.ctx, f.stores.authorizer.RunSync)
 	startGatewayKeyManagement(life, sv.ctx, f)
 	if x.developmentEnvironmentService != nil {
 		startDevelopmentBackground(life, sv.ctx, x.developmentEnvironmentService)
@@ -91,4 +92,15 @@ func startPlatformLoops(life *lifecycle, sv serving, f foundation, s services, x
 	startShutdownOnSignal(life, sv.ctx.Done(), shutdownTargets{
 		console: srv.console, webhook: srv.webhook, projectMemory: f.stores.projectMemoryRuntime.server, sandboxAccess: srv.sandboxAccess, gitProxy: srv.gitProxy, lightRAG: srv.lightRAG,
 	})
+}
+
+func startRBACBackground(life *lifecycle, parent context.Context, runSync func(context.Context)) {
+	if runSync == nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(parent)
+	life.GoAndWait("rbac-cache-sync", func() {
+		runSync(ctx)
+	})
+	life.OnStop(cancel)
 }

@@ -71,6 +71,8 @@ const exactCodeKeys: Readonly<Record<string, MessageKey>> = {
   "skill.import_revision_conflict": "errors.skillRevisionConflict",
   "skill.import_too_large": "errors.skillTooLarge",
   "skill.import_invalid_bundle": "errors.skillInvalidBundle",
+  "capability.version_exists": "skill.lifecycle.versionExists",
+  "skybot_capabilities.invalid_skill_bundle": "errors.skillBundleCorrupted",
   "skill.import_failed": "errors.skillUploadFailed",
   "openapikey.limit_reached": "openApiKeys.error.limitReached",
   "openapikey.invalid_expiry": "openApiKeys.error.invalidExpiry",
@@ -149,10 +151,28 @@ export function formatConsoleError(locale: ConsoleLocale, error: unknown, fallba
   return formatTranslatedError((key, values) => translate(locale, key, values), error, fallbackKey);
 }
 
+function formatIMAppConflict(t: Translator, error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  const data = "data" in error && typeof error.data === "object" && error.data !== null ? error.data : undefined;
+  const holderKind = data && "holderKind" in data && typeof data.holderKind === "string" ? data.holderKind : "";
+  const holderName = data && "holderName" in data && typeof data.holderName === "string" ? data.holderName.trim() : "";
+  if (holderKind === "managed_agent" && holderName) return t("autopilot.error.imAppAlreadyBoundToAgent", { name: holderName });
+  if (holderKind === "platform_bot") return t("autopilot.error.imAppAlreadyBoundToPlatform");
+  const msg = "message" in error && typeof error.message === "string" ? error.message : "";
+  const match = msg.match(/Managed Agent "([^"]+)"/);
+  if (match?.[1]) return t("autopilot.error.imAppAlreadyBoundToAgent", { name: match[1] });
+  if (msg.includes("platform shared IM connector")) return t("autopilot.error.imAppAlreadyBoundToPlatform");
+  return undefined;
+}
+
 export function formatTranslatedError(t: Translator, error: unknown, fallbackKey: MessageKey = "errors.requestFailed"): string {
   if (error instanceof LocalizedError) return t(error.messageKey, error.values);
   const failure = structuredFailure(error);
   if (failure) {
+    if (failure.code === "autopilot.im_app_already_bound" || failure.code === "enterprise_connector.im_app_already_bound") {
+      const detailed = formatIMAppConflict(t, error);
+      if (detailed) return detailed;
+    }
     const suffix = failure.code.slice(failure.code.lastIndexOf(".") + 1);
     const key = exactCodeKeys[failure.code] ?? suffixCodeKeys[suffix] ?? (failure.status === undefined ? undefined : statusKeys[failure.status]);
     return t(key ?? fallbackKey);

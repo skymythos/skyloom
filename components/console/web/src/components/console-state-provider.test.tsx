@@ -615,3 +615,12 @@ it.each([["", "w"], ["w", ""]])("Workspace %s 切至 %s 时用户环境在途读
   }
   expect(client.getQueryData(personalEnvironmentKey("u"))).toBe("fresh");
 });
+it("state.resync 携带 auth.permissions 时仅失效当前身份缓存", async () => {
+  client.setQueryData(AUTH_ME_QUERY_KEY, identity("u"));
+  const invalidateSpy = vi.spyOn(client, "invalidateQueries");
+  mount(); await tick(); ready(); await tick(1_001);
+  read.mockClear(); invalidateSpy.mockClear();
+  frame("state.resync", { topics: ["auth.permissions"] }); await tick(1_001);
+  expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: AUTH_ME_QUERY_KEY, exact: true });
+  expect(read).not.toHaveBeenCalled();
+});

@@ -7591,6 +7591,13 @@ export interface EnvelopeBase {
   data: unknown;
 }
 
+export interface AssignedRoleSummary {
+  id: string;
+  slug: string;
+  displayName: string;
+  isSystem: boolean;
+}
+
 export type MembershipRole = typeof MembershipRole[keyof typeof MembershipRole];
 
 
@@ -7607,6 +7614,8 @@ export interface Membership {
   workspacePublic?: boolean;
   organizationId?: string;
   role: MembershipRole;
+  roles?: AssignedRoleSummary[];
+  permissions?: string[];
   createdAt: string;
 }
 
@@ -7664,6 +7673,9 @@ export interface AuthMe {
   isSystemAdmin: boolean;
   isAdmin: boolean;
   platformRole?: AuthMePlatformRole;
+  platformRoles?: AssignedRoleSummary[];
+  platformPermissions?: string[];
+  globalWorkspacePermissions?: string[];
   workspaceMemberships: Membership[];
   organizations: Organization[];
   organizationMemberships: OrganizationMembership[];
@@ -8043,6 +8055,8 @@ export interface PlatformUser {
   status: PlatformUserStatus;
   kind: UserKind;
   platformRole: PlatformUserPlatformRole;
+  platformRoles?: AssignedRoleSummary[];
+  platformRoleIds?: string[];
   workspaceMemberships: Membership[];
 }
 
@@ -8155,6 +8169,8 @@ export interface WorkspaceMember {
   status: WorkspaceMemberStatus;
   kind: UserKind;
   role: WorkspaceRole;
+  roles?: AssignedRoleSummary[];
+  roleIds?: string[];
   joinedAt: string;
 }
 
@@ -8163,6 +8179,8 @@ export interface WorkspaceInvitation {
   workspaceId: string;
   email: string;
   role: WorkspaceRole;
+  roles?: AssignedRoleSummary[];
+  roleIds?: string[];
   createdAt: string;
   expiresAt: string;
   [key: string]: unknown;
@@ -8181,6 +8199,7 @@ export interface WorkspaceAccessInviteInput {
   workspaceId: string;
   email: string;
   role: WorkspaceRole;
+  roleIds?: string[];
 }
 
 export interface WorkspaceInvitationResult {
@@ -8265,6 +8284,7 @@ export interface WorkspaceAccessMemberAddInput {
   /** @minLength 1 */
   userId: string;
   role: WorkspaceRole;
+  roleIds?: string[];
 }
 
 export type EnvelopeWorkspaceMember = EnvelopeBase & {
@@ -8275,6 +8295,7 @@ export interface WorkspaceAccessMemberUpdateInput {
   workspaceId: string;
   userId: string;
   role: WorkspaceRole;
+  roleIds?: string[];
 }
 
 export interface WorkspaceAccessMemberRemoveInput {

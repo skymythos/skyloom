@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { AutopilotMCPBinding, AutopilotManagedAgent } from "../../api/generated/models";
 import { listManagedRoleModels } from "../../lib/http-api";
-import type { AgentCapabilityOption } from "../../pages/agent-capability-data";
+import { useAgentCapabilityCatalog, type AgentCapabilityOption } from "../../pages/agent-capability-data";
 import type { FusionManagedCapabilityRef } from "../../pages/fusion-managed-role";
 import { sameCapabilityReference } from "../capability-multi-select";
 import { EmployeeTeachEditor } from "../employee/employee-teach-editor";
@@ -85,6 +85,7 @@ export function ManagedAgentStepDefine({
   onPatch: (patch: Partial<AutopilotManagedAgent>) => void;
 }) {
   const { t } = useI18n();
+  const capabilityCatalog = useAgentCapabilityCatalog(workspaceId);
   const modelsQuery = useQuery({
     queryKey: ["managed-role-default-models", workspaceId],
     queryFn: () => listManagedRoleModels(workspaceId),
@@ -158,7 +159,7 @@ export function ManagedAgentStepDefine({
           if (patch.responsibility !== undefined) next.responsibility = patch.responsibility;
           if (patch.instructions !== undefined) next.instructions = patch.instructions;
           if (patch.capabilities !== undefined) {
-            Object.assign(next, applyCapabilitiesToDraft(draft, patch.capabilities));
+            Object.assign(next, applyCapabilitiesToDraft(draft, patch.capabilities, capabilityCatalog.data ?? []));
           }
           if (patch.model !== undefined) {
             next.model = patch.model ? `${patch.model.gatewayId}::${patch.model.model}` : "";

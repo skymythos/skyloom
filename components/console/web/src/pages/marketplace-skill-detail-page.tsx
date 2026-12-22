@@ -54,6 +54,10 @@ export function MarketplaceSkillDetailPage() {
   const source = sources.data?.find((candidate) => candidate.capabilityId === capabilityId);
   const latestRelease = item?.releases.find((candidate) => candidate.version === item.tags.latest);
   const release = latestRelease ?? item?.releases[0];
+  const publishedVersions = (item?.releases ?? [])
+    .filter((candidate) => !candidate.yankedAt && !isAutoSavedSnapshotVersion(candidate.version))
+    .map((candidate) => candidate.version);
+  const latestFormalVersion = publishedVersions[0];
   const bundle = useQuery({ queryKey: ["skill-release-bundle", workspaceId, capabilityId, release?.version], queryFn: () => getSkillReleaseBundle({ workspaceId, capabilityId, version: release!.version }), enabled: Boolean(release), retry: false });
 
   const restore = useMutation({
@@ -101,7 +105,7 @@ export function MarketplaceSkillDetailPage() {
     if (release) void bundle.refetch();
   };
 
-  if (editor) return <PageFrame variant="workbench"><SkillWorkspace workspaceId={sourceWorkspaceId} initialDraft={editor} currentVersion={release?.version} onPublished={() => { void catalog.refetch(); void drafts.refetch(); if (release) void bundle.refetch(); }} canDelete={canDelete} onDeleted={handleDeleted} onClose={closeEditor} /></PageFrame>;
+  if (editor) return <PageFrame variant="workbench"><SkillWorkspace workspaceId={sourceWorkspaceId} initialDraft={editor} currentVersion={release?.version} publishedVersions={publishedVersions} onPublished={() => { void catalog.refetch(); void drafts.refetch(); if (release) void bundle.refetch(); }} canDelete={canDelete} onDeleted={handleDeleted} onClose={closeEditor} /></PageFrame>;
   if (catalog.isSuccess && drafts.isSuccess && !item && !summary) return <MarketplaceSkillAssetDetail />;
 
   const backLabel = returnTo ? t("marketplace.backToPrevious") : t("skill.marketplaceSkillDetailPage.backToSkill");
@@ -135,7 +139,7 @@ export function MarketplaceSkillDetailPage() {
       <PageHeader
         back={{ label: backLabel, to: back }}
         title={<><Sparkles size={20} aria-hidden="true" /><span className="min-w-0 break-words">{skillName}</span></>}
-        meta={<span>{t(scope === "public" ? "skill.lifecycle.public" : "skill.lifecycle.workspace")} · {item?.ownerDisplayName || summary?.ownerDisplayName || resolveActor(item?.owner || summary?.owner)}{release?.version ? <> · <span title={release.version}>{formatDisplayVersion(release.version)}</span>{canManage && source?.type !== "git" && isPreviewVersion && <Link className="ml-1.5 font-medium text-console-action hover:underline" to={editHref}>{t("skill.marketplaceSkillDetailPage.publishPreviewAction")}</Link>}</> : null}</span>}
+        meta={<span>{t(scope === "public" ? "skill.lifecycle.public" : "skill.lifecycle.workspace")} · {item?.ownerDisplayName || summary?.ownerDisplayName || resolveActor(item?.owner || summary?.owner)}{release?.version ? (isPreviewVersion ? <> · {latestFormalVersion ? <><span title={latestFormalVersion}>{formatDisplayVersion(latestFormalVersion)}</span> <Badge tone="warning">{t("skill.lifecycle.hasUnpublishedChangesBadge")}</Badge></> : <Badge tone="warning">{t("skill.lifecycle.unpublishedDraftBadge")}</Badge>}{canManage && source?.type !== "git" && <Link className="ml-1.5 font-medium text-console-action hover:underline" to={editHref}>{t("skill.marketplaceSkillDetailPage.publishPreviewAction")}</Link>}</> : <> · <span title={release.version}>{formatDisplayVersion(release.version)}</span></>) : null}</span>}
         actions={(release || canManage || canDelete) ? (
           <>
             {release && <SkybotInstallButton kind="skill" id={capabilityId} name={skillName} workspaceId={workspaceId} />}

@@ -114,7 +114,7 @@ export function dedupeCapabilities(items: MarketplaceItem[]): MarketplaceItem[] 
 }
 
 const EMPLOYEE_INTERNAL_SKILL_PATTERNS = [
-  /^employee-[a-z0-9]+-cultivation-[a-z0-9]+$/i,
+  /^employee-[a-z0-9]+-cultivation-[a-z0-9-]+$/i,
   /^formed-[a-z0-9-]{20,}$/i,
   /^trained-[a-z0-9]{20,}$/i,
 ];
@@ -130,7 +130,7 @@ export function isEmployeeInternalSkill(item: Pick<Capability, "kind" | "name" |
   if (item.releases?.some((release) => /(?:^|\n)\s*origin:\s*employee_internal(?:\s|$)/.test(release.manifest?.raw ?? ""))) {
     return true;
   }
-  if (item.owner && /^employee-/i.test(item.owner.trim())) return true;
+  if (item.owner && /^employee[-:]/i.test(item.owner.trim())) return true;
   return isEmployeeInternalSkillName(item.name);
 }
 

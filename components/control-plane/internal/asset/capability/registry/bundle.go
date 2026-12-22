@@ -179,11 +179,11 @@ func (r *Registry) openImmutableSkillBundle(ctx context.Context, principal ident
 	}
 	files, err := compiler.FilesFromZIP(archive)
 	if err != nil {
-		return Capability{}, Release{}, skillbundle.Result{}, fmt.Errorf("parse immutable Skill bundle: %w", err)
+		return Capability{}, Release{}, skillbundle.Result{}, fmt.Errorf("%w: parse immutable Skill bundle: %w", ErrCorruptedBundle, err)
 	}
 	compiled, err := compiler.Compile(files)
 	if err != nil {
-		return Capability{}, Release{}, skillbundle.Result{}, fmt.Errorf("verify immutable Skill bundle: %w", err)
+		return Capability{}, Release{}, skillbundle.Result{}, fmt.Errorf("%w: verify immutable Skill bundle: %w", ErrCorruptedBundle, err)
 	}
 	return capability, release, compiled, nil
 }
@@ -240,7 +240,7 @@ func (r *Registry) readVerifiedArchive(ctx context.Context, release Release) ([]
 	archiveSum := sha256.Sum256(archive)
 	archiveSHA256 := hex.EncodeToString(archiveSum[:])
 	if int64(len(archive)) > MaxBundleBytes || int64(len(archive)) != release.Size || archiveSHA256 != release.SHA256 || blob.SHA256 != release.SHA256 || blob.Size != release.Size {
-		return nil, fmt.Errorf("immutable Skill bundle metadata does not match release")
+		return nil, fmt.Errorf("%w: immutable Skill bundle metadata does not match release", ErrCorruptedBundle)
 	}
 	return archive, nil
 }

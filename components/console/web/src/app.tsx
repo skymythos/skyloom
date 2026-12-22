@@ -2,6 +2,7 @@ import { lazyRoute, registerRoutePreloader, type PreloadableLazyComponent } from
 import { type ComponentType, lazy, Suspense, useEffect } from "react";
 import { matchPath, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { ConsoleRouteBoundary } from "./components/console-error-boundary";
+import { RequirePermission } from "./components/permission-guard";
 import { activeEdition } from "./edition";
 
 const OnboardingGate = lazyRoute(() => import("./components/onboarding-gate").then((module) => ({ default: module.OnboardingGate })));
@@ -88,20 +89,20 @@ export function App() {
         <Route path="overview" element={<LegacyOverviewRedirect />} />
         <Route path="inbox" element={<CoordinationInboxPage />} />
         <Route path="chat" element={<ChatEntry />} />
-        <Route path="my-ai" element={<MyAiEntry />} />
+        <Route path="my-ai" element={<RequirePermission permission="agent.employee:read"><MyAiEntry /></RequirePermission>} />
         <Route element={<ResourceScopeBoundary catalog="employeeMarket" />}>
-          <Route path="my-ai/agents/new" element={<AgentCreatePage />} />
+          <Route path="my-ai/agents/new" element={<RequirePermission permission="agent.employee:write"><AgentCreatePage /></RequirePermission>} />
           <Route path="my-ai/agents/:assetId" element={<MarketplaceAgentDetailPage />} />
         </Route>
         <Route path="skybot" element={<SkyBotSettingsPage />} />
         <Route path="skybot/schedules" element={<SkyBotSchedulesPage />} />
         <Route path="ai-work-preferences" element={<LegacyAboutMeRedirect />} />
         <Route path="local-machine" element={<LegacyWorkspaceRedirect target="development-environments" />} />
-        <Route path="tasks" element={<TaskListPage />} />
-        <Route path="tasks/new" element={<TaskListPage initialCreateOpen />} />
-        <Route path="tasks/:taskId" element={<TaskDetailPage />} />
+        <Route path="tasks" element={<RequirePermission permission="workflow.task:read"><TaskListPage /></RequirePermission>} />
+        <Route path="tasks/new" element={<RequirePermission permission="workflow.task:create"><TaskListPage initialCreateOpen /></RequirePermission>} />
+        <Route path="tasks/:taskId" element={<RequirePermission permission="workflow.task:read"><TaskDetailPage /></RequirePermission>} />
         <Route path="tasks/:taskId/observability" element={<LegacyTaskObservabilityRedirect />} />
-        <Route path="development-environments" element={<DevelopmentEnvironmentsPage />} />
+        <Route path="development-environments" element={<RequirePermission anyOf={["environment.cloud_pc:use", "environment.cloud_pc:manage_any"]}><DevelopmentEnvironmentsPage /></RequirePermission>} />
         <Route path="personal-environment" element={<PersonalEnvironmentPage />} />
         <Route path="cowork" element={<LegacyWorkspaceRedirect target="agents/flows" />} />
         <Route path="cowork/events" element={<LegacyWorkspaceRedirect target="agents/runs" />} />
@@ -111,7 +112,7 @@ export function App() {
         <Route path="agent-runs" element={<LegacyWorkspaceRedirect target="agents/flows" />} />
         <Route path="cowork/dashboard" element={<AgentCoworkDashboardPage />} />
         <Route path="agents/*" element={<FusionAgentsRoutes />} />
-        <Route path="observability" element={<ObservabilityRunsPage />} />
+        <Route path="observability" element={<RequirePermission permission="observability.metrics:read"><ObservabilityRunsPage /></RequirePermission>} />
         {edition.workspaceRoutes()}
         <Route path="runtimes" element={<RuntimeInstancesPage />} />
         <Route path="runtimes/:taskId" element={<RuntimeInstancesPage />} />
@@ -127,10 +128,10 @@ export function App() {
           <Route path="knowledge/projects/:projectId/pages/*" element={<KnowledgeProjectPage />} />
           <Route path="knowledge/projects/:projectId/decisions" element={<KnowledgeDecisionsPage />} />
         </Route>
-        <Route path="flows" element={<FlowsPage context="workflow" />} />
-        <Route path="flows/:flowId" element={<FlowDetailPage context="workflow" />} />
-        <Route path="worknodes" element={<WorkNodesPage context="workflow" />} />
-        <Route path="worknodes/:worknodeName" element={<WorkNodesDetailPage context="workflow" />} />
+        <Route path="flows" element={<RequirePermission permission="workflow.flow:read"><FlowsPage context="workflow" /></RequirePermission>} />
+        <Route path="flows/:flowId" element={<RequirePermission permission="workflow.flow:read"><FlowDetailPage context="workflow" /></RequirePermission>} />
+        <Route path="worknodes" element={<RequirePermission permission="workflow.flow:read"><WorkNodesPage context="workflow" /></RequirePermission>} />
+        <Route path="worknodes/:worknodeName" element={<RequirePermission permission="workflow.flow:read"><WorkNodesDetailPage context="workflow" /></RequirePermission>} />
         <Route element={<ResourceScopeBoundary />}>
           <Route path="marketplace" element={<MarketplaceEntry />} />
           <Route path="marketplace/templates/:assetId" element={<MarketplaceTemplateDetail />} />
@@ -140,18 +141,18 @@ export function App() {
           <Route path="marketplace/agents/:assetId" element={<EmployeeDefinitionRedirect />} />
           <Route path="marketplace/knowledge/:knowledgeBaseId" element={<LegacyKnowledgeBaseRedirect />} />
           <Route path="marketplace/skills/:capabilityId" element={<MarketplaceSkillDetailPage />} />
-          <Route path="marketplace/mcps/new" element={<MCPCreatePage />} />
+          <Route path="marketplace/mcps/new" element={<RequirePermission permission="connector.capability:write"><MCPCreatePage /></RequirePermission>} />
           <Route path="marketplace/mcps/:capabilityId" element={<MarketplaceMCPDetailPage />} />
           <Route path="marketplace/environments/:environmentId" element={<LegacyWorkspaceRedirect target="agents/environments" />} />
         </Route>
-        <Route path="connectors" element={<ConnectorsPage />} />
-        <Route path="connectors/mcp/:capabilityId" element={<MarketplaceMCPConnectionPage />} />
+        <Route path="connectors" element={<RequirePermission permission="connector.capability:read"><ConnectorsPage /></RequirePermission>} />
+        <Route path="connectors/mcp/:capabilityId" element={<RequirePermission permission="connector.capability:read"><MarketplaceMCPConnectionPage /></RequirePermission>} />
         <Route path="my-memory" element={<LegacyAboutMeRedirect />} />
         <Route path="workspace-settings" element={<WorkspaceSettingsPage />} />
-        <Route path="openapi-keys" element={<OpenApiKeysListPage />} />
-        <Route path="openapi-keys/new" element={<OpenApiKeyFormPage />} />
-        <Route path="openapi-keys/:keyId" element={<OpenApiKeyDetailPage />} />
-        <Route path="openapi-keys/:keyId/edit" element={<OpenApiKeyFormPage />} />
+        <Route path="openapi-keys" element={<RequirePermission anyOf={["openapi.key:manage_own", "openapi.key:manage_any"]}><OpenApiKeysListPage /></RequirePermission>} />
+        <Route path="openapi-keys/new" element={<RequirePermission anyOf={["openapi.key:manage_own", "openapi.key:manage_any"]}><OpenApiKeyFormPage /></RequirePermission>} />
+        <Route path="openapi-keys/:keyId" element={<RequirePermission anyOf={["openapi.key:manage_own", "openapi.key:manage_any"]}><OpenApiKeyDetailPage /></RequirePermission>} />
+        <Route path="openapi-keys/:keyId/edit" element={<RequirePermission anyOf={["openapi.key:manage_own", "openapi.key:manage_any"]}><OpenApiKeyFormPage /></RequirePermission>} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="settings/environments" element={<LegacyWorkspaceRedirect target="agents/environments" />} />
         <Route path="settings/enterprise-im/:enterpriseProvider" element={<SettingsPage />} />

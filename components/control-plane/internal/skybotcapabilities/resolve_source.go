@@ -324,6 +324,8 @@ func mapSourceLookupError(err error) error {
 		return ErrForbidden
 	case errors.Is(err, assetlibrary.ErrInvalid), errors.Is(err, capabilityregistry.ErrInvalid):
 		return ErrInvalid
+	case errors.Is(err, capabilityregistry.ErrCorruptedBundle):
+		return ErrInvalidSkillBundle
 	default:
 		return err
 	}

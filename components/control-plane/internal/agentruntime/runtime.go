@@ -72,6 +72,7 @@ type PlannerToolDiagnostic struct {
 	CallID        string `json:"callId"`
 	RuleID        string `json:"ruleId"`
 	FieldPath     string `json:"fieldPath"`
+	Reason        string `json:"reason,omitempty"`
 	ArgumentBytes int    `json:"argumentBytes,omitempty"`
 }
 

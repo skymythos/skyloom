@@ -1,6 +1,7 @@
 import type { WorkspaceDirectoryMember } from "../api/generated/models";
 import { HTTPClientError } from "./http-api";
 import { createRequestId } from "./request-id";
+import type { AssignedRoleSummary } from "./types";
 export type WorkspaceRole = "workspace_admin" | "workspace_member" | "workspace_viewer";
 
 export interface WorkspaceMember {
@@ -9,6 +10,8 @@ export interface WorkspaceMember {
   displayName: string;
   status: "active" | "suspended" | "deactivated";
   role: WorkspaceRole;
+  roleIds?: string[];
+  roles?: AssignedRoleSummary[];
   joinedAt: string;
   /** "service" marks an Agent Cowork identity; absent on older payloads. */
   kind?: "human" | "service";
@@ -19,6 +22,8 @@ export interface WorkspaceInvitation {
   workspaceId: string;
   email: string;
   role: WorkspaceRole;
+  roleIds?: string[];
+  roles?: AssignedRoleSummary[];
   createdAt: string;
   expiresAt: string;
 }
@@ -58,8 +63,8 @@ export function getWorkspaceAccess(workspaceId: string): Promise<WorkspaceAccess
   return query("/api/v1/workspace-access/get", { workspaceId });
 }
 
-export function inviteWorkspaceMember(workspaceId: string, email: string, role: WorkspaceRole) {
-  return command<{ invitation: WorkspaceInvitation; token: string }>("/api/v1/workspace-access/invite", { workspaceId, email, role });
+export function inviteWorkspaceMember(workspaceId: string, email: string, role: WorkspaceRole, roleIds?: string[]) {
+  return command<{ invitation: WorkspaceInvitation; token: string }>("/api/v1/workspace-access/invite", { workspaceId, email, role, ...(roleIds && roleIds.length ? { roleIds } : {}) });
 }
 
 export interface CreatedWorkspaceAccount {
@@ -89,8 +94,8 @@ export function listWorkspaceMemberDirectory(workspaceId: string): Promise<Works
   return query("/api/v1/workspace-access/member-directory", { workspaceId });
 }
 
-export function addExistingWorkspaceMember(workspaceId: string, userId: string, role: WorkspaceRole): Promise<WorkspaceMember> {
-  return command<WorkspaceMember>("/api/v1/workspace-access/member-add", { workspaceId, userId, role });
+export function addExistingWorkspaceMember(workspaceId: string, userId: string, role: WorkspaceRole, roleIds?: string[]): Promise<WorkspaceMember> {
+  return command<WorkspaceMember>("/api/v1/workspace-access/member-add", { workspaceId, userId, role, ...(roleIds && roleIds.length ? { roleIds } : {}) });
 }
 
 export interface CreatedPlatformAccount {

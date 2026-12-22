@@ -1,4 +1,5 @@
-import { canManageWorkspaceResource } from "../lib/access";
+import { ActionGuard } from "../components/permission-guard";
+import { hasWorkspacePermission } from "../lib/permissions";
 import { formatTranslatedError } from "../lib/i18n-errors";
 import { fallbackTranslator, type Translator } from "../lib/i18n";
 import { useEffect, useMemo, useState, useRef } from "react";
@@ -99,7 +100,7 @@ function KnowledgeCatalogPage({ initialCreateScope }: { initialCreateScope: Know
     enabled: Boolean(workspaceId),
     retry: false,
   });
-  const canManage = canManageWorkspaceResource(identity.data, workspaceId);
+  const canManage = hasWorkspacePermission(identity.data, workspaceId, "knowledge.base:write");
   const canCreate = canManage;
   const states = useMemo(
     () => new Map((activity.data ?? []).map((item) => [item.resourceId, item])),
@@ -177,9 +178,11 @@ function KnowledgeCatalogPage({ initialCreateScope }: { initialCreateScope: Know
             <Search size={14} />
             {t("knowledge.contentSearch")}
           </Button>
-          {canCreate && <Button onClick={openCreate}>
-            <FilePlus2 size={14} />{t("knowledge.create")}
-          </Button>}
+          <ActionGuard mode="hide" allowed={canCreate}>
+            <Button onClick={openCreate}>
+              <FilePlus2 size={14} />{t("knowledge.create")}
+            </Button>
+          </ActionGuard>
         </>}
       />
       <section className="w-full min-w-0" aria-label={t("knowledge.listLabel")}>

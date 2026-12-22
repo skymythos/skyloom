@@ -19,13 +19,39 @@ var (
 	ErrForbidden           = errors.New("autopilot access forbidden")
 	ErrNotFound            = errors.New("autopilot resource not found")
 	ErrConflict            = errors.New("autopilot revision or state conflict")
-	ErrIMAppAlreadyBound   = fmt.Errorf("%w: im application already bound", ErrConflict)
-	ErrUnpublished         = errors.New("managed agent has no published version")
-	ErrUnavailable         = errors.New("autopilot runtime unavailable")
-	ErrCredentialInvalid   = errors.New("im bot credentials rejected by provider")
-	ErrProviderUnavailable = errors.New("im provider unavailable")
-	ErrMCPAuthRequired     = errors.New("mcp personal credentials or authorization required")
+	ErrIMAppAlreadyBound      = fmt.Errorf("%w: im application already bound", ErrConflict)
+	ErrOBOAccountLinkRequired = fmt.Errorf("%w: obo mcp requires linked platform account", ErrForbidden)
+	ErrUnpublished            = errors.New("managed agent has no published version")
+	ErrUnavailable            = errors.New("autopilot runtime unavailable")
+	ErrCredentialInvalid      = errors.New("im bot credentials rejected by provider")
+	ErrProviderUnavailable    = errors.New("im provider unavailable")
+	ErrMCPAuthRequired        = errors.New("mcp personal credentials or authorization required")
 )
+
+// IMAppAlreadyBoundError carries structured holder identity for conflict responses.
+type IMAppAlreadyBoundError struct {
+	AppID      string
+	HolderKind string // "managed_agent" | "platform_bot"
+	HolderName string
+	HolderID   string
+}
+
+func (e *IMAppAlreadyBoundError) Error() string {
+	if e == nil {
+		return ErrIMAppAlreadyBound.Error()
+	}
+	switch e.HolderKind {
+	case "managed_agent":
+		if strings.TrimSpace(e.HolderName) != "" {
+			return fmt.Sprintf("%s: already bound to Managed Agent %q", ErrIMAppAlreadyBound.Error(), e.HolderName)
+		}
+	case "platform_bot":
+		return fmt.Sprintf("%s: already bound to platform shared IM connector", ErrIMAppAlreadyBound.Error())
+	}
+	return ErrIMAppAlreadyBound.Error()
+}
+
+func (e *IMAppAlreadyBoundError) Unwrap() error { return ErrIMAppAlreadyBound }
 
 // MCPAuthorizationRequiredError 表示调用方需要为指定 MCP 资产补齐个人凭据或完成 OAuth 授权。
 type MCPAuthorizationRequiredError struct {

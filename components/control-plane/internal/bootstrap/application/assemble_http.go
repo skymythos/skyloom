@@ -210,10 +210,15 @@ func registerCatalogRoutes(mux *http.ServeMux, f foundation, s services, c colla
 		EmbeddingRequired: f.cfg.embeddingRequired, Onboarding: f.identity.service, OnboardingConnectors: f.stores.connectorDefinitionService,
 		PersonalInstructions: f.identity.service, Organizations: f.identity.service,
 		EnterpriseConnectors: s.connectors.enterprise, PlatformTelemetry: platformTelemetryService,
+		Authorizer:         f.stores.authorizer.Authorizer,
+		WorkspaceRoles:     f.stores.authorizer.WorkspaceRoles,
 		RequirementSources: f.cfg.enabledRequirementSources,
 		// tracker 目录（Linear，P5 后 Jira）：把当前部署启用的 provider 追加到需求来源列表。
 		TrackerRequirementSources: integrations.NewTrackerRequirementSources(f.stores.trackerRegistry),
 	})))
+	if f.stores.authorizer.MountRoutes != nil {
+		f.stores.authorizer.MountRoutes(mux, protectedHTTP)
+	}
 	workflowHandler := httpworkflow.New(httpworkflow.Services{
 		Flows: s.planning.FlowRegistry, Generated: s.planning.PlanningRepository, Promotion: s.planning.GeneratedPromotion, WorkNodes: s.planning.StageRegistry, Design: s.planning.FlowDesign,
 		Dependencies: httpworkflow.NewDependencyValidator(registry, s.planning.StageRegistry, f.stores.gatewayRegistry),
@@ -326,7 +331,7 @@ func newTaskServices(f foundation, x *execution, c collabLayer) httptaskruntime.
 	automatic := c.late.automatic
 	services := httptaskruntime.Services{
 		Tasks: c.tasks.application, Chat: c.workspace.application, RoleAgents: c.roles.agents.service, IDE: ideaccess.New(ideaccess.DefaultControlTTL),
-		ObservabilityContent: x.remoteManager, ContentAccessAudit: f.stores.contentAccessAudit,
+		ObservabilityContent: x.remoteManager, ContentAccessAudit: f.stores.contentAccessAudit, Authorizer: f.stores.authorizer.Authorizer,
 	}
 	if c.sessions.SandboxAccess != nil {
 		services.IDELauncher = c.sessions.SandboxAccess

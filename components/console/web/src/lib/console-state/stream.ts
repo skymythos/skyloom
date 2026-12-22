@@ -3,6 +3,7 @@ import { stateTopics, type StateMode, type StateTopic } from "./query-registry";
 export type StateFrame = { id?: string; type: string; revision: string; payload: Record<string, unknown> };
 export class StateProtocolError extends Error {}
 const knownTypes = new Set(["state.ready", "state.changed", "state.resync", "state.mode", "state.access-revoked"]);
+const knownEventTopics = new Set<string>([...stateTopics, "auth.permissions"]);
 export function parseStateFrame(event: string, data: string, id?: string): StateFrame {
   const value: unknown = JSON.parse(data);
   if (!value || typeof value !== "object") throw new StateProtocolError("Invalid state envelope");
@@ -11,10 +12,10 @@ export function parseStateFrame(event: string, data: string, id?: string): State
   const payload = frame.payload as Record<string, unknown>;
   if (event === "state.changed" || event === "state.resync") {
     const topics = Array.isArray(payload.topics) ? payload.topics : [payload.topic];
-    if (!topics.length || !topics.every(topic => stateTopics.includes(topic as StateTopic))) throw new StateProtocolError("Unknown state topic");
+    if (!topics.length || !topics.every(topic => typeof topic === "string" && knownEventTopics.has(topic))) throw new StateProtocolError("Unknown state topic");
   }
   if (payload.configEpoch !== undefined && typeof payload.configEpoch !== "string") throw new StateProtocolError("Invalid configuration epoch");
-  if (payload.topics !== undefined && (!Array.isArray(payload.topics) || !payload.topics.every(topic => stateTopics.includes(topic as StateTopic)))) throw new StateProtocolError("Unknown state topics");
+  if (payload.topics !== undefined && (!Array.isArray(payload.topics) || !payload.topics.every(topic => typeof topic === "string" && knownEventTopics.has(topic)))) throw new StateProtocolError("Unknown state topics");
   if (event === "state.ready" && (!payload.versions || typeof payload.versions !== "object" || Array.isArray(payload.versions))) throw new StateProtocolError("Invalid state versions");
   if (payload.versions !== undefined && (!payload.versions || typeof payload.versions !== "object" || Array.isArray(payload.versions) || !Object.values(payload.versions).every(version => typeof version === "string" && /^\d+$/.test(version)))) throw new StateProtocolError("Invalid state versions");
   if (event === "state.ready" || event === "state.mode") readModes(payload.modes);

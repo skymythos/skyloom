@@ -19,7 +19,7 @@ type LoginIssuer struct {
 }
 
 func (a LoginIssuer) IssueExternalLogin(ctx context.Context, value enterpriseconnector.ExternalIdentity) (enterpriseconnector.LoginOutcome, error) {
-	result, err := a.Identity.ExternalLogin(ctx, identity.ExternalIdentity{ConnectionID: a.ConnectionID, Provider: value.Provider, Issuer: value.Issuer, Subject: value.Subject, ExternalUnionID: value.UnionID, Email: value.Email, DisplayName: value.DisplayName}, identity.ExternalLoginConfig{AutoProvision: a.AutoProvision})
+	result, err := a.Identity.ExternalLogin(ctx, identity.ExternalIdentity{ConnectionID: a.ConnectionID, Provider: value.Provider, Issuer: value.Issuer, Subject: value.Subject, ExternalUnionID: value.UnionID, Email: value.Email, DisplayName: value.DisplayName}, identity.ExternalLoginConfig{AutoProvision: a.AutoProvision, ExternalGroups: value.Groups})
 	if err != nil {
 		return enterpriseconnector.LoginOutcome{}, err
 	}
@@ -31,7 +31,7 @@ func (a LoginIssuer) IssueExternalLoginWithPolicy(ctx context.Context, value ent
 	if connectionID == "" {
 		connectionID = a.ConnectionID
 	}
-	result, err := a.Identity.ExternalLogin(ctx, identity.ExternalIdentity{OrganizationID: policy.OrganizationID, ConnectionID: connectionID, Provider: value.Provider, ExternalTenantID: value.ExternalTenantID, Issuer: value.Issuer, Subject: value.Subject, ExternalUnionID: value.UnionID, Email: value.Email, DisplayName: value.DisplayName}, identity.ExternalLoginConfig{OrganizationID: policy.OrganizationID, ExternalTenantID: policy.ExternalTenantID, AutoProvision: policy.AutoProvision})
+	result, err := a.Identity.ExternalLogin(ctx, identity.ExternalIdentity{OrganizationID: policy.OrganizationID, ConnectionID: connectionID, Provider: value.Provider, ExternalTenantID: value.ExternalTenantID, Issuer: value.Issuer, Subject: value.Subject, ExternalUnionID: value.UnionID, Email: value.Email, DisplayName: value.DisplayName}, identity.ExternalLoginConfig{OrganizationID: policy.OrganizationID, ExternalTenantID: policy.ExternalTenantID, AutoProvision: policy.AutoProvision, ExternalGroups: value.Groups})
 	if err != nil {
 		return enterpriseconnector.LoginOutcome{}, err
 	}

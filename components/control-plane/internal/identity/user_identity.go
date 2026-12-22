@@ -48,3 +48,82 @@ func filterUUIDStrings(raw []string) []string {
 	}
 	return out
 }
+
+type RoleBindingLoader interface {
+	LoadUserRoleIDs(ctx context.Context, userID string) ([]string, map[string][]string, error)
+}
+
+type InvitationAcceptedBinder func(ctx context.Context, invitationID, workspaceID, email string) error
+
+type ExternalLoginBinder func(ctx context.Context, userID, provider string, externalGroups []string) error
+
+func (s *Service) SetRoleBindingLoader(loader RoleBindingLoader) error {
+	if s == nil {
+		return errors.New("identity service is nil")
+	}
+	if loader == nil {
+		return errors.New("role binding loader is nil")
+	}
+	if s.roleBindingLoader != nil {
+		return errors.New("role binding loader already configured")
+	}
+	s.roleBindingLoader = loader
+	return nil
+}
+
+func (s *Service) SetInvitationAcceptedBinder(binder InvitationAcceptedBinder) error {
+	if s == nil {
+		return errors.New("identity service is nil")
+	}
+	if binder == nil {
+		return errors.New("invitation accepted binder is nil")
+	}
+	if s.invitationAcceptedBinder != nil {
+		return errors.New("invitation accepted binder already configured")
+	}
+	s.invitationAcceptedBinder = binder
+	return nil
+}
+
+func (s *Service) SetExternalLoginBinder(binder ExternalLoginBinder) error {
+	if s == nil {
+		return errors.New("identity service is nil")
+	}
+	if binder == nil {
+		return errors.New("external login binder is nil")
+	}
+	if s.externalLoginBinder != nil {
+		return errors.New("external login binder already configured")
+	}
+	s.externalLoginBinder = binder
+	return nil
+}
+
+func findPublicWorkspace(ctx context.Context, repository Repository, organizationID string) (Workspace, error) {
+	workspaces, err := repository.ListWorkspaces(ctx, organizationID, false)
+	if err != nil {
+		return Workspace{}, err
+	}
+	for _, workspace := range workspaces {
+		if workspace.Public {
+			return workspace, nil
+		}
+	}
+	return Workspace{}, ErrNotFound
+}
+
+func (s *Service) IsPublicWorkspace(ctx context.Context, workspaceID string) (bool, error) {
+	workspace, err := s.repository.FindWorkspace(ctx, strings.TrimSpace(workspaceID))
+	if err != nil {
+		return false, err
+	}
+	return workspace.Public, nil
+}
+
+func (s *Service) WorkspaceOrganization(ctx context.Context, workspaceID string) (string, error) {
+	workspace, err := s.repository.FindWorkspace(ctx, strings.TrimSpace(workspaceID))
+	if err != nil {
+		return "", err
+	}
+	return workspace.OrganizationID, nil
+}

@@ -60,6 +60,21 @@ func assembleFoundation(life *lifecycle, opts *Options, providers sandboxProvide
 	}
 	f.identity, err = buildIdentity(f.stores.identityRepository, f.stores.gitRegistry, life.Context())
 	if err == nil {
+		if f.stores.authorizer.RoleLoader != nil {
+			if setErr := f.identity.service.SetRoleBindingLoader(f.stores.authorizer.RoleLoader); setErr != nil {
+				return f, failStartup(1, "configure role binding loader", setErr)
+			}
+		}
+		if f.stores.authorizer.InvitationAcceptedBinder != nil {
+			if setErr := f.identity.service.SetInvitationAcceptedBinder(f.stores.authorizer.InvitationAcceptedBinder); setErr != nil {
+				return f, failStartup(1, "configure invitation accepted binder", setErr)
+			}
+		}
+		if f.stores.authorizer.ExternalLoginBinder != nil {
+			if setErr := f.identity.service.SetExternalLoginBinder(f.stores.authorizer.ExternalLoginBinder); setErr != nil {
+				return f, failStartup(1, "configure external login binder", setErr)
+			}
+		}
 		f.stores.projectMemoryRuntime.guard = projectMemoryAccess(f.identity.service)
 		f.oidc, err = buildOIDCProvider(f.stores.postgresPool, f.identity.service, f.platformKey, skipMigrations, life.Context())
 	}

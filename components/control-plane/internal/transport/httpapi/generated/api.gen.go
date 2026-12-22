@@ -14633,6 +14633,14 @@ type ArtifactRuntimeSelection struct {
 	EnvironmentId string                   `json:"environmentId"`
 }
 
+// AssignedRoleSummary defines model for AssignedRoleSummary.
+type AssignedRoleSummary struct {
+	DisplayName string `json:"displayName"`
+	Id          string `json:"id"`
+	IsSystem    bool   `json:"isSystem"`
+	Slug        string `json:"slug"`
+}
+
 // AssistantRuntimeSettings defines model for AssistantRuntimeSettings.
 type AssistantRuntimeSettings struct {
 	DefaultMinutes     int `json:"defaultMinutes"`
@@ -14670,16 +14678,19 @@ type AssistantRuntimeSettingsSaveRequest struct {
 
 // AuthMe defines model for AuthMe.
 type AuthMe struct {
-	DisplayName             string                   `json:"displayName"`
-	Email                   *string                  `json:"email,omitempty"`
-	IsAdmin                 bool                     `json:"isAdmin"`
-	IsSystemAdmin           bool                     `json:"isSystemAdmin"`
-	OrganizationMemberships []OrganizationMembership `json:"organizationMemberships"`
-	Organizations           []Organization           `json:"organizations"`
-	PlatformRole            *AuthMePlatformRole      `json:"platformRole,omitempty"`
-	Status                  *string                  `json:"status,omitempty"`
-	UserId                  string                   `json:"userId"`
-	WorkspaceMemberships    []Membership             `json:"workspaceMemberships"`
+	DisplayName                string                   `json:"displayName"`
+	Email                      *string                  `json:"email,omitempty"`
+	GlobalWorkspacePermissions *[]string                `json:"globalWorkspacePermissions,omitempty"`
+	IsAdmin                    bool                     `json:"isAdmin"`
+	IsSystemAdmin              bool                     `json:"isSystemAdmin"`
+	OrganizationMemberships    []OrganizationMembership `json:"organizationMemberships"`
+	Organizations              []Organization           `json:"organizations"`
+	PlatformPermissions        *[]string                `json:"platformPermissions,omitempty"`
+	PlatformRole               *AuthMePlatformRole      `json:"platformRole,omitempty"`
+	PlatformRoles              *[]AssignedRoleSummary   `json:"platformRoles,omitempty"`
+	Status                     *string                  `json:"status,omitempty"`
+	UserId                     string                   `json:"userId"`
+	WorkspaceMemberships       []Membership             `json:"workspaceMemberships"`
 }
 
 // AuthMePlatformRole defines model for AuthMe.PlatformRole.
@@ -22979,13 +22990,15 @@ type MarketplaceUploadPackageRequestTargetScope string
 
 // Membership defines model for Membership.
 type Membership struct {
-	CreatedAt       time.Time      `json:"createdAt"`
-	OrganizationId  *string        `json:"organizationId,omitempty"`
-	Role            MembershipRole `json:"role"`
-	UserId          string         `json:"userId"`
-	WorkspaceId     string         `json:"workspaceId"`
-	WorkspaceName   *string        `json:"workspaceName,omitempty"`
-	WorkspacePublic *bool          `json:"workspacePublic,omitempty"`
+	CreatedAt       time.Time              `json:"createdAt"`
+	OrganizationId  *string                `json:"organizationId,omitempty"`
+	Permissions     *[]string              `json:"permissions,omitempty"`
+	Role            MembershipRole         `json:"role"`
+	Roles           *[]AssignedRoleSummary `json:"roles,omitempty"`
+	UserId          string                 `json:"userId"`
+	WorkspaceId     string                 `json:"workspaceId"`
+	WorkspaceName   *string                `json:"workspaceName,omitempty"`
+	WorkspacePublic *bool                  `json:"workspacePublic,omitempty"`
 }
 
 // MembershipRole defines model for Membership.Role.
@@ -23778,6 +23791,8 @@ type PlatformUser struct {
 	// Kind human is a login member; service is the read-only, non-login identity of the retired Agent Cowork assistant; member and platform-user commands refuse it.
 	Kind                 UserKind                 `json:"kind"`
 	PlatformRole         PlatformUserPlatformRole `json:"platformRole"`
+	PlatformRoleIds      *[]string                `json:"platformRoleIds,omitempty"`
+	PlatformRoles        *[]AssignedRoleSummary   `json:"platformRoles,omitempty"`
 	Status               PlatformUserStatus       `json:"status"`
 	UserId               string                   `json:"userId"`
 	WorkspaceMemberships []Membership             `json:"workspaceMemberships"`
@@ -27385,12 +27400,14 @@ type WorkspaceAccessInvitationRevokeInput struct {
 type WorkspaceAccessInviteInput struct {
 	Email       string        `json:"email"`
 	Role        WorkspaceRole `json:"role"`
+	RoleIds     *[]string     `json:"roleIds,omitempty"`
 	WorkspaceId string        `json:"workspaceId"`
 }
 
 // WorkspaceAccessMemberAddInput defines model for WorkspaceAccessMemberAddInput.
 type WorkspaceAccessMemberAddInput struct {
 	Role        WorkspaceRole `json:"role"`
+	RoleIds     *[]string     `json:"roleIds,omitempty"`
 	UserId      string        `json:"userId"`
 	WorkspaceId string        `json:"workspaceId"`
 }
@@ -27412,6 +27429,7 @@ type WorkspaceAccessMemberRemoveInput struct {
 // WorkspaceAccessMemberUpdateInput defines model for WorkspaceAccessMemberUpdateInput.
 type WorkspaceAccessMemberUpdateInput struct {
 	Role        WorkspaceRole `json:"role"`
+	RoleIds     *[]string     `json:"roleIds,omitempty"`
 	UserId      string        `json:"userId"`
 	WorkspaceId string        `json:"workspaceId"`
 }
@@ -27484,6 +27502,8 @@ type WorkspaceInvitation struct {
 	ExpiresAt            time.Time              `json:"expiresAt"`
 	Id                   string                 `json:"id"`
 	Role                 WorkspaceRole          `json:"role"`
+	RoleIds              *[]string              `json:"roleIds,omitempty"`
+	Roles                *[]AssignedRoleSummary `json:"roles,omitempty"`
 	WorkspaceId          string                 `json:"workspaceId"`
 	AdditionalProperties map[string]interface{} `json:"-"`
 }
@@ -27501,10 +27521,12 @@ type WorkspaceMember struct {
 	JoinedAt    time.Time `json:"joinedAt"`
 
 	// Kind human is a login member; service is the read-only, non-login identity of the retired Agent Cowork assistant; member and platform-user commands refuse it.
-	Kind   UserKind              `json:"kind"`
-	Role   WorkspaceRole         `json:"role"`
-	Status WorkspaceMemberStatus `json:"status"`
-	UserId string                `json:"userId"`
+	Kind    UserKind               `json:"kind"`
+	Role    WorkspaceRole          `json:"role"`
+	RoleIds *[]string              `json:"roleIds,omitempty"`
+	Roles   *[]AssignedRoleSummary `json:"roles,omitempty"`
+	Status  WorkspaceMemberStatus  `json:"status"`
+	UserId  string                 `json:"userId"`
 }
 
 // WorkspaceMemberStatus defines model for WorkspaceMember.Status.
@@ -34843,6 +34865,22 @@ func (a *WorkspaceInvitation) UnmarshalJSON(b []byte) error {
 		delete(object, "role")
 	}
 
+	if raw, found := object["roleIds"]; found {
+		err = json.Unmarshal(raw, &a.RoleIds)
+		if err != nil {
+			return fmt.Errorf("error reading 'roleIds': %w", err)
+		}
+		delete(object, "roleIds")
+	}
+
+	if raw, found := object["roles"]; found {
+		err = json.Unmarshal(raw, &a.Roles)
+		if err != nil {
+			return fmt.Errorf("error reading 'roles': %w", err)
+		}
+		delete(object, "roles")
+	}
+
 	if raw, found := object["workspaceId"]; found {
 		err = json.Unmarshal(raw, &a.WorkspaceId)
 		if err != nil {
@@ -34893,6 +34931,20 @@ func (a WorkspaceInvitation) MarshalJSON() ([]byte, error) {
 	object["role"], err = json.Marshal(a.Role)
 	if err != nil {
 		return nil, fmt.Errorf("error marshaling 'role': %w", err)
+	}
+
+	if a.RoleIds != nil {
+		object["roleIds"], err = json.Marshal(a.RoleIds)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'roleIds': %w", err)
+		}
+	}
+
+	if a.Roles != nil {
+		object["roles"], err = json.Marshal(a.Roles)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'roles': %w", err)
+		}
 	}
 
 	object["workspaceId"], err = json.Marshal(a.WorkspaceId)

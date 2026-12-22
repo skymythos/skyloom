@@ -102,6 +102,8 @@ type PlatformUserView struct {
 	Status               UserStatus                    `json:"status"`
 	Kind                 UserKind                      `json:"kind"`
 	PlatformRole         PlatformRole                  `json:"platformRole"`
+	PlatformRoles        []AssignedRoleSummary         `json:"platformRoles,omitempty"`
+	PlatformRoleIDs      []string                      `json:"platformRoleIds,omitempty"`
 	WorkspaceMemberships []PlatformWorkspaceMembership `json:"workspaceMemberships"`
 }
 

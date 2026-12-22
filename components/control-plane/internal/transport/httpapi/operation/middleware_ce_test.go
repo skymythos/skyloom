@@ -33,12 +33,15 @@ func checkEditionOperationIDs(t *testing.T) {
 		}
 	}
 	if Lookup(http.MethodGet, "/api/v1/autopilot/agents/agent-1/group-bindings") == "" {
+		if Lookup(http.MethodGet, "/api/v1/authz/roles") != "" || Lookup(http.MethodGet, "/api/v1/authz/idp-group-mappings") != "" {
+			t.Fatalf("CE operation map must not expose EE RBAC routes")
+		}
 		if len(operationIDs) != 711 {
 			t.Fatalf("CE operation count = %d, want 711", len(operationIDs))
 		}
 		return
 	}
-	if len(operationIDs) != 714 {
-		t.Fatalf("operation count = %d, want 714", len(operationIDs))
+	if len(operationIDs) != 729 {
+		t.Fatalf("operation count = %d, want 729", len(operationIDs))
 	}
 }

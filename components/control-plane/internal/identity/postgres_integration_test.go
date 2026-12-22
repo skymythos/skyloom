@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -317,7 +318,11 @@ func openLegacyIdentitySchema(t *testing.T) (*pgxpool.Pool, *identity.PostgresRe
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	for _, migration := range identity.IdentityMigrations[:len(identity.IdentityMigrations)-1] {
+	cutoff := slices.Index(identity.IdentityMigrations, identity.DefaultWorkspaceNameMigration)
+	if cutoff < 0 {
+		t.Fatal("DefaultWorkspaceNameMigration not found in IdentityMigrations")
+	}
+	for _, migration := range identity.IdentityMigrations[:cutoff] {
 		if _, err = pool.Exec(t.Context(), migration); err != nil {
 			t.Fatal(err)
 		}

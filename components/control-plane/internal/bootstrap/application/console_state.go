@@ -46,8 +46,15 @@ func registerConsoleState(life *lifecycle, mux *http.ServeMux, f foundation, x *
 	}
 	life.OnStop(service.Close, cancel)
 	f.stores.workspaceAgentRepository.SetEventWake(service.SubscribeWake)
+	authzHub := consolestate.NewAuthzHub()
+	if f.stores.authorizer.SetNotifier != nil {
+		f.stores.authorizer.SetNotifier(func(_ context.Context, userIDs []string, workspaceID string) {
+			authzHub.Publish(userIDs, workspaceID)
+		})
+	}
 	handler := consolestate.New(consolestate.Config{
-		Subscribe: stateSubscriber(service),
+		Subscribe:      stateSubscriber(service),
+		SubscribeAuthz: authzHub.Subscribe,
 		Revalidate: func(ctx context.Context, r *http.Request) (iam.Principal, bool) {
 			if f.identity.session != nil {
 				return f.identity.session.AuthenticateRequest(ctx, r)

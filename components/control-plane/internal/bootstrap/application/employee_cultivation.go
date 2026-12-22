@@ -310,7 +310,7 @@ func publishedCultivationSkill(published capabilityregistry.Capability, name, ve
 }
 
 func cultivationSkillName(employeeID, changeID string) string {
-	id := strings.ReplaceAll(changeID, "_", "")
+	id := strings.NewReplacer("_", "", "-", "").Replace(changeID)
 	if len(id) > 12 {
 		id = id[:12]
 	}

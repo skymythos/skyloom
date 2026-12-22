@@ -207,7 +207,7 @@ func (h *Handler) taskContent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if !principalIsWorkspaceAdmin(principal, request.WorkspaceID) && !h.isObservabilityOwner(r, principal.SubjectID, request.WorkspaceID, request.TaskID) {
+	if !h.canReadObservabilityContent(r, principal, request.WorkspaceID, request.TaskID) {
 		fail(w, r, http.StatusForbidden, "observability.content_forbidden", "Prompt and response content is restricted to the Run owner and Workspace administrators.")
 		return
 	}
@@ -224,20 +224,6 @@ func (h *Handler) taskContent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.OK(w, r, value)
-}
-
-func (h *Handler) isObservabilityOwner(r *http.Request, userID, workspaceID, taskID string) bool {
-	if h.services.Tasks.ObservabilityRuns != nil {
-		if run, err := h.services.Tasks.ObservabilityRuns.ResolveObservabilityRunByTask(r.Context(), workspaceID, taskID); err == nil && run.OwnerUserID != "" {
-			return run.OwnerUserID == userID
-		}
-	}
-	if h.services.Tasks.Tasks != nil {
-		if snapshot, err := h.services.Tasks.Tasks.Snapshot(r.Context(), workspaceID, taskID); err == nil {
-			return snapshot.CreatedByUserID != "" && snapshot.CreatedByUserID == userID
-		}
-	}
-	return false
 }
 
 func principalIsWorkspaceAdmin(principal iam.Principal, workspaceID string) bool {

@@ -7,6 +7,26 @@ import type { PreloadableLazyComponent } from "../lib/route-loading";
 
 export type FusionEditionId = "ce" | "ee";
 
+import type { AssignedRoleSummary } from "../lib/types";
+
+export interface MemberRolesCellSlotProps {
+  scope?: "workspace" | "platform";
+  workspaceId: string;
+  userId: string;
+  displayName: string;
+  roles?: AssignedRoleSummary[];
+  fallbackLabel: string;
+  canAssign: boolean;
+  onUpdated: () => Promise<void>;
+}
+
+export interface InvitationRolesFieldSlotProps {
+  workspaceId: string;
+  value: string[];
+  disabled?: boolean;
+  onChange: (nextRoleIds: string[]) => void;
+}
+
 export interface EditionCapabilities {
   autopilot: boolean;
   zeroPlaintextGateway: boolean;
@@ -15,6 +35,7 @@ export interface EditionCapabilities {
   knowledgeGovernance: boolean;
   teamCostGovernance: boolean;
   employeeAutonomousTraining: boolean;
+  customRbac: boolean;
 }
 
 export interface EditionPreloadEntry {
@@ -71,5 +92,9 @@ export interface ConsoleEditionPlugin {
   renderManagedSessionTrace: (props: ManagedSessionTraceSlotProps) => ReactElement;
   renderKnowledgeQualityPanel: (props: KnowledgeQualityPanelSlotProps) => ReactElement | null;
   renderKnowledgeSyncCapabilityControl: (props: KnowledgeSyncCapabilitySlotProps) => ReactElement | null;
+  renderPlatformRolesSettings: (props: { workspaceId: string }) => ReactElement | null;
+  renderWorkspaceRolesSettings: (props: { workspaceId: string }) => ReactElement | null;
+  renderMemberRolesCell: (props: MemberRolesCellSlotProps) => ReactElement | null;
+  renderInvitationRolesField: (props: InvitationRolesFieldSlotProps) => ReactElement | null;
   preloadRoutes: EditionPreloadEntry[];
 }
