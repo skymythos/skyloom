@@ -78,6 +78,8 @@ func identityGrantKind(perm rbac.Permission) (iam.ScopeGrantKind, bool) {
 		return iam.GrantPlatformWorkspacesRead, true
 	case rbac.PermPlatformWorkspacesManage:
 		return iam.GrantPlatformWorkspacesManage, true
+	case rbac.PermPlatformCapabilitiesManage:
+		return iam.GrantPlatformCapabilitiesManage, true
 	case rbac.PermWorkspaceSettingsRead:
 		return iam.GrantWorkspaceSettingsRead, true
 	case rbac.PermWorkspaceSettingsManage:

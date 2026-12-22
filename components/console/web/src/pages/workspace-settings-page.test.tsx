@@ -41,7 +41,10 @@ beforeEach(() => {
   vi.mocked(listWorkspaceModelPolicies).mockResolvedValue([]);
   vi.mocked(getWorkspaceModelDefault).mockResolvedValue({ workspaceId: "a", modelKey: "", revision: 0 });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  delete window.__FUSION_CONFIG__;
+});
 
 function RouteSearchProbe() {
   const { search } = useLocation();
@@ -432,4 +435,12 @@ it("仅拥有 workspace.members:read 时不请求 workspace.get 且不阻断成�
   expect(await screen.findByRole("heading", { name: "成员与权限", level: 1 })).toBeTruthy();
   expect(getWorkspaceSettings).not.toHaveBeenCalled();
   expect(screen.queryByText("保存失败")).toBeNull();
+});
+
+it("CE 模式下工作区管理员直连 roles 分区提示社区版不支持自定义角色", async () => {
+  window.__FUSION_CONFIG__ = { workMode: "all", edition: "ce" };
+  renderSettings("roles", "a");
+  expect(await screen.findByText("社区版不支持自定义角色")).toBeTruthy();
+  expect(screen.queryByText("需要当前工作区的管理员权限")).toBeNull();
+  expect(getWorkspaceSettings).not.toHaveBeenCalled();
 });

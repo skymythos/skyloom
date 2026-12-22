@@ -179,7 +179,7 @@ const contextNavigation: (t: Translator) => Record<PrimaryTab, ContextNavigation
     { label: t("shell.navigation.modelServices"), labelEn: t("shell.navigation.modelServices"), items: [
       { id: "platform-llm", label: t("settings.console.maasGateway"), labelEn: t("settings.console.maasGateway"), path: "settings?section=platform-ai-gateway", icon: Bot, keywords: t("shell.productShell.maasGatewaySearchKeywords"), requiredPermissions: ["platform.ai_gateway:manage"], requiredScope: "platform" },
       { id: "platform-chat-agent", label: t("settings.console.assistantAgent"), labelEn: t("settings.console.assistantAgent"), path: "settings?section=platform-chat-agent", icon: MessageCircle, requiredPermissions: ["platform.ai_gateway:manage"], requiredScope: "platform" },
-      { id: "platform-memory", label: t("settings.modelSettings.memoryTitle"), labelEn: t("settings.modelSettings.memoryTitle"), path: "settings?section=platform-memory", icon: Brain, requiredPermissions: ["platform.security_vault:manage"], requiredScope: "platform" },
+      { id: "platform-memory", label: t("settings.modelSettings.memoryTitle"), labelEn: t("settings.modelSettings.memoryTitle"), path: "settings?section=platform-memory", icon: Brain, requiredPermissions: ["platform.capabilities:manage"], requiredScope: "platform" },
       { id: "platform-agent-cli", label: t("settings.modelSettings.agentCLITitle"), labelEn: t("settings.modelSettings.agentCLITitle"), path: "settings?section=platform-agent-cli", icon: Command, requiredPermissions: ["platform.ai_gateway:manage"], requiredScope: "platform" },
     ] },
     { label: t("knowledgeAdmin.title"), labelEn: t("knowledgeAdmin.title"), items: [
@@ -688,7 +688,7 @@ function ContextNavigation({ activeTab, en, pathname, search, workspaceId }: { a
   const groups = contextNavigation(t)[activeTab]
     .map(group => ({ ...group, items: group.items.filter(item => {
       if (!activeEdition().isContextNavItemVisible(item.id)) return false;
-      if ((item.id === "platform-members" || item.id === "platform-memory" || item.id === "platform-knowledge") && !canGovern) return false;
+      if (item.id === "platform-knowledge" && !canGovern) return false;
       if (!isDestinationPermitted(identity.data, workspaceId, item)) return false;
       return activeTab !== "platform" || `${item.label} ${item.labelEn} ${item.keywords ?? ""}`.toLowerCase().includes(settingsSearch.toLowerCase());
     }) })).filter(group => group.items.length);

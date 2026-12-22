@@ -124,7 +124,10 @@ import larkIcon from "../assets/connectors/lark.png";
 
 const brandSources: Record<string, string> = { github: githubIcon, gitlab: gitlabIcon, lark: larkIcon, feishu: larkIcon, slack: slackIcon, linear: linearIcon, jira: jiraIcon };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  delete window.__FUSION_CONFIG__;
+});
 
 describe("SettingsPage", () => {
   it("Assistant、Memory 和 Agent CLI 共用存活的编辑实例，切换时保留草稿", async () => {
@@ -154,6 +157,18 @@ describe("SettingsPage", () => {
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={["/w/platform-engineering/settings?section=platform-memory"]}><SettingsPage /></MemoryRouter></QueryClientProvider>);
     expect(await screen.findByText("需要 Admin 权限")).toBeTruthy();
     expect(screen.queryByTestId("model-settings-section")).toBeNull();
+  });
+
+  it("CE Admin 可访问 Memory 配置，且直连 platform-roles 提示社区版不支持自定义角色", async () => {
+    window.__FUSION_CONFIG__ = { workMode: "all", edition: "ce" };
+    vi.mocked(getCurrentIdentity).mockResolvedValueOnce({ userId: "ce-admin", platformRole: "admin", displayName: "CE Admin", isAdmin: true, isSystemAdmin: true, platformPermissions: ["platform.capabilities:manage", "platform.ai_gateway:manage"], workspaceMemberships: [{ workspaceId: "platform-engineering", role: "workspace_admin" }] });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={["/w/platform-engineering/settings?section=platform-memory"]}><SettingsPage /></MemoryRouter></QueryClientProvider>);
+    expect((await screen.findByTestId("model-settings-section")).textContent).toBe("memory");
+    cleanup();
+    vi.mocked(getCurrentIdentity).mockResolvedValueOnce({ userId: "ce-admin", platformRole: "admin", displayName: "CE Admin", isAdmin: true, isSystemAdmin: true, platformPermissions: ["platform.capabilities:manage"], workspaceMemberships: [{ workspaceId: "platform-engineering", role: "workspace_admin" }] });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={["/w/platform-engineering/settings?section=platform-roles"]}><SettingsPage /></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText("社区版不支持自定义角色")).toBeTruthy();
+    expect(screen.queryByText("需要 Admin 权限")).toBeNull();
   });
 
   it("redirects the legacy workspace profile link to the account page", async () => {

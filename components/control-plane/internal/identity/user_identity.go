@@ -168,14 +168,15 @@ func (s *Service) WorkspaceOrganization(ctx context.Context, workspaceID string)
 type ScopeGrantKind string
 
 const (
-	GrantPlatformUsersRead        ScopeGrantKind = "platform.users:read"
-	GrantPlatformUsersManage      ScopeGrantKind = "platform.users:manage"
-	GrantPlatformWorkspacesRead   ScopeGrantKind = "platform.workspaces:read"
-	GrantPlatformWorkspacesManage ScopeGrantKind = "platform.workspaces:manage"
-	GrantWorkspaceSettingsRead    ScopeGrantKind = "workspace.settings:read"
-	GrantWorkspaceSettingsManage  ScopeGrantKind = "workspace.settings:manage"
-	GrantWorkspaceMembersRead     ScopeGrantKind = "workspace.members:read"
-	GrantWorkspaceMembersManage   ScopeGrantKind = "workspace.members:manage"
+	GrantPlatformUsersRead          ScopeGrantKind = "platform.users:read"
+	GrantPlatformUsersManage        ScopeGrantKind = "platform.users:manage"
+	GrantPlatformWorkspacesRead     ScopeGrantKind = "platform.workspaces:read"
+	GrantPlatformWorkspacesManage   ScopeGrantKind = "platform.workspaces:manage"
+	GrantPlatformCapabilitiesManage ScopeGrantKind = "platform.capabilities:manage"
+	GrantWorkspaceSettingsRead      ScopeGrantKind = "workspace.settings:read"
+	GrantWorkspaceSettingsManage    ScopeGrantKind = "workspace.settings:manage"
+	GrantWorkspaceMembersRead       ScopeGrantKind = "workspace.members:read"
+	GrantWorkspaceMembersManage     ScopeGrantKind = "workspace.members:manage"
 )
 
 // DeleteScope captures whether transport RBAC granted delete_own or delete_any.

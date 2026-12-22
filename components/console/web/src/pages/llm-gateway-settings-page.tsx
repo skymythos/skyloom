@@ -52,7 +52,7 @@ export function LLMGatewaySettingsPage({ embedded = false, gatewayTabs = false, 
   const identity = useCurrentIdentity();
   const bindCLISaveScope = useOnboardingScope(JSON.stringify([identity.data?.userId ?? "", mode, section, gatewayId ?? ""]));
   const canManageModels = hasPlatformPermission(identity.data, "platform.ai_gateway:manage");
-  const canManageMemory = hasPlatformPermission(identity.data, "platform.security_vault:manage");
+  const canManageMemory = hasPlatformPermission(identity.data, "platform.capabilities:manage");
   const memoryOnly = mode === "settings" && section === "memory";
   const maas = useMaaSPlatformStatus(identity.data?.userId ?? "", Boolean(canManageMemory && !memoryOnly && section === "gateway"));
   const retainsAccessibleModelDraft = useCallback((current: { pathname: string; search: string }, next: { pathname: string; search: string }) => {
@@ -251,7 +251,7 @@ export function LLMGatewaySettingsPage({ embedded = false, gatewayTabs = false, 
 
   const pageClassName = mode === "onboarding" ? "min-w-0" : embedded ? "flex h-full min-h-0 min-w-0 flex-1 flex-col" : "flex h-full min-h-0 min-w-0 flex-col";
   if (identity.isLoading) return <div className={pageClassName} data-slot="llm-gateway-settings"><SettingsLoading /></div>;
-  if (!canManageModels) return <div className={pageClassName} data-slot="llm-gateway-settings"><AccessDenied /></div>;
+  if (!(memoryOnly ? canManageMemory : canManageModels)) return <div className={pageClassName} data-slot="llm-gateway-settings"><AccessDenied /></div>;
 
   const toggleModel = (modelId: string) => {
     if (save.isPending) return;

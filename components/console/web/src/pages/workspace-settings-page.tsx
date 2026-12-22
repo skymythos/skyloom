@@ -50,7 +50,7 @@ export function WorkspaceSettingsPage() {
   const allowed = canManageWorkspaceSettings(identity.data, workspaceId);
   const canReadBasic = hasAnyWorkspacePermission(identity.data, workspaceId, ["workspace.settings:read", "workspace.settings:manage"]);
   const sectionAllowed = canAccessSection(identity.data, workspaceId, section);
-  const workspace = useQuery({ queryKey: ["workspace-settings", workspaceId], queryFn: () => getWorkspaceSettings(workspaceId), enabled: allowed && canReadBasic, retry: false });
+  const workspace = useQuery({ queryKey: ["workspace-settings", workspaceId], queryFn: () => getWorkspaceSettings(workspaceId), enabled: allowed && canReadBasic && !(section === "roles" && !activeEdition().capabilities.customRbac), retry: false });
   const title = section === "roles" ? t("rbac.title.workspace") : t(`workspaceSettings.${section}`);
   const description = section === "credentials" ? undefined : section === "roles" ? t("rbac.description.workspace") : t(`workspaceSettings.${section}Description`);
   const fallbackName = formatIdentityWorkspaceName(t, identity.data, workspaceId);
@@ -71,6 +71,9 @@ function resolvePageState(
   }
   if (ctx.identity.isError) {
     return <PageState kind="error" title={t("feedback.loadFailed.title")} action={<Button variant="outline" onClick={() => void ctx.identity.refetch()}>{t("common.retry")}</Button>} />;
+  }
+  if (ctx.section === "roles" && !activeEdition().capabilities.customRbac) {
+    return <PageState kind="empty" title={t("rbac.denied.ceUnsupported")} description={t("rbac.denied.ceUnsupportedHint")} />;
   }
   if (!ctx.allowed || !ctx.sectionAllowed) return <PageState kind="error" title={t("workspaceSettings.denied")} />;
   if (ctx.section === "basic" && !ctx.workspace.data) {
@@ -94,7 +97,7 @@ function WorkspaceSettingsContent({ section, workspaceId, workspace, currentUser
 
 function DeniedRolesFallback() {
   const { t } = useI18n();
-  return <PageState kind="empty" title={t("rbac.denied.title")} />;
+  return <PageState kind="empty" title={t("rbac.denied.ceUnsupported")} description={t("rbac.denied.ceUnsupportedHint")} />;
 }
 
 function WorkspaceWorkPolicy({ workspaceId }: { workspaceId: string }) {

@@ -67,7 +67,7 @@ func (s *Service) Enabled(ctx context.Context) (bool, error) {
 }
 
 func (s *Service) Get(ctx context.Context, principal iam.Principal) (Overview, error) {
-	if !CanConfigure(principal) {
+	if !CanConfigureContext(ctx, principal) {
 		return Overview{}, ErrForbidden
 	}
 	config, err := s.repository.Load(ctx)
@@ -78,7 +78,7 @@ func (s *Service) Get(ctx context.Context, principal iam.Principal) (Overview, e
 }
 
 func (s *Service) Save(ctx context.Context, principal iam.Principal, request SaveRequest) (Overview, error) {
-	if !CanConfigure(principal) {
+	if !CanConfigureContext(ctx, principal) {
 		return Overview{}, ErrForbidden
 	}
 	now := time.Now().UTC()
@@ -87,6 +87,17 @@ func (s *Service) Save(ctx context.Context, principal iam.Principal, request Sav
 		return Overview{}, err
 	}
 	return s.overview(ctx, config)
+}
+
+// CanConfigureContext 允许活跃的平台管理员，或经传输层 RBAC 验证持有 platform.capabilities:manage 授权的主体。
+func CanConfigureContext(ctx context.Context, principal iam.Principal) bool {
+	if CanConfigure(principal) {
+		return true
+	}
+	if strings.TrimSpace(principal.SubjectID) == "" || principal.Status != iam.UserActive {
+		return false
+	}
+	return iam.HasAuthorizerGrant(ctx, iam.GrantPlatformCapabilitiesManage, "")
 }
 
 // CanConfigure 仅允许活跃的平台管理员管理提炼配置。

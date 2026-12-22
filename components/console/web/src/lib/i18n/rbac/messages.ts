@@ -41,6 +41,8 @@ export const rbacMessages = {
   "rbac.dialog.createTitle": { "zh-CN": "新建自定义角色", en: "Create custom role" },
   "rbac.dialog.assignTitle": { "zh-CN": "分配角色 — {{name}}", en: "Assign roles — {{name}}" },
   "rbac.denied.title": { "zh-CN": "无访问权限", en: "Access denied" },
+  "rbac.denied.ceUnsupported": { "zh-CN": "社区版不支持自定义角色", en: "Custom roles are not available in Community Edition" },
+  "rbac.denied.ceUnsupportedHint": { "zh-CN": "开源社区版使用固定的内置平台与工作区角色；如需自定义角色与细粒度权限矩阵，请使用企业版。", en: "Community Edition uses fixed built-in platform and workspace roles. Use Enterprise Edition for custom roles and fine-grained permission matrices." },
   "rbac.denied.description": { "zh-CN": "当前账号缺少访问此页面所需的权限。", en: "Your current role does not have permission to view this page." },
   "rbac.denied.deleteOwnOnly": { "zh-CN": "当前角色仅允许删除本人创建的资源。", en: "Your role can only delete resources you created." },
   "rbac.denied.noDeletePermission": { "zh-CN": "当前角色缺少删除权限。", en: "Your role does not have delete permission." },

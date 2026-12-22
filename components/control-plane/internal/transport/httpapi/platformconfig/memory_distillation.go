@@ -53,7 +53,7 @@ func (h *Handler) platformAdministrator(w http.ResponseWriter, r *http.Request) 
 	if !accepted {
 		return iam.Principal{}, false
 	}
-	if !distillationconfig.CanConfigure(value) {
+	if !distillationconfig.CanConfigureContext(r.Context(), value) {
 		h.authFailure(w, r, authz.ErrForbidden)
 		return iam.Principal{}, false
 	}

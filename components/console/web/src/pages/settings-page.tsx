@@ -79,7 +79,7 @@ export function SettingsPage() { const { t } = useI18n();
   if (rawSection === "platform-members") return hasAnyPlatformPermission(identity.data, ["platform.users:read", "platform.users:manage"]) ? <SettingsShell title={t("settings.settingsPage.platformMembers")} eyebrow={t("settings.settingsPage.organizationsAndIntegrations")}>{lazyPanel(<WorkspaceMembersSettingsPage embedded scope="platform" workspaceId={workspaceId} currentUserId={identity.data!.userId} />)}</SettingsShell> : <PlatformAdminAccessDenied />;
   if (rawSection === "platform-roles") {
     const rolesPanel = activeEdition().renderPlatformRolesSettings({ workspaceId });
-    if (!rolesPanel) return <PlatformAdminAccessDenied />;
+    if (!rolesPanel) return <SettingsShell title={t("rbac.title.platform")}><PageState kind="empty" title={t("rbac.denied.ceUnsupported")} description={t("rbac.denied.ceUnsupportedHint")} /></SettingsShell>;
     return hasAnyPlatformPermission(identity.data, ["platform.roles:read", "platform.roles:manage"]) ? <SettingsShell title={t("rbac.title.platform")}>{rolesPanel}</SettingsShell> : <PlatformAdminAccessDenied />;
   }
   if (accountSection && identity.data) return lazyPanel(<AccountSettingsPage section={accountSection} workspaceId={workspaceId} identity={identity.data} />);
@@ -233,7 +233,7 @@ const PLATFORM_SECTION_PERMISSIONS: Record<PlatformSettingsSection, readonly Per
   "knowledge-models": ["platform.ai_gateway:manage"],
   "ai-gateway": ["platform.ai_gateway:manage"],
   "chat-agent": ["platform.ai_gateway:manage"],
-  "memory": ["platform.security_vault:manage"],
+  "memory": ["platform.capabilities:manage"],
   "agent-cli": ["platform.ai_gateway:manage"],
   "im": ["platform.im_connectors:manage"],
   "git": ["platform.git_providers:manage"],

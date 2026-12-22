@@ -396,3 +396,37 @@ func TestRBACMiddlewareOwnScopeWithRealStaticAuthorizer(t *testing.T) {
 		t.Fatalf("viewer delete: code=%d want 403", code)
 	}
 }
+
+func TestRBACMiddlewareMemoryDistillationCE(t *testing.T) {
+	ceAuthz := rbac.NewStaticAuthorizer(rbac.EditionCE)
+	var gotGrant bool
+	handler := RBACMiddleware(ceAuthz, nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotGrant = iam.HasAuthorizerGrant(r.Context(), iam.GrantPlatformCapabilitiesManage, "")
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	run := func(method, path string, role iam.PlatformRole) int {
+		gotGrant = false
+		p := iam.Principal{SubjectID: "u-ce", Status: iam.UserActive, PlatformRole: role}
+		req := httptest.NewRequest(method, path, nil)
+		req = req.WithContext(iam.WithPrincipal(req.Context(), p))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec.Code
+	}
+
+	for _, tc := range []struct {
+		method string
+		path   string
+	}{
+		{http.MethodGet, "/api/v1/memory-distillation/get"},
+		{http.MethodPost, "/api/v1/memory-distillation/save"},
+	} {
+		if code := run(tc.method, tc.path, iam.PlatformRoleAdmin); code != http.StatusOK || !gotGrant {
+			t.Fatalf("%s %s ce admin: code=%d grant=%t want 200 true", tc.method, tc.path, code, gotGrant)
+		}
+		if code := run(tc.method, tc.path, iam.PlatformRoleOperations); code != http.StatusForbidden {
+			t.Fatalf("%s %s ce operations: code=%d want 403", tc.method, tc.path, code)
+		}
+	}
+}
