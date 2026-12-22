@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck } from "lucide-react";
 import type { AuthIdentity } from "../lib/types";
+import { hasPlatformPermission } from "../lib/permissions";
 import { listBuiltinMCPPolicies, saveBuiltinMCPPolicy, type BuiltinMCPPolicy } from "../lib/builtin-mcp-policy-api";
 import { useI18n } from "../components/use-i18n";
 import { officialMCPDescription } from "../lib/builtin-mcp-descriptions";
@@ -17,8 +18,7 @@ import { ConnectorStatusBadge } from "./connectors/connector-dialog-chrome";
 
 const policyKey = ["admin", "builtin-mcp-policies"] as const;
 export function canManageBuiltinMCPs(identity: AuthIdentity | undefined) {
-  if (identity?.platformRole) return identity.platformRole === "admin";
-  return Boolean(identity?.isAdmin || identity?.isSystemAdmin);
+  return hasPlatformPermission(identity, "platform.capabilities:manage");
 }
 export function BuiltinMCPPolicyManager({ identity }: { identity: AuthIdentity | undefined }) {
   const { t } = useI18n();

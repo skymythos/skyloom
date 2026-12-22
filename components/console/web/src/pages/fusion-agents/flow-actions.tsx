@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Activity, Copy, MoreHorizontal, Pause, Pencil, Play, Trash2 } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { usePermissions } from "../../lib/permissions";
 import { useAgentsHref } from "../../components/fusion-agents/primitives";
 import { Button } from "../../components/ui/button";
 import { useI18n } from "../../components/use-i18n";
@@ -10,7 +11,7 @@ import type { FlowDefinition } from "../../lib/fusion-agents/contract";
 import { useDeleteFlow, useDuplicateFlow, useFlowCommand } from "../../lib/fusion-agents/mutations";
 import { allowedCommands, canRun, type FlowFacts } from "../../lib/fusion-agents/flow-state";
 
-type Target = FlowFacts & Pick<FlowDefinition, "id" | "name">;
+type Target = FlowFacts & Pick<FlowDefinition, "id" | "name" | "createdBy">;
 
 /**
  * 编排的常规操作：列表行与编辑页共用。菜单项由状态机决定。结果由 mutation 统一提示；失败后按钮恢复。
@@ -18,6 +19,9 @@ type Target = FlowFacts & Pick<FlowDefinition, "id" | "name">;
  */
 export function FlowActions({ flow, current, inEditor = false }: { flow: Target; current?: FlowDefinition; inEditor?: boolean }) {
   const { t } = useI18n();
+  const { workspaceId = "" } = useParams();
+  const { canDelete } = usePermissions(workspaceId);
+  const allowDelete = canDelete("automation.schedule:delete_any", "automation.schedule:delete_own", flow.createdBy);
   const navigate = useNavigate();
   const href = useAgentsHref();
   const pause = useFlowCommand("pause");
@@ -45,8 +49,8 @@ export function FlowActions({ flow, current, inEditor = false }: { flow: Target;
           {commands.includes("pause") && <DropdownMenuItem disabled={pause.isPending} onSelect={() => pause.mutate({ id: flow.id, current })}><Pause className="size-4" aria-hidden="true" />{t("agents.action.pause")}</DropdownMenuItem>}
           {!inEditor && commands.includes("resume") && <DropdownMenuItem disabled={resume.isPending} onSelect={() => resume.mutate({ id: flow.id, current })}><Play className="size-4" aria-hidden="true" />{t("agents.action.resume")}</DropdownMenuItem>}
           <DropdownMenuItem disabled={duplicateFlow.isPending} onSelect={duplicate}><Copy className="size-4" aria-hidden="true" />{t("agents.flows.duplicate")}</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onSelect={() => setConfirm("delete")}><Trash2 className="size-4" aria-hidden="true" />{t("agents.action.delete")}</DropdownMenuItem>
+          {allowDelete.allowed && <><DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={() => setConfirm("delete")}><Trash2 className="size-4" aria-hidden="true" />{t("agents.action.delete")}</DropdownMenuItem></>}
         </DropdownMenuContent>
       </DropdownMenu>
       <Dialog open={confirm === "delete"} title={t("agents.flows.deleteTitle", { name })} onClose={() => setConfirm(null)} busy={busy}

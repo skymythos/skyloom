@@ -12,6 +12,7 @@ import { SelectControl } from "../components/ui/select";
 import { useI18n } from "../components/use-i18n";
 import { listManagedWorkspaces } from "../lib/http-api";
 import { useCurrentIdentity } from "../lib/auth-api";
+import { hasPlatformPermission } from "../lib/permissions";
 import { canManageWorkspaceResource } from "../lib/access";
 import { connectionKeys, emptyConnection, listNotificationConnections, type ConnectionScope } from "../lib/notification-connections";
 import { NotificationConnectionForm } from "./notification-connection-form";
@@ -33,7 +34,7 @@ export function NotificationConnectionsPage() {
 function NotificationConnections({ scope, workspaceId, header, onScopeChange }: { scope: ConnectionScope; workspaceId: string; header: Pick<ComponentProps<typeof PageHeader>, "title" | "description" | "breadcrumb">; onScopeChange: (scope: string) => void }) {
   const { t, formatDateTime } = useI18n();
   const identity = useCurrentIdentity();
-  const platformAdmin = identity.data?.platformRole ? identity.data.platformRole === "admin" : Boolean(identity.data?.isSystemAdmin || identity.data?.isAdmin);
+  const platformAdmin = hasPlatformPermission(identity.data, "platform.im_connectors:manage");
   const allowed = scope === "platform" ? platformAdmin : canManageWorkspaceResource(identity.data, workspaceId);
   const query = useQuery({ queryKey: [...connectionKeys.root, "admin", identity.data?.userId, scope, workspaceId], queryFn: () => listNotificationConnections(scope, workspaceId), enabled: allowed, retry: false });
   const workspaces = useQuery({ queryKey: ["admin", "workspaces"], queryFn: listManagedWorkspaces, enabled: allowed && scope === "platform", retry: false });

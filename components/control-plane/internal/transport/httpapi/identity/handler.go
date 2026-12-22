@@ -706,12 +706,9 @@ func (h *Handler) principal(w http.ResponseWriter, r *http.Request) (iam.Princip
 	return principal, true
 }
 func (h *Handler) platformOperator(w http.ResponseWriter, r *http.Request) (iam.Principal, bool) {
-	principal, ok := h.principal(w, r)
-	if !ok {
-		return iam.Principal{}, false
-	}
-	if !principal.CanOperatePlatform() {
-		authFailure(w, r, authz.ErrForbidden)
+	principal, err := authz.RequirePlatformOperator(r.Context())
+	if err != nil {
+		authFailure(w, r, err)
 		return iam.Principal{}, false
 	}
 	return principal, true
@@ -721,7 +718,7 @@ func (h *Handler) teamGovernor(w http.ResponseWriter, r *http.Request) (iam.Prin
 	if !ok {
 		return iam.Principal{}, false
 	}
-	if !principal.CanGovernTeam() {
+	if !principal.CanGovernTeam() && !authz.HasPlatformGrant(r.Context()) {
 		authFailure(w, r, authz.ErrForbidden)
 		return iam.Principal{}, false
 	}

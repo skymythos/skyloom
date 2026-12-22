@@ -17,6 +17,7 @@ import {
   saveSandboxRuntime,
 } from "../lib/http-api";
 import { useCurrentIdentity } from "../lib/auth-api";
+import { hasPlatformPermission } from "../lib/permissions";
 import type {
   SandboxProviderInstance,
   SandboxRuntimeCatalog,
@@ -59,8 +60,7 @@ export function RuntimeSettingsPage({
   }, [params, setParams]);
   const client = useQueryClient();
   const identity = useCurrentIdentity();
-  const canManage =
-    identity.data?.platformRole === "admin" || identity.data?.platformRole === "operations" || identity.data?.isSystemAdmin === true || identity.data?.isAdmin === true;
+  const canManage = hasPlatformPermission(identity.data, "platform.sandbox_infra:manage");
   const runtime = useQuery({
     queryKey: runtimeKey,
     queryFn: () => getSandboxRuntime(),

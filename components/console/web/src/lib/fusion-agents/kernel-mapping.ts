@@ -18,6 +18,7 @@ export type KernelDefinition = Omit<CoworkDefinition, "workGraph"> & {
   workGraph: { workNodes: KernelNode[]; edges: CoworkEdge[] };
   environmentId?: string;
   authoringVersion?: 2;
+  createdBy?: string;
   policy?: KernelPolicy;
 };
 
@@ -276,17 +277,18 @@ export function fromDefinition(def: KernelDefinition, row: DefinitionRow = { pub
     ...(def.state && { stateBinding: { from: def.state.from, input: def.state.input } }),
     state: published === null ? "draft" : def.paused ? "paused" : "active",
     changed: published !== null && def.revision !== published,
-    draftRevision: def.revision, publishedRevision: published, updatedAt: displayTime(def.updatedAt),
+    draftRevision: def.revision, publishedRevision: published, createdBy: def.createdBy || undefined, updatedAt: displayTime(def.updatedAt),
   };
 }
 
 /** 流程摘要转换为列表的一行。状态和触发方式的规则与 fromDefinition 相同。 */
-export function fromOverview(overview: CoworkFlowOverview): FlowSummary {
+export function fromOverview(overview: CoworkFlowOverview & { createdBy?: string }): FlowSummary {
   const published = overview.publishedRevision;
   return {
     id: overview.id, name: overview.name, trigger: fromTrigger(overview.trigger), publishedRevision: published,
     state: published === null ? "draft" : overview.paused ? "paused" : "active",
     changed: published !== null && overview.draftRevision !== published,
+    createdBy: overview.createdBy || undefined,
     updatedAt: displayTime(overview.updatedAt),
     lastRun: overview.lastRun ? { id: overview.lastRun.id, status: runStatus(overview.lastRun.status) } : null,
     statistics: overview.statistics,

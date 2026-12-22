@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs"
 import { getSandboxRuntime, listAgentRuntimes, listServerlessInvocations, saveSandboxRuntime } from "../lib/http-api";
 import { adaptivePollInterval } from "../lib/query-feedback";
 import { useCurrentIdentity } from "../lib/auth-api";
+import { hasPlatformPermission } from "../lib/permissions";
 import type { AgentRuntimeInstance, SandboxImageTemplate, SandboxResourceTemplate, SandboxRuntimeCatalog, ServerlessInvocation } from "../lib/types";
 import { cn } from "../lib/utils";
 
@@ -33,7 +34,7 @@ export function SandboxRuntimeSettingsPage({ embedded = false, workspaceId = "",
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const identity = useCurrentIdentity();
-  const canManage = identity.data?.isAdmin === true || identity.data?.isSystemAdmin === true;
+  const canManage = hasPlatformPermission(identity.data, "platform.sandbox_infra:manage");
   const runtime = useQuery({ queryKey: ["admin", "sandbox-runtime"], queryFn: () => getSandboxRuntime(), enabled: canManage, retry: false });
   const workflow = useQuery({ queryKey: ["agent-runtimes", workspaceId], queryFn: () => listAgentRuntimes(workspaceId), enabled: canManage && !configurationOnly, retry: false, refetchInterval: adaptivePollInterval({ baseMs: 10_000, maxMs: 60_000 }) });
   const serverless = useQuery({ queryKey: ["serverless-invocations", workspaceId], queryFn: () => listServerlessInvocations(workspaceId), enabled: canManage && !configurationOnly, retry: false, refetchInterval: adaptivePollInterval({ baseMs: 10_000, maxMs: 60_000 }) });

@@ -35,7 +35,7 @@ const mockGetCurrentIdentity = vi.hoisted(() => vi.fn(async () => ({
     displayName: "Member",
     isAdmin: false,
     workspaceMemberships: [
-      { workspaceId: "w1", role: "workspace_member" as const },
+      { workspaceId: "w1", role: "workspace_admin" as const },
       { workspaceId: "core-platform", role: "workspace_member" as const },
     ],
   })));

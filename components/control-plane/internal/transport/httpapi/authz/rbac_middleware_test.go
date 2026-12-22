@@ -318,4 +318,45 @@ func TestRBACMiddlewareInjectsIdentityGrantsAndDeleteScope(t *testing.T) {
 	if recAny.Code != http.StatusOK {
 		t.Fatalf("delete_any fallback check failed: code=%d body=%s", recAny.Code, recAny.Body.String())
 	}
+
+	// 3. Narrow platform.workspaces:read gets GrantPlatformWorkspacesRead and is denied create.
+	readWsAuthz := stubAuthorizer{allow: map[rbac.Permission]bool{rbac.PermPlatformWorkspacesRead: true}}
+	var gotWsReadGrant bool
+	hWs := RBACMiddleware(readWsAuthz, nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotWsReadGrant = iam.HasAuthorizerGrant(r.Context(), iam.GrantPlatformWorkspacesRead, "") && HasPlatformGrant(r.Context())
+		w.WriteHeader(http.StatusOK)
+	}))
+	reqWsList := httptest.NewRequest(http.MethodGet, "/api/v1/workspace/list", nil)
+	reqWsList = reqWsList.WithContext(iam.WithPrincipal(reqWsList.Context(), p))
+	recWsList := httptest.NewRecorder()
+	hWs.ServeHTTP(recWsList, reqWsList)
+	if recWsList.Code != http.StatusOK || !gotWsReadGrant {
+		t.Fatalf("expected 200 and GrantPlatformWorkspacesRead, code=%d grant=%t", recWsList.Code, gotWsReadGrant)
+	}
+	reqWsCreate := httptest.NewRequest(http.MethodPost, "/api/v1/workspace/create", nil)
+	reqWsCreate = reqWsCreate.WithContext(iam.WithPrincipal(reqWsCreate.Context(), p))
+	recWsCreate := httptest.NewRecorder()
+	hWs.ServeHTTP(recWsCreate, reqWsCreate)
+	if recWsCreate.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for workspace/create with only read grant, got %d", recWsCreate.Code)
+	}
+
+	// 4. observability.content:read_any takes precedence over read_own in grant ordering.
+	obsAuthz := stubAuthorizer{allow: map[rbac.Permission]bool{
+		rbac.PermObservabilityContentReadOwn: true,
+		rbac.PermObservabilityContentReadAny: true,
+	}}
+	var gotObsAny bool
+	hObs := RBACMiddleware(obsAuthz, nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotObsAny = HasWorkspaceGrant(r.Context(), "ws-1", rbac.PermObservabilityContentReadAny)
+		w.WriteHeader(http.StatusOK)
+	}))
+	reqObs := httptest.NewRequest(http.MethodPost, "/api/v1/observability/task-content", bytes.NewBufferString(`{"workspaceId":"ws-1","taskId":"t-1","reveal":true}`))
+	reqObs.Header.Set("Content-Type", "application/json")
+	reqObs = reqObs.WithContext(iam.WithPrincipal(reqObs.Context(), p))
+	recObs := httptest.NewRecorder()
+	hObs.ServeHTTP(recObs, reqObs)
+	if recObs.Code != http.StatusOK || !gotObsAny {
+		t.Fatalf("expected 200 and read_any grant, code=%d grant=%t", recObs.Code, gotObsAny)
+	}
 }

@@ -9,7 +9,7 @@ import { PageFrame, PageColumn, PageFormField, PageFormGrid, PageHeader, PageSec
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { canManageWorkspaceSettings } from "../lib/workspace-settings-api";
 import { activeEdition } from "../edition";
-import { hasPlatformPermission } from "../lib/permissions";
+import { hasAnyPlatformPermission, hasPlatformPermission, type PermissionKey } from "../lib/permissions";
 import { formatIdentityWorkspaceName } from "../lib/workspace-name";
 import { AgentActionModeControl, useAgentActionModeSetting } from "../components/agent-action-mode-control";
 import { ResourceActionButton, ResourceActions } from "../components/resource-actions";
@@ -55,8 +55,9 @@ export function SettingsPage() { const { t } = useI18n();
   const teamSection = normalizeTeamSection(rawSection, organizationId);
   const workspaceSection = teamSection === "roster" ? "members" : teamSection === "models" ? "models" : undefined;
   const workspaceManagement = !accountSection && (rawSection === "team-overview" || Boolean(teamSection));
-  const organizations = useQuery({ queryKey: ["organizations"], queryFn: listOrganizations, enabled: Boolean(identity.data) && !workspaceManagement && rawSection !== "platform-knowledge" });
   const platformSection = normalizePlatformSection(rawSection, organizationId);
+  const needsOrganizations = Boolean(identity.data) && !workspaceManagement && !accountSection && rawSection !== "platform-knowledge" && rawSection !== "platform-members" && rawSection !== "platform-roles" && (!platformSection || platformSection === "im");
+  const organizations = useQuery({ queryKey: ["organizations"], queryFn: listOrganizations, enabled: needsOrganizations });
   const section = normalizeSection(rawSection);
   const selected = organizations.data?.find((organization) => organization.id === organizationId);
   const selectSection = (next: SettingsSection) => setSearchParams({ organization: organizationId, ...(next === "members" ? {} : { section: next }) });
@@ -75,20 +76,25 @@ export function SettingsPage() { const { t } = useI18n();
   if (["platform-embedding", "embedding", "platform-knowledge-models", "knowledge-models"].includes(rawSection ?? "") || rawSection === "platform-ai-gateway" && searchParams.get("gateway") === "embedding") return <Navigate replace to={{ search: "?section=platform-knowledge&knowledgeTab=embedding" }} />;
   if (rawSection === "platform-knowledge") return lazyPanel(<KnowledgeAdminPage />);
   if (rawSection === "platform-home" && identity.data) return <Navigate replace to={`/w/${workspaceId}/${lastSettingsDestination(workspaceId)}`} />;
-  if (rawSection === "platform-members") return canGovernTeam(identity.data) ? <SettingsShell title={t("settings.settingsPage.platformMembers")} eyebrow={t("settings.settingsPage.organizationsAndIntegrations")}>{lazyPanel(<WorkspaceMembersSettingsPage embedded scope="platform" workspaceId={workspaceId} currentUserId={identity.data!.userId} />)}</SettingsShell> : <PlatformAdminAccessDenied />;
+  if (rawSection === "platform-members") return hasAnyPlatformPermission(identity.data, ["platform.users:read", "platform.users:manage"]) ? <SettingsShell title={t("settings.settingsPage.platformMembers")} eyebrow={t("settings.settingsPage.organizationsAndIntegrations")}>{lazyPanel(<WorkspaceMembersSettingsPage embedded scope="platform" workspaceId={workspaceId} currentUserId={identity.data!.userId} />)}</SettingsShell> : <PlatformAdminAccessDenied />;
   if (rawSection === "platform-roles") {
     const rolesPanel = activeEdition().renderPlatformRolesSettings({ workspaceId });
     if (!rolesPanel) return <PlatformAdminAccessDenied />;
-    return hasPlatformPermission(identity.data, "platform.roles:read") ? <SettingsShell title={t("rbac.title.platform")}>{rolesPanel}</SettingsShell> : <PlatformAdminAccessDenied />;
+    return hasAnyPlatformPermission(identity.data, ["platform.roles:read", "platform.roles:manage"]) ? <SettingsShell title={t("rbac.title.platform")}>{rolesPanel}</SettingsShell> : <PlatformAdminAccessDenied />;
   }
   if (accountSection && identity.data) return lazyPanel(<AccountSettingsPage section={accountSection} workspaceId={workspaceId} identity={identity.data} />);
-  if (platformSection === "memory" && !canGovernTeam(identity.data)) return <PlatformAdminAccessDenied />;
-  if (platformSection && ["knowledge-models", "ai-gateway", "chat-agent", "memory", "agent-cli"].includes(platformSection)) return canOperatePlatform(identity.data) ? lazyPanel(<PlatformSettingsSectionPage section={platformSection} workspaceId={workspaceId} identity={identity.data!} organizations={organizations.data ?? []} />) : <PlatformAccessDenied />;
+  if (platformSection) {
+    if (!canAccessPlatformSection(identity.data, platformSection)) {
+      return platformSection === "memory" ? <PlatformAdminAccessDenied /> : <PlatformAccessDenied />;
+    }
+    if (platformSection === "im" && organizations.isLoading) {
+      return <PageFrame data-slot="settings-page"><PageColumn variant="settings"><PageState kind="loading" title={t("settings.settingsPage.loadingOrganizationSettings")} /></PageColumn></PageFrame>;
+    }
+    return lazyPanel(<PlatformSettingsSectionPage section={platformSection} workspaceId={workspaceId} identity={identity.data!} organizations={organizations.data ?? []} />);
+  }
   if (organizations.isLoading) return <PageFrame data-slot="settings-page"><PageColumn variant="settings"><PageState kind="loading" title={t("settings.settingsPage.loadingOrganizationSettings")} /></PageColumn></PageFrame>;
   if (!canManageWorkspace(identity.data, workspaceId)) return <SettingsShell title={t("settings.settingsPage.organization")}><AccessNotice title={t("settings.settingsPage.administratorPermissionRequired")}>{t("settings.settingsPage.onlyWorkspaceAdministratorsCanViewOrganizationSettings")}</AccessNotice></SettingsShell>;
   if (organizations.isError) return <SettingsShell title={t("settings.settingsPage.organization")}><AccessNotice title={t("settings.settingsPage.unableToLoadOrganization")}>{t("settings.settingsPage.refreshAndTryAgain")}</AccessNotice></SettingsShell>;
-
-  if (platformSection) return canOperatePlatform(identity.data) ? lazyPanel(<PlatformSettingsSectionPage section={platformSection} workspaceId={workspaceId} identity={identity.data!} organizations={organizations.data ?? []} />) : <PlatformAccessDenied />;
 
   if (!selected) return <OrganizationDirectory identity={identity.data} organizations={organizations.data ?? []} onSelect={(next) => setSearchParams({ organization: next })} />;
 
@@ -217,17 +223,29 @@ function normalizePlatformSection(value: string | null, organizationId: string):
   return undefined;
 }
 
+const PLATFORM_SECTION_PERMISSIONS: Record<PlatformSettingsSection, readonly PermissionKey[]> = {
+  "workspaces": ["platform.workspaces:read", "platform.workspaces:manage"],
+  "workspace-policy": ["platform.workspaces:manage"],
+  "workspace-members": ["platform.workspaces:manage", "platform.users:manage"],
+  "workspace-llm": ["platform.ai_gateway:manage"],
+  "workspace-sandbox": ["platform.sandbox_infra:manage"],
+  "workspace-provider": ["platform.sandbox_infra:manage"],
+  "knowledge-models": ["platform.ai_gateway:manage"],
+  "ai-gateway": ["platform.ai_gateway:manage"],
+  "chat-agent": ["platform.ai_gateway:manage"],
+  "memory": ["platform.security_vault:manage"],
+  "agent-cli": ["platform.ai_gateway:manage"],
+  "im": ["platform.im_connectors:manage"],
+  "git": ["platform.git_providers:manage"],
+  "sandbox": ["platform.sandbox_infra:manage"],
+  "connectors": ["platform.im_connectors:manage", "platform.git_providers:manage"],
+};
+
+function canAccessPlatformSection(identity: AuthIdentity | undefined, section: PlatformSettingsSection) {
+  return hasAnyPlatformPermission(identity, PLATFORM_SECTION_PERMISSIONS[section]);
+}
+
 function canManageWorkspace(identity: Awaited<ReturnType<typeof getCurrentIdentity>> | undefined, workspaceId: string) {
   const workspace = identity?.workspaceMemberships?.find((membership) => membership.workspaceId === workspaceId);
-  return Boolean(canOperatePlatform(identity) || workspace?.role === "workspace_admin" || workspace?.organizationId && identity?.organizationMemberships?.some((membership) => membership.organizationId === workspace.organizationId && membership.role === "organization_admin"));
-}
-
-function canOperatePlatform(identity: AuthIdentity | undefined) {
-  if (identity?.platformRole) return identity.platformRole === "admin" || identity.platformRole === "operations";
-  return Boolean(identity?.isAdmin || identity?.isSystemAdmin);
-}
-
-function canGovernTeam(identity: AuthIdentity | undefined) {
-  if (identity?.platformRole) return identity.platformRole === "admin";
-  return Boolean(identity?.isAdmin || identity?.isSystemAdmin);
+  return Boolean(hasPlatformPermission(identity, "platform.workspaces:manage") || workspace?.role === "workspace_admin" || workspace?.organizationId && identity?.organizationMemberships?.some((membership) => membership.organizationId === workspace.organizationId && membership.role === "organization_admin"));
 }

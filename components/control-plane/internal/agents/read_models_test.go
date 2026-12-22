@@ -119,6 +119,9 @@ func (f *overviewLifecycle) GetFlow(context.Context, string, string) (FlowRecord
 func (f *overviewLifecycle) ListFlowOverviews(context.Context, string) ([]FlowOverview, error) {
 	return f.overviews, f.err
 }
+func (f *overviewLifecycle) DeleteFlow(context.Context, string, string) error {
+	return f.err
+}
 
 // fakeFlows 满足 LifecycleStore 中本测试不使用的方法。
 type fakeFlows struct{ LifecycleStore }
@@ -166,5 +169,48 @@ func TestListFlowOverviewsUsesTheLifecycleStore(t *testing.T) {
 	}
 	if _, err = (&Service{Agents: fixtureHubAgents{}}).ListFlowOverviews(t.Context(), principal(iam.WorkspaceViewer), "w"); !errors.Is(err, ErrUnavailable) {
 		t.Fatal("missing store", err)
+	}
+}
+
+func TestSaveFlowCreatedByAndDeleteScopeEnforcement(t *testing.T) {
+	owner := iam.Principal{SubjectID: "owner-1", Status: iam.UserActive, WorkspaceIDs: []string{"w"}, Memberships: []iam.Membership{{WorkspaceID: "w", Role: iam.WorkspaceMember}}}
+	other := iam.Principal{SubjectID: "other-1", Status: iam.UserActive, WorkspaceIDs: []string{"w"}, Memberships: []iam.Membership{{WorkspaceID: "w", Role: iam.WorkspaceMember}}}
+	viewer := iam.Principal{SubjectID: "viewer-1", Status: iam.UserActive, WorkspaceIDs: []string{"w"}, Memberships: []iam.Membership{{WorkspaceID: "w", Role: iam.WorkspaceViewer}}}
+	store := &memoryStore{}
+	svc := Service{Gate: fixtureGate(), Principals: fixturePrincipals, Agents: fixtureHubAgents{}, Store: store}
+
+	// 1. Initial save sets CreatedBy; update by another user preserves original CreatedBy.
+	created, err := svc.SaveFlow(t.Context(), owner, definition(), 0)
+	if err != nil || created.CreatedBy != owner.SubjectID {
+		t.Fatalf("expected CreatedBy=%s on create, got=%+v err=%v", owner.SubjectID, created.CreatedBy, err)
+	}
+	updatedDef := created.Definition
+	updatedDef.Name = "Renamed by other"
+	updated, err := svc.SaveFlow(t.Context(), other, updatedDef, created.Revision)
+	if err != nil || updated.CreatedBy != owner.SubjectID || updated.UpdatedBy != other.SubjectID {
+		t.Fatalf("expected CreatedBy preserved=%s UpdatedBy=%s, got created=%s updated=%s err=%v", owner.SubjectID, other.SubjectID, updated.CreatedBy, updated.UpdatedBy, err)
+	}
+
+	// 2. DeleteScopeOwn allows owner, denies non-owner, and denies legacy empty CreatedBy.
+	ownCtx := iam.WithDeleteScope(t.Context(), "w", iam.DeleteScopeOwn)
+	svc.Lifecycle = &overviewLifecycle{record: FlowRecord{Definition: automation.Definition{ID: "d", CreatedBy: owner.SubjectID}}}
+	if err := svc.DeleteFlow(ownCtx, owner, "w", "d"); err != nil {
+		t.Fatalf("owner should delete own flow: %v", err)
+	}
+	if err := svc.DeleteFlow(ownCtx, other, "w", "d"); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("non-owner should be denied delete_own: %v", err)
+	}
+	// Narrow role with only delete_own (viewer role without write) can delete own flow.
+	if err := svc.DeleteFlow(ownCtx, iam.Principal{SubjectID: owner.SubjectID, Status: iam.UserActive, WorkspaceIDs: []string{"w"}, Memberships: []iam.Membership{{WorkspaceID: "w", Role: iam.WorkspaceViewer}}}, "w", "d"); err != nil {
+		t.Fatalf("narrow viewer with delete_own should delete own flow: %v", err)
+	}
+	// Legacy flow with empty CreatedBy denied under delete_own, allowed under delete_any.
+	svc.Lifecycle = &overviewLifecycle{record: FlowRecord{Definition: automation.Definition{ID: "legacy"}}}
+	if err := svc.DeleteFlow(ownCtx, owner, "w", "legacy"); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("legacy flow without CreatedBy should be denied under delete_own: %v", err)
+	}
+	anyCtx := iam.WithDeleteScope(t.Context(), "w", iam.DeleteScopeAny)
+	if err := svc.DeleteFlow(anyCtx, viewer, "w", "legacy"); err != nil {
+		t.Fatalf("delete_any should allow deleting legacy flow: %v", err)
 	}
 }

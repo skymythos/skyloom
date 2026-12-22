@@ -141,11 +141,12 @@ describe("SettingsPage", () => {
 
   it.each([
     ["platform-ai-gateway", "MaaS Gateway"], ["platform-chat-agent", "Assistant Agent"], ["platform-agent-cli", "Agent CLI"],
-  ])("Operations 可直接访问 %s，组织接口失败不会遮挡页面", async (section, title) => {
+  ])("Operations 可直接访问 %s，无需依赖组织接口", async (section, title) => {
     vi.mocked(getCurrentIdentity).mockResolvedValueOnce({ userId: "ops", platformRole: "operations", displayName: "Ops", isAdmin: false, workspaceMemberships: [] });
-    vi.mocked(listOrganizations).mockRejectedValueOnce(new Error("admin only"));
+    vi.mocked(listOrganizations).mockClear();
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={[`/w/platform-engineering/settings?section=${section}`]}><SettingsPage /></MemoryRouter></QueryClientProvider>);
     expect(await screen.findByRole("heading", { name: title })).toBeTruthy();
+    expect(listOrganizations).not.toHaveBeenCalled();
   });
 
   it("Operations 不能通过独立 URL 访问 Memory 配置", async () => {
@@ -325,8 +326,8 @@ describe("SettingsPage", () => {
     expect(control.hasAttribute("disabled")).toBe(false);
   });
 
-  it("非管理员不请求或展示缓存中的部署级 Tracker", async () => {
-    vi.mocked(getCurrentIdentity).mockResolvedValueOnce({ userId: "ops", platformRole: "operations", displayName: "Ops", isAdmin: false, workspaceMemberships: [{ workspaceId: "platform-engineering", role: "workspace_admin" }] });
+  it("无 platform.im_connectors:manage 权限不请求或展示缓存中的部署级 Tracker", async () => {
+    vi.mocked(getCurrentIdentity).mockResolvedValueOnce({ userId: "git-only", platformRole: "member", displayName: "GitOnly", isAdmin: false, platformPermissions: ["platform.git_providers:manage"], workspaceMemberships: [{ workspaceId: "platform-engineering", role: "workspace_admin" }] });
     vi.mocked(listAdminTrackerConnectors).mockClear();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(["admin", "tracker-connectors"], [{ id: "linear", name: "Linear", provider: "linear", enabled: true, revision: 2 }]);
@@ -439,8 +440,12 @@ describe("SettingsPage", () => {
     expect((screen.getByRole("textbox", { name: "搜索工作区" }) as HTMLInputElement).value).toBe("Platform");
   });
 
-  it("全局成员治理入口拒绝 Operations，即使该用户有工作区管理权限", async () => {
+  it("全局成员治理入口放行拥有 platform.users:read 的 Operations，但拒绝无权成员", async () => {
     vi.mocked(getCurrentIdentity).mockResolvedValueOnce({ userId: "ops", platformRole: "operations", displayName: "Ops", isAdmin: false, workspaceMemberships: [{ workspaceId: "platform-engineering", role: "workspace_admin" }] });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={["/w/platform-engineering/settings?section=platform-members"]}><SettingsPage /></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText("Members editor")).toBeTruthy();
+    cleanup();
+    vi.mocked(getCurrentIdentity).mockResolvedValueOnce({ userId: "member-only", platformRole: "member", displayName: "Member", isAdmin: false, platformPermissions: [], workspaceMemberships: [{ workspaceId: "platform-engineering", role: "workspace_admin" }] });
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={["/w/platform-engineering/settings?section=platform-members"]}><SettingsPage /></MemoryRouter></QueryClientProvider>);
     expect(await screen.findByText("需要 Admin 权限")).toBeTruthy();
     expect(screen.queryByText("Members editor")).toBeNull();
@@ -694,5 +699,37 @@ describe("SettingsPage", () => {
     await user.click(joinBtn);
     await waitFor(() => expect(addExistingWorkspaceMember).toHaveBeenCalledWith("team-b", "admin-1", "workspace_admin"));
     expect(await screen.findByRole("heading", { name: "Team B Chat" })).toBeTruthy();
+  });
+
+  it("仅拥有 platform.users:read 的自定义平台角色可进入全局成员，但被拦截在 AI Gateway 外", async () => {
+    vi.mocked(getCurrentIdentity).mockResolvedValueOnce({
+      userId: "ro-platform",
+      displayName: "RO",
+      email: "ro@example.com",
+      platformRole: "member",
+      isAdmin: false,
+      isSystemAdmin: false,
+      platformPermissions: ["platform.users:read"],
+      workspaceMemberships: [{ workspaceId: "platform-engineering", role: "workspace_viewer" }],
+    } as Awaited<ReturnType<typeof getCurrentIdentity>>);
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={["/w/platform-engineering/settings?section=platform-members"]}>
+      <Routes><Route path="/w/:workspaceId/settings" element={<SettingsPage />} /></Routes>
+    </MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText("Members editor")).toBeTruthy();
+    cleanup();
+    vi.mocked(getCurrentIdentity).mockResolvedValueOnce({
+      userId: "ro-platform",
+      displayName: "RO",
+      email: "ro@example.com",
+      platformRole: "member",
+      isAdmin: false,
+      isSystemAdmin: false,
+      platformPermissions: ["platform.users:read"],
+      workspaceMemberships: [{ workspaceId: "platform-engineering", role: "workspace_viewer" }],
+    } as Awaited<ReturnType<typeof getCurrentIdentity>>);
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={["/w/platform-engineering/settings?section=platform-ai-gateway"]}>
+      <Routes><Route path="/w/:workspaceId/settings" element={<SettingsPage />} /></Routes>
+    </MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText("需要平台运维权限")).toBeTruthy();
   });
 });

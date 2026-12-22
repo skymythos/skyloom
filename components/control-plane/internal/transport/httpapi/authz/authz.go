@@ -89,6 +89,18 @@ func RequireWorkspaceAdmin(ctx context.Context, workspaceID string) (iam.Princip
 	return iam.Principal{}, ErrForbidden
 }
 
+// HasPlatformGrant reports whether ctx carries a transport-verified platform RBAC grant.
+func HasPlatformGrant(ctx context.Context) bool {
+	grant, ok := grantFromContext(ctx)
+	return ok && grant.scope.Type == rbac.ScopePlatform
+}
+
+// HasWorkspaceGrant reports whether ctx carries the exact transport-verified workspace RBAC grant.
+func HasWorkspaceGrant(ctx context.Context, workspaceID string, perm rbac.Permission) bool {
+	grant, ok := grantFromContext(ctx)
+	return ok && grant.scope.Type == rbac.ScopeWorkspace && grant.scope.WorkspaceID == workspaceID && grant.permission == perm
+}
+
 // RequirePlatformOperator asserts the shared platform operational surface.
 func RequirePlatformOperator(ctx context.Context) (iam.Principal, error) {
 	principal, err := Principal(ctx)

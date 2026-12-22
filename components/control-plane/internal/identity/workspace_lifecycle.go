@@ -16,7 +16,7 @@ func (s *Service) ListWorkspaces(ctx context.Context, principal Principal) ([]Wo
 	if principal.SubjectID == "" {
 		return nil, ErrForbidden
 	}
-	if principal.CanOperatePlatform() || HasAuthorizerGrant(ctx, GrantPlatformWorkspacesManage, "") {
+	if principal.CanOperatePlatform() || HasAuthorizerGrant(ctx, GrantPlatformWorkspacesRead, "") || HasAuthorizerGrant(ctx, GrantPlatformWorkspacesManage, "") {
 		return s.repository.ListWorkspaces(ctx, "", true)
 	}
 	allowed := map[string]bool{}

@@ -252,8 +252,7 @@ export interface FlowDefinition {
   state: FlowState;
   /** 草稿与已发布版本不同。 */
   changed: boolean;
-  draftRevision: number;
-  publishedRevision: number | null;
+  draftRevision: number; publishedRevision: number | null; createdBy?: string;
   updatedAt: string;
 }
 
@@ -283,7 +282,7 @@ export interface FlowSummary {
   trigger: Trigger;
   publishedRevision: number | null;
   state: FlowState;
-  changed: boolean;
+  changed: boolean; createdBy?: string;
   updatedAt: string;
   lastRun: { id: string; status: RunStatus } | null;
   statistics?: CoworkFlowOverviewStatistics;

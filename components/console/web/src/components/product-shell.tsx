@@ -167,34 +167,34 @@ const contextNavigation: (t: Translator) => Record<PrimaryTab, ContextNavigation
   ] }],
   platform: [
     { label: t("shell.navigation.platformResources"), labelEn: t("shell.navigation.platformResources"), items: [
-      { id: "platform-workspaces", label: t("settings.console.workspace"), labelEn: t("settings.console.workspace"), path: "settings?section=platform-workspaces", icon: LayoutDashboard },
+      { id: "platform-workspaces", label: t("settings.console.workspace"), labelEn: t("settings.console.workspace"), path: "settings?section=platform-workspaces", icon: LayoutDashboard, requiredPermissions: ["platform.workspaces:read", "platform.workspaces:manage"], requiredScope: "platform" },
     ] },
     { label: t("shell.navigation.runtimeEnvironments"), labelEn: t("shell.navigation.runtimeEnvironments"), items: [
-      { id: "platform-sandbox-clusters", label: t("settings.console.sandboxCluster"), labelEn: t("settings.console.sandboxCluster"), path: "settings?section=platform-sandbox&runtimeTab=clusters", icon: Server },
-      { id: "platform-sandbox-images", label: t("settings.console.sandboxImage"), labelEn: t("settings.console.sandboxImage"), path: "settings?section=platform-sandbox&runtimeTab=images", icon: PackageOpen },
-      { id: "platform-sandbox-skybot", label: t("product.skybot"), labelEn: t("product.skybot"), path: "settings?section=platform-sandbox&runtimeTab=development", icon: Monitor },
-      { id: "platform-sandbox-tasks", label: t("settings.console.taskFlow"), labelEn: t("settings.console.taskFlow"), path: "settings?section=platform-sandbox&runtimeTab=workflow", icon: Workflow },
-      { id: "platform-sandbox-automations", label: t("product.automations"), labelEn: t("product.automations"), path: "settings?section=platform-sandbox&runtimeTab=agents", icon: Cloud },
+      { id: "platform-sandbox-clusters", label: t("settings.console.sandboxCluster"), labelEn: t("settings.console.sandboxCluster"), path: "settings?section=platform-sandbox&runtimeTab=clusters", icon: Server, requiredPermissions: ["platform.sandbox_infra:manage"], requiredScope: "platform" },
+      { id: "platform-sandbox-images", label: t("settings.console.sandboxImage"), labelEn: t("settings.console.sandboxImage"), path: "settings?section=platform-sandbox&runtimeTab=images", icon: PackageOpen, requiredPermissions: ["platform.sandbox_infra:manage"], requiredScope: "platform" },
+      { id: "platform-sandbox-skybot", label: t("product.skybot"), labelEn: t("product.skybot"), path: "settings?section=platform-sandbox&runtimeTab=development", icon: Monitor, requiredPermissions: ["platform.sandbox_infra:manage"], requiredScope: "platform" },
+      { id: "platform-sandbox-tasks", label: t("settings.console.taskFlow"), labelEn: t("settings.console.taskFlow"), path: "settings?section=platform-sandbox&runtimeTab=workflow", icon: Workflow, requiredPermissions: ["platform.sandbox_infra:manage"], requiredScope: "platform" },
+      { id: "platform-sandbox-automations", label: t("product.automations"), labelEn: t("product.automations"), path: "settings?section=platform-sandbox&runtimeTab=agents", icon: Cloud, requiredPermissions: ["platform.sandbox_infra:manage"], requiredScope: "platform" },
     ] },
     { label: t("shell.navigation.modelServices"), labelEn: t("shell.navigation.modelServices"), items: [
-      { id: "platform-llm", label: t("settings.console.maasGateway"), labelEn: t("settings.console.maasGateway"), path: "settings?section=platform-ai-gateway", icon: Bot, keywords: t("shell.productShell.maasGatewaySearchKeywords") },
-      { id: "platform-chat-agent", label: t("settings.console.assistantAgent"), labelEn: t("settings.console.assistantAgent"), path: "settings?section=platform-chat-agent", icon: MessageCircle },
-      { id: "platform-memory", label: t("settings.modelSettings.memoryTitle"), labelEn: t("settings.modelSettings.memoryTitle"), path: "settings?section=platform-memory", icon: Brain },
-      { id: "platform-agent-cli", label: t("settings.modelSettings.agentCLITitle"), labelEn: t("settings.modelSettings.agentCLITitle"), path: "settings?section=platform-agent-cli", icon: Command },
+      { id: "platform-llm", label: t("settings.console.maasGateway"), labelEn: t("settings.console.maasGateway"), path: "settings?section=platform-ai-gateway", icon: Bot, keywords: t("shell.productShell.maasGatewaySearchKeywords"), requiredPermissions: ["platform.ai_gateway:manage"], requiredScope: "platform" },
+      { id: "platform-chat-agent", label: t("settings.console.assistantAgent"), labelEn: t("settings.console.assistantAgent"), path: "settings?section=platform-chat-agent", icon: MessageCircle, requiredPermissions: ["platform.ai_gateway:manage"], requiredScope: "platform" },
+      { id: "platform-memory", label: t("settings.modelSettings.memoryTitle"), labelEn: t("settings.modelSettings.memoryTitle"), path: "settings?section=platform-memory", icon: Brain, requiredPermissions: ["platform.security_vault:manage"], requiredScope: "platform" },
+      { id: "platform-agent-cli", label: t("settings.modelSettings.agentCLITitle"), labelEn: t("settings.modelSettings.agentCLITitle"), path: "settings?section=platform-agent-cli", icon: Command, requiredPermissions: ["platform.ai_gateway:manage"], requiredScope: "platform" },
     ] },
     { label: t("knowledgeAdmin.title"), labelEn: t("knowledgeAdmin.title"), items: [
-      { id: "platform-knowledge", label: t("knowledgeAdmin.title"), labelEn: t("knowledgeAdmin.title"), path: "settings?section=platform-knowledge", icon: BookOpen },
+      { id: "platform-knowledge", label: t("knowledgeAdmin.title"), labelEn: t("knowledgeAdmin.title"), path: "settings?section=platform-knowledge", icon: BookOpen, requiredPermissions: ["platform.ai_gateway:manage"], requiredScope: "platform" },
     ] },
     { label: t("shell.navigation.organizationIntegrations"), labelEn: t("shell.navigation.organizationIntegrations"), items: [
-      { id: "platform-members", label: t("shell.navigation.globalMembers"), labelEn: t("shell.navigation.globalMembers"), path: "settings?section=platform-members", icon: Users, requiredPermissions: ["platform.users:read"], requiredScope: "platform" },
-      { id: "platform-roles", label: t("rbac.nav.platformRoles"), labelEn: t("rbac.nav.platformRoles"), path: "settings?section=platform-roles", icon: Shield, requiredPermissions: ["platform.roles:read"], requiredScope: "platform" },
-      { id: "platform-im", label: t("shell.navigation.enterpriseIM"), labelEn: t("shell.navigation.enterpriseIM"), path: "settings?section=platform-im", icon: MessageCircle },
+      { id: "platform-members", label: t("shell.navigation.globalMembers"), labelEn: t("shell.navigation.globalMembers"), path: "settings?section=platform-members", icon: Users, requiredPermissions: ["platform.users:read", "platform.users:manage"], requiredScope: "platform" },
+      { id: "platform-roles", label: t("rbac.nav.platformRoles"), labelEn: t("rbac.nav.platformRoles"), path: "settings?section=platform-roles", icon: Shield, requiredPermissions: ["platform.roles:read", "platform.roles:manage"], requiredScope: "platform" },
+      { id: "platform-im", label: t("shell.navigation.enterpriseIM"), labelEn: t("shell.navigation.enterpriseIM"), path: "settings?section=platform-im", icon: MessageCircle, requiredPermissions: ["platform.im_connectors:manage"], requiredScope: "platform" },
     ] },
     { label: t("shell.navigation.connectorProviders"), labelEn: t("shell.navigation.connectorProviders"), items: [
-      { id: "platform-connectors", label: t("settings.console.connectorCatalog"), labelEn: t("settings.console.connectorCatalog"), path: "settings?section=platform-connectors", icon: PlugZap },
+      { id: "platform-connectors", label: t("settings.console.connectorCatalog"), labelEn: t("settings.console.connectorCatalog"), path: "settings?section=platform-connectors", icon: PlugZap, requiredPermissions: ["platform.im_connectors:manage", "platform.git_providers:manage"], requiredScope: "platform" },
     ] },
     { label: t("settings.console.monitoring"), labelEn: t("settings.console.monitoring"), items: [
-      { id: "platform-resources", label: t("shell.navigation.runtimeInstances"), labelEn: t("shell.navigation.runtimeInstances"), path: "runtimes?view=overview", icon: Activity },
+      { id: "platform-resources", label: t("shell.navigation.runtimeInstances"), labelEn: t("shell.navigation.runtimeInstances"), path: "runtimes?view=overview", icon: Activity, requiredPermissions: ["platform.sandbox_infra:manage"], requiredScope: "platform" },
     ] },
   ],
 });

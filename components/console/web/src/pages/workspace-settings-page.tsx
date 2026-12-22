@@ -8,8 +8,10 @@ import { useCurrentIdentity } from "../lib/auth-api";
 import { activeEdition } from "../edition";
 import { ActionGuard, RequirePermission } from "../components/permission-guard";
 import { openApiKeysHref } from "../lib/openapi-keys-api";
+import { hasAnyWorkspacePermission } from "../lib/permissions";
+import type { AuthIdentity } from "../lib/types";
 import { canManageWorkspaceSettings, getWorkspaceSettings, type WorkspaceMetadata } from "../lib/workspace-settings-api";
-import { formatWorkspaceName } from "../lib/workspace-name";
+import { formatIdentityWorkspaceName, formatWorkspaceName } from "../lib/workspace-name";
 import { WorkspaceMembersSettingsPage } from "./workspace-members-settings-page";
 import { WorkspaceMemberInvitation } from "../components/workspace-member-invitation";
 import { WorkspaceModelSettings } from "./workspace-model-settings";
@@ -18,6 +20,22 @@ import { WorkspaceBasicSettingsForm } from "./workspace-basic-settings-form";
 
 const sections = ["basic", "members", "roles", "models", "credentials", "policy"] as const;
 type Section = typeof sections[number];
+
+function canAccessSection(identity: AuthIdentity | undefined, workspaceId: string, section: Section) {
+  switch (section) {
+    case "members":
+      return hasAnyWorkspacePermission(identity, workspaceId, ["workspace.members:read", "workspace.members:manage"]);
+    case "roles":
+      return hasAnyWorkspacePermission(identity, workspaceId, ["workspace.roles:read", "workspace.roles:manage"]);
+    case "models":
+      return hasAnyWorkspacePermission(identity, workspaceId, ["workspace.settings:read", "workspace.settings:manage"]);
+    case "credentials":
+    case "policy":
+      return hasAnyWorkspacePermission(identity, workspaceId, ["workspace.settings:manage"]);
+    case "basic":
+      return hasAnyWorkspacePermission(identity, workspaceId, ["workspace.settings:read", "workspace.settings:manage"]);
+  }
+}
 
 export function WorkspaceSettingsPage() {
   const { t } = useI18n();
@@ -30,28 +48,48 @@ export function WorkspaceSettingsPage() {
   const section = sections.includes(selected) ? selected : "basic";
   const identity = useCurrentIdentity();
   const allowed = canManageWorkspaceSettings(identity.data, workspaceId);
-  const workspace = useQuery({ queryKey: ["workspace-settings", workspaceId], queryFn: () => getWorkspaceSettings(workspaceId), enabled: allowed, retry: false });
+  const canReadBasic = hasAnyWorkspacePermission(identity.data, workspaceId, ["workspace.settings:read", "workspace.settings:manage"]);
+  const sectionAllowed = canAccessSection(identity.data, workspaceId, section);
+  const workspace = useQuery({ queryKey: ["workspace-settings", workspaceId], queryFn: () => getWorkspaceSettings(workspaceId), enabled: allowed && canReadBasic, retry: false });
   const title = section === "roles" ? t("rbac.title.workspace") : t(`workspaceSettings.${section}`);
   const description = section === "credentials" ? undefined : section === "roles" ? t("rbac.description.workspace") : t(`workspaceSettings.${section}Description`);
-  const header = { breadcrumb: (workspace.data ? formatWorkspaceName(t, workspace.data.name, workspace.data.public) : "") || t("workspaceSettings.title"), title, description };
-  const state = identity.isLoading || allowed && workspace.isLoading ? <PageState kind="loading" title={t("common.loading")} /> : identity.isError ? <PageState kind="error" title={t("feedback.loadFailed.title")} action={<Button variant="outline" onClick={() => void identity.refetch()}>{t("common.retry")}</Button>} /> : !allowed ? <PageState kind="error" title={t("workspaceSettings.denied")} /> : !workspace.data ? <PageState kind="error" title={t("workspaceSettings.saveFailed")} action={<Button variant="outline" onClick={() => void workspace.refetch()}>{t("common.retry")}</Button>} /> : null;
+  const fallbackName = formatIdentityWorkspaceName(t, identity.data, workspaceId);
+  const header = { breadcrumb: (workspace.data ? formatWorkspaceName(t, workspace.data.name, workspace.data.public) : fallbackName) || t("workspaceSettings.title"), title, description };
+  const state = resolvePageState(t, { identity, workspace, allowed, section, sectionAllowed });
   return <PageFrame data-slot="workspace-settings-page"><PageColumn variant="settings" className="gap-5">
-    <PageHeader {...header} actions={allowed && section === "members" ? <ActionGuard mode="hide" scope="workspace" workspaceId={workspaceId} permission="workspace.members:manage"><WorkspaceMemberInvitation workspaceId={workspaceId} /></ActionGuard> : undefined} />
-    {state ?? <WorkspaceSettingsContent key={`${workspaceId}:${section}`} section={section} workspace={workspace.data!} currentUserId={identity.data!.userId} />}
+    <PageHeader {...header} actions={allowed && sectionAllowed && section === "members" ? <ActionGuard mode="hide" scope="workspace" workspaceId={workspaceId} permission="workspace.members:manage"><WorkspaceMemberInvitation workspaceId={workspaceId} /></ActionGuard> : undefined} />
+    {state ?? <WorkspaceSettingsContent key={`${workspaceId}:${section}`} section={section} workspaceId={workspaceId} workspace={workspace.data} currentUserId={identity.data!.userId} />}
   </PageColumn></PageFrame>;
 }
 
-function WorkspaceSettingsContent({ section, workspace, currentUserId }: { section: Section; workspace: WorkspaceMetadata; currentUserId: string }) {
-  if (section === "members") return <WorkspaceMembersSettingsPage scope="workspace" workspaceId={workspace.id} currentUserId={currentUserId} />;
-  if (section === "roles") {
-    const panel = activeEdition().renderWorkspaceRolesSettings({ workspaceId: workspace.id });
-    if (!panel) return <DeniedRolesFallback />;
-    return <RequirePermission embedded scope="workspace" workspaceId={workspace.id} anyOf={["workspace.roles:read", "workspace.roles:manage"]}>{panel}</RequirePermission>;
+function resolvePageState(
+  t: ReturnType<typeof useI18n>["t"],
+  ctx: { identity: ReturnType<typeof useCurrentIdentity>; workspace: ReturnType<typeof useQuery<WorkspaceMetadata>>; allowed: boolean; section: Section; sectionAllowed: boolean },
+) {
+  if (ctx.identity.isLoading || (ctx.section === "basic" && ctx.sectionAllowed && ctx.workspace.isLoading)) {
+    return <PageState kind="loading" title={t("common.loading")} />;
   }
-  if (section === "models") return <WorkspaceModelSettings workspaceId={workspace.id} />;
-  if (section === "credentials") return <WorkspaceCredentialSettings workspaceId={workspace.id} />;
-  if (section === "policy") return <WorkspaceWorkPolicy workspaceId={workspace.id} />;
-  return <PageSection><div className="max-w-2xl"><WorkspaceBasicSettingsForm workspace={workspace} /></div></PageSection>;
+  if (ctx.identity.isError) {
+    return <PageState kind="error" title={t("feedback.loadFailed.title")} action={<Button variant="outline" onClick={() => void ctx.identity.refetch()}>{t("common.retry")}</Button>} />;
+  }
+  if (!ctx.allowed || !ctx.sectionAllowed) return <PageState kind="error" title={t("workspaceSettings.denied")} />;
+  if (ctx.section === "basic" && !ctx.workspace.data) {
+    return <PageState kind="error" title={t("workspaceSettings.saveFailed")} action={<Button variant="outline" onClick={() => void ctx.workspace.refetch()}>{t("common.retry")}</Button>} />;
+  }
+  return null;
+}
+
+function WorkspaceSettingsContent({ section, workspaceId, workspace, currentUserId }: { section: Section; workspaceId: string; workspace?: WorkspaceMetadata; currentUserId: string }) {
+  if (section === "members") return <WorkspaceMembersSettingsPage scope="workspace" workspaceId={workspaceId} currentUserId={currentUserId} />;
+  if (section === "roles") {
+    const panel = activeEdition().renderWorkspaceRolesSettings({ workspaceId });
+    if (!panel) return <DeniedRolesFallback />;
+    return <RequirePermission embedded scope="workspace" workspaceId={workspaceId} anyOf={["workspace.roles:read", "workspace.roles:manage"]}>{panel}</RequirePermission>;
+  }
+  if (section === "models") return <WorkspaceModelSettings workspaceId={workspaceId} />;
+  if (section === "credentials") return <WorkspaceCredentialSettings workspaceId={workspaceId} />;
+  if (section === "policy") return <WorkspaceWorkPolicy workspaceId={workspaceId} />;
+  return <PageSection><div className="max-w-2xl"><WorkspaceBasicSettingsForm workspace={workspace!} /></div></PageSection>;
 }
 
 function DeniedRolesFallback() {

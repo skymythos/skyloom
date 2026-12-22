@@ -17,6 +17,7 @@ import { archiveManagedWorkspace, createManagedWorkspace, deleteWorkspaceLLMCred
 import { addExistingWorkspaceMember } from "../lib/workspace-access";
 import type { AuthIdentity, ManagedWorkspace, Organization } from "../lib/types";
 import { canManageWorkspaceSettings } from "../lib/workspace-settings-api";
+import { hasPlatformPermission } from "../lib/permissions";
 import { formatWorkspaceName } from "../lib/workspace-name";
 import type { TrackerConnector } from "../api/generated/models";
 import { ApiClientError } from "../api/errors";
@@ -106,7 +107,7 @@ function WorkspaceManagement({ identity, workspaceId }: { identity: AuthIdentity
   const [confirmArchive, setConfirmArchive] = useState<{ id: string; revision: number; name: string } | null>(null);
   const [draft, setDraft] = useState({ organizationId: identity.organizations?.find((item) => item.status === "active")?.id ?? "", name: "", region: "" });
   const joinedWorkspaceIds = new Set((identity.workspaceMemberships ?? []).map((membership) => membership.workspaceId));
-  const canJoinWorkspace = identity.platformRole ? identity.platformRole === "admin" : Boolean(identity.isAdmin || identity.isSystemAdmin);
+  const canJoinWorkspace = hasPlatformPermission(identity, "platform.workspaces:manage");
   const refresh = () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ["admin", "workspaces"] }),
     queryClient.invalidateQueries({ queryKey: ["auth", "me"] }),
@@ -296,10 +297,12 @@ function EnterpriseIM({ identity, workspaceId, organizations, detail = false }: 
 
 function ConnectorAdministration({ identity, workspaceId }: { identity: AuthIdentity; workspaceId: string }) { const { t } = useI18n();
   const queryClient = useQueryClient();
+  const canManageGit = hasPlatformPermission(identity, "platform.git_providers:manage");
+  const canManageIM = hasPlatformPermission(identity, "platform.im_connectors:manage");
   const git = useQuery({ queryKey: ["admin", "git-connectors"], queryFn: listAdminGitConnectors, retry: false });
   const governed = useQuery({ queryKey: ["governance", workspaceId, "connectors"], queryFn: () => listWorkspaceConnectorDefinitions(workspaceId), retry: false });
-  const tracker = useQuery({ queryKey: ["admin", "tracker-connectors"], queryFn: listAdminTrackerConnectors, enabled: identity.isAdmin, retry: false });
-  const eventSources = useQuery({ queryKey: ["connector-events", "connectors", workspaceId], queryFn: async () => (await connectorEventsConnectors({ workspaceId })).data.connectors, enabled: identity.isAdmin && Boolean(workspaceId), retry: false });
+  const tracker = useQuery({ queryKey: ["admin", "tracker-connectors"], queryFn: listAdminTrackerConnectors, enabled: canManageIM, retry: false });
+  const eventSources = useQuery({ queryKey: ["connector-events", "connectors", workspaceId], queryFn: async () => (await connectorEventsConnectors({ workspaceId })).data.connectors, enabled: canManageIM && Boolean(workspaceId), retry: false });
   const [webhook, setWebhook] = useState<{ id: string; name: string } | null>(null);
   const [webhookService, setWebhookService] = useState(false);
   const policies = new Map((governed.data ?? []).map((item) => [item.id, item]));
@@ -322,10 +325,10 @@ function ConnectorAdministration({ identity, workspaceId }: { identity: AuthIden
   const rows = builtins.map((item) => ({ ...item, workspaceId, custom: false, revision: 0, updatedBy: "", updatedAt: "", ...policies.get(item.id) }));
   const toggleTracker = useSettingsMutation({ meta: { feedback: { error: "inline" } }, mutationFn: (item: TrackerConnector) => saveAdminTrackerConnector({ connector: { ...item, enabled: !item.enabled }, expectedRevision: item.revision }), onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["admin", "tracker-connectors"] }) });
   const [oauthEditor, setOauthEditor] = useState<TrackerConnector | null>(null);
-  const loading = git.isLoading || governed.isLoading || (identity.isAdmin && tracker.isLoading);
-  const trackerFailed = identity.isAdmin && tracker.isError;
+  const loading = git.isLoading || governed.isLoading || (canManageIM && tracker.isLoading);
+  const trackerFailed = canManageIM && tracker.isError;
   const catalogError = git.isError || governed.isError;
-  const trackerRows = identity.isAdmin ? tracker.data ?? [] : [];
+  const trackerRows = canManageIM ? tracker.data ?? [] : [];
   const webhookStatus = (id: string) => {
     if (eventSources.isPending) return t("common.loading");
     if (eventSources.isError) return t("connectors.personal.statusUnavailable");
@@ -335,12 +338,12 @@ function ConnectorAdministration({ identity, workspaceId }: { identity: AuthIden
   const directory = [...rows, ...trackerRows];
 
   return <GitConnectorEditor key={workspaceId} workspaceId={workspaceId}>{(openGitEditor) => <PageFrame data-slot="platform-settings-page" data-section="connectors"><PageColumn variant="settings">
-    <PageHeader title={t("settings.console.connectorCatalog")} description={t("settings.connector.description")} actions={identity.isAdmin && <Button variant="outline" onClick={() => setWebhookService(true)}>{t("connectors.webhook.service")}</Button>} />
+    <PageHeader title={t("settings.console.connectorCatalog")} description={t("settings.connector.description")} actions={(canManageIM || canManageGit) && <Button variant="outline" onClick={() => setWebhookService(true)}>{t("connectors.webhook.service")}</Button>} />
     <div data-slot="connector-administration" className="grid min-w-0 gap-5">
       {directory.length ? <div data-slot="connector-list" role="list" aria-label={t("settings.connector.list")} className="grid min-w-0 grid-cols-2 gap-5">
         {rows.map((item) => {
           const gitConnector = git.data?.find((connector) => `git-${connector.id}` === item.id);
-          return <ConnectorConfigurationCard key={item.id} capabilityControl={gitConnector?.provider === "github" ? activeEdition().renderKnowledgeSyncCapabilityControl({ workspaceId, connectorId: item.id, userId: identity.userId }) : undefined} item={item} summary={gitConnector && identity.isAdmin ? { ...item.summary, fields: [...item.summary.fields, { label: "Webhook", value: webhookStatus(gitConnector.id) }] } : item.summary} pending={governed.isLoading || governed.isError} onConfigure={gitConnector && identity.isAdmin ? (trigger) => openGitEditor(trigger, gitConnector) : undefined} onWebhook={gitConnector && identity.isAdmin ? () => setWebhook({ id: gitConnector.id, name: gitConnector.name }) : undefined} />;
+          return <ConnectorConfigurationCard key={item.id} capabilityControl={gitConnector?.provider === "github" ? activeEdition().renderKnowledgeSyncCapabilityControl({ workspaceId, connectorId: item.id, userId: identity.userId }) : undefined} item={item} summary={gitConnector && canManageGit ? { ...item.summary, fields: [...item.summary.fields, { label: "Webhook", value: webhookStatus(gitConnector.id) }] } : item.summary} pending={governed.isLoading || governed.isError} onConfigure={gitConnector && canManageGit ? (trigger) => openGitEditor(trigger, gitConnector) : undefined} onWebhook={gitConnector && canManageGit ? () => setWebhook({ id: gitConnector.id, name: gitConnector.name }) : undefined} />;
         })}
         {trackerRows.map((item) => <ConnectorConfigurationCard key={`tracker-${item.id}`} item={item} summary={{ kind: "tracker", provider: item.provider, type: t("settings.platformSettingsPages.trackerServices"), fields: [
           { label: t("settings.connector.serviceUrl"), value: item.baseUrl },
@@ -355,7 +358,7 @@ function ConnectorAdministration({ identity, workspaceId }: { identity: AuthIden
         <Link className="font-medium text-foreground underline underline-offset-4 hover:text-primary" to="?section=platform-ai-gateway">{t("settings.console.maasGateway")}</Link>
         {t("settings.connector.relocatedSuffix")}
       </p>
-    {identity.isAdmin && tracker.isLoading && directory.length > 0 && <p role="status" className="text-sm text-muted-foreground">{t("settings.platformSettingsPages.loadingTrackerServices")}</p>}
+    {canManageIM && tracker.isLoading && directory.length > 0 && <p role="status" className="text-sm text-muted-foreground">{t("settings.platformSettingsPages.loadingTrackerServices")}</p>}
     {trackerFailed && directory.length > 0 && <p role="alert" className="text-sm text-destructive">{t("settings.platformSettingsPages.trackerServicesLoadFailed")}</p>}
     {toggleTracker.isError && <p role="alert" className="text-sm text-destructive">{t("settings.platformSettingsPages.trackerServiceUpdateFailed")}</p>}
     {webhook && <WebhookConfiguration key={webhook.id} id={webhook.id} name={webhook.name} onClose={() => setWebhook(null)} />}

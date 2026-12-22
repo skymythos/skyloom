@@ -170,6 +170,7 @@ type ScopeGrantKind string
 const (
 	GrantPlatformUsersRead        ScopeGrantKind = "platform.users:read"
 	GrantPlatformUsersManage      ScopeGrantKind = "platform.users:manage"
+	GrantPlatformWorkspacesRead   ScopeGrantKind = "platform.workspaces:read"
 	GrantPlatformWorkspacesManage ScopeGrantKind = "platform.workspaces:manage"
 	GrantWorkspaceSettingsRead    ScopeGrantKind = "workspace.settings:read"
 	GrantWorkspaceSettingsManage  ScopeGrantKind = "workspace.settings:manage"

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getDeveloperAgentCLIProfiles, getLLMGateways, getPlatformAgentModel, getPlatformLLMCredentials } from "../lib/http-api";
 import { useCurrentIdentity } from "../lib/auth-api";
+import { hasPlatformPermission } from "../lib/permissions";
 import { getAssistantRuntimeSettings } from "../lib/assistant-runtime-settings-api";
 import type { DeveloperAgentCLIProfile, LLMGatewayDiscoveredModel, ModelProtocol } from "../lib/types";
 import { PageFrame, PageHeader } from "../components/product/page";
@@ -50,8 +51,8 @@ export function LLMGatewaySettingsPage({ embedded = false, gatewayTabs = false, 
   const { t } = useI18n();
   const identity = useCurrentIdentity();
   const bindCLISaveScope = useOnboardingScope(JSON.stringify([identity.data?.userId ?? "", mode, section, gatewayId ?? ""]));
-  const canManageModels = identity.data?.platformRole === "admin" || identity.data?.platformRole === "operations" || (!identity.data?.platformRole && (identity.data?.isAdmin || identity.data?.isSystemAdmin));
-  const canManageMemory = identity.data?.platformRole === "admin" || (!identity.data?.platformRole && identity.data?.isAdmin === true);
+  const canManageModels = hasPlatformPermission(identity.data, "platform.ai_gateway:manage");
+  const canManageMemory = hasPlatformPermission(identity.data, "platform.security_vault:manage");
   const memoryOnly = mode === "settings" && section === "memory";
   const maas = useMaaSPlatformStatus(identity.data?.userId ?? "", Boolean(canManageMemory && !memoryOnly && section === "gateway"));
   const retainsAccessibleModelDraft = useCallback((current: { pathname: string; search: string }, next: { pathname: string; search: string }) => {

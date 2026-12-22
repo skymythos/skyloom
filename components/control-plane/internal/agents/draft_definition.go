@@ -34,6 +34,19 @@ func (s *Service) saveDefinition(ctx context.Context, p iam.Principal, def autom
 		return automation.Definition{}, err
 	}
 	def.RunAs, def.UpdatedBy, def.Revision, def.UpdatedAt = p.SubjectID, p.SubjectID, expected+1, time.Now().UTC()
+	if expected == 0 {
+		def.CreatedBy = p.SubjectID
+	} else {
+		existing, getErr := s.Store.GetDefinition(ctx, def.WorkspaceID, def.ID)
+		if getErr != nil && !errors.Is(getErr, ErrNotFound) {
+			return automation.Definition{}, getErr
+		}
+		if errors.Is(getErr, ErrNotFound) {
+			def.CreatedBy = p.SubjectID
+		} else {
+			def.CreatedBy = existing.CreatedBy
+		}
+	}
 	def = clearAgentExecution(def)
 	def.Notifications = cloneNotificationRules(def.Notifications)
 	return s.Store.SaveDefinition(ctx, def, expected)

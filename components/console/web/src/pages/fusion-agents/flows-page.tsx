@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pencil, Play, Plus } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { usePermissions } from "../../lib/permissions";
 import { DegradedHint, isDegraded } from "../../components/fusion-agents/degraded-hint";
 import { RunStatusText, SampleDataNotice, useAgentsHref } from "../../components/fusion-agents/primitives";
 import { PageColumn, PageFrame, PageHeader } from "../../components/product/page";
@@ -32,6 +33,9 @@ const STATE_OPTION_KEYS: { value: StateFilter; key: MessageKey }[] = [{ value: "
 
 export function FlowsPage() {
   const { t, locale } = useI18n();
+  const { workspaceId = "" } = useParams();
+  const { canDelete, canWorkspace } = usePermissions(workspaceId);
+  const canCreate = canWorkspace("automation.schedule:write");
   const navigate = useNavigate();
   const href = useAgentsHref();
   const flows = useFlows();
@@ -47,12 +51,13 @@ export function FlowsPage() {
   const shown = (flows.data ?? []).filter((f) => (state === "all" || f.state === state) && (!q || (f.name || untitled).toLowerCase().includes(q) || f.id === q));
   const pager = usePagination(shown, `${q}|${state}`);
   const selectedFlows = shown.filter(flow => selected.includes(flow.id));
-  const pageSelected = pager.rows.filter(flow => selected.includes(flow.id)).length;
+  const deletableRows = pager.rows.filter(flow => canDelete("automation.schedule:delete_any", "automation.schedule:delete_own", flow.createdBy).allowed);
+  const pageSelected = deletableRows.filter(flow => selected.includes(flow.id)).length;
   const toggle = (ids: string[], checked: boolean) => setSelected(current => checked ? [...new Set([...current, ...ids])] : current.filter(id => !ids.includes(id)));
   const create = () => navigate(href("flows/new"));
   const filtered = (Boolean(q) || state !== "all") && Boolean(flows.data?.length);
   const clearFilters = () => { setQuery(""); setState("all"); };
-  const createButton = <Button onClick={create}><Plus className="size-4" aria-hidden="true" />{t("agents.flows.create")}</Button>;
+  const createButton = canCreate ? <Button onClick={create}><Plus className="size-4" aria-hidden="true" />{t("agents.flows.create")}</Button> : undefined;
   const stateOptions = STATE_OPTION_KEYS.map((o) => ({ value: o.value, label: t(o.key) }));
   return (
     <PageFrame className="@container"><PageColumn variant="settings">
@@ -66,13 +71,13 @@ export function FlowsPage() {
           </div></>}>
         <QueryState query={flows} isEmpty={shown.length === 0} empty={{ title: t("agents.flows.emptyNone"), action: createButton }} filteredEmpty={filtered ? { title: t("agents.flows.emptyNoMatch"), onClear: clearFilters } : undefined}>
         <Table stickyActions className="text-xs">
-          <TableHeader><TableRow><TableHead><span className="flex items-center gap-3"><Checkbox aria-label={t("automation.flows.selectPage")} checked={pageSelected > 0 && pageSelected < pager.rows.length ? "indeterminate" : pageSelected > 0} onCheckedChange={checked => toggle(pager.rows.map(flow => flow.id), checked === true)} />{t("agents.flows.columnName")}</span></TableHead><TableHead>{t("template.lifecycle.state")}</TableHead><TableHead>{t("agents.term.trigger")}</TableHead><TableHead className="hidden @3xl:table-cell">{t("agents.term.environment")}</TableHead><TableHead>{t("agents.flows.columnLastRun")}</TableHead><TableHead className="text-right">{t("agents.flows.columnTotalRuns")}</TableHead><TableHead className="text-right">{t("agents.flows.columnSuccessRate")}</TableHead><TableHead className="text-right">{t("agents.flows.columnTotalCost")}</TableHead><TableHead className="hidden @2xl:table-cell">{t("agents.flows.columnUpdated")}</TableHead><TableHead className="w-20"><span className="sr-only">{t("agents.flows.columnActions")}</span></TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead><span className="flex items-center gap-3"><Checkbox aria-label={t("automation.flows.selectPage")} disabled={deletableRows.length === 0} checked={pageSelected > 0 && pageSelected < deletableRows.length ? "indeterminate" : pageSelected > 0} onCheckedChange={checked => toggle(deletableRows.map(flow => flow.id), checked === true)} />{t("agents.flows.columnName")}</span></TableHead><TableHead>{t("template.lifecycle.state")}</TableHead><TableHead>{t("agents.term.trigger")}</TableHead><TableHead className="hidden @3xl:table-cell">{t("agents.term.environment")}</TableHead><TableHead>{t("agents.flows.columnLastRun")}</TableHead><TableHead className="text-right">{t("agents.flows.columnTotalRuns")}</TableHead><TableHead className="text-right">{t("agents.flows.columnSuccessRate")}</TableHead><TableHead className="text-right">{t("agents.flows.columnTotalCost")}</TableHead><TableHead className="hidden @2xl:table-cell">{t("agents.flows.columnUpdated")}</TableHead><TableHead className="w-20"><span className="sr-only">{t("agents.flows.columnActions")}</span></TableHead></TableRow></TableHeader>
           <TableBody>
-            {pager.rows.map((f) => { const name = f.name || untitled; const environmentNames = envs.filter((e) => e.usedBy.some((u) => u.flowId === f.id)).map((e) => e.name).join(t("agents.flows.listSeparator")); return (
+            {pager.rows.map((f) => { const name = f.name || untitled; const deletable = canDelete("automation.schedule:delete_any", "automation.schedule:delete_own", f.createdBy).allowed; const environmentNames = envs.filter((e) => e.usedBy.some((u) => u.flowId === f.id)).map((e) => e.name).join(t("agents.flows.listSeparator")); return (
               <TableRow key={f.id}>
                 <TableCell className="min-w-32 whitespace-normal">
                   <div className="flex items-start gap-3">
-                    <Checkbox className="mt-0.5" aria-label={t("automation.flows.selectNamed", { name })} checked={selected.includes(f.id)} onCheckedChange={checked => toggle([f.id], checked === true)} />
+                    <Checkbox className="mt-0.5" disabled={!deletable} aria-label={t("automation.flows.selectNamed", { name })} checked={selected.includes(f.id)} onCheckedChange={checked => toggle([f.id], checked === true)} />
                     <div className="min-w-0">
                       <Link to={href(`flows/${f.id}`)} className="font-semibold break-words hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-focus-soft">{name}</Link>
                       <code className="mt-1 block truncate font-mono text-xs text-muted-foreground" title={f.id}>{f.id}</code>

@@ -6,6 +6,7 @@ import (
 
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/rbac"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/authz"
 )
 
 type ContentAccessAuditor interface {
@@ -24,7 +25,7 @@ func (h *Handler) auditContentAccess(w http.ResponseWriter, r *http.Request, wor
 }
 
 func (h *Handler) canReadObservabilityContent(r *http.Request, principal iam.Principal, workspaceID, taskID string) bool {
-	if principalIsWorkspaceAdmin(principal, workspaceID) {
+	if principalIsWorkspaceAdmin(principal, workspaceID) || authz.HasWorkspaceGrant(r.Context(), workspaceID, rbac.PermObservabilityContentReadAny) {
 		return true
 	}
 	authorizer := h.services.Authorizer

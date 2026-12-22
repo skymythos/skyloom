@@ -137,6 +137,7 @@ type Definition struct {
 	// State 是跨 Run 状态绑定；nil 表示各 Run 相互独立。
 	State     *StateBinding `json:"state,omitempty"`
 	UpdatedAt time.Time     `json:"updatedAt"`
+	CreatedBy string        `json:"createdBy,omitempty"`
 	UpdatedBy string        `json:"updatedBy"`
 }
 type Capability struct {

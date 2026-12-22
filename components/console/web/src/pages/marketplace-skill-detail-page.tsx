@@ -20,6 +20,7 @@ import {
   restoreSkillDraft, syncSkillSources,
 } from "../lib/http-api";
 import { useCurrentIdentity } from "../lib/auth-api";
+import { hasPlatformPermission } from "../lib/permissions";
 import { formatDisplayVersion } from "../lib/format-version";
 import { safeWorkspaceReturnTo } from "../lib/marketplace-catalog-helpers";
 import { isAutoSavedSnapshotVersion, useWorkspaceActorResolver } from "../lib/workflow-resource-display";
@@ -77,7 +78,7 @@ export function MarketplaceSkillDetailPage() {
   const ownerUserId = item?.ownerUserId ?? summary?.ownerUserId ?? source?.ownerUserId;
   const canManage = canMaintainCapability(identity.data, { scope, workspaceId: originWorkspaceId, ownerUserId });
   const canDelete = canDeleteCapability(identity.data, { scope, workspaceId: originWorkspaceId, ownerUserId });
-  const canManageSystem = identity.data?.platformRole ? identity.data.platformRole === "admin" : Boolean(identity.data?.isSystemAdmin || identity.data?.isAdmin);
+  const canManageSystem = hasPlatformPermission(identity.data, "platform.capabilities:manage");
   const showSystemSettings = item?.scope === "public" && Boolean(latestRelease);
   const returnTo = safeWorkspaceReturnTo(workspaceId, params.get("returnTo"));
   const back = returnTo ?? `/w/${workspaceId}/marketplace?type=skill&scope=${scope === "public" ? "public" : "workspace"}`;

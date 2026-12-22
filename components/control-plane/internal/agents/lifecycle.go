@@ -140,11 +140,23 @@ func (s *Service) checkFlowResume(ctx context.Context, workspace, id string) err
 
 // DeleteFlow 删除编排并停用它的触发器。已发布的 revision 和历史 Run 保留。
 func (s *Service) DeleteFlow(ctx context.Context, p iam.Principal, workspace, id string) error {
-	store, err := s.lifecycleStore(p, workspace, true)
-	if err != nil {
-		return err
+	scope := iam.DeleteScopeFor(ctx, workspace)
+	if p.SubjectID == "" || !p.CanAccessWorkspace(workspace) || (!p.CanWriteWorkspace(workspace) && scope == iam.DeleteScopeNone) {
+		return ErrForbidden
 	}
-	return store.DeleteFlow(ctx, workspace, id)
+	if s.Lifecycle == nil {
+		return ErrUnavailable
+	}
+	if scope == iam.DeleteScopeOwn {
+		current, err := s.Lifecycle.GetFlow(ctx, workspace, id)
+		if err != nil {
+			return err
+		}
+		if current.CreatedBy == "" || current.CreatedBy != p.SubjectID {
+			return ErrForbidden
+		}
+	}
+	return s.Lifecycle.DeleteFlow(ctx, workspace, id)
 }
 
 // flowRecordColumn 把暂停状态和最新发布的版本号并入定义正文。

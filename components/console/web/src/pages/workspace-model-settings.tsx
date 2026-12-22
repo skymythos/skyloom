@@ -14,6 +14,7 @@ import { useSettingsDraftGuard } from "../components/settings-draft-guard";
 import { getWorkspaceModelDefault, selectWorkspaceModelDefault, type WorkspaceDefault } from "../lib/workspace-settings-api";
 import { listAvailableModels, listWorkspaceModelPolicies, saveWorkspaceModelPolicy } from "../lib/http-api";
 import { useCurrentIdentity } from "../lib/auth-api";
+import { hasPlatformPermission } from "../lib/permissions";
 import type { ModelProfile, WorkspaceModelPolicy } from "../lib/types";
 import { HTTPClientError } from "../lib/http-error";
 
@@ -31,7 +32,7 @@ function WorkspaceModelsForm({ workspaceId, models, policies, defaults }: { work
   const { t } = useI18n();
   const client = useQueryClient();
   const identity = useCurrentIdentity();
-  const canOperatePlatform = identity.data?.platformRole ? (identity.data.platformRole === "admin" || identity.data.platformRole === "operations") : Boolean(identity.data?.isAdmin || identity.data?.isSystemAdmin);
+  const canOperatePlatform = hasPlatformPermission(identity.data, "platform.ai_gateway:manage");
   const platformGatewayAction = canOperatePlatform ? <Button asChild variant="outline" size="sm"><Link to={`/w/${encodeURIComponent(workspaceId)}/settings?section=platform-ai-gateway`}>{t("workspaceSettings.configurePlatformGateway")}</Link></Button> : undefined;
   const [selected, setSelected] = useState(defaults.modelKey || "inherit");
   const [revision, setRevision] = useState(defaults.revision);

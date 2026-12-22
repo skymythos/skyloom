@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceMembersSettingsPage } from "./workspace-members-settings-page";
 import * as accessAPI from "../lib/workspace-access";
 import * as platformAPI from "../lib/http-api";
@@ -31,6 +31,9 @@ function renderPage(scope: "platform" | "workspace") {
   return client;
 }
 
+beforeEach(() => {
+  vi.mocked(platformAPI.getCurrentIdentity).mockResolvedValue({ userId: "admin-1", displayName: "Admin", email: "admin@example.com", platformRole: "admin", isAdmin: true, isSystemAdmin: true, workspaceMemberships: [{ workspaceId: "workspace-a", role: "workspace_admin" }] } as never);
+});
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("成员管理范围", () => {
@@ -149,7 +152,7 @@ describe("成员管理范围", () => {
     vi.mocked(accessAPI.createPlatformAccount).mockRejectedValue(Object.assign(new Error("private diagnostic"), { code: "workspace_access.account_exists" }));
     const user = userEvent.setup();
     renderPage("platform");
-    await user.click(screen.getByRole("button", { name: "创建账号" }));
+    await user.click(await screen.findByRole("button", { name: "创建账号" }));
     const password = (screen.getByLabelText("初始密码") as HTMLInputElement).value;
     await user.type(screen.getByLabelText("姓名"), "New");
     await user.type(screen.getByLabelText("账号邮箱"), "new@example.com");
@@ -171,7 +174,7 @@ describe("成员管理范围", () => {
     vi.mocked(accessAPI.createPlatformAccount).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
     const user = userEvent.setup();
     renderPage("platform");
-    await user.click(screen.getByRole("button", { name: "创建账号" }));
+    await user.click(await screen.findByRole("button", { name: "创建账号" }));
     await user.type(screen.getByLabelText("姓名"), "New");
     await user.type(screen.getByLabelText("账号邮箱"), "new@example.com");
     await user.click(screen.getByRole("button", { name: "创建账号" }));

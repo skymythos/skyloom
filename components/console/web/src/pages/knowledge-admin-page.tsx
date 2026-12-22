@@ -1,4 +1,5 @@
 import { useCurrentIdentity } from "../lib/auth-api";
+import { hasPlatformPermission } from "../lib/permissions";
 import { useI18n } from "../components/use-i18n";
 import {
   PageColumn,
@@ -27,9 +28,7 @@ export function KnowledgeAdminPage() {
         <PageState kind="loading" title={t("common.loading")} />
       </PageFrame>
     );
-  const admin = identity.data?.platformRole
-    ? identity.data.platformRole === "admin"
-    : Boolean(identity.data?.isAdmin || identity.data?.isSystemAdmin);
+  const admin = hasPlatformPermission(identity.data, "platform.ai_gateway:manage");
   if (!admin || !identity.data)
     return (
       <PageFrame>

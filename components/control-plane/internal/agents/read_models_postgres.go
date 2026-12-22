@@ -22,7 +22,7 @@ const flowOverviewQuery = `WITH stats AS (
  COUNT(*) FILTER (WHERE status='succeeded') AS succeeded_runs
  FROM cowork_dag_runs WHERE workspace_id=$1 AND NOT COALESCE((body->>'trial')::boolean,false) GROUP BY body->>'definitionId')
  SELECT jsonb_build_object('id',d.id,'name',COALESCE(d.body->'name','""'),'description',COALESCE(d.body->'description','""'),
- 'paused',d.paused,'draftRevision',d.revision,'trigger',d.body->'trigger',
+ 'paused',d.paused,'draftRevision',d.revision,'createdBy',COALESCE(d.body->>'createdBy',''),'trigger',d.body->'trigger',
  'updatedAt',CASE WHEN d.body->>'updatedAt' ~ '^\d{4}-' AND d.body->>'updatedAt' NOT LIKE '0001-%' THEN d.body->'updatedAt' END,
  'publishedRevision',v.revision,'publishedAt',v.published_at,
  'statistics',jsonb_build_object('totalRuns',COALESCE(s.total_runs,0),'completedRuns',COALESCE(s.completed_runs,0),'succeededRuns',COALESCE(s.succeeded_runs,0)),

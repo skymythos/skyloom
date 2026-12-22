@@ -166,6 +166,7 @@ const ALL_WORKSPACE_ADMIN_PERMISSIONS: readonly PermissionKey[] = [
   "observability.metrics:read",
   "observability.trace:read",
   "observability.content:read_own",
+  "observability.content:read_any",
 ];
 
 const WORKSPACE_MEMBER_PERMISSIONS: readonly PermissionKey[] = [

@@ -15,7 +15,7 @@ beforeAll(async () => {
   await Promise.all([import("./flows-page"), import("./flow-editor-page"), import("./run-pages"), import("./environments-page")]);
 }, 30_000);
 
-const mockGetCurrentIdentity = vi.hoisted(() => vi.fn(async () => ({ userId: "member", displayName: "Member", isAdmin: false, workspaceMemberships: [{ workspaceId: "w1", role: "workspace_member" as const }, { workspaceId: "core-platform", role: "workspace_member" as const }] })));
+const mockGetCurrentIdentity = vi.hoisted(() => vi.fn(async () => ({ userId: "member", displayName: "Member", isAdmin: false, workspaceMemberships: [{ workspaceId: "w1", role: "workspace_admin" as const }, { workspaceId: "core-platform", role: "workspace_member" as const }] })));
 vi.mock("../../lib/auth-api", async importOriginal => {
   const actual = await importOriginal<typeof import("../../lib/auth-api")>();
   const { useQuery } = await import("@tanstack/react-query");

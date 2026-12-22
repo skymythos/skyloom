@@ -22,6 +22,7 @@ import { SelectControl } from "../components/ui/select";
 import { getGitOAuthConfig, saveGitOAuthConfig, listAdminGitConnectors, saveGitConnector, listWorkspaceConnectorDefinitions, saveWorkspaceConnectorDefinition,
 } from "../lib/http-api";
 import { useCurrentIdentity } from "../lib/auth-api";
+import { hasPlatformPermission } from "../lib/permissions";
 import type { GitConnector, GitOAuthConfigStatus, WorkspaceConnectorDefinition } from "../lib/types";
 import { PageColumn, PageFormField, PageFormGrid, PageFrame, PageHeader, PageSection, PageState } from "../components/product/page";
 
@@ -31,7 +32,8 @@ const blankConnector = (): GitConnector => ({ id: "", name: "GitHub", provider: 
 export function GitServicesSettingsPage({ embedded = false,
 }: { embedded?: boolean } = {}) { const { t } = useI18n();
   const identity = useCurrentIdentity();
-  const catalog = useQuery({ queryKey: ["admin", "git-connectors"], queryFn: listAdminGitConnectors, enabled: identity.data?.isAdmin === true, retry: false,
+  const canManageGit = hasPlatformPermission(identity.data, "platform.git_providers:manage");
+  const catalog = useQuery({ queryKey: ["admin", "git-connectors"], queryFn: listAdminGitConnectors, enabled: canManageGit, retry: false,
   });
   const PageContainer = embedded ? "div" : PageFrame;
   const pageClassName = "min-w-0 space-y-5";
@@ -40,7 +42,7 @@ export function GitServicesSettingsPage({ embedded = false,
   ) : (
     <PageFrame data-slot="git-services-settings"><PageColumn variant="settings" className="gap-5"><PageState kind="loading" title={t("settings.gitServicesSettingsPage.verifyingAdministratorIdentity")} /></PageColumn></PageFrame>
   );
-  if (!identity.data?.isAdmin) return (
+  if (!canManageGit) return (
       <PageContainer className={pageClassName} data-slot="git-services-settings">{!embedded && (
           <PageHeader breadcrumb={t("catalog.final.administrationSettings")} title={t("catalog.labels.gitServices")} description={t("settings.gitServicesSettingsPage.manageOrganizationApprovedGitServiceUrls")} />
         )}<Notice><strong className="font-semibold">{t("settings.gitServicesSettingsPage.administratorPermissionRequired")}</strong>{" "}

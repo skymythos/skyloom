@@ -70,6 +70,7 @@ it("does not keep member usage loading after an unfinished Models request is dis
 
 
 it("团队模型配额保存失败保留输入，重试后统一通知", async () => {
+  vi.mocked(rpc.getCurrentIdentity).mockResolvedValue({ userId: "user-a", displayName: "Admin", platformRole: "member", isAdmin: false, workspaceMemberships: [{ workspaceId: "workspace-a", role: "workspace_admin" }] } as never);
   vi.mocked(access.getWorkspaceAccess).mockResolvedValue({ members: [{ userId: "user-a", email: "admin@example.com", displayName: "Admin", status: "active", role: "workspace_admin", joinedAt: "2026-11-08T00:00:00Z" }], invitations: [] });
   vi.mocked(rpc.listAvailableModels).mockResolvedValue([{ gatewayId: "gateway", gatewayName: "Gateway", logicalName: "model", providerId: "provider", modelId: "model", protocol: "openai-chat-completions" }]);
   vi.mocked(rpc.saveWorkspaceModelPolicy).mockRejectedValueOnce(new Error("conflict")).mockResolvedValue({ workspaceId: "workspace-a", modelKey: "gateway:model", enabled: true, monthlyTokenLimit: 123, monthlyCostLimitUsd: 0, revision: 1, updatedBy: "user-a", updatedAt: "2026-11-08T00:00:00Z" });

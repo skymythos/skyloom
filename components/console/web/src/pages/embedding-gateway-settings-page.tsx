@@ -12,6 +12,7 @@ import { SelectControl } from "../components/ui/select";
 import { PageColumn, PageFormField, PageFormGrid, PageFrame, PageHeader, PageSection, PageState } from "../components/product/page";
 import { useI18n } from "../components/use-i18n";
 import { useCurrentIdentity } from "../lib/auth-api";
+import { hasPlatformPermission } from "../lib/permissions";
 import { retainsMaaSSettingsDraft } from "../lib/platform-model-settings";
 import type { OnboardingSaveAction } from "./onboarding-save-action";
 import { ValidationAbortError } from "./use-embedding-operations";
@@ -38,9 +39,7 @@ export function EmbeddingGatewaySettingsPage({
   const { t } = useI18n();
   const identity = useCurrentIdentity();
   if (identity.isPending) return <PageState kind="loading" title={t("common.loading")} />;
-  const canManage = identity.data?.platformRole === "admin"
-    || identity.data?.platformRole === "operations"
-    || (!identity.data?.platformRole && (identity.data?.isAdmin || identity.data?.isSystemAdmin));
+  const canManage = hasPlatformPermission(identity.data, "platform.ai_gateway:manage");
   if (!canManage || !identity.data) {
     return <PageState kind="error" title={t("settings.embeddingGatewaySettingsPage.platformOperationsPermissionRequired")} />;
   }

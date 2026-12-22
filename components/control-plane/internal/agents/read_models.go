@@ -31,6 +31,7 @@ type FlowOverview struct {
 	Description       string              `json:"description"`
 	Paused            bool                `json:"paused"`
 	DraftRevision     uint64              `json:"draftRevision"`
+	CreatedBy         string              `json:"createdBy,omitempty"`
 	UpdatedAt         *time.Time          `json:"updatedAt,omitempty"`
 	Trigger           *automation.Trigger `json:"trigger"`
 	PublishedRevision *uint64             `json:"publishedRevision"`

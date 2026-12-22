@@ -11,6 +11,7 @@ import { PageFrame, PageHeader } from "../../components/product/page";
 import { useI18n } from "../../components/use-i18n";
 import { compact, money, RunCallHeatmap, SummaryStrip, UnknownUsageNotice } from "../../components/observability/analytics";
 import { useCurrentIdentity } from "../../lib/auth-api";
+import { hasWorkspacePermission } from "../../lib/permissions";
 import { formatDuration as formatDurationValue } from "../../lib/format";
 import { getObservabilityRun, purgeObservabilityRun } from "../../lib/http-api";
 import { adaptivePollInterval } from "../../lib/query-feedback";
@@ -73,13 +74,7 @@ export function ObservabilityRunPage() {
       : t("observe.observabilityRunsPage.viewExecutionEvidence");
   const canPurgeContent =
     run.workloadKind !== "development_machine" &&
-    Boolean(
-      identity.data?.isAdmin ||
-      identity.data?.workspaceMemberships?.some(
-        (item) =>
-          item.workspaceId === workspaceId && item.role === "workspace_admin",
-      ),
-    );
+    hasWorkspacePermission(identity.data, workspaceId, "observability.content:read_any");
   const tokens = overview
     ? totalTokens(overview.tokens)
     : totalIndexedRunTokens(run);

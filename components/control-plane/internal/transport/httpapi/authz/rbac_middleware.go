@@ -74,6 +74,8 @@ func identityGrantKind(perm rbac.Permission) (iam.ScopeGrantKind, bool) {
 		return iam.GrantPlatformUsersRead, true
 	case rbac.PermPlatformUsersManage:
 		return iam.GrantPlatformUsersManage, true
+	case rbac.PermPlatformWorkspacesRead:
+		return iam.GrantPlatformWorkspacesRead, true
 	case rbac.PermPlatformWorkspacesManage:
 		return iam.GrantPlatformWorkspacesManage, true
 	case rbac.PermWorkspaceSettingsRead:
@@ -107,9 +109,23 @@ func orderPermissionsBroadestFirst(perms []rbac.Permission) []rbac.Permission {
 	out := make([]rbac.Permission, len(perms))
 	copy(out, perms)
 	slices.SortStableFunc(out, func(a, b rbac.Permission) int {
-		return int(deleteScopeForPermission(b)) - int(deleteScopeForPermission(a))
+		return permissionBreadth(b) - permissionBreadth(a)
 	})
 	return out
+}
+
+func permissionBreadth(perm rbac.Permission) int {
+	if d := deleteScopeForPermission(perm); d != iam.DeleteScopeNone {
+		return int(d)
+	}
+	s := string(perm)
+	if strings.HasSuffix(s, ":read_any") || strings.HasSuffix(s, ":manage") {
+		return int(iam.DeleteScopeAny)
+	}
+	if strings.HasSuffix(s, ":read_own") {
+		return int(iam.DeleteScopeOwn)
+	}
+	return int(iam.DeleteScopeNone)
 }
 
 func shouldEnforceRBAC(r *http.Request, skip func(*http.Request) bool) (iam.Principal, routePolicy, bool) {

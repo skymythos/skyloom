@@ -22,7 +22,7 @@ vi.mock("../lib/auth-api", async importOriginal => {
       useQuery({ queryKey: ["auth", "me"], queryFn: () => import("../lib/http-api").then((m) => m.getCurrentIdentity()), staleTime: 60_000, retry: false, ...options }),
   };
 });
-vi.mock("../lib/http-api", () => ({ getChatActionModeSettings: vi.fn(), updateChatActionMode: vi.fn(), getCurrentIdentity: vi.fn(), listAvailableModels: vi.fn(), listGitConnectors: vi.fn(), listSkillSources: vi.fn(), listWorkspaceModelPolicies: vi.fn(), saveWorkspaceModelPolicy: vi.fn() }));
+vi.mock("../lib/http-api", () => ({ getChatActionModeSettings: vi.fn(), updateChatActionMode: vi.fn(), getCurrentIdentity: vi.fn(), listAvailableModels: vi.fn(), listGitConnectors: vi.fn(), listSkillSources: vi.fn(), listWorkspaceModelPolicies: vi.fn(), saveWorkspaceModelPolicy: vi.fn(), listPlatformUsers: vi.fn().mockResolvedValue([]) }));
 vi.mock("../lib/workspace-settings-api", async importOriginal => ({ ...await importOriginal<typeof import("../lib/workspace-settings-api")>(), getWorkspaceSettings: vi.fn(), updateWorkspaceSettings: vi.fn(), getWorkspaceModelDefault: vi.fn(), selectWorkspaceModelDefault: vi.fn(), getWorkspaceCredentials: vi.fn(), setWorkspaceCredential: vi.fn(), deleteWorkspaceCredential: vi.fn() }));
 
 const notify = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
@@ -420,4 +420,16 @@ it("未改名的默认工作区在中文下显示「默认」，仅改描述时�
   await user.click(screen.getByRole("button", { name: "保存设置" }));
   await waitFor(() => expect(updateWorkspaceSettings).toHaveBeenNthCalledWith(2, { workspaceId: "a", name: "研发中心", description: "新描述", expectedRevision: 2 }));
   expect(name).toHaveProperty("value", "研发中心");
+});
+
+it("仅拥有 workspace.members:read 时不请求 workspace.get 且不阻断成员页", async () => {
+  vi.mocked(getCurrentIdentity).mockResolvedValueOnce({
+    userId: "narrow-user",
+    platformRole: "member",
+    workspaceMemberships: [{ workspaceId: "a", workspaceName: "Team A", role: "workspace_viewer", permissions: ["workspace.members:read"] }],
+  } as Awaited<ReturnType<typeof getCurrentIdentity>>);
+  renderSettings("members", "a");
+  expect(await screen.findByRole("heading", { name: "成员与权限", level: 1 })).toBeTruthy();
+  expect(getWorkspaceSettings).not.toHaveBeenCalled();
+  expect(screen.queryByText("保存失败")).toBeNull();
 });

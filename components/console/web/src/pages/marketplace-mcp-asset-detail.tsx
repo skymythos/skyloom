@@ -15,6 +15,7 @@ import { officialMCPDescription } from "../lib/builtin-mcp-descriptions";
 import { useCapabilityAgentReferences } from "../lib/capability-agent-references";
 import { getMarketplaceAsset } from "../lib/http-api";
 import { useCurrentIdentity } from "../lib/auth-api";
+import { hasPlatformPermission } from "../lib/permissions";
 import type { Translator } from "../lib/i18n";
 import { marketplacePublisher } from "../lib/marketplace-publisher";
 import { discoverMCPTools, isMCPMissingParameters, MCPAssetError, mcpAssetErrorMessage, readMCPAssetContent } from "../lib/mcp-assets-api";
@@ -68,7 +69,7 @@ export function MarketplaceMCPAssetDetail() {
   const backLabel = t("mcp.marketplaceMcpAssetDetail.backToMcp");
 
   const canMaintain = Boolean(item && canMaintainMCPAsset(item, identity.data));
-  const canEditPolicy = Boolean(item && (item.builtin ? canManageBuiltinMCPs(identity.data) : canMaintain || identity.data?.platformRole === "admin" || identity.data?.isAdmin));
+  const canEditPolicy = Boolean(item && (item.builtin ? canManageBuiltinMCPs(identity.data) : canMaintain || hasPlatformPermission(identity.data, "platform.capabilities:manage")));
   const [tab, setTab] = useState<DetailTab>(() => resolveInitialTab(params, item?.builtin, canMaintain));
   const urlTabOverride = params.get("tab") || params.get("edit");
   useEffect(() => {
