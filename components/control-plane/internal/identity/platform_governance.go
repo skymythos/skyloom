@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"log/slog"
 	"sort"
 	"strings"
 )
@@ -240,7 +241,7 @@ func (s *Service) DeleteUser(ctx context.Context, actor Principal, userID string
 	if userID == "" || actor.SubjectID == userID {
 		return ErrInvalid
 	}
-	return s.repository.WithTx(ctx, func(repository Repository) error {
+	err := s.repository.WithTx(ctx, func(repository Repository) error {
 		// 请求 Principal 是快照；在写事务内重新核验管理员身份，避免并发降权后仍可删除。
 		actorUser, err := repository.FindUserByID(ctx, actor.SubjectID)
 		if err != nil {
@@ -284,6 +285,15 @@ func (s *Service) DeleteUser(ctx context.Context, actor Principal, userID string
 		}
 		return repository.RevokeUserAccess(ctx, userID, now)
 	})
+	if err != nil {
+		return err
+	}
+	if s.userDeletedCleaner != nil {
+		if cleanErr := s.userDeletedCleaner(ctx, userID); cleanErr != nil {
+			slog.WarnContext(ctx, "cleanup deleted user role bindings failed", "user_id", userID, "error", cleanErr)
+		}
+	}
+	return nil
 }
 
 func validPlatformRole(role PlatformRole) bool {

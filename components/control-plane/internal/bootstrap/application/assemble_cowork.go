@@ -12,22 +12,45 @@ import (
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/agents/managedworker"
 	appcowork "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bootstrap/cowork"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/notificationconnection"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/openapikey"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/rbac"
 	httpagentflows "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/agentflows"
+	httpauthz "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/authz"
 	httpcowork "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/cowork"
 	httpidempotency "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/idempotency"
 	notificationhttp "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/notificationconnection"
 	openapikeyhttp "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/openapikey"
 )
 
-// newProtectedHTTP 迁移 HTTP 幂等存储，并返回“认证 + 幂等”中间件。
+func isOpenAPIKeyRequest(r *http.Request) bool {
+	_, isMachine := openapikey.CallerFromContext(r.Context())
+	return isMachine
+}
+
+// newAuthWithRBAC 返回“认证 + 细粒度 RBAC 策略”中间件。
+func newAuthWithRBAC(f foundation) func(http.Handler) http.Handler {
+	authenticator := f.identity.authenticator
+	var authorizer rbac.Authorizer
+	if f.stores != nil {
+		authorizer = f.stores.authorizer.Authorizer
+	}
+	return func(handler http.Handler) http.Handler {
+		if authenticator == nil {
+			return httpauthz.RBACMiddleware(authorizer, isOpenAPIKeyRequest, handler)
+		}
+		return authenticator.Middleware(httpauthz.RBACMiddleware(authorizer, isOpenAPIKeyRequest, handler))
+	}
+}
+
+// newProtectedHTTP 迁移 HTTP 幂等存储，并返回“认证 + RBAC + 幂等”中间件。
 func newProtectedHTTP(f foundation) (func(http.Handler) http.Handler, error) {
 	idempotencyStore := httpidempotency.NewPostgresStore(f.stores.postgresPool)
 	if err := migrateForStartup(false, idempotencyStore.Migrate); err != nil {
 		return nil, failStartup(2, "configure HTTP idempotency store", err)
 	}
-	authenticator := f.identity.authenticator
+	authWithRBAC := newAuthWithRBAC(f)
 	return func(handler http.Handler) http.Handler {
-		return authenticator.Middleware(httpidempotency.Middleware(idempotencyStore, handler))
+		return authWithRBAC(httpidempotency.Middleware(idempotencyStore, handler))
 	}, nil
 }
 
@@ -98,7 +121,7 @@ func configureCoworkService(life *lifecycle, mux *http.ServeMux, f foundation, s
 	coworkService.Recoveries = f.stores.recoveryCommands
 	// 飞书平台 Bot 的 /fusion-agents 指令读取同一服务的 Run。
 	c.lark.AgentRuns.service = coworkService
-	mux.Handle("/api/v1/cowork-events/", f.identity.authenticator.Middleware(httpcowork.EventsHandler{Queue: coworkService.Events}))
+	mux.Handle("/api/v1/cowork-events/", newAuthWithRBAC(f)(httpcowork.EventsHandler{Queue: coworkService.Events}))
 	return coworkLayer{ctx: coworkCtx, service: coworkService}, nil
 }
 
@@ -129,16 +152,17 @@ func wireCoworkIngress(mux *http.ServeMux, f foundation, s services, c collabLay
 	// Cowork owns actor/workspace-scoped run idempotency and draft CAS. Avoid
 	// replaying generic cached responses before current workspace authorization.
 	keySvc := openApiKeyServiceFromFoundation(f)
-	coworkHandler := openapikeyhttp.DualAuthMiddleware(keySvc, f.identity.authenticator.Middleware, httpcowork.Handler{Service: cowork.service})
+	authWithRBAC := newAuthWithRBAC(f)
+	coworkHandler := openapikeyhttp.DualAuthMiddleware(keySvc, authWithRBAC, httpcowork.Handler{Service: cowork.service})
 	registerCoworkRoutes(mux, appcowork.EventIngress(cowork.service.Events, sources, rootSecret), coworkHandler)
 	// Connector 事件入口与只读 API：provider 原生签名验签、归一化后写入同一事件队列；
 	// 根密钥与 flow webhook/schedule 共用，未配置时入口不可用（请求时 401）。
 	connectorIngress, connectorAPI := connectorEventHandlers(cowork.service.Events, cowork.service.Events, f.stores.gitRegistry, f.stores.trackerRegistry, s.connectors.enterprise, rootSecret, f.opts.WebhookListenAddress(), f.stores.webhookConfig)
-	registerConnectorEventRoutes(mux, connectorIngress, f.identity.authenticator.Middleware(connectorAPI))
+	registerConnectorEventRoutes(mux, connectorIngress, authWithRBAC(connectorAPI))
 	// event 触发器复用同一个只读 Connector 端口：发布时校验 Connector 的 provider 与启用状态，
 	// 读取触发器视图时用同一 provider 派生入口密钥。这里必须在启动完成后、请求处理前注入。
 	cowork.service.Connectors = newConnectorEventLookup(f.stores.gitRegistry, f.stores.trackerRegistry, s.connectors.enterprise)
 	agentFlows := httpagentflows.Handler{Queue: cowork.service.Events}
-	mux.Handle("/api/v1/agent-flows/", openapikeyhttp.DualAuthMiddleware(keySvc, f.identity.authenticator.Middleware, agentFlows))
+	mux.Handle("/api/v1/agent-flows/", openapikeyhttp.DualAuthMiddleware(keySvc, authWithRBAC, agentFlows))
 	return nil
 }

@@ -249,7 +249,7 @@ func registerCatalogRoutes(mux *http.ServeMux, f foundation, s services, c colla
 
 // registerOperationsRoutes 注册平台配置、运行时管理、任务运行时、交互、Role IM 绑定、事件和 Console 路由。
 func registerOperationsRoutes(mux *http.ServeMux, f foundation, s services, x *execution, c collabLayer, protectedHTTP func(http.Handler) http.Handler) {
-	auth := f.identity.authenticator.Middleware
+	auth := newAuthWithRBAC(f)
 	platformConfigHandler := httpplatformconfig.New(newPlatformConfig(f, s, c))
 	handleAll(mux, platformConfigHandler.Paths(), protectedHTTP(platformConfigHandler))
 	browserSession := identity.NewSessionAuthenticator(f.identity.service)

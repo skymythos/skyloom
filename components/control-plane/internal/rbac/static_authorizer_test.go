@@ -162,3 +162,34 @@ func TestValidateForScopeRejectsCrossScopeAndUnknown(t *testing.T) {
 		t.Fatalf("expected EE-only permission rejected in CE, got %v", err)
 	}
 }
+
+func TestLegacyWorkspaceRoleFromIDsCoversWriteAndAdminPerms(t *testing.T) {
+	writeCases := []Permission{
+		PermWorkflowFlowWrite,
+		PermConnectorCapabilityWrite,
+		PermAgentManagedWrite,
+		PermAutomationScheduleWrite,
+		PermAutomationScheduleExecute,
+		PermEnvironmentProfileWrite,
+		PermKnowledgeSyncManage,
+		PermKnowledgeQualityManage,
+		PermGroupchatSessionManage,
+		PermOpenAPIKeyManageAny,
+	}
+	for _, perm := range writeCases {
+		got := LegacyWorkspaceRoleFromIDs([]string{"custom-role"}, func(string) []Permission { return []Permission{perm} })
+		if got != iam.WorkspaceMember {
+			t.Fatalf("perm %s mapped to %s, want workspace_member", perm, got)
+		}
+	}
+	for _, perm := range []Permission{PermWorkspaceMembersManage, PermWorkspaceSettingsManage, PermWorkspaceRolesManage} {
+		got := LegacyWorkspaceRoleFromIDs([]string{"custom-admin"}, func(string) []Permission { return []Permission{perm} })
+		if got != iam.WorkspaceAdmin {
+			t.Fatalf("perm %s mapped to %s, want workspace_admin", perm, got)
+		}
+	}
+	viewer := LegacyWorkspaceRoleFromIDs([]string{"custom-ro"}, func(string) []Permission { return []Permission{PermWorkflowFlowRead} })
+	if viewer != iam.WorkspaceViewer {
+		t.Fatalf("read-only mapped to %s, want workspace_viewer", viewer)
+	}
+}

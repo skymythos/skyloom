@@ -215,10 +215,7 @@ func buildAutopilotSessionModelResolver(registry *llmgateway.Registry) autopilot
 }
 
 func autopilotAuthMiddleware(f foundation) func(http.Handler) http.Handler {
-	if f.identity.authenticator != nil {
-		return f.identity.authenticator.Middleware
-	}
-	return func(next http.Handler) http.Handler { return next }
+	return newAuthWithRBAC(f)
 }
 
 func wireEditionAutopilot(life *lifecycle, mux *http.ServeMux, f foundation, s services, x *execution, c collabLayer, cowork *coworkLayer) error {

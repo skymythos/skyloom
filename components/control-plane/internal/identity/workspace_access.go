@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"log/slog"
 	"strings"
 	"time"
 )
@@ -377,7 +378,15 @@ func (s *Service) RemoveWorkspaceMember(ctx context.Context, principal Principal
 	if target.Role == WorkspaceAdmin && adminCount == 1 {
 		return ErrLastWorkspaceAdmin
 	}
-	return s.repository.DeleteMembership(ctx, userID, workspaceID)
+	if err = s.repository.DeleteMembership(ctx, userID, workspaceID); err != nil {
+		return err
+	}
+	if s.memberRemovedCleaner != nil {
+		if cleanErr := s.memberRemovedCleaner(ctx, workspaceID, userID); cleanErr != nil {
+			slog.WarnContext(ctx, "cleanup workspace member role bindings failed", "workspace_id", workspaceID, "user_id", userID, "error", cleanErr)
+		}
+	}
+	return nil
 }
 
 func canManageWorkspace(principal Principal, workspaceID string) bool {

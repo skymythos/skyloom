@@ -219,21 +219,83 @@ func LegacyWorkspaceRoleFromIDs(roleIDs []string, permsByID func(string) []Permi
 		if id == RoleIDWorkspaceAdmin {
 			return iam.WorkspaceAdmin
 		}
-		perms := []Permission(nil)
-		if permsByID != nil {
-			perms = permsByID(id)
-		}
-		if slices.Contains(perms, PermWorkspaceMembersManage) {
-			return iam.WorkspaceAdmin
-		}
-		if id == RoleIDWorkspaceMember || slices.Contains(perms, PermWorkflowTaskCreate) || slices.Contains(perms, PermAgentEmployeeWrite) || slices.Contains(perms, PermKnowledgeBaseWrite) {
+		if id == RoleIDWorkspaceMember {
 			hasWrite = true
 		}
+		if permsByID == nil {
+			continue
+		}
+		isAdmin, isWrite := classifyWorkspaceRolePerms(permsByID(id))
+		if isAdmin {
+			return iam.WorkspaceAdmin
+		}
+		hasWrite = hasWrite || isWrite
 	}
 	if hasWrite {
 		return iam.WorkspaceMember
 	}
 	return iam.WorkspaceViewer
+}
+
+func classifyWorkspaceRolePerms(perms []Permission) (isAdmin, isWrite bool) {
+	for _, perm := range perms {
+		if isWorkspaceAdminPermission(perm) {
+			return true, true
+		}
+		if isWorkspaceWritePermission(perm) {
+			isWrite = true
+		}
+	}
+	return false, isWrite
+}
+
+func isWorkspaceAdminPermission(p Permission) bool {
+	return p == PermWorkspaceMembersManage || p == PermWorkspaceSettingsManage || p == PermWorkspaceRolesManage
+}
+
+func isWorkspaceWritePermission(p Permission) bool {
+	switch p {
+	case PermChatSessionUse,
+		PermGroupchatSessionParticipate,
+		PermGroupchatSessionManage,
+		PermWorkflowTaskCreate,
+		PermWorkflowTaskExecute,
+		PermWorkflowTaskDeleteOwn,
+		PermWorkflowTaskDeleteAny,
+		PermWorkflowFlowWrite,
+		PermWorkflowFlowDeleteOwn,
+		PermWorkflowFlowDeleteAny,
+		PermAgentEmployeeWrite,
+		PermAgentEmployeeDeleteOwn,
+		PermAgentEmployeeDeleteAny,
+		PermAgentEmployeeTrainingManage,
+		PermAgentManagedWrite,
+		PermAgentManagedDeleteOwn,
+		PermAgentManagedDeleteAny,
+		PermAgentManagedGroupBindingMgmt,
+		PermAutomationScheduleWrite,
+		PermAutomationScheduleExecute,
+		PermAutomationScheduleDeleteOwn,
+		PermAutomationScheduleDeleteAny,
+		PermKnowledgeBaseWrite,
+		PermKnowledgeBaseDeleteOwn,
+		PermKnowledgeBaseDeleteAny,
+		PermKnowledgeSyncManage,
+		PermKnowledgeQualityManage,
+		PermConnectorCapabilityWrite,
+		PermConnectorCapabilityDelOwn,
+		PermConnectorCapabilityDelAny,
+		PermEnvironmentProfileWrite,
+		PermEnvironmentProfileDeleteOwn,
+		PermEnvironmentProfileDeleteAny,
+		PermEnvironmentCloudPCUse,
+		PermEnvironmentCloudPCManageAny,
+		PermOpenAPIKeyManageOwn,
+		PermOpenAPIKeyManageAny:
+		return true
+	default:
+		return false
+	}
 }
 
 func filterOut(items []Permission, exclude ...Permission) []Permission {

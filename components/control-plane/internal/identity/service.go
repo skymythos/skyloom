@@ -37,6 +37,8 @@ type Service struct {
 	roleBindingLoader        RoleBindingLoader
 	invitationAcceptedBinder InvitationAcceptedBinder
 	externalLoginBinder      ExternalLoginBinder
+	memberRemovedCleaner     WorkspaceMemberRemovedCleaner
+	userDeletedCleaner       UserDeletedCleaner
 	now                      func() time.Time
 }
 

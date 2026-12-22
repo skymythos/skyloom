@@ -8,12 +8,29 @@ import (
 	"strings"
 
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/rbac"
 )
 
 var (
 	ErrUnauthenticated = errors.New("authentication required")
 	ErrForbidden       = errors.New("forbidden")
 )
+
+type rbacGrantKey struct{}
+
+type rbacGrant struct {
+	scope      rbac.Scope
+	permission rbac.Permission
+}
+
+func withRBACGrant(ctx context.Context, scope rbac.Scope, perm rbac.Permission) context.Context {
+	return context.WithValue(ctx, rbacGrantKey{}, rbacGrant{scope: scope, permission: perm})
+}
+
+func grantFromContext(ctx context.Context) (rbacGrant, bool) {
+	grant, ok := ctx.Value(rbacGrantKey{}).(rbacGrant)
+	return grant, ok
+}
 
 // Principal returns only a Principal supplied by the authentication middleware.
 func Principal(ctx context.Context) (iam.Principal, error) {
@@ -42,10 +59,13 @@ func RequireWorkspaceWriter(ctx context.Context, workspaceID string) (iam.Princi
 	if err != nil {
 		return iam.Principal{}, err
 	}
-	if !principal.CanWriteWorkspace(workspaceID) {
-		return iam.Principal{}, ErrForbidden
+	if principal.CanWriteWorkspace(workspaceID) {
+		return principal, nil
 	}
-	return principal, nil
+	if grant, ok := grantFromContext(ctx); ok && grant.scope.Type == rbac.ScopeWorkspace && grant.scope.WorkspaceID == workspaceID && isWorkspaceWriteGrant(grant.permission) {
+		return principal, nil
+	}
+	return iam.Principal{}, ErrForbidden
 }
 
 // RequireWorkspaceAdmin asserts an administrator membership for this specific
@@ -63,6 +83,9 @@ func RequireWorkspaceAdmin(ctx context.Context, workspaceID string) (iam.Princip
 			return principal, nil
 		}
 	}
+	if grant, ok := grantFromContext(ctx); ok && grant.scope.Type == rbac.ScopeWorkspace && grant.scope.WorkspaceID == workspaceID && isWorkspaceAdminGrant(grant.permission) {
+		return principal, nil
+	}
 	return iam.Principal{}, ErrForbidden
 }
 
@@ -72,8 +95,58 @@ func RequirePlatformOperator(ctx context.Context) (iam.Principal, error) {
 	if err != nil {
 		return iam.Principal{}, err
 	}
-	if !principal.CanOperatePlatform() {
-		return iam.Principal{}, ErrForbidden
+	if principal.CanOperatePlatform() {
+		return principal, nil
 	}
-	return principal, nil
+	if grant, ok := grantFromContext(ctx); ok && grant.scope.Type == rbac.ScopePlatform {
+		return principal, nil
+	}
+	return iam.Principal{}, ErrForbidden
+}
+
+func isWorkspaceAdminGrant(p rbac.Permission) bool {
+	return p == rbac.PermWorkspaceSettingsManage ||
+		p == rbac.PermWorkspaceMembersManage ||
+		p == rbac.PermWorkspaceRolesManage ||
+		p == rbac.PermWorkspaceSettingsRead
+}
+
+func isWorkspaceWriteGrant(p rbac.Permission) bool {
+	switch p {
+	case rbac.PermWorkflowFlowWrite,
+		rbac.PermWorkflowFlowDeleteOwn,
+		rbac.PermWorkflowFlowDeleteAny,
+		rbac.PermWorkflowTaskCreate,
+		rbac.PermWorkflowTaskExecute,
+		rbac.PermWorkflowTaskDeleteOwn,
+		rbac.PermWorkflowTaskDeleteAny,
+		rbac.PermAgentEmployeeWrite,
+		rbac.PermAgentEmployeeDeleteOwn,
+		rbac.PermAgentEmployeeDeleteAny,
+		rbac.PermAgentEmployeeTrainingManage,
+		rbac.PermAgentManagedWrite,
+		rbac.PermAgentManagedDeleteOwn,
+		rbac.PermAgentManagedDeleteAny,
+		rbac.PermAgentManagedGroupBindingMgmt,
+		rbac.PermAutomationScheduleWrite,
+		rbac.PermAutomationScheduleExecute,
+		rbac.PermAutomationScheduleDeleteOwn,
+		rbac.PermAutomationScheduleDeleteAny,
+		rbac.PermKnowledgeBaseWrite,
+		rbac.PermKnowledgeBaseDeleteOwn,
+		rbac.PermKnowledgeBaseDeleteAny,
+		rbac.PermKnowledgeSyncManage,
+		rbac.PermKnowledgeQualityManage,
+		rbac.PermConnectorCapabilityWrite,
+		rbac.PermConnectorCapabilityDelOwn,
+		rbac.PermConnectorCapabilityDelAny,
+		rbac.PermEnvironmentProfileWrite,
+		rbac.PermEnvironmentProfileDeleteOwn,
+		rbac.PermEnvironmentProfileDeleteAny,
+		rbac.PermEnvironmentCloudPCUse,
+		rbac.PermEnvironmentCloudPCManageAny:
+		return true
+	default:
+		return false
+	}
 }

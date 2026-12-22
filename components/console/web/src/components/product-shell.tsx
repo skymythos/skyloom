@@ -78,7 +78,7 @@ import {
   type DisplayRole,
   type PrimaryDestination,
   type PrimaryTab,
-  type ShellDestination,
+  type ShellDestination, hasPlatformGovernanceAccess,
   type WorkspaceOption,
 } from "./shell/navigation-helpers";
 export type { ContextNavigationGroup, ShellDestination };
@@ -268,7 +268,7 @@ function ProductShellContent({ personal }: { personal: boolean }) { const { t } 
   const workspaceOptions = useMemo(() => identityWorkspaces(t, identity.data, workspaceId), [identity.data, t, workspaceId]);
   const workspace = workspaceOptions.find((item) => item.id === workspaceId) ?? workspaceOptions[0];
   const canGovernTeam = identity.data?.platformRole ? identity.data.platformRole === "admin" : Boolean(identity.data?.isAdmin || identity.data?.isSystemAdmin);
-  const canManagePlatform = identity.data?.platformRole ? identity.data.platformRole === "admin" || identity.data.platformRole === "operations" : Boolean(identity.data?.isAdmin || identity.data?.isSystemAdmin);
+  const canManagePlatform = hasPlatformGovernanceAccess(identity.data);
   const canManageTeam = canManageWorkspaceSettings(identity.data, workspaceId);
   const displayRole = defaultDisplayRole(canGovernTeam, canManagePlatform);
   const tabs = useMemo(() => [...memberTabs(t), ...(canManageTeam ? [teamTab(t)] : []), ...(canManagePlatform ? [platformTab(t)] : [])].filter((item) =>

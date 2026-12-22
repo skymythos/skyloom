@@ -1,0 +1,252 @@
+package authz
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/rbac"
+)
+
+type stubAuthorizer struct {
+	allow map[rbac.Permission]bool
+	eff   rbac.EffectivePermissions
+}
+
+func (s stubAuthorizer) Evaluate(_ context.Context, req rbac.CheckRequest) (rbac.Decision, error) {
+	if s.allow[req.Permission] {
+		return rbac.Decision{Allowed: true}, nil
+	}
+	return rbac.Decision{Allowed: false, Reason: rbac.ReasonMissingPermission, Missing: req.Permission}, nil
+}
+
+func (s stubAuthorizer) Effective(_ context.Context, _ iam.Principal) (rbac.EffectivePermissions, error) {
+	return s.eff, nil
+}
+
+func TestRBACMiddlewareEnforcesCustomWorkspaceRole(t *testing.T) {
+	authz := stubAuthorizer{
+		allow: map[rbac.Permission]bool{rbac.PermWorkflowFlowWrite: true},
+	}
+	var observedBody string
+	handler := RBACMiddleware(authz, nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		observedBody = string(raw)
+		if _, err := RequireWorkspaceWriter(r.Context(), "ws-1"); err != nil {
+			http.Error(w, err.Error(), http.StatusForbidden)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	principal := iam.Principal{
+		SubjectID:    "u-custom",
+		Status:       iam.UserActive,
+		PlatformRole: iam.PlatformRoleMember,
+		Memberships:  []iam.Membership{{UserID: "u-custom", WorkspaceID: "ws-1", Role: iam.WorkspaceViewer}},
+	}
+
+	payload := `{"workspaceId":"ws-1","name":"demo"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/flow/save-draft", bytes.NewBufferString(payload))
+	req.Header.Set("Content-Type", "application/json")
+	req = req.WithContext(iam.WithPrincipal(req.Context(), principal))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for allowed flow write, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if observedBody != payload {
+		t.Fatalf("expected restored body %q, got %q", payload, observedBody)
+	}
+
+	for _, deniedPath := range []string{"/api/v1/knowledge-base/create", "/api/v1/employees/save"} {
+		dReq := httptest.NewRequest(http.MethodPost, deniedPath, bytes.NewBufferString(payload))
+		dReq.Header.Set("Content-Type", "application/json")
+		dReq = dReq.WithContext(iam.WithPrincipal(dReq.Context(), principal))
+		dRec := httptest.NewRecorder()
+		handler.ServeHTTP(dRec, dReq)
+		if dRec.Code != http.StatusForbidden {
+			t.Fatalf("expected 403 for %s, got %d", deniedPath, dRec.Code)
+		}
+		var env struct {
+			Code string `json:"code"`
+		}
+		_ = json.Unmarshal(dRec.Body.Bytes(), &env)
+		if env.Code != "rbac.forbidden" {
+			t.Fatalf("expected rbac.forbidden for %s, got %q", deniedPath, env.Code)
+		}
+	}
+}
+
+func TestRBACMiddlewareEnforcesCustomPlatformRoleAndGrantBridge(t *testing.T) {
+	authz := stubAuthorizer{
+		allow: map[rbac.Permission]bool{rbac.PermPlatformAIGatewayManage: true},
+	}
+	handler := RBACMiddleware(authz, nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := RequirePlatformOperator(r.Context()); err != nil {
+			http.Error(w, err.Error(), http.StatusForbidden)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	principal := iam.Principal{
+		SubjectID:    "u-ai-ops",
+		Status:       iam.UserActive,
+		PlatformRole: iam.PlatformRoleMember,
+	}
+
+	okReq := httptest.NewRequest(http.MethodPost, "/api/v1/llm-gateway/save", nil)
+	okReq = okReq.WithContext(iam.WithPrincipal(okReq.Context(), principal))
+	okRec := httptest.NewRecorder()
+	handler.ServeHTTP(okRec, okReq)
+	if okRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for allowed platform AI gateway manage, got %d", okRec.Code)
+	}
+
+	denyReq := httptest.NewRequest(http.MethodPost, "/api/v1/team/create-account", nil)
+	denyReq = denyReq.WithContext(iam.WithPrincipal(denyReq.Context(), principal))
+	denyRec := httptest.NewRecorder()
+	handler.ServeHTTP(denyRec, denyReq)
+	if denyRec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for denied team create, got %d", denyRec.Code)
+	}
+}
+
+func TestRBACMiddlewareMissingWorkspaceUsesEffectiveFailClosed(t *testing.T) {
+	principal := iam.Principal{SubjectID: "u-1", Status: iam.UserActive, PlatformRole: iam.PlatformRoleMember}
+	deniedHandler := RBACMiddleware(stubAuthorizer{}, nil, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/knowledge-base/archive", bytes.NewBufferString(`{"knowledgeBaseId":"kb-1"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req = req.WithContext(iam.WithPrincipal(req.Context(), principal))
+	rec := httptest.NewRecorder()
+	deniedHandler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected fail-closed 403 when missing workspaceId and no grant, got %d", rec.Code)
+	}
+
+	allowedHandler := RBACMiddleware(stubAuthorizer{
+		eff: rbac.EffectivePermissions{
+			Workspaces: map[string]rbac.WorkspaceGrant{
+				"ws-1": {Permissions: []rbac.Permission{rbac.PermKnowledgeBaseDeleteOwn}},
+			},
+		},
+	}, nil, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	rec2 := httptest.NewRecorder()
+	req2 := httptest.NewRequest(http.MethodPost, "/api/v1/knowledge-base/archive", bytes.NewBufferString(`{"knowledgeBaseId":"kb-1"}`))
+	req2.Header.Set("Content-Type", "application/json")
+	req2 = req2.WithContext(iam.WithPrincipal(req2.Context(), principal))
+	allowedHandler.ServeHTTP(rec2, req2)
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("expected 200 when effective permissions contain delete_own, got %d", rec2.Code)
+	}
+}
+
+func TestRBACMiddlewareSkipsMachineAndServicePrincipals(t *testing.T) {
+	called := 0
+	denyAll := stubAuthorizer{}
+	handler := RBACMiddleware(denyAll, func(r *http.Request) bool {
+		return r.Header.Get("X-Machine") == "1"
+	}, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		called++
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	machineReq := httptest.NewRequest(http.MethodPost, "/api/v1/knowledge-base/create", nil)
+	machineReq.Header.Set("X-Machine", "1")
+	machineRec := httptest.NewRecorder()
+	handler.ServeHTTP(machineRec, machineReq)
+	if machineRec.Code != http.StatusOK || called != 1 {
+		t.Fatalf("expected machine caller bypassed, code=%d called=%d", machineRec.Code, called)
+	}
+
+	svcReq := httptest.NewRequest(http.MethodPost, "/api/v1/knowledge-base/create", nil)
+	svcReq = svcReq.WithContext(iam.WithPrincipal(svcReq.Context(), iam.Principal{
+		SubjectID: "svc-1",
+		Status:    iam.UserActive,
+		Kind:      iam.UserKindService,
+	}))
+	svcRec := httptest.NewRecorder()
+	handler.ServeHTTP(svcRec, svcReq)
+	if svcRec.Code != http.StatusOK || called != 2 {
+		t.Fatalf("expected service principal bypassed, code=%d called=%d", svcRec.Code, called)
+	}
+}
+
+func TestRBACMiddlewareStaticCEBuiltinCompatibility(t *testing.T) {
+	authz := rbac.NewStaticAuthorizer(rbac.EditionCE)
+	handler := RBACMiddleware(authz, nil, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	cases := []struct {
+		name   string
+		p      iam.Principal
+		method string
+		path   string
+		body   string
+		want   int
+	}{
+		{
+			name:   "viewer can read flows",
+			p:      iam.Principal{SubjectID: "v", Status: iam.UserActive, PlatformRole: iam.PlatformRoleMember, Memberships: []iam.Membership{{UserID: "v", WorkspaceID: "ws-1", Role: iam.WorkspaceViewer}}},
+			method: http.MethodGet, path: "/api/v1/flow/list?workspaceId=ws-1", want: http.StatusOK,
+		},
+		{
+			name:   "viewer cannot create task",
+			p:      iam.Principal{SubjectID: "v", Status: iam.UserActive, PlatformRole: iam.PlatformRoleMember, Memberships: []iam.Membership{{UserID: "v", WorkspaceID: "ws-1", Role: iam.WorkspaceViewer}}},
+			method: http.MethodPost, path: "/api/v1/task/create", body: `{"workspaceId":"ws-1"}`, want: http.StatusForbidden,
+		},
+		{
+			name:   "member can create task",
+			p:      iam.Principal{SubjectID: "m", Status: iam.UserActive, PlatformRole: iam.PlatformRoleMember, Memberships: []iam.Membership{{UserID: "m", WorkspaceID: "ws-1", Role: iam.WorkspaceMember}}},
+			method: http.MethodPost, path: "/api/v1/task/create", body: `{"workspaceId":"ws-1"}`, want: http.StatusOK,
+		},
+		{
+			name:   "ops can save llm gateway",
+			p:      iam.Principal{SubjectID: "o", Status: iam.UserActive, PlatformRole: iam.PlatformRoleOperations},
+			method: http.MethodPost, path: "/api/v1/llm-gateway/save", want: http.StatusOK,
+		},
+		{
+			name:   "ops cannot delete user",
+			p:      iam.Principal{SubjectID: "o", Status: iam.UserActive, PlatformRole: iam.PlatformRoleOperations},
+			method: http.MethodPost, path: "/api/v1/team/delete-user", want: http.StatusForbidden,
+		},
+		{
+			name:   "member directory stays open",
+			p:      iam.Principal{SubjectID: "v", Status: iam.UserActive, PlatformRole: iam.PlatformRoleMember, Memberships: []iam.Membership{{UserID: "v", WorkspaceID: "ws-1", Role: iam.WorkspaceViewer}}},
+			method: http.MethodGet, path: "/api/v1/workspace-access/member-directory?workspaceId=ws-1", want: http.StatusOK,
+		},
+		{
+			name:   "personal environment stays open",
+			p:      iam.Principal{SubjectID: "v", Status: iam.UserActive, PlatformRole: iam.PlatformRoleMember},
+			method: http.MethodGet, path: "/api/v1/environment-config/personal-environment", want: http.StatusOK,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var body io.Reader
+			if tc.body != "" {
+				body = bytes.NewBufferString(tc.body)
+			}
+			req := httptest.NewRequest(tc.method, tc.path, body)
+			if tc.body != "" {
+				req.Header.Set("Content-Type", "application/json")
+			}
+			req = req.WithContext(iam.WithPrincipal(req.Context(), tc.p))
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != tc.want {
+				t.Fatalf("got %d want %d body=%s", rec.Code, tc.want, rec.Body.String())
+			}
+		})
+	}
+}

@@ -37,6 +37,12 @@ export function isDestinationPermitted(identity: AuthIdentity | undefined, works
   return !identity || !workspaceId ? true : hasAnyWorkspacePermission(identity, workspaceId, item.requiredPermissions);
 }
 
+/** Determine whether the current user should see the Platform governance entry in the primary rail. */
+export function hasPlatformGovernanceAccess(identity: AuthIdentity | undefined): boolean {
+  if ((identity?.platformPermissions?.length ?? 0) > 0) return true;
+  return identity?.platformRole ? identity.platformRole === "admin" || identity.platformRole === "operations" : Boolean(identity?.isAdmin || identity?.isSystemAdmin);
+}
+
 export function productShellGridClass(railExpanded: boolean, hasSidebar: boolean, assistantPinned: boolean) {
   if (hasSidebar && assistantPinned) {
     return railExpanded

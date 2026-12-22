@@ -106,7 +106,7 @@ type groupExecutions struct {
 func wireGroupExecution(mux *http.ServeMux, f foundation, s services, x *execution, c collabLayer, e employees) (groupExecutions, error) {
 	app, automatic, local := c.workspace.application, c.late.automatic, c.workspace.conversations.local
 	employeeHandler := employeehttp.New(employeehttp.Config{Service: e.service, Cultivation: e.service, Learning: e.learning, Records: e.learning, WorkNodeDefinition: s.planning.EmployeeWorkNodes.definition})
-	handleEachWrapped(mux, employeeHandler.Paths(), f.identity.authenticator.Middleware, employeeHandler)
+	handleEachWrapped(mux, employeeHandler.Paths(), newAuthWithRBAC(f), employeeHandler)
 	app.ResolveEmployeeAssignment = employeeAssignment(e.service)
 	if err := app.SetGroupMemories(edition.AdaptGroupMemoryService(s.knowledge.groupChat)); err != nil {
 		return groupExecutions{}, StartupError(2)
@@ -154,7 +154,7 @@ func attachSharedGroups(_ foundation, _ services, c collabLayer, e employees, ex
 
 // registerGroupChatRoutes 创建群聊 HTTP 处理器并注册群聊和学习路由。
 func registerGroupChatRoutes(mux *http.ServeMux, f foundation, s services, e employees, executor groupChatExecution) error {
-	auth := f.identity.authenticator.Middleware
+	auth := newAuthWithRBAC(f)
 	groupChatHandler, groupChatErr := groupchathttp.NewWithExecution(s.knowledge.groupChat, groupChatRoleUse(e.service), executor)
 	if groupChatErr != nil {
 		return StartupError(2)

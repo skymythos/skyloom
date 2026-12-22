@@ -13,6 +13,7 @@ export function canManageWorkspaceSettings(identity: AuthIdentity | undefined, w
     "workspace.members:read",
     "workspace.roles:read",
     "workspace.billing_cost:read",
+    "openapi.key:manage_any",
   ]));
 }
 

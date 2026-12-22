@@ -57,6 +57,12 @@ type InvitationAcceptedBinder func(ctx context.Context, invitationID, workspaceI
 
 type ExternalLoginBinder func(ctx context.Context, userID, provider string, externalGroups []string) error
 
+// WorkspaceMemberRemovedCleaner clears authorization bindings after a member is removed from a workspace.
+type WorkspaceMemberRemovedCleaner func(ctx context.Context, workspaceID, userID string) error
+
+// UserDeletedCleaner clears authorization bindings after a user is soft-deleted.
+type UserDeletedCleaner func(ctx context.Context, userID string) error
+
 func (s *Service) SetRoleBindingLoader(loader RoleBindingLoader) error {
 	if s == nil {
 		return errors.New("identity service is nil")
@@ -96,6 +102,36 @@ func (s *Service) SetExternalLoginBinder(binder ExternalLoginBinder) error {
 		return errors.New("external login binder already configured")
 	}
 	s.externalLoginBinder = binder
+	return nil
+}
+
+// SetWorkspaceMemberRemovedCleaner registers an optional cleanup hook called after workspace member removal.
+func (s *Service) SetWorkspaceMemberRemovedCleaner(cleaner WorkspaceMemberRemovedCleaner) error {
+	if s == nil {
+		return errors.New("identity service is nil")
+	}
+	if cleaner == nil {
+		return errors.New("workspace member removed cleaner is nil")
+	}
+	if s.memberRemovedCleaner != nil {
+		return errors.New("workspace member removed cleaner already configured")
+	}
+	s.memberRemovedCleaner = cleaner
+	return nil
+}
+
+// SetUserDeletedCleaner registers an optional cleanup hook called after a user is soft-deleted.
+func (s *Service) SetUserDeletedCleaner(cleaner UserDeletedCleaner) error {
+	if s == nil {
+		return errors.New("identity service is nil")
+	}
+	if cleaner == nil {
+		return errors.New("user deleted cleaner is nil")
+	}
+	if s.userDeletedCleaner != nil {
+		return errors.New("user deleted cleaner already configured")
+	}
+	s.userDeletedCleaner = cleaner
 	return nil
 }
 

@@ -20,10 +20,45 @@ type AuthorizerHandle struct {
 	RoleLoader               iam.RoleBindingLoader
 	InvitationAcceptedBinder iam.InvitationAcceptedBinder
 	ExternalLoginBinder      iam.ExternalLoginBinder
+	MemberRemovedCleaner     iam.WorkspaceMemberRemovedCleaner
+	UserDeletedCleaner       iam.UserDeletedCleaner
 	WorkspaceRoles           httpidentity.WorkspaceRoleExtension
 	MountRoutes              func(mux *http.ServeMux, protect func(http.Handler) http.Handler)
 	RunSync                  func(ctx context.Context)
 	SetNotifier              func(fn func(ctx context.Context, userIDs []string, workspaceID string))
+}
+
+// BindIdentity attaches optional RBAC loaders, binders, and lifecycle cleaners onto the identity service.
+func (h AuthorizerHandle) BindIdentity(svc *iam.Service) error {
+	for _, fn := range []func() error{
+		func() error {
+			return bindIfSet(h.RoleLoader != nil, func() error { return svc.SetRoleBindingLoader(h.RoleLoader) })
+		},
+		func() error {
+			return bindIfSet(h.InvitationAcceptedBinder != nil, func() error { return svc.SetInvitationAcceptedBinder(h.InvitationAcceptedBinder) })
+		},
+		func() error {
+			return bindIfSet(h.ExternalLoginBinder != nil, func() error { return svc.SetExternalLoginBinder(h.ExternalLoginBinder) })
+		},
+		func() error {
+			return bindIfSet(h.MemberRemovedCleaner != nil, func() error { return svc.SetWorkspaceMemberRemovedCleaner(h.MemberRemovedCleaner) })
+		},
+		func() error {
+			return bindIfSet(h.UserDeletedCleaner != nil, func() error { return svc.SetUserDeletedCleaner(h.UserDeletedCleaner) })
+		},
+	} {
+		if err := fn(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func bindIfSet(set bool, apply func() error) error {
+	if !set {
+		return nil
+	}
+	return apply()
 }
 
 const (
