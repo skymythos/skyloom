@@ -15,10 +15,10 @@ import (
 )
 
 var (
-	ErrInvalid             = errors.New("invalid autopilot request")
-	ErrForbidden           = errors.New("autopilot access forbidden")
-	ErrNotFound            = errors.New("autopilot resource not found")
-	ErrConflict            = errors.New("autopilot revision or state conflict")
+	ErrInvalid                = errors.New("invalid autopilot request")
+	ErrForbidden              = errors.New("autopilot access forbidden")
+	ErrNotFound               = errors.New("autopilot resource not found")
+	ErrConflict               = errors.New("autopilot revision or state conflict")
 	ErrIMAppAlreadyBound      = fmt.Errorf("%w: im application already bound", ErrConflict)
 	ErrOBOAccountLinkRequired = fmt.Errorf("%w: obo mcp requires linked platform account", ErrForbidden)
 	ErrUnpublished            = errors.New("managed agent has no published version")

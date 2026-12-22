@@ -33,7 +33,7 @@ func (s *Service) SetReleaseAvailability(ctx context.Context, p iam.Principal, w
 	if err != nil {
 		return err
 	}
-	if !p.CanMaintainResource(workspaceID, agent.CreatedBy) {
+	if !iam.CanMaintainResourceContext(ctx, p, workspaceID, agent.CreatedBy) {
 		return ErrForbidden
 	}
 	return s.Store.setReleaseAvailability(ctx, workspaceID, agentID, version, availability)

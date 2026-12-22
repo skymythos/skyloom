@@ -49,7 +49,7 @@ type InvitationPreview struct {
 }
 
 func (s *Service) ListWorkspaceAccess(ctx context.Context, principal Principal, workspaceID string) (WorkspaceAccess, error) {
-	if !canManageWorkspace(principal, workspaceID) {
+	if !canReadWorkspaceMembers(ctx, principal, workspaceID) {
 		return WorkspaceAccess{}, ErrForbidden
 	}
 	members, err := s.repository.ListWorkspaceMembers(ctx, workspaceID)
@@ -73,7 +73,7 @@ func (s *Service) ListWorkspaceAccess(ctx context.Context, principal Principal, 
 
 func (s *Service) InviteWorkspaceMember(ctx context.Context, principal Principal, workspaceID, email string, role WorkspaceRole) (InvitationResult, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
-	if !canManageWorkspace(principal, workspaceID) {
+	if !canManageWorkspaceMembers(ctx, principal, workspaceID) {
 		return InvitationResult{}, ErrForbidden
 	}
 	if !validEmail(email) || !validWorkspaceRole(role) {
@@ -127,7 +127,7 @@ func (s *Service) InviteWorkspaceMember(ctx context.Context, principal Principal
 func (s *Service) CreateWorkspaceMember(ctx context.Context, principal Principal, workspaceID, email, displayName string, role WorkspaceRole) (WorkspaceMemberCreationResult, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	displayName = strings.TrimSpace(displayName)
-	if !canManageWorkspace(principal, workspaceID) {
+	if !canManageWorkspaceMembers(ctx, principal, workspaceID) {
 		return WorkspaceMemberCreationResult{}, ErrForbidden
 	}
 	if !validEmail(email) || displayName == "" || len(displayName) > 128 || !validWorkspaceRole(role) {
@@ -180,7 +180,7 @@ func (s *Service) CreateWorkspaceMember(ctx context.Context, principal Principal
 // ListWorkspaceCandidates returns the human account directory to an authorized Workspace manager.
 // Platform roles and other Workspace memberships are deliberately omitted.
 func (s *Service) ListWorkspaceCandidates(ctx context.Context, principal Principal, workspaceID string) ([]WorkspaceCandidate, error) {
-	if !canManageWorkspace(principal, workspaceID) {
+	if !canReadWorkspaceMembers(ctx, principal, workspaceID) {
 		return nil, ErrForbidden
 	}
 	workspace, err := s.repository.FindWorkspace(ctx, workspaceID)
@@ -220,7 +220,7 @@ func (s *Service) ListWorkspaceCandidates(ctx context.Context, principal Princip
 // AddExistingWorkspaceMember grants a current human account access without changing its credentials.
 // The transaction rejects duplicate grants and preserves an existing organization administrator role.
 func (s *Service) AddExistingWorkspaceMember(ctx context.Context, principal Principal, workspaceID, userID string, role WorkspaceRole) (WorkspaceMemberView, error) {
-	if !canManageWorkspace(principal, workspaceID) {
+	if !canManageWorkspaceMembers(ctx, principal, workspaceID) {
 		return WorkspaceMemberView{}, ErrForbidden
 	}
 	if strings.TrimSpace(userID) == "" || !validWorkspaceRole(role) {
@@ -237,7 +237,7 @@ func (s *Service) AddExistingWorkspaceMember(ctx context.Context, principal Prin
 		if err != nil {
 			return err
 		}
-		if !allowed {
+		if !allowed && !HasAuthorizerGrant(ctx, GrantWorkspaceMembersManage, workspaceID) {
 			return ErrForbidden
 		}
 		govern, err := canGovernTeamCurrent(ctx, repo, principal.SubjectID)
@@ -319,7 +319,7 @@ func canManageWorkspaceCurrent(ctx context.Context, repo Repository, actorID, wo
 }
 
 func (s *Service) UpdateWorkspaceMember(ctx context.Context, principal Principal, workspaceID, userID string, role WorkspaceRole) error {
-	if !canManageWorkspace(principal, workspaceID) {
+	if !canManageWorkspaceMembers(ctx, principal, workspaceID) {
 		return ErrForbidden
 	}
 	if !validWorkspaceRole(role) {
@@ -352,7 +352,7 @@ func (s *Service) UpdateWorkspaceMember(ctx context.Context, principal Principal
 }
 
 func (s *Service) RemoveWorkspaceMember(ctx context.Context, principal Principal, workspaceID, userID string) error {
-	if !canManageWorkspace(principal, workspaceID) {
+	if !canManageWorkspaceMembers(ctx, principal, workspaceID) {
 		return ErrForbidden
 	}
 	members, err := s.repository.ListWorkspaceMembers(ctx, workspaceID)
@@ -391,6 +391,16 @@ func (s *Service) RemoveWorkspaceMember(ctx context.Context, principal Principal
 
 func canManageWorkspace(principal Principal, workspaceID string) bool {
 	return principal.CanManageWorkspace(workspaceID)
+}
+
+func canReadWorkspaceMembers(ctx context.Context, principal Principal, workspaceID string) bool {
+	return canManageWorkspace(principal, workspaceID) ||
+		HasAuthorizerGrant(ctx, GrantWorkspaceMembersRead, workspaceID) ||
+		HasAuthorizerGrant(ctx, GrantWorkspaceMembersManage, workspaceID)
+}
+
+func canManageWorkspaceMembers(ctx context.Context, principal Principal, workspaceID string) bool {
+	return canManageWorkspace(principal, workspaceID) || HasAuthorizerGrant(ctx, GrantWorkspaceMembersManage, workspaceID)
 }
 
 func validWorkspaceRole(role WorkspaceRole) bool {

@@ -163,3 +163,98 @@ func (s *Service) WorkspaceOrganization(ctx context.Context, workspaceID string)
 	}
 	return workspace.OrganizationID, nil
 }
+
+// ScopeGrantKind identifies fine-grained governance grants verified by transport RBAC middleware.
+type ScopeGrantKind string
+
+const (
+	GrantPlatformUsersRead        ScopeGrantKind = "platform.users:read"
+	GrantPlatformUsersManage      ScopeGrantKind = "platform.users:manage"
+	GrantPlatformWorkspacesManage ScopeGrantKind = "platform.workspaces:manage"
+	GrantWorkspaceSettingsRead    ScopeGrantKind = "workspace.settings:read"
+	GrantWorkspaceSettingsManage  ScopeGrantKind = "workspace.settings:manage"
+	GrantWorkspaceMembersRead     ScopeGrantKind = "workspace.members:read"
+	GrantWorkspaceMembersManage   ScopeGrantKind = "workspace.members:manage"
+)
+
+// DeleteScope captures whether transport RBAC granted delete_own or delete_any.
+type DeleteScope uint8
+
+const (
+	DeleteScopeNone DeleteScope = iota
+	DeleteScopeOwn
+	DeleteScopeAny
+)
+
+type authorizerGrantKey struct{}
+type deleteScopeKey struct{}
+
+type authorizerGrant struct {
+	kind        ScopeGrantKind
+	workspaceID string
+}
+
+type deleteScopeGrant struct {
+	workspaceID string
+	scope       DeleteScope
+}
+
+// WithAuthorizerGrant attaches a transport-verified RBAC governance grant to ctx.
+func WithAuthorizerGrant(ctx context.Context, kind ScopeGrantKind, workspaceID string) context.Context {
+	return context.WithValue(ctx, authorizerGrantKey{}, authorizerGrant{
+		kind:        kind,
+		workspaceID: strings.TrimSpace(workspaceID),
+	})
+}
+
+// HasAuthorizerGrant reports whether ctx carries a matching transport-verified grant.
+func HasAuthorizerGrant(ctx context.Context, kind ScopeGrantKind, workspaceID string) bool {
+	if ctx == nil {
+		return false
+	}
+	grant, ok := ctx.Value(authorizerGrantKey{}).(authorizerGrant)
+	if !ok || grant.kind != kind {
+		return false
+	}
+	return grant.workspaceID == strings.TrimSpace(workspaceID)
+}
+
+// WithDeleteScope attaches a transport-verified delete scope (own vs any) to ctx.
+func WithDeleteScope(ctx context.Context, workspaceID string, scope DeleteScope) context.Context {
+	return context.WithValue(ctx, deleteScopeKey{}, deleteScopeGrant{
+		workspaceID: strings.TrimSpace(workspaceID),
+		scope:       scope,
+	})
+}
+
+// DeleteScopeFor returns the transport-verified delete scope matching workspaceID (or global "").
+func DeleteScopeFor(ctx context.Context, workspaceID string) DeleteScope {
+	if ctx == nil {
+		return DeleteScopeNone
+	}
+	grant, ok := ctx.Value(deleteScopeKey{}).(deleteScopeGrant)
+	if !ok || grant.scope == DeleteScopeNone {
+		return DeleteScopeNone
+	}
+	wsID := strings.TrimSpace(workspaceID)
+	if grant.workspaceID != "" && grant.workspaceID != wsID {
+		return DeleteScopeNone
+	}
+	return grant.scope
+}
+
+// CanMaintainResourceContext enforces transport-verified delete_own/delete_any scopes
+// when present on ctx, falling back to Principal.CanMaintainResource for direct calls.
+func CanMaintainResourceContext(ctx context.Context, principal Principal, workspaceID, authorUserID string) bool {
+	if principal.SubjectID == "" {
+		return false
+	}
+	switch DeleteScopeFor(ctx, workspaceID) {
+	case DeleteScopeAny:
+		return true
+	case DeleteScopeOwn:
+		return isSelfAuthored(authorUserID, principal.SubjectID)
+	default:
+		return principal.CanMaintainResource(workspaceID, authorUserID)
+	}
+}

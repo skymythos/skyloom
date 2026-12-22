@@ -946,7 +946,7 @@ func (s *Service) requireKnowledgeDeleter(ctx context.Context, principal Princip
 	if err != nil {
 		return KnowledgeBase{}, err
 	}
-	if !principal.CanDeleteKnowledgeBase(base) {
+	if !canDeleteKnowledgeBase(ctx, principal, base) {
 		return KnowledgeBase{}, ErrForbidden
 	}
 	return base, nil

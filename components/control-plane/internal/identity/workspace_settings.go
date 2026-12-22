@@ -18,7 +18,9 @@ type UpdateWorkspaceInput struct {
 // 例如 A 的管理员读取 A 成功，读取仅有普通成员权限的 B 返回 ErrForbidden。
 func (s *Service) GetWorkspaceSettings(ctx context.Context, principal Principal, workspaceID string) (Workspace, error) {
 	workspaceID = strings.TrimSpace(workspaceID)
-	if !principal.CanManageWorkspace(workspaceID) {
+	if !principal.CanManageWorkspace(workspaceID) &&
+		!HasAuthorizerGrant(ctx, GrantWorkspaceSettingsRead, workspaceID) &&
+		!HasAuthorizerGrant(ctx, GrantWorkspaceSettingsManage, workspaceID) {
 		return Workspace{}, ErrForbidden
 	}
 	return s.repository.FindWorkspace(ctx, workspaceID)
@@ -27,7 +29,11 @@ func (s *Service) GetWorkspaceSettings(ctx context.Context, principal Principal,
 // UpdateWorkspaceSettings 按版本修改启用工作区的名称和描述，保留资源与组织归属。
 // 旧版本提交返回 ErrConflict；归档工作区返回 ErrForbidden，均不产生写入。
 func (s *Service) UpdateWorkspaceSettings(ctx context.Context, principal Principal, input UpdateWorkspaceInput) (Workspace, error) {
-	value, err := s.GetWorkspaceSettings(ctx, principal, input.WorkspaceID)
+	workspaceID := strings.TrimSpace(input.WorkspaceID)
+	if !principal.CanManageWorkspace(workspaceID) && !HasAuthorizerGrant(ctx, GrantWorkspaceSettingsManage, workspaceID) {
+		return Workspace{}, ErrForbidden
+	}
+	value, err := s.repository.FindWorkspace(ctx, workspaceID)
 	if err != nil {
 		return Workspace{}, err
 	}

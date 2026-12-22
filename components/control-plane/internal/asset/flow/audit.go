@@ -21,7 +21,7 @@ func authorizeWrite(ctx context.Context, workspaceID string) error {
 
 // authorizeDelete 必须与修订校验、删除处于同一内存锁或数据库行锁内。
 func authorizeDelete(ctx context.Context, workspaceID, createdBy string) error {
-	if principal, ok := identity.PrincipalFromContext(ctx); ok && !principal.CanMaintainResource(workspaceID, createdBy) {
+	if principal, ok := identity.PrincipalFromContext(ctx); ok && !identity.CanMaintainResourceContext(ctx, principal, workspaceID, createdBy) {
 		return ErrForbidden
 	}
 	return nil

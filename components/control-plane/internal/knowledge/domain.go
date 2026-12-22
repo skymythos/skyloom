@@ -3,10 +3,13 @@
 package knowledge
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
 	"time"
+
+	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 )
 
 var (
@@ -106,6 +109,19 @@ func (p Principal) CanDeleteKnowledgeBase(base KnowledgeBase) bool {
 		return true
 	}
 	return base.CreatedBy != "" && base.CreatedBy == p.SubjectID && p.CanAccessWorkspace(base.OwnerWorkspaceID)
+}
+
+func canDeleteKnowledgeBase(ctx context.Context, principal Principal, base KnowledgeBase) bool {
+	switch iam.DeleteScopeFor(ctx, base.OwnerWorkspaceID) {
+	case iam.DeleteScopeAny:
+		return true
+	case iam.DeleteScopeOwn:
+		return base.OwnerSubjectID == principal.SubjectID || base.CreatedBy == principal.SubjectID
+	case iam.DeleteScopeNone:
+		return principal.CanDeleteKnowledgeBase(base)
+	default:
+		return principal.CanDeleteKnowledgeBase(base)
+	}
 }
 
 type KnowledgeBaseStatus string

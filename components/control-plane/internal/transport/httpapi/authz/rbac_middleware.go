@@ -46,11 +46,70 @@ func RBACMiddleware(authorizer rbac.Authorizer, skip func(*http.Request) bool, n
 			return
 		}
 		if hasGrant {
-			next.ServeHTTP(w, r.WithContext(withRBACGrant(r.Context(), grant.scope, grant.permission)))
+			next.ServeHTTP(w, r.WithContext(applyVerifiedGrant(r.Context(), grant)))
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func applyVerifiedGrant(ctx context.Context, grant rbacGrant) context.Context {
+	ctx = withRBACGrant(ctx, grant.scope, grant.permission)
+	if kind, ok := identityGrantKind(grant.permission); ok {
+		wsID := ""
+		if grant.scope.Type == rbac.ScopeWorkspace {
+			wsID = grant.scope.WorkspaceID
+		}
+		ctx = iam.WithAuthorizerGrant(ctx, kind, wsID)
+	}
+	if delScope := deleteScopeForPermission(grant.permission); delScope != iam.DeleteScopeNone {
+		ctx = iam.WithDeleteScope(ctx, grant.scope.WorkspaceID, delScope)
+	}
+	return ctx
+}
+
+func identityGrantKind(perm rbac.Permission) (iam.ScopeGrantKind, bool) {
+	switch perm {
+	case rbac.PermPlatformUsersRead:
+		return iam.GrantPlatformUsersRead, true
+	case rbac.PermPlatformUsersManage:
+		return iam.GrantPlatformUsersManage, true
+	case rbac.PermPlatformWorkspacesManage:
+		return iam.GrantPlatformWorkspacesManage, true
+	case rbac.PermWorkspaceSettingsRead:
+		return iam.GrantWorkspaceSettingsRead, true
+	case rbac.PermWorkspaceSettingsManage:
+		return iam.GrantWorkspaceSettingsManage, true
+	case rbac.PermWorkspaceMembersRead:
+		return iam.GrantWorkspaceMembersRead, true
+	case rbac.PermWorkspaceMembersManage:
+		return iam.GrantWorkspaceMembersManage, true
+	default:
+		return "", false
+	}
+}
+
+func deleteScopeForPermission(perm rbac.Permission) iam.DeleteScope {
+	s := string(perm)
+	if strings.HasSuffix(s, ":delete_any") {
+		return iam.DeleteScopeAny
+	}
+	if strings.HasSuffix(s, ":delete_own") {
+		return iam.DeleteScopeOwn
+	}
+	return iam.DeleteScopeNone
+}
+
+func orderPermissionsBroadestFirst(perms []rbac.Permission) []rbac.Permission {
+	if len(perms) <= 1 {
+		return perms
+	}
+	out := make([]rbac.Permission, len(perms))
+	copy(out, perms)
+	slices.SortStableFunc(out, func(a, b rbac.Permission) int {
+		return int(deleteScopeForPermission(b)) - int(deleteScopeForPermission(a))
+	})
+	return out
 }
 
 func shouldEnforceRBAC(r *http.Request, skip func(*http.Request) bool) (iam.Principal, routePolicy, bool) {
@@ -69,14 +128,18 @@ func shouldEnforceRBAC(r *http.Request, skip func(*http.Request) bool) (iam.Prin
 }
 
 func authorizeRequest(ctx context.Context, r *http.Request, authorizer rbac.Authorizer, principal iam.Principal, rule routePolicy) (rbacGrant, bool, bool, error) {
+	ordered := orderPermissionsBroadestFirst(rule.anyOf)
 	if rule.scope == rbac.ScopePlatform {
-		return evaluateAnyOf(ctx, authorizer, principal, rbac.Scope{Type: rbac.ScopePlatform}, rule.anyOf)
+		return evaluateAnyOf(ctx, authorizer, principal, rbac.Scope{Type: rbac.ScopePlatform}, ordered)
 	}
 	if wsID := extractWorkspaceID(r); wsID != "" {
-		return evaluateAnyOf(ctx, authorizer, principal, rbac.Scope{Type: rbac.ScopeWorkspace, WorkspaceID: wsID}, rule.anyOf)
+		return evaluateAnyOf(ctx, authorizer, principal, rbac.Scope{Type: rbac.ScopeWorkspace, WorkspaceID: wsID}, ordered)
 	}
-	allowed, err := hasAnyWorkspacePermission(ctx, authorizer, principal, rule.anyOf)
-	return rbacGrant{}, false, allowed, err
+	matchedPerm, allowed, err := findAnyWorkspacePermission(ctx, authorizer, principal, ordered)
+	if err != nil || !allowed {
+		return rbacGrant{}, false, allowed, err
+	}
+	return rbacGrant{scope: rbac.Scope{Type: rbac.ScopeWorkspace}, permission: matchedPerm}, true, true, nil
 }
 
 func evaluateAnyOf(ctx context.Context, authorizer rbac.Authorizer, principal iam.Principal, scope rbac.Scope, perms []rbac.Permission) (rbacGrant, bool, bool, error) {
@@ -96,29 +159,22 @@ func evaluateAnyOf(ctx context.Context, authorizer rbac.Authorizer, principal ia
 	return rbacGrant{}, false, false, nil
 }
 
-func hasAnyWorkspacePermission(ctx context.Context, authorizer rbac.Authorizer, principal iam.Principal, perms []rbac.Permission) (bool, error) {
+func findAnyWorkspacePermission(ctx context.Context, authorizer rbac.Authorizer, principal iam.Principal, perms []rbac.Permission) (rbac.Permission, bool, error) {
 	eff, err := authorizer.Effective(ctx, principal)
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
-	if containsAnyPermission(eff.GlobalWorkspacePermissions, perms) {
-		return true, nil
-	}
-	for _, grant := range eff.Workspaces {
-		if containsAnyPermission(grant.Permissions, perms) {
-			return true, nil
+	for _, candidate := range perms {
+		if slices.Contains(eff.GlobalWorkspacePermissions, candidate) {
+			return candidate, true, nil
+		}
+		for _, grant := range eff.Workspaces {
+			if slices.Contains(grant.Permissions, candidate) {
+				return candidate, true, nil
+			}
 		}
 	}
-	return false, nil
-}
-
-func containsAnyPermission(have, want []rbac.Permission) bool {
-	for _, candidate := range want {
-		if slices.Contains(have, candidate) {
-			return true
-		}
-	}
-	return false
+	return "", false, nil
 }
 
 func extractWorkspaceID(r *http.Request) string {

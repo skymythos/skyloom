@@ -251,7 +251,7 @@ func (r *Registry) Delete(ctx context.Context, principal identity.Principal, req
 	if err != nil {
 		return err
 	}
-	if !canDelete(principal, capability) {
+	if !canDeleteContext(ctx, principal, capability) {
 		return ErrForbidden
 	}
 	currentDraft := draftRevision(capability.Draft)
@@ -306,7 +306,7 @@ func (r *Registry) mutate(ctx context.Context, principal identity.Principal, req
 	if err != nil {
 		return Capability{}, err
 	}
-	if !canEdit(principal, capability) || yank && !canDelete(principal, capability) {
+	if !canEdit(principal, capability) || yank && !canDeleteContext(ctx, principal, capability) {
 		return Capability{}, ErrForbidden
 	}
 	if capability.TagRevision != request.ExpectedTagRevision {

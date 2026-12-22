@@ -74,7 +74,11 @@ func (s *Service) DeleteEnvironment(ctx context.Context, p iam.Principal, r Dele
 	if err != nil {
 		return err
 	}
-	if !canManageEnvironmentRecord(p, current) {
+	if delScope := iam.DeleteScopeFor(ctx, current.WorkspaceID); delScope != iam.DeleteScopeNone {
+		if delScope == iam.DeleteScopeOwn && current.CreatedBy != p.SubjectID && current.OwnerUserID != p.SubjectID {
+			return ErrForbidden
+		}
+	} else if !canManageEnvironmentRecord(p, current) {
 		return ErrForbidden
 	}
 	if current.OwnerUserID != "" {

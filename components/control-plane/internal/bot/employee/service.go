@@ -160,7 +160,8 @@ func (s *Service) lifecycle(ctx context.Context, p iam.Principal, key, action st
 	if err != nil {
 		return Instance{}, err
 	}
-	if current.OwnerUserID != p.SubjectID {
+	delScope := iam.DeleteScopeFor(ctx, "")
+	if current.OwnerUserID != p.SubjectID && delScope != iam.DeleteScopeAny {
 		return Instance{}, ErrForbidden
 	}
 	return s.commandAs(ctx, p, current.OwnerUserID, key, action, r, func(tx Transaction) (Instance, error) {
@@ -171,7 +172,7 @@ func (s *Service) lifecycle(ctx context.Context, p iam.Principal, key, action st
 		if v.Kind == Root {
 			return Instance{}, ErrInvalid
 		}
-		if v.OwnerUserID != p.SubjectID {
+		if v.OwnerUserID != p.SubjectID && delScope != iam.DeleteScopeAny {
 			return Instance{}, ErrForbidden
 		}
 		if v.Revision != r.ExpectedRevision {

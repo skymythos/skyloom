@@ -274,17 +274,96 @@ def extract_bridge_config(merged):
     return public_url, console_url, issuer, install_id, storage_class, obs_enabled, tls_trust, pull_secrets
 
 
+def resolve_lyra_images(merged):
+    cfg = get_nested(merged, "lyra", "images", default={}) or {}
+    env_map = {
+        "controlPlane": "FUSION_LYRA_CONTROL_PLANE_IMAGE",
+        "gateway": "FUSION_LYRA_GATEWAY_IMAGE",
+        "migrations": "FUSION_LYRA_MIGRATIONS_IMAGE",
+    }
+    dep_map = {
+        "controlPlane": f"{release}-ai-gateway-control-plane",
+        "gateway": f"{release}-ai-gateway-gateway",
+    }
+    last_deployed = {}
+    hist_r = subprocess.run(
+        ["helm", "--kube-context", ctx, "-n", ns, "history", release, "-o", "json"],
+        capture_output=True, check=False,
+    )
+    if hist_r.returncode == 0:
+        try:
+            hist = json.loads(hist_r.stdout) or []
+            deployed = [h for h in hist if h.get("status") == "deployed"]
+            if deployed:
+                rev = str(deployed[-1]["revision"])
+                val_r = subprocess.run(
+                    ["helm", "--kube-context", ctx, "-n", ns, "get", "values", release, "--revision", rev, "-o", "json"],
+                    capture_output=True, check=False,
+                )
+                if val_r.returncode == 0:
+                    last_deployed = get_nested(json.loads(val_r.stdout) or {}, "images", default={}) or {}
+        except Exception:
+            last_deployed = {}
+
+    resolved = {}
+    for key in ("controlPlane", "gateway", "migrations"):
+        val = os.environ.get(env_map[key]) or cfg.get(key) or last_deployed.get(key)
+        if not val and key in dep_map:
+            dr = kubectl("get", "deploy", dep_map[key], "-o", "jsonpath={.spec.template.spec.containers[0].image}", check=False)
+            if dr.returncode == 0 and dr.stdout.decode().strip():
+                val = dr.stdout.decode().strip()
+        resolved[key] = str(val or DEFAULT_IMAGES[key])
+    return resolved
+
+
+def recover_pending_lyra_release():
+    st_r = subprocess.run(
+        ["helm", "--kube-context", ctx, "-n", ns, "status", release, "-o", "json"],
+        capture_output=True, check=False,
+    )
+    if st_r.returncode != 0:
+        return
+    try:
+        status = (json.loads(st_r.stdout) or {}).get("info", {}).get("status", "")
+    except Exception:
+        return
+    if status not in ("pending-upgrade", "pending-install", "pending-rollback"):
+        return
+    print(f"Recovering {release} from stuck status={status}")
+    kubectl("delete", "job", f"{release}-ai-gateway-migrate", "--ignore-not-found", "--wait=false", check=False)
+    hist_r = subprocess.run(
+        ["helm", "--kube-context", ctx, "-n", ns, "history", release, "-o", "json"],
+        capture_output=True, check=False,
+    )
+    deployed = []
+    if hist_r.returncode == 0:
+        try:
+            deployed = [h for h in (json.loads(hist_r.stdout) or []) if h.get("status") == "deployed"]
+        except Exception:
+            deployed = []
+    if deployed:
+        target_rev = str(deployed[-1]["revision"])
+        subprocess.run(
+            ["helm", "--kube-context", ctx, "-n", ns, "rollback", release, target_rev, "--wait", "--timeout", timeout],
+            check=True,
+        )
+        print(f"Rolled back {release} to deployed revision {target_rev}")
+    else:
+        subprocess.run(["helm", "--kube-context", ctx, "-n", ns, "uninstall", release, "--wait"], check=False)
+
+
 def build_lyra_values(merged, migration_mode, use_greptime, reports_claim):
     _, console_url, issuer, install_id, storage_class, obs_enabled, tls_trust, pull_secrets = extract_bridge_config(merged)
     if not console_url or not issuer:
         raise SystemExit("deploy-lyra-bridge: maas.consoleURL and publicURL/maas.issuer are required")
+    images = resolve_lyra_images(merged)
 
     vals = {
         "layout": "split",
         "images": {
-            "controlPlane": DEFAULT_IMAGES["controlPlane"],
-            "gateway": DEFAULT_IMAGES["gateway"],
-            "migrations": DEFAULT_IMAGES["migrations"],
+            "controlPlane": images["controlPlane"],
+            "gateway": images["gateway"],
+            "migrations": images["migrations"],
             "pullPolicy": "IfNotPresent",
             "pullSecrets": pull_secrets,
         },
@@ -481,6 +560,7 @@ elif phase == "install":
     mode = ensure_postgres_and_detect_mode(pg_pass)
     migrate_legacy_managed_maas(merged)
     ensure_redis(merged, storage_class)
+    recover_pending_lyra_release()
     reports_claim = "fusion-maas-reports" if pvc_is_bound("fusion-maas-reports") else ""
     run_helm(build_lyra_values(merged, mode, svc_exists("fusion-greptimedb"), reports_claim), dry_run=False)
 PY

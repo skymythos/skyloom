@@ -16,7 +16,7 @@ func (s *Service) ListWorkspaces(ctx context.Context, principal Principal) ([]Wo
 	if principal.SubjectID == "" {
 		return nil, ErrForbidden
 	}
-	if principal.CanOperatePlatform() {
+	if principal.CanOperatePlatform() || HasAuthorizerGrant(ctx, GrantPlatformWorkspacesManage, "") {
 		return s.repository.ListWorkspaces(ctx, "", true)
 	}
 	allowed := map[string]bool{}
@@ -37,7 +37,7 @@ func (s *Service) ListWorkspaces(ctx context.Context, principal Principal) ([]Wo
 }
 
 func (s *Service) CreateWorkspace(ctx context.Context, principal Principal, input CreateWorkspaceInput) (Workspace, error) {
-	if !principal.CanOperatePlatform() {
+	if !principal.CanOperatePlatform() && !HasAuthorizerGrant(ctx, GrantPlatformWorkspacesManage, "") {
 		return Workspace{}, ErrForbidden
 	}
 	input.OrganizationID, input.Name, input.Region = strings.TrimSpace(input.OrganizationID), strings.TrimSpace(input.Name), strings.TrimSpace(input.Region)
@@ -67,7 +67,7 @@ func (s *Service) CreateWorkspace(ctx context.Context, principal Principal, inpu
 }
 
 func (s *Service) ArchiveWorkspace(ctx context.Context, principal Principal, workspaceID string, expectedRevision uint64) (Workspace, error) {
-	if !principal.CanOperatePlatform() {
+	if !principal.CanOperatePlatform() && !HasAuthorizerGrant(ctx, GrantPlatformWorkspacesManage, "") {
 		return Workspace{}, ErrForbidden
 	}
 	value, err := s.repository.FindWorkspace(ctx, strings.TrimSpace(workspaceID))
@@ -83,7 +83,7 @@ func (s *Service) ArchiveWorkspace(ctx context.Context, principal Principal, wor
 }
 
 func (s *Service) RestoreWorkspace(ctx context.Context, principal Principal, workspaceID string, expectedRevision uint64) (Workspace, error) {
-	if !principal.CanOperatePlatform() {
+	if !principal.CanOperatePlatform() && !HasAuthorizerGrant(ctx, GrantPlatformWorkspacesManage, "") {
 		return Workspace{}, ErrForbidden
 	}
 	value, err := s.repository.FindWorkspace(ctx, strings.TrimSpace(workspaceID))

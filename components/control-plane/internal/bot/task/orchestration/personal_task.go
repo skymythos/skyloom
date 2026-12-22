@@ -146,3 +146,12 @@ func (m *Manager) authorizePersonalTask(ctx context.Context, r CreateRequest) (c
 	}
 	return authorized, nil
 }
+
+func authorizeTaskDelete(ctx context.Context, workspaceID string, record persistedRecord) error {
+	if iam.DeleteScopeFor(ctx, workspaceID) == iam.DeleteScopeOwn {
+		if p, ok := iam.PrincipalFromContext(ctx); ok && record.Request.CreatedByUserID != p.SubjectID {
+			return taskpolicy.ErrForbidden
+		}
+	}
+	return nil
+}

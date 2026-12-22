@@ -16,7 +16,7 @@ type PlatformAccountCreationResult struct {
 // CreatePlatformAccount creates a login account without implicitly granting Workspace access.
 // The caller retains the initial password through uncertain responses; only its hash is stored.
 func (s *Service) CreatePlatformAccount(ctx context.Context, actor Principal, email, displayName string, role PlatformRole, initialPassword string) (PlatformAccountCreationResult, error) {
-	if !actor.CanGovernTeam() {
+	if !actor.CanGovernTeam() && !HasAuthorizerGrant(ctx, GrantPlatformUsersManage, "") {
 		return PlatformAccountCreationResult{}, ErrForbidden
 	}
 	email, displayName = strings.ToLower(strings.TrimSpace(email)), strings.TrimSpace(displayName)
@@ -109,7 +109,7 @@ type PlatformUserView struct {
 }
 
 func (s *Service) ListPlatformUsers(ctx context.Context, actor Principal) ([]PlatformUserView, error) {
-	if !actor.CanGovernTeam() {
+	if !actor.CanGovernTeam() && !HasAuthorizerGrant(ctx, GrantPlatformUsersRead, "") {
 		return nil, ErrForbidden
 	}
 	users, err := s.repository.ListUsers(ctx)
@@ -165,7 +165,7 @@ func platformWorkspaceMemberships(memberships []DataPlaneWorkspaceMembership, wo
 // remain independent and are not added, removed, or inferred here.
 func (s *Service) SetPlatformRole(ctx context.Context, actor Principal, userID string, role PlatformRole) error {
 	userID = strings.TrimSpace(userID)
-	if !actor.CanGovernTeam() {
+	if !actor.CanGovernTeam() && !HasAuthorizerGrant(ctx, GrantPlatformUsersManage, "") {
 		return ErrForbidden
 	}
 	if userID == "" || !validPlatformRole(role) || actor.SubjectID == userID && role != PlatformRoleAdmin {
@@ -204,7 +204,7 @@ func (s *Service) SetPlatformRole(ctx context.Context, actor Principal, userID s
 // Authenticate always resolves the current User status before authorization.
 func (s *Service) SetUserStatus(ctx context.Context, actor Principal, userID string, status UserStatus) error {
 	userID = strings.TrimSpace(userID)
-	if !actor.CanGovernTeam() {
+	if !actor.CanGovernTeam() && !HasAuthorizerGrant(ctx, GrantPlatformUsersManage, "") {
 		return ErrForbidden
 	}
 	if userID == "" || !validUserStatus(status) || actor.SubjectID == userID && status != UserActive {
@@ -235,7 +235,8 @@ func (s *Service) SetUserStatus(ctx context.Context, actor Principal, userID str
 // 输入目标 ID 必须存在且不同于管理员；重复删除返回 nil，历史业务行仍引用原用户 ID。
 func (s *Service) DeleteUser(ctx context.Context, actor Principal, userID string) error {
 	userID = strings.TrimSpace(userID)
-	if !actor.CanGovernTeam() {
+	hasGrant := HasAuthorizerGrant(ctx, GrantPlatformUsersManage, "")
+	if !actor.CanGovernTeam() && !hasGrant {
 		return ErrForbidden
 	}
 	if userID == "" || actor.SubjectID == userID {
@@ -261,7 +262,7 @@ func (s *Service) DeleteUser(ctx context.Context, actor Principal, userID string
 		if err != nil {
 			return err
 		}
-		canGovern := admin
+		canGovern := admin || hasGrant
 		for _, membership := range memberships {
 			canGovern = canGovern || membership.OrganizationID == DefaultOrganizationID && membership.Role == PlatformRoleAdmin
 		}

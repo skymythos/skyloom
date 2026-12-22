@@ -313,7 +313,7 @@ func (s *Service) Delete(ctx context.Context, principal identity.Principal, requ
 	if err != nil {
 		return err
 	}
-	if value.Scope == capabilityregistry.ScopeWorkspace && value.WorkspaceID != request.WorkspaceID || !canDeleteDraft(principal, value) {
+	if !activeDraftIdentity(value) || value.WorkspaceID == "" && (value.Scope != capabilityregistry.ScopePublic || !principal.IsPlatformAdmin()) || value.WorkspaceID != "" && (value.WorkspaceID != request.WorkspaceID || !identity.CanMaintainResourceContext(ctx, principal, value.WorkspaceID, value.OwnerUserID)) {
 		return ErrForbidden
 	}
 	if value.Revision != request.ExpectedRevision {

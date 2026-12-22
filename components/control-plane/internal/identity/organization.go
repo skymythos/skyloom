@@ -28,7 +28,7 @@ func (principal Principal) CanAdministerOrganization(organizationID string) bool
 }
 
 func (s *Service) CreateOrganization(ctx context.Context, principal Principal, input CreateOrganizationInput) (Organization, error) {
-	if !principal.CanGovernTeam() {
+	if !principal.CanGovernTeam() && !HasAuthorizerGrant(ctx, GrantPlatformWorkspacesManage, "") {
 		return Organization{}, ErrAuthenticationFailed
 	}
 	return Organization{}, ErrConflict
@@ -60,7 +60,7 @@ func (s *Service) ListLoginOrganizations(ctx context.Context) ([]Organization, e
 }
 
 func (s *Service) ArchiveOrganization(ctx context.Context, principal Principal, organizationID string, expectedRevision uint64) (Organization, error) {
-	if !principal.CanGovernTeam() || organizationID == DefaultOrganizationID {
+	if (!principal.CanGovernTeam() && !HasAuthorizerGrant(ctx, GrantPlatformWorkspacesManage, "")) || organizationID == DefaultOrganizationID {
 		return Organization{}, ErrAuthenticationFailed
 	}
 	organization, err := s.repository.FindOrganization(ctx, organizationID)

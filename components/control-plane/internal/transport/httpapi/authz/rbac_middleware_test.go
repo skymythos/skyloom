@@ -250,3 +250,72 @@ func TestRBACMiddlewareStaticCEBuiltinCompatibility(t *testing.T) {
 		})
 	}
 }
+
+func TestRBACMiddlewareInjectsIdentityGrantsAndDeleteScope(t *testing.T) {
+	// 1. Narrow platform.users:read role gets GrantPlatformUsersRead and is denied create-account.
+	readUserAuthz := stubAuthorizer{allow: map[rbac.Permission]bool{rbac.PermPlatformUsersRead: true}}
+	var gotPlatformReadGrant bool
+	h1 := RBACMiddleware(readUserAuthz, nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPlatformReadGrant = iam.HasAuthorizerGrant(r.Context(), iam.GrantPlatformUsersRead, "")
+		w.WriteHeader(http.StatusOK)
+	}))
+	p := iam.Principal{SubjectID: "u-ro", Status: iam.UserActive, PlatformRole: iam.PlatformRoleMember}
+	req1 := httptest.NewRequest(http.MethodGet, "/api/v1/team/list", nil)
+	req1 = req1.WithContext(iam.WithPrincipal(req1.Context(), p))
+	rec1 := httptest.NewRecorder()
+	h1.ServeHTTP(rec1, req1)
+	if rec1.Code != http.StatusOK || !gotPlatformReadGrant {
+		t.Fatalf("expected 200 and GrantPlatformUsersRead, code=%d grant=%t", rec1.Code, gotPlatformReadGrant)
+	}
+	reqDeny := httptest.NewRequest(http.MethodPost, "/api/v1/team/create-account", nil)
+	reqDeny = reqDeny.WithContext(iam.WithPrincipal(reqDeny.Context(), p))
+	recDeny := httptest.NewRecorder()
+	h1.ServeHTTP(recDeny, reqDeny)
+	if recDeny.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for create-account with only read grant, got %d", recDeny.Code)
+	}
+
+	// 2. Narrow delete_own vs delete_any (both explicit workspaceId and Effective fallback).
+	ownOnly := stubAuthorizer{allow: map[rbac.Permission]bool{rbac.PermKnowledgeBaseDeleteOwn: true}}
+	hOwn := RBACMiddleware(ownOnly, nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if iam.CanMaintainResourceContext(r.Context(), p, "ws-1", "u-other") {
+			http.Error(w, "should not delete other", http.StatusForbidden)
+			return
+		}
+		if !iam.CanMaintainResourceContext(r.Context(), p, "ws-1", "u-ro") {
+			http.Error(w, "should delete own", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	reqOwn := httptest.NewRequest(http.MethodPost, "/api/v1/knowledge-base/archive", bytes.NewBufferString(`{"workspaceId":"ws-1"}`))
+	reqOwn.Header.Set("Content-Type", "application/json")
+	reqOwn = reqOwn.WithContext(iam.WithPrincipal(reqOwn.Context(), p))
+	recOwn := httptest.NewRecorder()
+	hOwn.ServeHTTP(recOwn, reqOwn)
+	if recOwn.Code != http.StatusOK {
+		t.Fatalf("delete_own check failed: code=%d body=%s", recOwn.Code, recOwn.Body.String())
+	}
+
+	// Effective fallback without workspaceId prefers delete_any over delete_own.
+	bothEff := stubAuthorizer{eff: rbac.EffectivePermissions{
+		Workspaces: map[string]rbac.WorkspaceGrant{
+			"ws-1": {Permissions: []rbac.Permission{rbac.PermKnowledgeBaseDeleteOwn, rbac.PermKnowledgeBaseDeleteAny}},
+		},
+	}}
+	hAny := RBACMiddleware(bothEff, nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !iam.CanMaintainResourceContext(r.Context(), p, "ws-1", "u-other") {
+			http.Error(w, "delete_any should allow deleting other resource", http.StatusForbidden)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	reqAny := httptest.NewRequest(http.MethodPost, "/api/v1/knowledge-base/archive", bytes.NewBufferString(`{"knowledgeBaseId":"kb-1"}`))
+	reqAny.Header.Set("Content-Type", "application/json")
+	reqAny = reqAny.WithContext(iam.WithPrincipal(reqAny.Context(), p))
+	recAny := httptest.NewRecorder()
+	hAny.ServeHTTP(recAny, reqAny)
+	if recAny.Code != http.StatusOK {
+		t.Fatalf("delete_any fallback check failed: code=%d body=%s", recAny.Code, recAny.Body.String())
+	}
+}

@@ -207,7 +207,7 @@ func (s *Service) DeleteAgent(ctx context.Context, p iam.Principal, workspaceID,
 	if err != nil {
 		return err
 	}
-	if p.SubjectID != existing.CreatedBy && !p.CanManageWorkspace(workspaceID) {
+	if !iam.CanMaintainResourceContext(ctx, p, workspaceID, existing.CreatedBy) {
 		return ErrForbidden
 	}
 	if err := s.refreshMemorySessionUsage(ctx, workspaceID, agentID); err != nil {
@@ -353,19 +353,11 @@ func (s *Service) PostSessionEvent(ctx context.Context, workspaceID, sessionID, 
 	if err != nil {
 		return Session{}, err
 	}
-	if requiresSessionReleaseCheck(input.Type) {
+	if input.Type == "user.message" || input.Type == "tool.approval" {
 		if err := s.checkSessionReleaseUsage(ctx, sess, actorID); err != nil {
 			return Session{}, err
 		}
 	}
-	return s.dispatchSessionEvent(ctx, sess, actorID, input)
-}
-
-func requiresSessionReleaseCheck(eventType string) bool {
-	return eventType == "user.message" || eventType == "tool.approval"
-}
-
-func (s *Service) dispatchSessionEvent(ctx context.Context, sess Session, actorID string, input PostEventInput) (Session, error) {
 	switch input.Type {
 	case "user.message":
 		return s.postUserTurn(ctx, sess, actorID, input.Text)

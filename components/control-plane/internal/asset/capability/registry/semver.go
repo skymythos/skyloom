@@ -1,6 +1,7 @@
 package capabilityregistry
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 	"sort"
@@ -64,6 +65,16 @@ func canDelete(principal identity.Principal, capability Capability) bool {
 		return principal.IsPlatformAdmin()
 	}
 	return principal.CanMaintainResource(capability.WorkspaceID, capability.OwnerUserID)
+}
+
+func canDeleteContext(ctx context.Context, principal identity.Principal, capability Capability) bool {
+	if !activeCapabilityIdentity(capability) {
+		return false
+	}
+	if capability.Scope == ScopePublic && capability.WorkspaceID == "" {
+		return principal.IsPlatformAdmin()
+	}
+	return identity.CanMaintainResourceContext(ctx, principal, capability.WorkspaceID, capability.OwnerUserID)
 }
 
 // ValidCapabilityID 接受现行作用域 ID 和不透明 ID。作用域变更沿用原 ID，Git 同步重建会附加 UUID。

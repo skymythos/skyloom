@@ -778,6 +778,9 @@ func (m *Manager) Delete(ctx context.Context, workspaceID, taskID string) error 
 	if err != nil {
 		return err
 	}
+	if err = authorizeTaskDelete(ctx, workspaceID, record); err != nil {
+		return err
+	}
 	if isPersonalTask(record) {
 		if !personalTaskOwner(ctx, record) {
 			return ErrTaskNotFound
@@ -787,10 +790,7 @@ func (m *Manager) Delete(ctx context.Context, workspaceID, taskID string) error 
 	if retiredLocalRecord(record) {
 		return executioncore.ErrTargetUnavailable
 	}
-	// Fence every non-completed creation through the durable job before any
-	// Provider cleanup or aggregate deletion. Reading Creation.Status alone is
-	// insufficient because ClaimCreation leases the job before its first
-	// aggregate checkpoint.
+	// Fence non-completed creation through the durable job before cleanup or deletion.
 	if record.Creation.Status != CreationSucceeded {
 		creationJobs := m.creationRepository
 		if creationJobs == nil {

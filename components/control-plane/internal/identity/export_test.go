@@ -13,12 +13,12 @@ const (
 )
 
 var (
-	IdentityMigration         = identityMigration
-	ExternalIdentityMigration = externalIdentityMigration
-	FindPublicWorkspace       = findPublicWorkspace
-	HashPassword              = hashPassword
-	NewUUID                   = newUUID
-	AdvanceOnboarding         = advanceOnboarding
+	IdentityMigration             = identityMigration
+	ExternalIdentityMigration     = externalIdentityMigration
+	FindPublicWorkspace           = findPublicWorkspace
+	HashPassword                  = hashPassword
+	NewUUID                       = newUUID
+	AdvanceOnboarding             = advanceOnboarding
 	IdentityMigrations            = identityMigrations
 	DefaultWorkspaceNameMigration = defaultWorkspaceNameMigration
 )

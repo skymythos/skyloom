@@ -15,20 +15,21 @@ import (
 )
 
 type Service struct {
-	namespaceGuarded   bool
-	namespaceGate      *sync.Mutex
-	secretCipher       SecretCipher
-	repository         Repository
-	now                func() time.Time
-	agentCapabilities  AgentCapabilityValidator
-	agentModels        AgentModelRecommendationValidator
-	mcpPolicy          mcpPolicy
-	packages           capabilityregistry.BlobStore
-	registrySkills     RegistrySkillSource
+	namespaceGuarded    bool
+	namespaceGate       *sync.Mutex
+	secretCipher        SecretCipher
+	repository          Repository
+	now                 func() time.Time
+	agentCapabilities   AgentCapabilityValidator
+	agentModels         AgentModelRecommendationValidator
+	mcpPolicy           mcpPolicy
+	packages            capabilityregistry.BlobStore
+	registrySkills      RegistrySkillSource
 	builtinPolicyStore  BuiltinMCPPolicyStore
 	mcpAssetPolicyStore MCPAssetPolicyStore
 	agentRoleTagStore   AgentRoleTagStore
 }
+
 // AgentCapabilityValidator keeps the Capability Registry outside this
 // aggregate while allowing managed Role releases to be checked at publish.
 // It intentionally receives only immutable references, never credentials.
@@ -317,7 +318,7 @@ func (s *Service) DeleteDraft(ctx context.Context, principal identity.Principal,
 	if err != nil {
 		return err
 	}
-	if !canDelete(principal, value) {
+	if value.Builtin || !value.Scope.Valid() || !identity.CanMaintainResourceContext(ctx, principal, value.MaintenanceWorkspaceID, value.AuthorUserID) {
 		return ErrForbidden
 	}
 	if value.Status == StatusDeleted || !request.DeleteSaved && (len(value.Releases) != 0 || value.Status != StatusActive) {
@@ -366,7 +367,7 @@ func (s *Service) Unpublish(ctx context.Context, principal identity.Principal, r
 	if err != nil {
 		return Asset{}, err
 	}
-	if !canDelete(principal, value) {
+	if value.Builtin || !value.Scope.Valid() || !identity.CanMaintainResourceContext(ctx, principal, value.MaintenanceWorkspaceID, value.AuthorUserID) {
 		return Asset{}, ErrForbidden
 	}
 	if len(value.Releases) == 0 || value.Status != StatusActive {
@@ -605,10 +606,7 @@ func canMaintain(principal identity.Principal, value Asset) bool {
 }
 
 func canDelete(principal identity.Principal, value Asset) bool {
-	if value.Builtin || !value.Scope.Valid() {
-		return false
-	}
-	return principal.CanMaintainResource(value.MaintenanceWorkspaceID, value.AuthorUserID)
+	return !value.Builtin && value.Scope.Valid() && principal.CanMaintainResource(value.MaintenanceWorkspaceID, value.AuthorUserID)
 }
 
 func canPromote(principal identity.Principal, value Asset, request PromoteRequest) bool {
