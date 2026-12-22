@@ -360,3 +360,39 @@ func TestRBACMiddlewareInjectsIdentityGrantsAndDeleteScope(t *testing.T) {
 		t.Fatalf("expected 200 and read_any grant, code=%d grant=%t", recObs.Code, gotObsAny)
 	}
 }
+
+func TestRBACMiddlewareOwnScopeWithRealStaticAuthorizer(t *testing.T) {
+	realAuthz := rbac.NewStaticAuthorizer(rbac.EditionEE)
+	var gotScope iam.DeleteScope
+	handler := RBACMiddleware(realAuthz, nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotScope = iam.DeleteScopeFor(r.Context(), "ws-1")
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	run := func(role iam.WorkspaceRole) int {
+		gotScope = iam.DeleteScopeNone
+		p := iam.Principal{
+			SubjectID:    "u-1",
+			Status:       iam.UserActive,
+			PlatformRole: iam.PlatformRoleMember,
+			WorkspaceIDs: []string{"ws-1"},
+			Memberships:  []iam.Membership{{WorkspaceID: "ws-1", Role: role}},
+		}
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/cowork/definition-delete", bytes.NewBufferString(`{"workspaceId":"ws-1","definitionId":"flow-1"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req = req.WithContext(iam.WithPrincipal(req.Context(), p))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec.Code
+	}
+
+	if code := run(iam.WorkspaceMember); code != http.StatusOK || gotScope != iam.DeleteScopeOwn {
+		t.Fatalf("member delete_own: code=%d scope=%v want 200 DeleteScopeOwn", code, gotScope)
+	}
+	if code := run(iam.WorkspaceAdmin); code != http.StatusOK || gotScope != iam.DeleteScopeAny {
+		t.Fatalf("admin delete_any: code=%d scope=%v want 200 DeleteScopeAny", code, gotScope)
+	}
+	if code := run(iam.WorkspaceViewer); code != http.StatusForbidden {
+		t.Fatalf("viewer delete: code=%d want 403", code)
+	}
+}

@@ -160,10 +160,17 @@ func authorizeRequest(ctx context.Context, r *http.Request, authorizer rbac.Auth
 
 func evaluateAnyOf(ctx context.Context, authorizer rbac.Authorizer, principal iam.Principal, scope rbac.Scope, perms []rbac.Permission) (rbacGrant, bool, bool, error) {
 	for _, perm := range perms {
+		var resource rbac.ResourceAttrs
+		if isOwnScopedPermission(perm) {
+			// Transport middleware runs before loading resource ownership from DB;
+			// pass SubjectID to check capability here while services enforce owner checks.
+			resource.OwnerUserID = principal.SubjectID
+		}
 		dec, err := authorizer.Evaluate(ctx, rbac.CheckRequest{
 			Principal:  principal,
 			Scope:      scope,
 			Permission: perm,
+			Resource:   resource,
 		})
 		if err != nil {
 			return rbacGrant{}, false, false, err
@@ -173,6 +180,11 @@ func evaluateAnyOf(ctx context.Context, authorizer rbac.Authorizer, principal ia
 		}
 	}
 	return rbacGrant{}, false, false, nil
+}
+
+func isOwnScopedPermission(perm rbac.Permission) bool {
+	s := string(perm)
+	return strings.HasSuffix(s, ":delete_own") || strings.HasSuffix(s, ":read_own") || strings.HasSuffix(s, ":manage_own")
 }
 
 func findAnyWorkspacePermission(ctx context.Context, authorizer rbac.Authorizer, principal iam.Principal, perms []rbac.Permission) (rbac.Permission, bool, error) {
