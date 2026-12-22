@@ -34,22 +34,28 @@ func (s *Service) saveDefinition(ctx context.Context, p iam.Principal, def autom
 		return automation.Definition{}, err
 	}
 	def.RunAs, def.UpdatedBy, def.Revision, def.UpdatedAt = p.SubjectID, p.SubjectID, expected+1, time.Now().UTC()
-	if expected == 0 {
-		def.CreatedBy = p.SubjectID
-	} else {
-		existing, getErr := s.Store.GetDefinition(ctx, def.WorkspaceID, def.ID)
-		if getErr != nil && !errors.Is(getErr, ErrNotFound) {
-			return automation.Definition{}, getErr
-		}
-		if errors.Is(getErr, ErrNotFound) {
-			def.CreatedBy = p.SubjectID
-		} else {
-			def.CreatedBy = existing.CreatedBy
-		}
+	createdBy, err := s.resolveCreatedBy(ctx, def, expected, p.SubjectID)
+	if err != nil {
+		return automation.Definition{}, err
 	}
+	def.CreatedBy = createdBy
 	def = clearAgentExecution(def)
 	def.Notifications = cloneNotificationRules(def.Notifications)
 	return s.Store.SaveDefinition(ctx, def, expected)
+}
+
+func (s *Service) resolveCreatedBy(ctx context.Context, def automation.Definition, expected uint64, actor string) (string, error) {
+	if expected == 0 {
+		return actor, nil
+	}
+	existing, err := s.Store.GetDefinition(ctx, def.WorkspaceID, def.ID)
+	if errors.Is(err, ErrNotFound) {
+		return actor, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return existing.CreatedBy, nil
 }
 
 // 编辑中间态只校验持久化边界，未完成的引用和配置由最终保存的运行准入检查。

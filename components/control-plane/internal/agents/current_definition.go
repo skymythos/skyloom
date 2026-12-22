@@ -73,6 +73,11 @@ func (s *Service) currentRevision(ctx context.Context, p iam.Principal, def auto
 		}
 	}
 	def.RunAs, def.UpdatedBy, def.Revision, def.UpdatedAt = p.SubjectID, p.SubjectID, expected+1, time.Now().UTC()
+	createdBy, err := s.resolveCreatedBy(ctx, def, expected, p.SubjectID)
+	if err != nil {
+		return automation.Revision{}, err
+	}
+	def.CreatedBy = createdBy
 	def = clearAgentExecution(def)
 	def.Notifications = cloneNotificationRules(def.Notifications)
 	if err := s.checkFlowTrigger(ctx, def); err != nil {

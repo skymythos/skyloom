@@ -213,4 +213,18 @@ func TestSaveFlowCreatedByAndDeleteScopeEnforcement(t *testing.T) {
 	if err := svc.DeleteFlow(anyCtx, viewer, "w", "legacy"); err != nil {
 		t.Fatalf("delete_any should allow deleting legacy flow: %v", err)
 	}
+
+	// 3. currentRevision (SaveCurrentFlow path) sets CreatedBy on create and preserves it on update.
+	svc.Resolve = func(context.Context, iam.Principal, automation.Definition) ([]automation.Capability, error) {
+		return nil, nil
+	}
+	rev1, err := svc.currentRevision(t.Context(), owner, definition(), 0, "")
+	if err != nil || rev1.Definition.CreatedBy != owner.SubjectID {
+		t.Fatalf("currentRevision create expected CreatedBy=%s, got=%s err=%v", owner.SubjectID, rev1.Definition.CreatedBy, err)
+	}
+	store.definition = rev1.Definition
+	rev2, err := svc.currentRevision(t.Context(), other, rev1.Definition, rev1.Definition.Revision, "")
+	if err != nil || rev2.Definition.CreatedBy != owner.SubjectID || rev2.Definition.UpdatedBy != other.SubjectID {
+		t.Fatalf("currentRevision update expected CreatedBy=%s UpdatedBy=%s, got=%s/%s err=%v", owner.SubjectID, other.SubjectID, rev2.Definition.CreatedBy, rev2.Definition.UpdatedBy, err)
+	}
 }
