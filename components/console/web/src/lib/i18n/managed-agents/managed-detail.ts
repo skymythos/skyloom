@@ -37,4 +37,6 @@ export const managedDetailMessages = {
   "managedDetail.imQuotaMaxCostUsd": { "zh-CN": "最大金额 USD（0 不限）", en: "Max cost USD (0 unlimited)" },
   "managedDetail.imQuotaUsage": { "zh-CN": "已用（{{window}}）：{{turns}} 轮 · {{tokens}} tokens · ${{cost}}", en: "Used ({{window}}): {{turns}} turns · {{tokens}} tokens · ${{cost}}" },
   "managedDetail.imQuotaSaved": { "zh-CN": "IM 机器人总限额已保存", en: "IM bot global quota saved" },
+  "managedDetail.legacyReleaseHint": { "zh-CN": "当前已发布版本使用旧版配置快照，未包含最新的工具授权预检与冻结执行规格。建议重新发布以启用最新能力。", en: "The active release uses a legacy snapshot without the latest tool authorization precheck or frozen execution spec. Republish to enable the latest runtime checks." },
+  "managedDetail.republishAction": { "zh-CN": "前往重新发布", en: "Republish" },
 } as const satisfies MessageCatalog;

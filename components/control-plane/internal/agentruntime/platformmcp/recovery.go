@@ -19,6 +19,11 @@ func runtimeToolErrorResult(err error) *mcp.CallToolResult {
 	if errors.Is(err, agentruntime.ErrPlatformOperationRejected) {
 		return toolErrorResult(toolErrorOperationRejected)
 	}
+	if errors.Is(err, agentruntime.ErrInvalidRuntimeTool) {
+		next, _ := agentruntime.RuntimeToolRecovery(agentruntime.ErrRuntimeToolInvalidArguments)
+		text, _ := json.Marshal(toolRecovery{Code: agentruntime.ErrRuntimeToolInvalidArguments.Error(), NextAction: next})
+		return toolErrorResult(string(text))
+	}
 	next, recovery := agentruntime.RuntimeToolRecovery(err)
 	if recovery == nil {
 		return toolErrorResult(toolErrorCall)

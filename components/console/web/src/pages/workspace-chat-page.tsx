@@ -953,7 +953,7 @@ function WorkspaceChatContent({ assistant, threadChat }: { assistant?: EmbeddedA
     cloudEnvironmentReady, cloudChatAccessible, environmentBlocked, environmentRechecking, conversationConfirmed,
     conversationQueryError: conversationQuery.isError, conversationNotFound, refetchConversation: conversationQuery.refetch,
     hasRunningOrQueuedTurn, hasActiveCollaboration, hasScheduledUserMessage,
-    messagesLength: conversation.data?.messages?.length ?? 0, messages: conversation.data?.messages, workflowTaskKey, selectedMention, setSelectedMention, roleAgentSessions: roleAgents.data?.sessions, setMentionWorkIntent,
+    messagesLength: conversation.data?.messages?.length ?? 0, messages: conversation.data?.messages, stickyRecipient: conversation.data?.conversation?.stickyRecipient, workflowTaskKey, selectedMention, setSelectedMention, roleAgentSessions: roleAgents.data?.sessions, setMentionWorkIntent,
     mountedRef, preparationAbortRef, justPreparedConversationRef, preparationVerifiedReady: preparation.verifiedReady,
     sidecarScopeRef: sidecarScope, setSidecarSource, attachmentScopeRef: attachmentScope,
     preparedContextTransitionRef: preparedContextTransition, conversationScopeRef, setFileReferences, setTeamSelection,

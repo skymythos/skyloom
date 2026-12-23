@@ -225,7 +225,7 @@ func (s *Service) List(ctx context.Context, principal identity.Principal, reques
 				return nil, err
 			}
 		}
-		if visibleToReader(principal, value) {
+		if visibleToReader(principal, value) && !isHiddenInternalSkillAsset(value) {
 			visible = append(visible, PublicAsset(projectForReader(principal, value)))
 		}
 	}

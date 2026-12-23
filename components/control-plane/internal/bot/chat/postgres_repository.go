@@ -367,7 +367,7 @@ func (r *PostgresRepository) GetConversation(ctx context.Context, userID, worksp
 		detail.Turns[index].Text = message.Text
 		detail.Turns[index].SkillReferences = cloneSkillReferences(message.SkillReferences)
 	}
-	detail.Messages = projectConversationMessages(allMessages, detail.Turns)
+	detail.Messages, detail.Conversation.StickyRecipient = projectConversationMessages(allMessages, detail.Turns), deriveConversationStickyRecipient(allMessages)
 	eventRows, err := r.pool.Query(ctx, `SELECT event.event_id,event.turn_id,event.sequence,event.type,event.payload,event.occurred_at FROM workspace_agent_events event JOIN workspace_agent_turns turn ON turn.id=event.turn_id WHERE turn.conversation_id=$1 ORDER BY event.event_id`, conversationID)
 	if err != nil {
 		return ConversationDetail{}, err

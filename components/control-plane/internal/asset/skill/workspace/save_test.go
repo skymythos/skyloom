@@ -377,8 +377,11 @@ func TestUploadZIPRecordsDeclaredReleaseVersionDirectlyAndPublishesIdempotently(
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(afterModified.Tags["latest"], "0.0.0-saved.") {
-		t.Fatalf("modified content latest = %q, want 0.0.0-saved.* fallback", afterModified.Tags["latest"])
+	if got := afterModified.Tags["latest"]; got != "2.1.0" {
+		t.Fatalf("modified content latest = %q, want formal release 2.1.0 preserved", got)
+	}
+	if !strings.HasPrefix(afterModified.Tags["preview"], "0.0.0-saved.") {
+		t.Fatalf("modified content preview = %q, want 0.0.0-saved.* preview snapshot", afterModified.Tags["preview"])
 	}
 	if _, err = service.Publish(t.Context(), author, skillworkspace.PublishRequest{
 		WorkspaceID:      "team",

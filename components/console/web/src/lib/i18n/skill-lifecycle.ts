@@ -29,6 +29,7 @@ export const skillLifecycleMessages = {
   "skill.lifecycle.imported": { "zh-CN": "已导入并安装到 SkyBot，可立即使用", en: "Imported and installed to SkyBot" },
   "skill.lifecycle.importedOnly": { "zh-CN": "已导入到能力市场，可在详情页手动安装到 SkyBot", en: "Imported to Capabilities. Install it to SkyBot from its detail page." },
   "skill.lifecycle.importedSnapshotConflict": { "zh-CN": "已保存为草稿快照：SKILL.md 中的版本 {{version}} 已存在，请点击「编辑」并发布新版本", en: "Saved as a draft snapshot: version {{version}} in SKILL.md already exists. Click Edit to publish a new version." },
+  "skill.lifecycle.importedSnapshotUnpublished": { "zh-CN": "已保存为草稿快照，但自动发布正式版本未成功，请点击「编辑」手动发布正式版本", en: "Saved as a draft snapshot, but automatic publishing of a formal version did not succeed. Click Edit to publish a formal version." },
   "skill.lifecycle.unpublishedDraftBadge": { "zh-CN": "草稿快照 · 未发布", en: "Draft snapshot · Unpublished" },
   "skill.lifecycle.hasUnpublishedChangesBadge": { "zh-CN": "含未发布修改", en: "Unpublished changes" },
   "skill.lifecycle.snapshotBanner": { "zh-CN": "当前运行的是自动保存的临时快照版本，尚无对应正式版本号。建议点击右侧按钮发布正式版本。", en: "Running an auto-saved snapshot without a formal version. Publish a formal version for stable references." },

@@ -15,8 +15,8 @@ import { tryAutoInstallSkybotSkill } from "../lib/skybot-capabilities-api";
 import { CapabilityDeleteActions } from "./capability-delete-actions";
 
 export type SkillDraftFile = { path: string; kind?: "text" | "binary" | "directory"; content?: string; size?: number; sha256?: string; executable?: boolean };
-export type SkillDraftView = { capabilityId: string; workspaceId?: string; owner?: string; ownerDisplayName?: string; updatedBy?: string; updatedByDisplayName?: string; name: string; displayName: string; scope: "public" | "workspace_private"; revision: number; files: SkillDraftFile[]; validation?: SkillValidationView; source?: { type: "git" | "zip" | "platform"; readonly?: boolean } };
-type SkillValidationView = { valid: boolean; version?: string; checkedAt?: string; errors?: string[]; warnings?: string[]; bundleSha256?: string; size?: number };
+export type SkillDraftView = { capabilityId: string; workspaceId?: string; owner?: string; ownerDisplayName?: string; updatedBy?: string; updatedByDisplayName?: string; name: string; displayName: string; scope: "public" | "workspace_private"; revision: number; runtimeVersion?: string; files: SkillDraftFile[]; validation?: SkillValidationView; source?: { type: "git" | "zip" | "platform"; readonly?: boolean } };
+type SkillValidationView = { valid: boolean; version?: string; runtimeVersion?: string; checkedAt?: string; errors?: string[]; warnings?: string[]; bundleSha256?: string; size?: number };
 type EditorFile = SkillDraftFile & { dataBase64?: string };
 
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
@@ -102,7 +102,10 @@ export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, publ
     onSuccess: next => {
       setDraft(next); setFiles(next.files); setScope(next.scope === "public" ? "public" : "workspace_private");
       setDeletedFolders([]); setNeedsFinalSave(false); setPublishedNotice("");
-      setActiveVersion((prev) => (prev && isAutoSavedSnapshotVersion(prev) ? prev : "0.0.0-saved.local"));
+      const reportedVersion = next.runtimeVersion?.trim() || next.validation?.runtimeVersion?.trim();
+      const declaredVersion = extractFrontmatterVersion(next.files);
+      const isNewFormal = Boolean(declaredVersion && SEMVER_RE.test(declaredVersion) && !isAutoSavedSnapshotVersion(declaredVersion) && !knownPublishedVersions.includes(declaredVersion));
+      setActiveVersion((prev) => reportedVersion || (isNewFormal ? declaredVersion : (prev && isAutoSavedSnapshotVersion(prev) ? prev : "0.0.0-saved.local")));
       invalidateSkillCaches();
       autoInstallToSkybot(next.capabilityId);
     },

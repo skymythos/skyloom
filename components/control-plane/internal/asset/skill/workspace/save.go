@@ -46,7 +46,7 @@ func (s *Service) Save(ctx context.Context, principal identity.Principal, reques
 	if compileErr != nil || compiled.Metadata.Name != value.Name {
 		return Draft{}, ErrInvalid
 	}
-	if preferred := strings.TrimSpace(compiled.Metadata.Version); preferred != "" {
+	if preferred := strings.TrimSpace(compiled.Metadata.Version); preferred != "" && !strings.HasPrefix(preferred, "0.0.0-training.") && !capabilityregistry.IsEmployeeInternalSkillName(value.Name) {
 		return s.storeCurrentWithVersion(ctx, principal, value, request.ExpectedRevision, preferred)
 	}
 	return s.storeCurrent(ctx, principal, value, request.ExpectedRevision)
@@ -105,6 +105,13 @@ func (s *Service) storeRuntime(ctx context.Context, principal identity.Principal
 	return stored, nil
 }
 
+func editableCapabilityVersion(capability capabilityregistry.Capability) string {
+	if preview := strings.TrimSpace(capability.Tags["preview"]); preview != "" {
+		return preview
+	}
+	return strings.TrimSpace(capability.Tags["latest"])
+}
+
 func editableWorkspaceDraft(principal identity.Principal, value Draft, workspaceID string) (Draft, error) {
 	if !activeDraftIdentity(value) {
 		return Draft{}, ErrNotFound
@@ -160,7 +167,29 @@ func (s *Service) idempotentPublishResult(ctx context.Context, principal identit
 	}
 	validation := validationFromResult(compiled, nil)
 	value.Validation = &validation
-	if !existing.Deleted && existing.Tags["latest"] == version && existing.Draft == nil {
+	if !existing.Deleted && existing.Tags["latest"] == version && existing.Tags["published"] == version && existing.Tags["preview"] == "" && existing.Draft == nil {
+		return PublishResult{Draft: value, Capability: existing}, true, nil
+	}
+	if !existing.Deleted && existing.Tags["latest"] == version && existing.Tags["preview"] == "" && existing.Draft == nil {
+		// Upgrade legacy published releases without advancing SourceRevision.
+		if cur, ok := s.registry.(currentRegistry); ok && value.WorkspaceID != "" {
+			if updated, err := cur.SaveCurrent(ctx, principal, capabilityregistry.SaveCurrentRequest{
+				CapabilityID:     value.ID,
+				Scope:            value.Scope,
+				WorkspaceID:      value.WorkspaceID,
+				OwnerUserID:      value.OwnerUserID,
+				CreatedAt:        value.CreatedAt,
+				Name:             value.Name,
+				DisplayName:      value.DisplayName,
+				Owner:            value.Owner,
+				Revision:         max(value.RuntimeRevision, existing.SourceRevision),
+				Files:            bundleFiles(value.Files),
+				PreferredVersion: version,
+				MarkPublished:    true,
+			}); err == nil {
+				return PublishResult{Draft: value, Capability: updated}, true, nil
+			}
+		}
 		return PublishResult{Draft: value, Capability: existing}, true, nil
 	}
 	cur, ok := s.registry.(currentRegistry)
@@ -179,6 +208,7 @@ func (s *Service) idempotentPublishResult(ctx context.Context, principal identit
 		Revision:         max(value.RuntimeRevision, existing.SourceRevision) + 1,
 		Files:            bundleFiles(value.Files),
 		PreferredVersion: version,
+		MarkPublished:    true,
 	})
 	if err != nil {
 		return PublishResult{}, true, err

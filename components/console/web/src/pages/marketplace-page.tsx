@@ -31,7 +31,7 @@ import {
   MARKETPLACE_VIEW_DESCRIPTION_KEYS, MARKETPLACE_VIEW_LABEL_KEYS,
   assetMatchesFilter, capabilityCardDescription, capabilityCardTags, capabilityInScope,
   capabilityMatchesFilter, capabilityOwnerLabel, capabilityUpdatedAt, createScopeForMarket, dedupeCapabilities,
-  entryPublisherInfo, entryTagsList, filterOptions, isEmployeeInternalSkill, marketplaceAssetCardContent,
+  entryPublisherInfo, entryTagsList, filterOptions, isEmployeeInternalSkill, isEmployeeInternalSkillName, marketplaceAssetCardContent,
   mergeSkillCatalog, resolveMarketplaceFilter, resolveMarketplaceView, safeWorkspaceReturnTo, scopeOptions,
   type MarketplaceEntry, type MarketplaceFilter, type MarketplaceItem, type MarketplaceSort, type MarketplaceView,
 } from "../lib/marketplace-catalog-helpers";
@@ -76,7 +76,7 @@ function useCatalogQueries(workspaceId: string, view: MarketplaceView, marketSco
   const skillCatalog = useQuery({ queryKey: ["capabilities", workspaceId, "skill"], queryFn: () => listCapabilities({ workspaceId, kind: "skill" }), enabled: view === "skill", retry: false });
   const mcpCatalog = useQuery({ queryKey: ["capabilities", workspaceId, "mcp"], queryFn: () => listCapabilities({ workspaceId, kind: "mcp" }), enabled: view === "mcp", retry: false });
   const skillDrafts = useQuery({ queryKey: ["skill-drafts", workspaceId], queryFn: () => listSkillDrafts({ workspaceId }), enabled: view === "skill", retry: false });
-  const filterAsset = (asset: MarketplaceAsset) => !(asset.kind === "skill" && asset.registryCapabilityId);
+  const filterAsset = (asset: MarketplaceAsset) => !(asset.kind === "skill" && (asset.registryCapabilityId || isEmployeeInternalSkillName(asset.name)));
   const workspaceAssets = useQuery({ queryKey: ["marketplace-assets", "workspace", workspaceId, view], queryFn: async () => (await listMarketplaceAssets({ scope: "workspace", workspaceId, kind: view })).filter(filterAsset), enabled: !embedded || showManagement || marketScope !== "public", retry: false });
   const publicAssets = useQuery({ queryKey: ["marketplace-assets", "public", view], queryFn: async () => (await listMarketplaceAssets({ scope: "public", kind: view })).filter(filterAsset), enabled: !embedded || showManagement || marketScope !== "workspace", retry: false });
   const activeAssets = marketScope === "workspace" ? (showManagement ? [workspaceAssets, publicAssets] : [workspaceAssets]) : marketScope === "public" ? [publicAssets] : [workspaceAssets, publicAssets];

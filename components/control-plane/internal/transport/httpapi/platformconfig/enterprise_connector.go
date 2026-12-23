@@ -283,6 +283,20 @@ func (h *Handler) enterpriseFailure(w http.ResponseWriter, r *http.Request, err 
 	case errors.Is(err, enterpriseconnector.ErrConnectionRevoked):
 		response.Failure(w, r, response.Fault{Status: http.StatusConflict, Code: "enterprise_connector.connection_revoked", Info: "Enterprise connector connection is revoked or expired."})
 	case errors.Is(err, enterpriseconnector.ErrIMApplicationClaimed):
+		var claimed *enterpriseconnector.IMApplicationClaimedError
+		if errors.As(err, &claimed) && claimed.HolderKind != "" {
+			info := "IM application is already bound to another Managed Agent or platform bot."
+			if claimed.HolderName != "" {
+				info = "IM application is already bound to " + claimed.HolderName + "."
+			}
+			response.Failure(w, r, response.Fault{
+				Status: http.StatusConflict,
+				Code:   "enterprise_connector.im_app_already_bound",
+				Info:   info,
+				Data:   map[string]string{"holderKind": claimed.HolderKind, "holderName": claimed.HolderName, "holderId": claimed.HolderID},
+			})
+			return
+		}
 		response.Failure(w, r, response.Fault{Status: http.StatusConflict, Code: "enterprise_connector.im_app_already_bound", Info: "IM application is already bound to another Managed Agent or platform bot."})
 	case errors.Is(err, enterpriseconnector.ErrRevisionConflict):
 		response.Failure(w, r, response.Fault{Status: http.StatusConflict, Code: "enterprise_connector.revision_conflict", Info: "Enterprise connector configuration changed; refresh and retry."})

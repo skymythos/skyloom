@@ -3,6 +3,7 @@ import { Bot, CheckCheck, Cpu, FileCheck2, PencilLine, PlugZap, Sparkles, Trash2
 import type { ReactNode } from "react";
 import type { AutopilotManagedAgent } from "../../../api/generated/models";
 import { activeEdition } from "../../../edition";
+import { usePublishedManagedAgents } from "../../../lib/autopilot/queries";
 import { listManagedRoleModels } from "../../../lib/http-api";
 import { useAgentCapabilityCatalog } from "../../../pages/agent-capability-data";
 import { sameCapabilityReference } from "../../capability-multi-select";
@@ -82,6 +83,11 @@ export function ManagedAgentDetail({
   const pending = draft.hasDraftChanges || !draft.publishedVersion;
   const StateIcon = dirty ? PencilLine : pending ? FileCheck2 : CheckCheck;
   const releases = { workspaceId: draft.workspaceId, agentId: draft.id, publishedVersion: draft.publishedVersion };
+  const publishedCatalog = usePublishedManagedAgents(draft.workspaceId);
+  const currentRelease = draft.publishedVersion
+    ? (publishedCatalog.data ?? []).find((item) => item.agentId === draft.id && item.version === draft.publishedVersion)
+    : undefined;
+  const legacyRelease = currentRelease?.reason === "execution_spec_unavailable";
   return (
     <>
       <PageHeader
@@ -119,6 +125,16 @@ export function ManagedAgentDetail({
           </span>
         </div>
         {feedback}
+        {legacyRelease && (
+          <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning/10 px-4 py-2.5 text-xs text-foreground">
+            <span>{t("managedDetail.legacyReleaseHint")}</span>
+            {tab !== "config" && (
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onTab("config")}>
+                {t("managedDetail.republishAction")}
+              </Button>
+            )}
+          </div>
+        )}
         <TabsContent value="summary" className="pt-6">
           <PageSection variant="plain" sectionId="agent-overview" className="grid items-start gap-8 @4xl:grid-cols-5 @4xl:gap-10">
             <div className="min-w-0 @4xl:col-span-3">{deployment}</div>

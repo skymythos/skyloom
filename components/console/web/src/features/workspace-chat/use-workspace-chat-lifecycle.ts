@@ -5,7 +5,7 @@ import { chatQueryKey } from "../../lib/execution-environment";
 import { isPlatformAssistantMention } from "../../lib/platform-assistant-employee";
 import type { ChatFeedback } from "../../lib/i18n/chat-feedback";
 import type { RoleWorkIntent } from "../../components/role-work-intent";
-import type { AgentWorkMode, ChatConversationMessage, ChatConversationTurn, RoleAgentSession } from "../../lib/types";
+import type { AgentWorkMode, ChatConversationMessage, ChatConversationTurn, ChatRoleAgentSender, RoleAgentSession } from "../../lib/types";
 import type { FileReference } from "../../components/session-editor-state";
 import type { SidecarChatSource } from "../../components/sidecar-chat";
 import type { ChatTeamSelection } from "../../components/chat-team-picker";
@@ -41,6 +41,7 @@ export type UseWorkspaceChatLifecycleOptions = {
   setSelectedMention?: (mention?: ChatAgentMention) => void;
   roleAgentSessions?: RoleAgentSession[];
   messages?: ChatConversationMessage[];
+  stickyRecipient?: ChatRoleAgentSender;
   setMentionWorkIntent: Dispatch<SetStateAction<RoleWorkIntent>>;
   mountedRef: MutableRefObject<boolean>;
   preparationAbortRef: MutableRefObject<AbortController | undefined>;
@@ -298,6 +299,7 @@ export function useWorkspaceChatLifecycle(opts: UseWorkspaceChatLifecycleOptions
     setSelectedMention: opts.setSelectedMention,
     roleAgentSessions: opts.roleAgentSessions,
     messages: opts.messages,
+    stickyRecipient: opts.stickyRecipient,
   });
 }
 
@@ -344,15 +346,18 @@ function removeStoredStickyMention(key: string) {
 export function deriveDirectRoleMention(
   messages?: ChatConversationMessage[],
   sessions?: RoleAgentSession[],
+  stickyRecipient?: ChatRoleAgentSender,
 ): ChatAgentMention | undefined {
   const userMessages = (messages ?? []).filter((message) => message.role === "user");
-  if (userMessages.length === 0) return undefined;
-  const firstSessionId = userMessages[0].recipient?.sessionId;
-  if (!firstSessionId || !userMessages.every((message) => message.recipient?.sessionId === firstSessionId)) {
+  const lastUserMessage = userMessages.length > 0 ? userMessages[userMessages.length - 1] : undefined;
+  const targetSessionId = lastUserMessage
+    ? lastUserMessage.recipient?.sessionId
+    : stickyRecipient?.sessionId;
+  if (!targetSessionId) {
     return undefined;
   }
   const target = (sessions ?? []).find(
-    (session) => session.id === firstSessionId && !session.leftAt && session.status !== "left" && Boolean(session.agent?.releaseVersion),
+    (session) => session.id === targetSessionId && !session.leftAt && session.status !== "left" && Boolean(session.agent?.releaseVersion),
   );
   if (!target?.agent?.displayName) return undefined;
   const candidate: ChatAgentMention = {
@@ -371,11 +376,12 @@ function tryRestoreDerivedMention(
   messages?: ChatConversationMessage[],
   sessions?: RoleAgentSession[],
   setSelectedMention?: (mention?: ChatAgentMention) => void,
+  stickyRecipient?: ChatRoleAgentSender,
 ): boolean {
   if (storageKey.endsWith(":__draft__")) return false;
   const state = readStickyMentionState(storageKey);
   if (state.mention || state.cleared) return false;
-  const derived = deriveDirectRoleMention(messages, sessions);
+  const derived = deriveDirectRoleMention(messages, sessions, stickyRecipient);
   if (!derived) return false;
   setSelectedMention?.(derived);
   return true;
@@ -390,6 +396,7 @@ export function useStickyMentionPersistence(input: {
   setSelectedMention?: (mention?: ChatAgentMention) => void;
   roleAgentSessions?: RoleAgentSession[];
   messages?: ChatConversationMessage[];
+  stickyRecipient?: ChatRoleAgentSender;
 }) {
   const syncedKeyRef = useRef("");
   const hadMentionRef = useRef(false);
@@ -425,7 +432,7 @@ export function useStickyMentionPersistence(input: {
         hadMentionRef.current = true;
         input.setSelectedMention?.(state.mention);
       } else {
-        hadMentionRef.current = tryRestoreDerivedMention(storageKey, input.messages, input.roleAgentSessions, input.setSelectedMention);
+        hadMentionRef.current = tryRestoreDerivedMention(storageKey, input.messages, input.roleAgentSessions, input.setSelectedMention, input.stickyRecipient);
       }
       return;
     }
@@ -439,8 +446,8 @@ export function useStickyMentionPersistence(input: {
       writeStoredStickyMention(storageKey, undefined, true);
       return;
     }
-    hadMentionRef.current = tryRestoreDerivedMention(storageKey, input.messages, input.roleAgentSessions, input.setSelectedMention);
-  }, [storageKey, input.selectedMention, input.setSelectedMention, input.roleAgentSessions, input.messages]);
+    hadMentionRef.current = tryRestoreDerivedMention(storageKey, input.messages, input.roleAgentSessions, input.setSelectedMention, input.stickyRecipient);
+  }, [storageKey, input.selectedMention, input.setSelectedMention, input.roleAgentSessions, input.messages, input.stickyRecipient]);
 }
 
 export function findTurnEditingTarget(

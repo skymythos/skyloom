@@ -58,7 +58,7 @@ func (s *Service) resolveBoundSessionModel(ctx context.Context, ver ManagedAgent
 
 func (s *Service) materializeBoundSession(ctx context.Context, spec *managed.RunSpec, ver ManagedAgentVersion, actorID, sessionID string, input CreateSessionInput) error {
 	if ver.ExecutionSpec == nil {
-		if err := applySessionMCPResolution(ctx, s.ResolveSessionMCP, ver.WorkspaceID, actorID, sessionID, ver.Snapshot, spec); err != nil {
+		if err := s.applyLegacySessionMCP(ctx, ver, actorID, sessionID, spec); err != nil {
 			return err
 		}
 		return s.attachGroupCollabMCP(ctx, ver.WorkspaceID, ver.AgentID, sessionID, spec, input)
@@ -261,4 +261,47 @@ func (s *Service) resolveTargetCluster(ctx context.Context, workspaceID string) 
 		return strings.TrimSpace(s.DefaultClusterID), nil
 	}
 	return "default", nil
+}
+
+func (s *Service) applyLegacySessionMCP(ctx context.Context, ver ManagedAgentVersion, actorID, sessionID string, spec *managed.RunSpec) error {
+	snap := ver.Snapshot
+	if len(snap.MCPBindings) == 0 {
+		return nil
+	}
+	if _, ok := iam.PrincipalFromContext(ctx); !ok {
+		if caller, err := sessionReleasePrincipal(ctx, ver.WorkspaceID, actorID); err == nil && strings.TrimSpace(caller.SubjectID) != "" {
+			ctx = iam.WithPrincipal(ctx, caller)
+		}
+	}
+	snap.MCPBindings = s.normalizeLegacySnapshotMCPBindings(ctx, ver.WorkspaceID, actorID, snap.MCPBindings)
+	return applySessionMCPResolution(ctx, s.ResolveSessionMCP, ver.WorkspaceID, actorID, sessionID, snap, spec)
+}
+
+func (s *Service) normalizeLegacySnapshotMCPBindings(ctx context.Context, workspaceID, actorID string, bindings []MCPBinding) []MCPBinding {
+	if s == nil || s.ResolvePublishedCapability == nil || len(bindings) == 0 {
+		return bindings
+	}
+	caller, err := sessionReleasePrincipal(ctx, workspaceID, actorID)
+	if err != nil {
+		caller = sessionMCPPrincipal(workspaceID, actorID)
+	}
+	normalized := make([]MCPBinding, len(bindings))
+	copy(normalized, bindings)
+	for i := range normalized {
+		if normalized[i].CredentialMode == CredentialModeOBO {
+			continue
+		}
+		ref, refErr := s.publishedMCPRef(ctx, caller, normalized[i])
+		if refErr != nil {
+			continue
+		}
+		resolved, resolveErr := s.resolveExactPublishedMCP(ctx, caller, workspaceID, ref)
+		if resolveErr != nil {
+			continue
+		}
+		if requiresOBOMCPCredentialMode(resolved) {
+			normalized[i].CredentialMode = CredentialModeOBO
+		}
+	}
+	return normalized
 }

@@ -10,7 +10,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/agentruntime"
 	capabilityregistry "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/capability/registry"
 	assetlibrary "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/library"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/versioned"
@@ -25,10 +24,12 @@ const employeeResourceKind = "employee_definition"
 const employeeDraftResourceKind = "employee_draft"
 
 const (
-	employeeNameMaxRunes         = 80
-	employeeDescriptionMaxRunes  = 500
-	employeeInstructionsMaxBytes = 64 << 10
-	employeeCapabilityRefsMax    = 32
+	employeeNameMaxRunes            = 80
+	employeeDescriptionMaxRunes     = 500
+	employeeInstructionsMaxRunes    = 65536
+	employeeInstructionsMaxBytes    = 256 << 10
+	employeeProposalPayloadMaxBytes = 256 << 10
+	employeeCapabilityRefsMax       = 32
 )
 
 var (
@@ -76,7 +77,7 @@ func (tool *AuthorizedProposalTool) ProposeEmployee(ctx context.Context, input P
 }
 
 func validEmployeeFields(name, description, instructions string) bool {
-	return name != "" && utf8.RuneCountInString(name) <= employeeNameMaxRunes && utf8.RuneCountInString(description) <= employeeDescriptionMaxRunes && len(instructions) <= employeeInstructionsMaxBytes
+	return name != "" && utf8.RuneCountInString(name) <= employeeNameMaxRunes && utf8.RuneCountInString(description) <= employeeDescriptionMaxRunes && utf8.RuneCountInString(instructions) <= employeeInstructionsMaxRunes && len(instructions) <= employeeInstructionsMaxBytes
 }
 
 // normalizeEmployeeCapabilityRefs 只规范空白和摘要大小写；是否真实可见仍由服务端
@@ -156,7 +157,7 @@ func (seen *employeeCapabilityRefSet) add(ref EmployeeCapabilityRef) bool {
 }
 
 func validEmployeeFormPayload(payload json.RawMessage, workspaceID string) bool {
-	if !agentruntime.ValidToolSchema(payload) {
+	if !validBoundedJSONObject(payload, employeeProposalPayloadMaxBytes) {
 		return false
 	}
 	var request struct {
@@ -173,6 +174,11 @@ func validEmployeeFormPayload(payload json.RawMessage, workspaceID string) bool 
 		return false
 	}
 	return request.WorkspaceID == workspaceID && strings.HasPrefix(request.AssetName, "agent-") && validEmployeeFields(strings.TrimSpace(request.DisplayName), request.Description, request.Instructions) && validEmployeeCapabilityRefs(request.CapabilityRefs)
+}
+
+func validBoundedJSONObject(payload json.RawMessage, maxBytes int) bool {
+	trimmed := bytes.TrimSpace(payload)
+	return len(trimmed) > 0 && len(trimmed) <= maxBytes && trimmed[0] == '{' && json.Valid(trimmed)
 }
 
 // employeeCapabilityRefsFromPayload 读取已通过 validEmployeeFormPayload 的载荷。

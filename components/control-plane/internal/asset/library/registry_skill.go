@@ -115,7 +115,11 @@ func (s *Service) resolveRegistrySkill(ctx context.Context, principal identity.P
 
 func registrySkillVisible(skill capabilityregistry.Capability, workspaceID string) bool {
 	_, sharedScope := registryScopes[skill.Scope]
-	return sharedScope && (skill.Scope == capabilityregistry.ScopePublic || skill.WorkspaceID == workspaceID) && skill.Kind == capabilityregistry.KindSkill && capabilityregistry.ValidCapabilityID(skill.ID) && !skill.Deleted
+	return sharedScope && (skill.Scope == capabilityregistry.ScopePublic || skill.WorkspaceID == workspaceID) && skill.Kind == capabilityregistry.KindSkill && capabilityregistry.ValidCapabilityID(skill.ID) && !skill.Deleted && !capabilityregistry.IsEmployeeInternalSkill(skill)
+}
+
+func isHiddenInternalSkillAsset(asset Asset) bool {
+	return asset.Kind == KindSkill && capabilityregistry.IsEmployeeInternalSkillName(asset.Name)
 }
 
 func registryResolved(skill capabilityregistry.Capability, ref automation.CapabilityRef) (ResolvedCapability, error) {

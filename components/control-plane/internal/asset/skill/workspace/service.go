@@ -232,7 +232,7 @@ func (s *Service) Restore(ctx context.Context, principal identity.Principal, req
 	if err != nil {
 		return Draft{}, err
 	}
-	version := capability.Tags["latest"]
+	version := editableCapabilityVersion(capability)
 	if version == "" {
 		return Draft{}, ErrNotFound
 	}

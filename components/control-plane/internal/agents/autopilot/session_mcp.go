@@ -52,7 +52,11 @@ func resolveSessionMCPBindings(
 	workspaceID, actorID, environmentID, sessionID string,
 	bindings []MCPBinding,
 ) ([]managed.MCPServerSpec, *managed.ToolPolicySet, error) {
-	return resolveSessionMCPForPrincipal(ctx, envSvc, assets, sessionMCPPrincipal(workspaceID, actorID), workspaceID, environmentID, sessionID, bindings, false)
+	principal := sessionMCPPrincipal(workspaceID, actorID)
+	if p, ok := iam.PrincipalFromContext(ctx); ok && strings.TrimSpace(p.SubjectID) != "" {
+		principal = p
+	}
+	return resolveSessionMCPForPrincipal(ctx, envSvc, assets, principal, workspaceID, environmentID, sessionID, bindings, false)
 }
 
 func resolveSessionMCPForPrincipal(
@@ -74,90 +78,51 @@ func resolveSessionMCPForPrincipal(
 	baseline := make(map[string]assetlibrary.MCPAssetPolicy, len(bindings))
 
 	for _, binding := range bindings {
-		resolvedServers, err := resolveSingleBindingServers(ctx, envSvc, assets, principal, workspaceID, envID, sessionID, binding, requirePolicy, baseline, serverOwners)
+		assetID, version := ParseMCPBindingAssetRef(binding.MCPID)
+		if assetID == "" {
+			continue
+		}
+		if err := recordSessionMCPPolicy(ctx, assets, assetID, baseline); err != nil {
+			return nil, nil, err
+		}
+		rules, _ := buildBindingToolPolicySet(binding, baseline[assetID], true)
+		if IsUnattendedScheduledContext(ctx) || isOpenExternalGroupContext(ctx) {
+			rules = DowngradeAskPoliciesToDeny(rules)
+		}
+		bindingEnvID := envID
+		if binding.CredentialMode == CredentialModeOBO {
+			bindingEnvID = artifactruntime.DefaultEnvironmentID
+		}
+		resolvedServers, err := resolveBindingRuntimeServers(ctx, envSvc, principal, workspaceID, bindingEnvID, sessionID, binding.MCPID, assetID, version, rules)
 		if err != nil {
 			return nil, nil, err
 		}
+		if requirePolicy && len(resolvedServers) == 0 {
+			return nil, nil, ErrReleaseUnavailable
+		}
+		for _, server := range resolvedServers {
+			if _, duplicate := serverOwners[server.Name]; duplicate || server.Name == "fusion-managed" {
+				return nil, nil, ErrReleaseUnavailable
+			}
+			serverOwners[server.Name] = binding.MCPID
+		}
 		servers = append(servers, resolvedServers...)
 	}
-	policies, err := finalizeSessionMCPPolicies(ctx, bindings, baseline, serverOwners)
-	if err != nil {
-		return nil, nil, err
-	}
-	return servers, policies, nil
-}
-
-func resolveSingleBindingServers(
-	ctx context.Context,
-	envSvc RuntimeEnvironmentResolver,
-	assets MarketplacePolicyLookup,
-	principal iam.Principal,
-	workspaceID, envID, sessionID string,
-	binding MCPBinding,
-	requirePolicy bool,
-	baseline map[string]assetlibrary.MCPAssetPolicy,
-	serverOwners map[string]string,
-) ([]managed.MCPServerSpec, error) {
-	assetID, version := ParseMCPBindingAssetRef(binding.MCPID)
-	if assetID == "" {
-		return nil, nil
-	}
-	if err := recordSessionMCPPolicy(ctx, assets, assetID, baseline); err != nil {
-		return nil, err
-	}
-	rules, _ := buildBindingToolPolicySet(binding, baseline[assetID], true)
-	if IsUnattendedScheduledContext(ctx) || isOpenExternalGroupContext(ctx) {
-		rules = DowngradeAskPoliciesToDeny(rules)
-	}
-	bindingEnvID := envID
-	if binding.CredentialMode == CredentialModeOBO {
-		bindingEnvID = artifactruntime.DefaultEnvironmentID
-	}
-	resolvedServers, err := resolveBindingRuntimeServers(ctx, envSvc, principal, workspaceID, bindingEnvID, sessionID, binding.MCPID, assetID, version, rules)
-	if err != nil {
-		return nil, err
-	}
-	if err := claimResolvedServerNames(resolvedServers, binding.MCPID, requirePolicy, serverOwners); err != nil {
-		return nil, err
-	}
-	return resolvedServers, nil
-}
-
-func claimResolvedServerNames(resolvedServers []managed.MCPServerSpec, mcpID string, requirePolicy bool, serverOwners map[string]string) error {
-	if requirePolicy && len(resolvedServers) == 0 {
-		return ErrReleaseUnavailable
-	}
-	for _, server := range resolvedServers {
-		if _, duplicate := serverOwners[server.Name]; duplicate || server.Name == "fusion-managed" {
-			return ErrReleaseUnavailable
-		}
-		serverOwners[server.Name] = mcpID
-	}
-	return nil
-}
-
-func finalizeSessionMCPPolicies(
-	ctx context.Context,
-	bindings []MCPBinding,
-	baseline map[string]assetlibrary.MCPAssetPolicy,
-	serverOwners map[string]string,
-) (*managed.ToolPolicySet, error) {
 	policies := MergeToolPoliciesWithBaseline(bindings, nil, baseline)
 	if IsUnattendedScheduledContext(ctx) || isOpenExternalGroupContext(ctx) {
 		policies = DowngradeAskPoliciesToDeny(policies)
 	}
-	if policies == nil {
-		return nil, nil
-	}
-	for name, id := range serverOwners {
-		if _, conflict := policies.Servers[name]; conflict && name != id {
-			return nil, ErrReleaseUnavailable
+	if policies != nil {
+		for name, id := range serverOwners {
+			if _, conflict := policies.Servers[name]; conflict && name != id {
+				return nil, nil, ErrReleaseUnavailable
+			}
+			if rules := policies.Servers[id]; rules != nil {
+				policies.Servers[name] = rules
+			}
 		}
-		if rules := policies.Servers[id]; rules != nil {
-			policies.Servers[name] = rules
-		}
 	}
-	return policies, nil
+	return servers, policies, nil
 }
 
 func recordSessionMCPPolicy(ctx context.Context, assets MarketplacePolicyLookup, assetID string, baseline map[string]assetlibrary.MCPAssetPolicy) error {

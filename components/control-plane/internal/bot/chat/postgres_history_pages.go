@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
 	"github.com/jackc/pgx/v5"
@@ -61,6 +62,9 @@ func readPGHistoryPage(ctx context.Context, tx pgx.Tx, conversation Conversation
 		return detail, err
 	}
 	if detail.HistoryObservations, err = readPGHistoryObservations(ctx, tx, conversation); err != nil {
+		return detail, err
+	}
+	if detail.Conversation.StickyRecipient, err = loadConversationStickyRecipient(ctx, tx, conversation.ID); err != nil {
 		return detail, err
 	}
 	return detail, nil
@@ -151,4 +155,57 @@ func pgHistoryNotFound(err error) error {
 		return ErrNotFound
 	}
 	return err
+}
+
+const platformAssistantAssetID = "platform-assistant"
+
+func cloneMessageAgent(agent *MessageAgent) *MessageAgent {
+	if agent == nil {
+		return nil
+	}
+	copied := *agent
+	return &copied
+}
+
+func isStickyEmployeeRecipient(agent *MessageAgent) bool {
+	if agent == nil || strings.TrimSpace(agent.SessionID) == "" {
+		return false
+	}
+	return strings.TrimSpace(agent.AgentAssetID) != platformAssistantAssetID
+}
+
+// deriveConversationStickyRecipient derives the active direct-employee target
+// from the latest user message in chronological order. If the latest user
+// message has no employee recipient (sent back to SkyBot), it returns nil.
+func deriveConversationStickyRecipient(messages []Message) *MessageAgent {
+	for _, message := range slices.Backward(messages) {
+		if message.Role != "user" {
+			continue
+		}
+		if isStickyEmployeeRecipient(message.Recipient) {
+			return cloneMessageAgent(message.Recipient)
+		}
+		return nil
+	}
+	return nil
+}
+
+func loadConversationStickyRecipient(ctx context.Context, query pgx.Tx, conversationID string) (*MessageAgent, error) {
+	var raw []byte
+	err := query.QueryRow(ctx, `SELECT recipient FROM workspace_chat_messages WHERE conversation_id=$1 AND role='user' ORDER BY delivered_at DESC, id DESC LIMIT 1`, conversationID).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) || len(raw) == 0 {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !json.Valid(raw) {
+		return nil, nil
+	}
+	var agent MessageAgent
+	_ = json.Unmarshal(raw, &agent)
+	if !isStickyEmployeeRecipient(&agent) {
+		return nil, nil
+	}
+	return &agent, nil
 }

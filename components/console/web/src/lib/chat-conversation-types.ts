@@ -4,6 +4,7 @@ import type {
   ChatConversationType,
   ChatLocalDirectoryBinding,
   ChatRepositoryBinding,
+  ChatRoleAgentSender,
 } from "./types";
 
 export interface ChatConversation {
@@ -37,4 +38,5 @@ export interface ChatConversation {
   createdAt: string;
   updatedAt: string;
   originChannel?: "im";
+  stickyRecipient?: ChatRoleAgentSender;
 }

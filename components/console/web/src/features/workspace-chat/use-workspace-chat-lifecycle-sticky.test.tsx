@@ -93,9 +93,11 @@ describe("sticky mention persistence and direct-role recovery", () => {
     expect(setSelectedMention).not.toHaveBeenCalled();
   });
 
-  it("restores only pure direct-role conversations and respects manual clear sentinel", () => {
+  it("restores direct-role conversations including mixed threads and respects manual clear sentinel", () => {
     expect(deriveDirectRoleMention([userMsg("m1", "rs-1")], [sampleSession])?.displayName).toBe("天气助手");
-    expect(deriveDirectRoleMention([userMsg("m1"), userMsg("m2", "rs-1")], [sampleSession])).toBeUndefined();
+    expect(deriveDirectRoleMention([userMsg("m1"), userMsg("m2", "rs-1")], [sampleSession])?.displayName).toBe("天气助手");
+    expect(deriveDirectRoleMention([userMsg("m1", "rs-1"), userMsg("m2")], [sampleSession])).toBeUndefined();
+    expect(deriveDirectRoleMention([], [sampleSession], { kind: "role_agent", agentAssetId: "agent-weather", sessionId: "rs-1", displayName: "天气助手" })?.displayName).toBe("天气助手");
 
     const setSelectedMention = vi.fn();
     const convKey = "skymythos:sticky-mention:user-1:ws-1:conv-1";

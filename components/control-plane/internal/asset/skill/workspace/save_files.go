@@ -36,6 +36,9 @@ func (s *Service) SaveFiles(ctx context.Context, principal identity.Principal, r
 	if err != nil || compiled.Metadata.Name != value.Name {
 		return Draft{}, ErrInvalid
 	}
+	if preferred := strings.TrimSpace(compiled.Metadata.Version); preferred != "" && !strings.HasPrefix(preferred, "0.0.0-training.") && !registry.IsEmployeeInternalSkillName(value.Name) {
+		return s.storeCurrentWithVersion(ctx, principal, value, request.ExpectedRevision, preferred)
+	}
 	return s.storeCurrent(ctx, principal, value, request.ExpectedRevision)
 }
 

@@ -41,6 +41,12 @@ var (
 	manifestOriginInternalPattern       = regexp.MustCompile(`(?m)^\s*origin:\s*employee_internal(?:\s|$)`)
 )
 
+// IsEmployeeInternalSkillName 判断 Skill 名称是否符合员工训练或经验形成自动产出的命名模式。
+func IsEmployeeInternalSkillName(name string) bool {
+	trimmed := strings.TrimSpace(name)
+	return employeeCultivationSkillNamePattern.MatchString(trimmed) || formedEmployeeSkillNamePattern.MatchString(trimmed) || trainedEmployeeSkillNamePattern.MatchString(trimmed)
+}
+
 // IsEmployeeInternalSkill 判断能力是否为员工训练或经验形成自动产出的内部 Skill。
 func IsEmployeeInternalSkill(c Capability) bool {
 	if c.Kind != KindSkill {
@@ -61,8 +67,7 @@ func IsEmployeeInternalSkill(c Capability) bool {
 	if strings.HasPrefix(owner, "employee-") || strings.HasPrefix(owner, "employee:") {
 		return true
 	}
-	name := strings.TrimSpace(c.Name)
-	return employeeCultivationSkillNamePattern.MatchString(name) || formedEmployeeSkillNamePattern.MatchString(name) || trainedEmployeeSkillNamePattern.MatchString(name)
+	return IsEmployeeInternalSkillName(c.Name)
 }
 
 func (r *Registry) List(ctx context.Context, principal identity.Principal, request ListRequest) ([]Capability, error) {
@@ -227,6 +232,8 @@ func (r *Registry) Publish(ctx context.Context, principal identity.Principal, re
 	capability.Draft = nil
 	if request.UpdateLatest {
 		capability.Tags["latest"] = request.Version
+		capability.Tags["published"] = request.Version
+		delete(capability.Tags, "preview")
 		capability.TagRevision++
 	}
 	r.recordUpdate(&capability, principal)
@@ -327,6 +334,15 @@ func (r *Registry) mutate(ctx context.Context, principal identity.Principal, req
 		target.YankedAt = &now
 	} else {
 		target.DeprecatedAt = &now
+	}
+	if yank && capability.Tags["published"] == request.Version {
+		delete(capability.Tags, "published")
+		for _, candidate := range sortedNewest(capability.Releases) {
+			if candidate.YankedAt == nil && !isSavedSnapshotVersion(candidate.Version) {
+				capability.Tags["published"] = candidate.Version
+				break
+			}
+		}
 	}
 	if yank && capability.Tags["latest"] == request.Version {
 		delete(capability.Tags, "latest")

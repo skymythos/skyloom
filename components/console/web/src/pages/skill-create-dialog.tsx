@@ -42,6 +42,7 @@ export function SkillCreateDialog({ workspaceId, owner, initialScope, initialMod
         try {
           let draft = await uploadSkillZip({ workspaceId, scope, file: item.file });
           let versionConflict = "";
+          let publishedOk = false;
           if (draft.validation?.valid) {
             const explicitVersion = draft.validation.version?.trim();
             const candidates = resolveZipPublishCandidates(explicitVersion);
@@ -54,6 +55,7 @@ export function SkillCreateDialog({ workspaceId, owner, initialScope, initialMod
                   version,
                 });
                 draft = published.draft;
+                publishedOk = true;
                 break;
               } catch (publishErr) {
                 const isConflict = typeof publishErr === "object" && publishErr !== null && "status" in publishErr && publishErr.status === 409;
@@ -71,7 +73,9 @@ export function SkillCreateDialog({ workspaceId, owner, initialScope, initialMod
           }
           const resultMessage = versionConflict
             ? new LocalizedError("skill.lifecycle.importedSnapshotConflict", { version: versionConflict })
-            : new LocalizedError(installed ? "skill.lifecycle.imported" : "skill.lifecycle.importedOnly");
+            : !publishedOk
+              ? new LocalizedError("skill.lifecycle.importedSnapshotUnpublished")
+              : new LocalizedError(installed ? "skill.lifecycle.imported" : "skill.lifecycle.importedOnly");
           updateZip(item.id, { status: "success", draft, message: resultMessage });
           successful++;
         } catch (reason) {

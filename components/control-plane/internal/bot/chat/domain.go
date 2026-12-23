@@ -205,6 +205,8 @@ type Conversation struct {
 	UpdatedAt                time.Time                                   `json:"updatedAt"`
 	// OriginChannel 标记这段 Runner 会话同时被 IM 使用。历史仍在 Runner，不在这里复制。
 	OriginChannel string `json:"originChannel,omitempty"`
+	// StickyRecipient 表示会话最近一次用户直连派发的员工接收方，供跨标签页/跨设备恢复混合会话。
+	StickyRecipient *MessageAgent `json:"stickyRecipient,omitempty"`
 }
 
 type Message struct {

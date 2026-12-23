@@ -266,7 +266,8 @@ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT (organiz
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			if pgErr.ConstraintName == "im_application_claims_pkey" {
-				return providerConfigRecord{}, ErrIMApplicationClaimed
+				_ = tx.Rollback(ctx)
+				return providerConfigRecord{}, r.resolveIMClaimConflict(ctx, value.Config.ID, value.Config.AppID)
 			}
 			return providerConfigRecord{}, ErrRevisionConflict
 		}

@@ -256,8 +256,7 @@ func (r *Runtime) Run(ctx context.Context, request agentruntime.RuntimeRequest) 
 			if failure := invalidToolArguments(call.name, arguments); failure != nil {
 				diagnostic, recovered, diagnosticErr := tryRecoverToolArgumentFailure(plannerPolicy, assistantRecovery, call, failure.ToolArgumentFailure.Issue, len(arguments), request, timeoutContext)
 				if recovered && diagnosticErr != nil {
-					setFailure(&presentation, failurePresentation("tool_execution", "tool_no_progress", 0, "工具参数反复无效"))
-					return result, diagnosticErr
+					return setNoProgressFailure(&presentation, diagnosticErr, result)
 				}
 				if recovered {
 					toolResults, dependencyFailed = append(toolResults, providerToolResult{call: call, output: diagnostic}), dependencyFailed || plannerPolicy.recoverable(call.name)
@@ -270,8 +269,7 @@ func (r *Runtime) Run(ctx context.Context, request agentruntime.RuntimeRequest) 
 			if bindErr != nil {
 				diagnostic, recovered, diagnosticErr := recoverBindError(plannerPolicy, assistantRecovery, call, bindErr, len(arguments), request, timeoutContext)
 				if recovered && diagnosticErr != nil {
-					setFailure(&presentation, failurePresentation("tool_execution", "tool_no_progress", 0, "工具参数反复无效"))
-					return result, diagnosticErr
+					return setNoProgressFailure(&presentation, diagnosticErr, result)
 				}
 				if recovered {
 					toolResults, dependencyFailed = append(toolResults, providerToolResult{call: call, output: diagnostic}), dependencyFailed || plannerPolicy.recoverable(call.name)
@@ -307,45 +305,41 @@ func (r *Runtime) Run(ctx context.Context, request agentruntime.RuntimeRequest) 
 			}
 			if toolContextErr != nil {
 				observeToolTerminal(agentruntime.RuntimeCallFailed, errors.Join(executeErr, toolContextErr))
+				reason, message := "request_cancelled", "工具执行已取消"
 				if errors.Is(toolContextErr, context.DeadlineExceeded) {
-					setFailure(&presentation, failurePresentation("tool_execution", "tool_timeout", 0, "工具执行超时"))
-				} else {
-					setFailure(&presentation, failurePresentation("tool_execution", "request_cancelled", 0, "工具执行已取消"))
+					reason, message = "tool_timeout", "工具执行超时"
 				}
+				setFailure(&presentation, failurePresentation("tool_execution", reason, 0, message))
 				return result, toolContextErr
 			}
 			if errors.Is(executeErr, platformmcp.ErrToolTimeout) {
-				observeToolTerminal(agentruntime.RuntimeCallFailed, executeErr)
-				setFailure(&presentation, failurePresentation("tool_execution", "tool_timeout", 0, "工具执行超时"))
-				return result, context.DeadlineExceeded
+				return failToolOutputWithObserved(&presentation, observeToolTerminal, executeErr, result, "tool_timeout", "工具执行超时", context.DeadlineExceeded)
 			}
 			if errors.Is(executeErr, platformmcp.ErrToolOutputTooLarge) {
-				observeToolTerminal(agentruntime.RuntimeCallFailed, executeErr)
-				setFailure(&presentation, failurePresentation("tool_execution", "tool_output_too_large", 0, "工具返回内容超过限制"))
-				return result, ErrToolOutputTooLarge
+				return failToolOutputWithObserved(&presentation, observeToolTerminal, executeErr, result, "tool_output_too_large", "工具返回内容超过限制", ErrToolOutputTooLarge)
 			}
 			if errors.Is(executeErr, platformmcp.ErrToolOutputInvalid) {
-				observeToolTerminal(agentruntime.RuntimeCallFailed, executeErr)
-				setFailure(&presentation, failurePresentation("tool_execution", "invalid_tool_output", 0, "工具返回内容未通过校验"))
-				return result, ErrToolInvocation
+				return failToolOutputWithObserved(&presentation, observeToolTerminal, executeErr, result, "invalid_tool_output", "工具返回内容未通过校验", ErrToolInvocation)
 			}
 			if executeErr == nil {
 				if len(outputJSON) > definition.MaxOutputBytes {
-					observeToolTerminal(agentruntime.RuntimeCallFailed, ErrToolOutputTooLarge)
-					setFailure(&presentation, failurePresentation("tool_execution", "tool_output_too_large", 0, "工具返回内容超过限制"))
-					return result, ErrToolOutputTooLarge
+					return failToolOutput(&presentation, observeToolTerminal, result, "tool_output_too_large", "工具返回内容超过限制", ErrToolOutputTooLarge)
 				}
 				var outputValue any
 				if json.Unmarshal(outputJSON, &outputValue) != nil || !tool.ValidateOutput(outputValue) {
-					observeToolTerminal(agentruntime.RuntimeCallFailed, ErrToolInvocation)
-					setFailure(&presentation, failurePresentation("tool_execution", "invalid_tool_output", 0, "工具返回内容未通过校验"))
-					return result, ErrToolInvocation
+					return failToolOutput(&presentation, observeToolTerminal, result, "invalid_tool_output", "工具返回内容未通过校验", ErrToolInvocation)
 				}
 			}
 			if errors.Is(executeErr, agentruntime.ErrPlatformOperationRejected) {
-				observeToolTerminal(agentruntime.RuntimeCallFailed, executeErr)
-				setFailure(&presentation, failurePresentation("tool_execution", "platform_operation_rejected", 0, "平台查询重复失败，已停止本轮重试；请检查接口参数、权限或服务状态后重新发起。"))
-				return result, ErrToolInvocation
+				return failToolOutputWithObserved(&presentation, observeToolTerminal, executeErr, result, "platform_operation_rejected", "平台查询重复失败，已停止本轮重试；请检查接口参数、权限或服务状态后重新发起。", ErrToolInvocation)
+			}
+			diag, recovered, diagErr := recoverExecutionArgumentError(plannerPolicy, assistantRecovery, call, executeErr, len(arguments), request, timeoutContext)
+			if recovered && diagErr != nil {
+				return setNoProgressFailure(&presentation, diagErr, result)
+			}
+			if recovered {
+				toolResults, dependencyFailed = append(toolResults, providerToolResult{call: call, output: diag}), dependencyFailed || plannerPolicy.recoverable(call.name)
+				continue
 			}
 			if executeErr != nil || !json.Valid(outputJSON) {
 				observeToolTerminal(agentruntime.RuntimeCallFailed, errors.Join(executeErr, ErrToolInvocation))
@@ -428,7 +422,7 @@ func invalidToolArguments(toolName string, arguments json.RawMessage) *agentrunt
 	switch {
 	case len(arguments) == 0:
 		issue = "empty"
-	case len(arguments) > maxToolArgumentBytes:
+	case len(arguments) > toolArgumentLimitBytes(toolName):
 		issue = "too_large"
 	case !json.Valid(arguments):
 		issue = "invalid_json"

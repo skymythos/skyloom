@@ -54,7 +54,8 @@ export function MarketplaceSkillDetailPage() {
   const sources = useQuery({ queryKey: ["skill-sources", workspaceId], queryFn: () => listSkillSources({ workspaceId }), enabled: Boolean(item), retry: false });
   const source = sources.data?.find((candidate) => candidate.capabilityId === capabilityId);
   const latestRelease = item?.releases.find((candidate) => candidate.version === item.tags.latest);
-  const release = latestRelease ?? item?.releases[0];
+  const previewRelease = item?.tags.preview ? item.releases.find((candidate) => candidate.version === item.tags.preview) : undefined;
+  const release = previewRelease ?? latestRelease ?? item?.releases[0];
   const publishedVersions = (item?.releases ?? [])
     .filter((candidate) => !candidate.yankedAt && !isAutoSavedSnapshotVersion(candidate.version))
     .map((candidate) => candidate.version);

@@ -31,6 +31,7 @@ type SaveCurrentRequest struct {
 	Files            []skillbundle.File
 	SourceManifest   string
 	PreferredVersion string
+	MarkPublished    bool
 }
 
 // SavedSnapshotVersion 为内容快照生成紧凑的 SemVer 预发布版本号，避免超长摘要触发下游长度上限。
@@ -78,7 +79,7 @@ func (r *Registry) SaveCurrent(ctx context.Context, principal identity.Principal
 		value.Releases = append([]Release{{Version: version, SHA256: blob.SHA256, Manifest: manifest, ManifestSHA: hex.EncodeToString(digest[:]), Size: blob.Size, PublishedAt: r.now().UTC()}}, value.Releases...)
 	}
 	value.Draft = nil
-	value.Tags = savedCurrentTags(value.Tags, version, compiled.Metadata.Description, internal)
+	value.Tags = savedCurrentTags(value.Tags, value.Releases, version, compiled.Metadata.Description, internal, request.MarkPublished)
 	value.TagRevision++
 	r.recordUpdate(&value, principal)
 	if err := r.metadata.Store(ctx, value, ExpectedRevisions{Draft: &previousDraft, Tag: &previousTag}); err != nil {
@@ -215,7 +216,10 @@ func currentReplay(value Capability, request SaveCurrentRequest, version string)
 	if request.Revision != value.SourceRevision {
 		return false, nil
 	}
-	if value.Tags["latest"] != version || value.Scope != request.Scope || value.DisplayName != request.DisplayName {
+	if request.MarkPublished && value.Tags["published"] != version {
+		return false, nil
+	}
+	if effectiveSavedVersion(value) != version || value.Scope != request.Scope || value.DisplayName != request.DisplayName {
 		return false, ErrRevisionConflict
 	}
 	return true, nil
@@ -223,6 +227,26 @@ func currentReplay(value Capability, request SaveCurrentRequest, version string)
 
 func matchesManagedSkill(value Capability, scope Scope, workspaceID, name string) bool {
 	return value.Name == name && value.Scope == scope && (scope == ScopePublic || value.WorkspaceID == workspaceID)
+}
+
+func effectiveSavedVersion(value Capability) string {
+	if preview := strings.TrimSpace(value.Tags["preview"]); preview != "" {
+		return preview
+	}
+	return strings.TrimSpace(value.Tags["latest"])
+}
+
+func isSavedSnapshotVersion(version string) bool {
+	return strings.HasPrefix(strings.TrimSpace(version), "0.0.0-saved.")
+}
+
+func latestFormalReleaseVersion(releases []Release) string {
+	for _, candidate := range sortedNewest(releases) {
+		if candidate.YankedAt == nil && !isSavedSnapshotVersion(candidate.Version) {
+			return candidate.Version
+		}
+	}
+	return ""
 }
 
 func preferredCurrentVersion(value Capability, digest, preferred string) string {
@@ -237,14 +261,14 @@ func preferredCurrentVersion(value Capability, digest, preferred string) string 
 	return version
 }
 
-func savedCurrentTags(existing map[string]string, version, description string, internal bool) map[string]string {
-	tags := make(map[string]string, len(existing)+3)
+func savedCurrentTags(existing map[string]string, releases []Release, version, description string, internal, markPublished bool) map[string]string {
+	tags := make(map[string]string, len(existing)+5)
 	for k, v := range existing {
-		if k != "latest" && k != "description" {
+		if k != "latest" && k != "preview" && k != "description" {
 			tags[k] = v
 		}
 	}
-	tags["latest"] = version
+	applySavedVersionTags(tags, releases, version, markPublished)
 	if internal {
 		tags["origin"] = "employee_internal"
 	}
@@ -252,4 +276,20 @@ func savedCurrentTags(existing map[string]string, version, description string, i
 		tags["description"] = desc
 	}
 	return tags
+}
+
+func applySavedVersionTags(tags map[string]string, releases []Release, version string, markPublished bool) {
+	if markPublished {
+		tags["published"] = version
+		tags["latest"] = version
+		return
+	}
+	if isSavedSnapshotVersion(version) && tags["published"] != "" {
+		if formal := latestFormalReleaseVersion(releases); formal != "" {
+			tags["latest"] = formal
+			tags["preview"] = version
+			return
+		}
+	}
+	tags["latest"] = version
 }

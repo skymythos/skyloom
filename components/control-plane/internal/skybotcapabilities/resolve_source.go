@@ -118,6 +118,9 @@ func (s *Service) buildCapabilitySource(ctx context.Context, principal identity.
 }
 
 func latestCapabilityVersion(item capabilityregistry.Capability) string {
+	if v := item.Tags["preview"]; v != "" {
+		return v
+	}
 	if v := item.Tags["latest"]; v != "" {
 		return v
 	}

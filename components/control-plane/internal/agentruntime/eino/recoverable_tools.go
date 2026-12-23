@@ -116,3 +116,47 @@ func recoverBindError(
 	}
 	return tryRecoverToolArgumentDetail(plannerPolicy, recovery, call, "schema_mismatch", fieldPath, reason, size, request, ctx)
 }
+
+func recoverExecutionArgumentError(
+	plannerPolicy *plannerToolPolicy,
+	recovery *assistantRecoveryState,
+	call providerToolCall,
+	executeErr error,
+	size int,
+	request agentruntime.RuntimeRequest,
+	ctx context.Context,
+) (json.RawMessage, bool, error) {
+	if !errors.Is(executeErr, agentruntime.ErrRuntimeToolInvalidArguments) && !errors.Is(executeErr, agentruntime.ErrInvalidRuntimeTool) {
+		return nil, false, nil
+	}
+	fieldPath, reason := "$", "invalid runtime tool arguments"
+	if violation, ok := errors.AsType[*agentruntime.ToolSchemaViolationError](executeErr); ok {
+		fieldPath = violation.FieldPath
+		reason = violation.Constraint
+	} else if next, ok := agentruntime.RuntimeToolRecovery(executeErr); ok != nil && next != "" {
+		reason = next
+	}
+	return tryRecoverToolArgumentDetail(plannerPolicy, recovery, call, "invalid_arguments", fieldPath, reason, size, request, ctx)
+}
+
+func failToolOutput(presentation *agentruntime.RuntimePresentation, observe func(agentruntime.RuntimeCallPhase, error), result agentruntime.RuntimeResult, reason, message string, err error) (agentruntime.RuntimeResult, error) {
+	return failToolOutputWithObserved(presentation, observe, err, result, reason, message, err)
+}
+
+func failToolOutputWithObserved(presentation *agentruntime.RuntimePresentation, observe func(agentruntime.RuntimeCallPhase, error), observedErr error, result agentruntime.RuntimeResult, reason, message string, returnErr error) (agentruntime.RuntimeResult, error) {
+	observe(agentruntime.RuntimeCallFailed, observedErr)
+	setFailure(presentation, failurePresentation("tool_execution", reason, 0, message))
+	return result, returnErr
+}
+
+func setNoProgressFailure(presentation *agentruntime.RuntimePresentation, err error, result agentruntime.RuntimeResult) (agentruntime.RuntimeResult, error) {
+	setFailure(presentation, failurePresentation("tool_execution", "tool_no_progress", 0, "工具参数反复无效"))
+	return result, err
+}
+
+func toolArgumentLimitBytes(toolName string) int {
+	if toolName == "prepare_employee_create__v1" {
+		return 256 << 10
+	}
+	return maxToolArgumentBytes
+}
