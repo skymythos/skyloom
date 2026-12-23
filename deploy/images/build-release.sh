@@ -100,7 +100,7 @@ build_image() {
   shift 3
   cache_args=
   if [ "$cache" = registry ]; then
-    cache_args="--cache-from type=registry,ref=$registry/fusion-build-cache:$name --cache-to type=registry,ref=$registry/fusion-build-cache:$name,mode=max,image-manifest=true,oci-mediatypes=true"
+    cache_args="--cache-from type=registry,ref=$registry/skyloom-build-cache:$name --cache-to type=registry,ref=$registry/skyloom-build-cache:$name,mode=max,image-manifest=true,oci-mediatypes=true"
   fi
   browser_arg=
   if [ -n "${FUSION_BROWSER_DOWNLOAD_BASE_URL:-}" ]; then
@@ -132,26 +132,26 @@ read_digest() {
 tag=$(toolchain_tag "$platform")
 toolchain_ref=
 if [ "$rebuild_toolchain" = 0 ]; then
-  existing=$(docker buildx imagetools inspect "$registry/fusion-toolchain:$tag" --format '{{json .Manifest}}' 2>/dev/null | jq -r .digest 2>/dev/null || true)
+  existing=$(docker buildx imagetools inspect "$registry/skyloom-toolchain:$tag" --format '{{json .Manifest}}' 2>/dev/null | jq -r .digest 2>/dev/null || true)
   if printf '%s' "$existing" | grep -Eq '^sha256:[a-f0-9]{64}$'; then
-    toolchain_ref="$registry/fusion-toolchain@$existing"
+    toolchain_ref="$registry/skyloom-toolchain@$existing"
     echo "工具链未变，复用 $toolchain_ref" >&2
   fi
 fi
 if [ -z "$toolchain_ref" ]; then
-  build_image toolchain fusion-toolchain "$tag" \
+  build_image toolchain skyloom-toolchain "$tag" \
     -f "$project_root/deploy/images/Dockerfile.toolchain" \
     --build-arg "FUSION_TOOLCHAIN_TAG=$tag" \
     "$project_root"
-  toolchain_ref="$registry/fusion-toolchain@$image_digest"
+  toolchain_ref="$registry/skyloom-toolchain@$image_digest"
 fi
 
-build_image control-plane fusion-control-plane "sha-$commit" --target control-plane "$project_root"
-control_plane_ref="$registry/fusion-control-plane@$image_digest"
+build_image control-plane skyloom-control-plane "sha-$commit" --target control-plane "$project_root"
+control_plane_ref="$registry/skyloom-control-plane@$image_digest"
 
-build_image runtime fusion-runtime "sha-$commit" --target runtime \
+build_image runtime skyloom-runtime "sha-$commit" --target runtime \
   --build-arg "FUSION_TOOLCHAIN_IMAGE=$toolchain_ref" "$project_root"
-runtime_ref="$registry/fusion-runtime@$image_digest"
+runtime_ref="$registry/skyloom-runtime@$image_digest"
 
 result=$(printf '%s\n' "toolchain=$toolchain_ref" "controlPlane=$control_plane_ref" "runtime=$runtime_ref")
 if [ -n "$env_file" ]; then

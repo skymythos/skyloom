@@ -89,7 +89,7 @@ jobs:
     needs: billing
     if: github.event_name != 'pull_request' && needs.billing.outputs.proceed != 'false'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     permissions:
       contents: read
       packages: write
@@ -146,9 +146,9 @@ jobs:
           {
             echo '| 镜像 | digest 引用 |'
             echo '| --- | --- |'
-            echo "| fusion-toolchain | \`${TOOLCHAIN}\` |"
-            echo "| fusion-control-plane | \`${CONTROL_PLANE}\` |"
-            echo "| fusion-runtime | \`${RUNTIME}\` |"
+            echo "| skyloom-toolchain | \`${TOOLCHAIN}\` |"
+            echo "| skyloom-control-plane | \`${CONTROL_PLANE}\` |"
+            echo "| skyloom-runtime | \`${RUNTIME}\` |"
             echo
             echo 'Helm values：'
             echo

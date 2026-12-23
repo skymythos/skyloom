@@ -14,7 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 NUMBER = r"(?:0|[1-9][0-9]*)"
 TAG = re.compile(rf"v{NUMBER}\.{NUMBER}\.{NUMBER}(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?(?:\+[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?")
-IMAGES = {"toolchain": "fusion-toolchain", "controlPlane": "fusion-control-plane", "runtime": "fusion-runtime"}
+IMAGES = {"toolchain": "skyloom-toolchain", "controlPlane": "skyloom-control-plane", "runtime": "skyloom-runtime"}
 
 
 def run(*args):
@@ -145,7 +145,7 @@ def publish(args):
              "镜像已通过 digest 冒烟检查；不包含集群凭据，不自动部署。")
     prerelease = ["--prerelease"] if "-" in args.tag.split("+", 1)[0] else []
     run("gh", "release", "create", args.tag, "--repo", repo, "--verify-tag", "--draft",
-        "--title", f"Fusion {args.tag}", "--notes", notes, *prerelease)
+        "--title", f"Skyloom {args.tag}", "--notes", notes, *prerelease)
     run("gh", "release", "upload", args.tag, *assets, "--repo", repo)
     verify_remote_tag(repo, args.tag, commit)
     # 上传任一步失败都保留 draft；不删除或覆盖已有 Release。

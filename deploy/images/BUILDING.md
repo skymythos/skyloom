@@ -56,7 +56,7 @@ bash deploy/images/with-apt-network_test.sh node:24-bookworm
 
 ```sh
 deploy/images/build-runtime-overlay.sh \
-  --base-image ghcr.io/skymythos/fusion-runtime@sha256:<原始完整digest> \
+  --base-image ghcr.io/skymythos/skyloom-runtime@sha256:<原始完整digest> \
   --harnesses claude,qwen \
   --npm-registry https://registry.npmjs.org \
   --tag <私有镜像仓库>/fusion-runtime:with-overlays
@@ -64,7 +64,7 @@ deploy/images/build-runtime-overlay.sh \
 
 ## 配套组件镜像与本地镜像仓库
 
-除三个核心发布镜像（`fusion-toolchain`、`fusion-control-plane`、`fusion-runtime`）外，按需构建配套组件镜像：
+除三个核心发布镜像（`skyloom-toolchain`、`skyloom-control-plane`、`skyloom-runtime`）外，按需构建配套组件镜像：
 
 ```sh
 # MCP Gateway（内置 fusion-lark-mcp）

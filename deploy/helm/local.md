@@ -59,14 +59,14 @@ kubectl --context minikube get crd sandboxes.agents.x-k8s.io
 
 ```yaml
 images:
-  controlPlane: ghcr.io/skymythos/fusion-control-plane@sha256:<实际64位摘要>
-  runtime: ghcr.io/skymythos/fusion-runtime@sha256:<实际64位摘要>
+  controlPlane: ghcr.io/skymythos/skyloom-control-plane@sha256:<实际64位摘要>
+  runtime: ghcr.io/skymythos/skyloom-runtime@sha256:<实际64位摘要>
   pullSecrets:
     - name: fusion-ghcr-pull
 lightrag:
-  image: ghcr.io/skymythos/fusion-lightrag:v1.5.6-namespace.3@sha256:<实际64位摘要>
+  image: ghcr.io/skymythos/skyloom-lightrag:v1.5.6-namespace.3@sha256:<实际64位摘要>
 embedding:
-  image: ghcr.io/skymythos/fusion-embedding-runtime@sha256:<实际64位摘要>
+  image: ghcr.io/skymythos/skyloom-embedding-runtime@sha256:<实际64位摘要>
 ```
 
 `fusion-ghcr-pull` 必须事先创建在安装 namespace 中，内容仅包含 GHCR 专用只读认证；本机 `docker login` 不会自动给 Kubernetes 配置凭据。不要将写 token 写入 values，也不要直接把含 credential helper 的宿主 Docker config 当作拉取 Secret。

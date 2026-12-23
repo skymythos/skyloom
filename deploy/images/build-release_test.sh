@@ -57,7 +57,7 @@ out=$(run_build --values-file "$fixture/values.yaml" 2>/dev/null)
 [ "$(printf '%s\n' "$out" | grep -c '@sha256:')" = 3 ] || fail "stdout 的 ref 缺少 digest"
 [ "$(printf '%s\n' "$out" | cut -d= -f1 | paste -sd, -)" = toolchain,controlPlane,runtime ] || fail "key 顺序不对"
 if grep -q -- '-f .*deploy/images/Dockerfile.toolchain' "$FAKE_DOCKER_LOG"; then fail "工具链已存在时仍然重建"; fi
-grep -q -- '--build-arg FUSION_TOOLCHAIN_IMAGE=ghcr.io/example/fusion-toolchain@sha256:' "$FAKE_DOCKER_LOG" || fail "运行时镜像没有使用工具链 digest"
+grep -q -- '--build-arg FUSION_TOOLCHAIN_IMAGE=ghcr.io/example/skyloom-toolchain@sha256:' "$FAKE_DOCKER_LOG" || fail "运行时镜像没有使用工具链 digest"
 [ "$(grep -c '^  [A-Za-z]*: ' "$fixture/values.yaml")" = 2 ] || fail "values 文件的 images 键不是两个"
 grep -q '^  runtime: ' "$fixture/values.yaml" || fail "values 文件缺少 runtime"
 
@@ -70,7 +70,7 @@ run_build --rebuild-toolchain >/dev/null 2>&1
 grep -q -- '-f .*deploy/images/Dockerfile.toolchain' "$FAKE_DOCKER_LOG" || fail "--rebuild-toolchain 没有生效"
 
 run_build --cache registry >/dev/null 2>&1
-grep -q -- 'type=registry,ref=ghcr.io/example/fusion-build-cache:runtime' "$FAKE_DOCKER_LOG" || fail "缺少 registry 缓存参数"
+grep -q -- 'type=registry,ref=ghcr.io/example/skyloom-build-cache:runtime' "$FAKE_DOCKER_LOG" || fail "缺少 registry 缓存参数"
 
 set +e
 (cd "$fixture/repo" && "$script" build --registry GHCR.io/Example >/dev/null 2>&1)

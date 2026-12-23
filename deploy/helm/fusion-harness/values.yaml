@@ -369,7 +369,7 @@ embedding:
   maxInputTokens: 8192
   # 首次部署自动注册平台网关，已有配置不会被覆盖。
   bootstrapGateway: true
-  image: ghcr.io/skymythos/fusion-embedding-runtime:llama-b10621
+  image: ghcr.io/skymythos/skyloom-embedding-runtime:llama-b10621
   imagePullPolicy: ""
   runtimeClassName: "" # 空值复用集群默认运行时；GPU 节点可指定已安装的 NVIDIA RuntimeClass。
   extraArgs: [] # 在固定模型参数后追加独立 CLI 参数，例如 ["--flash-attn", "off"]。

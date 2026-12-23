@@ -12,7 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 TAG = "v1.2.3-rc.1"
-REFS = {name: f"ghcr.io/skymythos/fusion-{name}@sha256:" + digit * 64
+REFS = {name: f"ghcr.io/skymythos/skyloom-{name}@sha256:" + digit * 64
         for name, digit in [("toolchain", "1"), ("control-plane", "2"), ("runtime", "3")]}
 
 
@@ -124,7 +124,7 @@ elif args[1] == "upload":
         self.assertFalse((self.repo / "pwned").exists())
 
     def test_rejects_mutable_or_wrong_image_roles(self):
-        for ref in ["ghcr.io/skymythos-ai/fusion-runtime:latest", REFS["toolchain"],
+        for ref in ["ghcr.io/skymythos/skyloom-runtime:latest", REFS["toolchain"],
                     REFS["runtime"] + "\nextra"]:
             result = self.invoke("package", "--toolchain", REFS["toolchain"], "--control-plane",
                                  REFS["control-plane"], "--runtime", ref)
@@ -169,6 +169,7 @@ elif args[1] == "upload":
         self.assertIn("--draft", mutations[0])
         self.assertIn("--verify-tag", mutations[0])
         self.assertIn("--prerelease", mutations[0])
+        self.assertIn(f"Skyloom {TAG}", mutations[0])
         self.assertTrue(any("--paginate" in args for args in self.calls()))
         self.assertIn("--draft=false", mutations[2])
         self.assertNotIn("--clobber", mutations[1])
