@@ -1,33 +1,35 @@
-# SkyMythos Overview
+# Harness guide
 
-> An enterprise AI-Native Harness for private deployment—connecting structured goals, verified knowledge, AI employees, and isolated runtimes into auditable deliverables.
+> Start tasks in SkyBot, set up employees and knowledge bases, and follow approvals and deliverables in Inbox.
 
-**SkyMythos** is an enterprise **AI-Native Harness** designed for private deployment. Describe your objective in plain language, and SkyMythos coordinates authorized team knowledge, connected enterprise tools, and specialized AI employees inside isolated execution environments—handing over source-cited reports, reviewable code diffs, and check logs while turning approved methods into reusable organizational assets.
+> Official URL: https://skymythos.ai/docs/
 
-> **Scope & Evaluation Notice**
-> This documentation covers product overview, beginner quickstarts, full feature reference, hands-on practice cases, and Kubernetes operations. Available models, connectors, and runtimes depend on your active deployment. Teams evaluating enterprise onboarding can [request a POC](/poc) or review [Pricing & Licensing](/pricing).
+SkyMythos Harness runs on Skyloom. You can [self-host Community Edition](en/enterprise-reference/licensing-and-support.md). Enterprise includes all Community features and offers private deployment and customization.
+
+In the sidebar, **EE only** means the main workflow requires Enterprise Edition. **Includes EE** means only some features require it. Look for <Enterprise /> beside those features and select the label to compare editions.
 
 ## Core Capabilities
 
-- **Natural Language & Structured Intent**: Launch work by stating clear goals, authorized materials, deliverables, and human boundaries—without fragile glue scripts.
-- **Governed Planning & Multi-Stage Execution**: Progress smoothly from instant SkyBot chats to persistent Projects and deterministic multi-stage engineering Flows.
-- **Code & Multi-Format Document Handling**: Read and process text, Markdown, PDFs, images, and Git repositories to produce structured reports, summaries, or reviewable diffs.
-- **Persistent Dev Machines & Isolated Sandboxes**: Give engineers a dedicated persistent machine backed by Kubernetes storage while running formal engineering Tasks in isolated per-task Sandboxes.
-- **Concurrent Threads & Background Runs**: Run multiple Project threads, Tasks, and scheduled Automations in parallel while handling approvals centrally in your Inbox.
-- **Verifiable Delivery & Compounding Capabilities**: Keep full tool traces, exact document citations, and Unit Gate logs—promoting only human-reviewed methods into AI employees and Knowledge releases.
+- [SkyBot and Projects](en/features/projects.md): hold conversations and collaborate around shared context.
+- [Engineering Tasks](en/features/engineering-suite/tasks.md): organize engineering work around repositories and requirements.
+- [Autopilot](en/features/autopilot-suite/autopilot.md): manage hosted agents, sessions, and automations.
+- [AI Employees](en/features/employees.md) and [Knowledge](en/features/knowledge-suite/knowledge.md): manage reusable expertise and information.
+- [Connectors](en/features/connectors.md) and [Cloud Computer](en/features/dev-environments.md): configure tool connections and execution environments.
+- [Harness OpenAPI](en/openapi/index.md) provides the specification and examples for calling agents, triggering flows and searching knowledge from your application.
 
 ## Applicable Scenarios
 
 | Scenario Category | What You Can Do with SkyMythos | Where to Start |
 | --- | --- | --- |
-| Daily Office & Business Ops | Draft and verify policy documents, triage customer feedback, pre-check compliance terms, and build operational digests | [Create a Task](/docs/create-task) / [Projects](/docs/projects) |
-| Software Engineering Delivery | Explore repositories, implement bounded features, add unit tests, run pre-review checks, and hand over Git diffs | [Engineering Tasks](/docs/tasks) / [Dev Machines](/docs/dev-environments) |
-| Long-Lived Project Collaboration | Maintain shared project directories, repositories, and sourced project memory across multi-day initiatives | [Projects](/docs/projects) |
-| Specialized AI Employees | Invoke configured role specialists (HR, Finance, Legal, Engineering) to reuse standardized methods | [AI Employees](/docs/employees) |
-| External Service Integrations | Connect Git hosts, Feishu/Lark, Slack, WeCom, DingTalk, and governed MCP servers to operate across enterprise tools | [Connectors](/docs/connectors) / [IM Integrations](/docs/im-integration) |
-| Enterprise Knowledge Compounding | Curate team knowledge bases with strict version releases and permissions so every claim links back to source | [Enterprise Knowledge](/docs/knowledge) |
+| Daily Office & Business Ops | Draft and verify policy documents, triage customer feedback, pre-check compliance terms, and build operational digests | [Create a Task](en/getting-started/create-task.md) / [Projects](en/features/projects.md) |
+| Software Engineering Delivery | Explore repositories, implement bounded features, add unit tests, run pre-review checks, and hand over Git diffs | [Engineering Tasks](en/features/engineering-suite/tasks.md) / [Cloud Computer](en/features/dev-environments.md) |
+| Long-Lived Project Collaboration | Maintain shared project directories, repositories, and sourced project memory across multi-day initiatives | [Projects](en/features/projects.md) |
+| Autopilot Agents, Sessions & Flows | Host 7×24 Managed Agents with multi-turn stateful Sessions & MCP approval gates, or run event-driven Flows | [Autopilot & Managed Agents](en/features/autopilot-suite/autopilot.md) / [Managed Agent Sessions](en/features/autopilot-suite/managed-sessions.md) |
+| Specialized AI Employees | Invoke configured role specialists (HR, Finance, Legal, Engineering) to reuse standardized methods | [AI Employees](en/features/employees.md) |
+| External Service Integrations | Connect Git hosts, Feishu/Lark, Slack, WeCom, DingTalk, and governed MCP servers to operate across enterprise tools | [Connectors](en/features/connectors.md) / [IM Integrations](en/im-integration/index.md) |
+| Enterprise Knowledge Compounding | Curate team knowledge bases with strict version releases and permissions so every claim links back to source | [Enterprise Knowledge](en/features/knowledge-suite/knowledge.md) |
 
-For a detailed breakdown across business and engineering roles, see [Applicable Scenarios](/docs/scenarios).
+For a detailed breakdown across business and engineering roles, see [Applicable Scenarios](en/getting-started/scenarios.md).
 
 ## How SkyMythos Differs from Traditional AI Chat
 
@@ -35,32 +37,21 @@ For a detailed breakdown across business and engineering roles, see [Applicable 
 | --- | --- | --- |
 | Execution Reach | Text suggestions inside a single chat box | Executes in isolated sandboxes with authorized repos and tools |
 | Context Handling | Manual copy-paste on every new conversation | Real-time permission-checked knowledge recall and frozen TaskSpecs |
-| Workflow Structure | One long thread mixing exploration and edits | Dedicated surfaces for Quick Chats, Projects, Flows, and Automations |
+| Workflow Structure | One long thread mixing exploration and edits | Dedicated surfaces for Quick Chats, Projects, Tasks, and Autopilot (Managed Agents, Sessions & Flows) |
 | Delivery Standard | Ends with an unverified text reply | Hands over Artifacts, source citations, Git diffs, and Unit Gate logs |
 | Capability Retention | Useful prompts stay buried in personal history | Curated into reviewable AI employee proposals and versioned Knowledge |
 
 ## Understand the Workspace UI
 
-Inside the SkyMythos Web Console, work happens across four coordinated zones (detailed in [Sidebar & Console Layout](/docs/workspace-guide)):
+Inside the SkyMythos Web Console, work happens across four coordinated zones (detailed in [Sidebar & Console Layout](en/features/workspace-guide.md)):
 
 | UI Region | Location & Core Function |
 | --- | --- |
-| Top Bar & Status Strip | Switch active Workspaces, monitor Dev Machine service health, open notifications, and toggle language or Light/Dark theme |
-| Left Navigation Rail | Switch top-level modules (Overview, Inbox, SkyBot, Dev Machines, Tasks, Automations, AI Employees, Knowledge, Observability, Capabilities, Connectors, Settings) and context sidebars |
-| Main Workspace Canvas | Displays conversation threads, task creation drawers, code diffs, artifact details, or Flow editors |
+| Workspace & Account | Switch Workspaces in the left rail and manage preferences through the account menu |
+| Left Navigation Rail | Switch modules and browse conversations, projects, or feature groups in the contextual sidebar |
+| Main Workspace Canvas | Displays conversation threads, task creation drawers, code diffs, artifact details, or Autopilot flow editors |
 | Right Assistant & Context Area | Toggle the global Platform Assistant for help or draft proposals, and inspect run context, files, and deliverables |
-
-> **Screenshot**: Annotated four-zone workspace layout in SkyMythos Web Console
-> - 1. **Top Modules & Workspace Bar**: Switch between SkyBot, Employees, Automations, Knowledge, Capabilities, active Workspaces, language, and Light/Dark themes.
-> - 2. **Conversations & Projects Rail**: Move cleanly between Quick Chats, persistent Projects, and formal Engineering Tasks without cross-thread leakage.
-> - 3. **Goal Composer & Context**: Enter structured four-part goals and attach authorized Knowledge Bases, workspace directories, or compatible models.
-> - 4. **Workspace, Memory & Live Runtime Bar**: Inspect Project collaboration threads, Workspace files, AGENTS.md, Project Memory, and active runtime health.
 
 ## Recommended Reading Order
 
-- **1. Create a Task** (`/docs/create-task`) — Learn how to pick the right entry point, structure your prompt, and bind context.
-- **2. Task Management** (`/docs/task-management`) — Track active work across Overview and Inbox, handle approvals, and resume failed stages.
-- **3. Task Conversation** (`/docs/conversation`) — Steer ongoing threads, upload supplementary materials, summon employees, and control runs.
-- **4. Viewing Results** (`/docs/results`) — Inspect Artifacts, workspace files, Git diffs, Unit Gate checks, and exact source citations.
-- **5. Start Your First Task** (`/docs/getting-started`) — Follow a five-step walkthrough to complete your first verifiable piece of work.
-- **6. 10 Essential Usage Tips** (`/docs/efficient-tips`) — Avoid common pitfalls with good-vs-bad prompt examples and staged execution habits.
+- **Getting started** (`en/getting-started/getting-started.md`) — <Card title="Console layout" href="/docs/workspace-guide">Find navigation, conversations, and project context.</Card> <Card title="Create a task" href="/docs/create-task">Choose an entry point and structure your instructions.</Card> <Card title="Task management" href="/docs/task-management">Track progress and handle pending items.</Card> <Card title="Task conversation" href="/docs/conversation">Add context and control runs.</Card> <Card title="View results" href="/docs/results">Review deliverables, checks, and citations.</Card> <Card title="Usage tips" href="/docs/efficient-tips">Improve collaboration with clear instructions and staged work.</Card> </Cards> To get started, review the [edition comparison](/docs/licensing-and-support#editions). For a commercial deployment, see [plans and pricing](/pricing) and [book a demo](/poc) to discuss your use case.

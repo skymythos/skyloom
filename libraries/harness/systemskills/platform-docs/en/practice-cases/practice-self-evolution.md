@@ -1,36 +1,38 @@
-# Practice 5: Self-Evolution — Custom Employees & Skills
+# Case 5: Turning Past Work into Employees & Skills
 
 > Distill proven methods from completed runs into specialized AI Employees and shared Skills via experience analysis and explicit confirmation.
+
+> Official URL: https://skymythos.ai/docs/practice-self-evolution/
 
 The real payoff of an enterprise AI Harness is not a single lucky run—it is **making sure the next task starts stronger without repeating past trial and error**. This case shows how to evolve completed work into reusable AI Employees and Skills.
 
 ## Goal & Prerequisites
 
 - **Expected Deliverable**: A configured "API Convention Reviewer" AI Employee paired with a reusable workspace `Skill` for teammates.
-- **Prerequisites**: At least one completed SkyBot or engineering run with verified results, plus permission to author AI Employees and Capabilities assets.
+- **Prerequisites**: At least one completed SkyBot or engineering run with verified results, plus permission to author AI Employees and Marketplace assets.
 
 ## Step-by-Step Walkthrough
 
-### 1. Draft an AI Employee from Experience
+### 1. Organize Verified Methods
 
-Open **AI Employees** (`my-ai?section=employees`), click **Create Employee**, and switch to **Learn from Work Experience**. State the target role (e.g., "Pre-screen new REST API changes against team error-code and pagination standards").
+Review completed work and extract the objective, steps, sources, and human approval boundaries. Exclude material that should not be reused.
 
-### 2. Select Valid Sources & Review the Proposal
+### 2. Create an Employee
 
-Pick eligible work experience records (avoiding entries flagged ineligible or pending), click **Analyze Selected Experience**, inspect the proposed name, prompt, and sources, and click **Use Proposal & Edit Employee**.
+Open **AI Employees** and select **Create Employee**. Draft with the assistant or enter instructions, Skills, and model manually, then select MCP capabilities as needed.
 
-### 3. Complete Model & Scope Settings
+### 3. Trial and Save
 
-Verify the model, workspace visibility, and minimal required Skills or read-only Knowledge Bases, then click **Create Employee** to save immediately.
+Optionally run a small representative trial and review the output before completing creation.
 
-### 4. Refine Over Time via Explicit Training Confirmation
+### 4. Refine Through Training
 
-As the employee handles new tasks, open its detail view and run **Train Employee Definition**. Review the generated revision diff carefully and click **Confirm Training & Save Results** (remember: this updates instructions and bindings—not underlying LLM weights—and leaves in-flight snapshots untouched).
+From the employee detail page, select verified experience, review the proposed changes, and confirm the save. Training updates employee configuration, not model weights.
 
 > **Screenshot**: Refined AI Employee role prompt and bound Skill ready for team collaboration
-> - 1. **Hired Employees & Create**: Browse specialized teammates or launch experience-driven employee drafting.
-> - 2. **Start Collaboration & Actions**: Verify trained updates immediately inside a clean SkyBot session.
-> - 3. **Role Prompt & Capabilities**: Keep curated instructions and verified Skills modular and auditable.
+> - 1. **Hired employees and create**: Browse employees or create one.
+> - 2. **Start collaboration and actions**: Start work with the selected employee or open its actions.
+> - 3. **Role prompt and capabilities**: Edit the Prompt, Skills and model; connect systems, train and validate from the same page.
 
 ## Acceptance Checklist
 

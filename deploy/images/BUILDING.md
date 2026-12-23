@@ -56,10 +56,32 @@ bash deploy/images/with-apt-network_test.sh node:24-bookworm
 
 ```sh
 deploy/images/build-runtime-overlay.sh \
-  --base-image ghcr.io/skymythos-ai/fusion-runtime@sha256:<原始完整digest> \
+  --base-image ghcr.io/skymythos/fusion-runtime@sha256:<原始完整digest> \
   --harnesses claude,qwen \
   --npm-registry https://registry.npmjs.org \
   --tag <私有镜像仓库>/fusion-runtime:with-overlays
 ```
+
+## 配套组件镜像与本地镜像仓库
+
+除三个核心发布镜像（`fusion-toolchain`、`fusion-control-plane`、`fusion-runtime`）外，按需构建配套组件镜像：
+
+```sh
+# MCP Gateway（内置 fusion-lark-mcp）
+deploy/images/build-with-network.sh --platform linux/amd64 \
+  -f components/mcp-gateway/Dockerfile \
+  -t fusion-mcp-gateway:local .
+
+# LightRAG fork 镜像
+components/control-plane/deploy/local/lightrag/fork/build-image.sh
+
+# Embedding Runtime 镜像
+deploy/images/build-local-embedding-runtime.sh
+
+# 本地 S3 模拟服务（Ministack 补丁版）
+deploy/images/build-ministack.sh
+```
+
+推送至本地 registry 时通过 `FUSION_LOCAL_REGISTRY` 显式指定地址（如 `push-local-registry.sh` 默认 `localhost:5001`，与 `agent-sandbox` 测试脚本的 `localhost:5000` 区分；切换时保持双方一致）。
 
 参考：[Corepack registry 与代理](https://github.com/nodejs/corepack#environment-variables)、[Docker 预定义代理参数](https://docs.docker.com/build/building/variables/#proxy-arguments)、[BuildKit registry mirror](https://docs.docker.com/build/buildkit/configure/#registry-mirror)、[BuildKit 缓存](https://docs.docker.com/build/cache/optimize/)。

@@ -1,8 +1,10 @@
-# External Sync & Quality Governance
+# External Doc Sync
 
 > Collaborate across workspace knowledge bases, import explicit Lark/Feishu Docx links, monitor sync jobs, and govern quality and retirement.
 
-Enterprise Knowledge supports collaborative team maintenance, controlled external document imports, and ongoing quality analytics so shared team documentation stays accurate and trustworthy.
+> Official URL: https://skymythos.ai/docs/knowledge-sync/
+
+<Enterprise /> Importing selected Feishu or Lark documents, managing sync jobs in the console and checking knowledge quality require Enterprise Edition. In Community, you can write, publish and search documents in the [knowledge base](en/features/knowledge-suite/knowledge.md).
 
 ## Workspace Collaboration & Ownership
 
@@ -15,7 +17,7 @@ Inside a `Workspace Knowledge Base`, members collaborate according to their work
 
 ### Verify App Scopes & Grants
 
-Confirm an Org Admin enabled document grants (`docs:document.content:read` and `offline_access`) per the [Feishu Integration Guide](/docs/im-integration/feishu) or [Lark International Integration Guide](/docs/im-integration/lark).
+Confirm an Org Admin enabled document grants (`docs:document.content:read` and `offline_access`) per the [Feishu Integration Guide](en/im-integration/feishu.md) or [Lark International Integration Guide](en/im-integration/lark.md).
 
 ### Import by Explicit Docx URL
 
@@ -27,13 +29,13 @@ Open `Knowledge Sync` (`knowledge/sync`) in the context sidebar to track import 
 
 ## Quality Analytics & Retirement Lifecycle
 
-Use `Knowledge Quality` (`knowledge/quality`) to keep knowledge bases healthy over time:
+<Enterprise /> Use `Knowledge Quality` (`knowledge/quality`) to keep knowledge bases healthy over time:
 
-> **Screenshot**: Navigate directly between Scopes, Knowledge Sync jobs, and Quality Analytics
-> - 1. **Scopes, Sync & Quality Nav**: Jump between collection scopes, external sync job status, and quality diagnostics.
-> - 2. **Retrieval Test & New Base**: Run retrieval checks after importing updated Markdown or publishing a new revision.
-> - 3. **Published Knowledge Bases**: Confirm updated timestamps and visibility scope on destination Knowledge Bases.
+> **Screenshot**: Navigate between knowledge scopes, Knowledge sync jobs, and Knowledge quality
+> - 1. **Knowledge navigation**: Switch knowledge scope. Sync and quality tools require Enterprise.
+> - 2. **Search and create**: Search knowledge content or create a knowledge base.
+> - 3. **Knowledge base list**: Review names, purposes, scopes and update times.
 
 - **Spot Stale or Unsourced Entries**: Audit outdated documents, entries missing maintainers, or guidelines superseded by newer decisions; update drafts, publish new revisions, and re-run key retrieval checks.
 - **Archive Instead of Destructive Deletion**: When retiring obsolete documents referenced by past tasks, check downstream impact and archive cleanly rather than deleting bases teams still rely on.
-- **Keep Transcripts Out of Knowledge**: Never dump raw chat logs directly into authoritative Knowledge Bases—route distilled insights through [Memory](/docs/memory) or [AI Employee](/docs/employees) review flows first.
+- **Keep Transcripts Out of Knowledge**: Never dump raw chat logs directly into authoritative Knowledge Bases—route distilled insights through [Memory](en/features/memory.md) or [AI Employee](en/features/employees.md) review flows first.

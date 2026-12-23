@@ -15,8 +15,9 @@ import textwrap
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_SOURCE = REPOSITORY_ROOT.parent / "fusion-website" / "content" / "docs"
+DEFAULT_SOURCE = REPOSITORY_ROOT.parent / "skymythos-website" / "content" / "docs"
 DEFAULT_OUTPUT = REPOSITORY_ROOT / "libraries" / "harness" / "systemskills" / "platform-docs"
+PUBLIC_DOCS_ORIGIN = "https://skymythos.ai"
 SKILL_NAME = "skymythos-platform-docs"
 SKILL_ID = "builtin:skymythos-platform-docs"
 MAX_SKILL_MD_RUNES = 15500
@@ -24,7 +25,7 @@ MAX_SKILL_MD_RUNES = 15500
 FENCE_RE = re.compile(r"^\s*(```+|~~~+)")
 HEADING_ANCHOR_RE = re.compile(r"^(#{1,6}\s+.+?)\s+\[#[A-Za-z0-9_.:-]+\]\s*$")
 ATTR_RE = re.compile(r'(\w+)\s*=\s*"([^"]*)"')
-LINK_RE = re.compile(r"\[([^\]]+)\]\((/(?:zh|en)/docs[^)]*)\)")
+LINK_RE = re.compile(r"\[([^\]]+)\]\((/(?:(?:zh|en)/)?docs(?:/[^)\s]*)?)\)")
 DIAGRAM_TAG_RE = re.compile(r"<([A-Z][A-Za-z0-9]*Diagram)\b[^>]*/>")
 ANNOTATION_RE = re.compile(
     r'\{\s*step:\s*"([^"]*)"\s*,\s*title:\s*"([^"]*)"\s*,\s*description:\s*"([^"]*)"\s*,?\s*\}'
@@ -66,9 +67,21 @@ def fumadocs_slug(lang: str, rel_mdx: Path) -> str:
     ]
     if segments and segments[-1] == "index":
         segments = segments[:-1]
+    prefix = "/zh/docs" if lang == "zh" else "/docs"
     if not segments:
-        return f"/{lang}/docs"
-    return f"/{lang}/docs/" + "/".join(segments)
+        return prefix
+    return f"{prefix}/" + "/".join(segments)
+
+
+def public_doc_url(lang: str, rel_mdx: Path) -> str:
+    slug = fumadocs_slug(lang, rel_mdx)
+    return f"{PUBLIC_DOCS_ORIGIN}{slug}/"
+
+
+def resolve_lang_docs_dir(source_dir: Path, lang: str) -> Path:
+    lang_dir = source_dir / lang
+    harness_dir = lang_dir / "(harness)"
+    return harness_dir if harness_dir.is_dir() else lang_dir
 
 
 def parse_frontmatter(text: str, path: Path) -> tuple[str, str, str]:
@@ -200,11 +213,14 @@ def transform_mdx_body(body: str, lang: str, slug_map: dict[str, str]) -> str:
         def repl(match: re.Match[str]) -> str:
             label = match.group(1)
             raw_href = match.group(2)
-            base_href = raw_href.split("#", 1)[0]
+            base_href = raw_href.split("#", 1)[0].rstrip("/") or "/"
             mapped = slug_map.get(base_href)
             if mapped:
                 return f"[{label}]({mapped})"
-            return f"[{label}]({raw_href})"
+            normalized_href = raw_href
+            if normalized_href.startswith("/en/docs"):
+                normalized_href = normalized_href[len("/en"):]
+            return f"[{label}]({PUBLIC_DOCS_ORIGIN}{normalized_href})"
 
         return LINK_RE.sub(repl, text)
 
@@ -411,7 +427,7 @@ def render_skill_md(version: str, zh_docs: list[DocEntry], en_docs: list[DocEntr
             "",
             f"1. **按语言路由**：中文提问优先读取 `zh/`，英文提问优先读取 `en/`。",
             f"2. **整篇按需读取**：从下方目录选 1～3 篇最相关文档，调用 `system_skill_read__v1`（`skillId=\"{SKILL_ID}\"`，`path=\"<文档路径>\"`）读取完整正文后再回答。",
-            "3. **严守事实边界**：不凭记忆编造页面路径、回调地址、环境变量或权限 Scope；如问题同时涉及当前实例状态（如真实域名、已启用的连接器/工作区/模型），结合平台只读查询工具一并核实。",
+            "3. **严守事实边界**：不凭记忆编造页面路径、回调地址、环境变量或权限 Scope；如问题同时涉及当前实例状态（如真实域名、已启用的连接器/工作区/模型），结合平台只读查询工具一并核实；回答末尾可附带对应文档顶部的 `官方文档` / `Official URL` 链接便于用户在线查阅。",
             "",
             f"## 中文文档目录（{len(zh_docs)} 篇）",
             "",
@@ -433,27 +449,32 @@ def build_outputs(source_dir: Path) -> dict[str, bytes]:
     ordered_by_lang: dict[str, list[tuple[Path, str]]] = {}
     slug_map: dict[str, str] = {}
     for lang in ("zh", "en"):
-        lang_dir = source_dir / lang
+        lang_dir = resolve_lang_docs_dir(source_dir, lang)
         if not lang_dir.is_dir():
             raise FileNotFoundError(f"missing language docs directory: {lang_dir}")
         items = collect_ordered_docs(lang_dir, lang)
         ordered_by_lang[lang] = items
         for rel_mdx, _ in items:
-            slug_map[fumadocs_slug(lang, rel_mdx)] = output_rel_path(lang, rel_mdx)
+            slug = fumadocs_slug(lang, rel_mdx)
+            slug_map[slug] = output_rel_path(lang, rel_mdx)
+            if lang == "en":
+                slug_map["/en" + slug] = output_rel_path(lang, rel_mdx)
 
     entries_by_lang: dict[str, list[DocEntry]] = {"zh": [], "en": []}
     outputs: dict[str, bytes] = {}
 
     for lang in ("zh", "en"):
-        lang_dir = source_dir / lang
+        lang_dir = resolve_lang_docs_dir(source_dir, lang)
         for rel_mdx, group_title in ordered_by_lang[lang]:
             raw = (lang_dir / rel_mdx).read_text(encoding="utf-8")
             title, description, body = parse_frontmatter(raw, lang_dir / rel_mdx)
             cleaned_body = transform_mdx_body(body, lang, slug_map)
+            url = public_doc_url(lang, rel_mdx)
+            url_line = f"> 官方文档：{url}" if lang == "zh" else f"> Official URL: {url}"
             doc_parts = [f"# {title}"]
             if description:
                 doc_parts.extend(["", f"> {description}"])
-            doc_parts.extend(["", cleaned_body.rstrip()])
+            doc_parts.extend(["", url_line, "", cleaned_body.rstrip()])
             rel_out = output_rel_path(lang, rel_mdx)
             doc_text = "\n".join(doc_parts).strip() + "\n"
             outputs[rel_out] = doc_text.encode("utf-8")
@@ -472,7 +493,7 @@ def build_outputs(source_dir: Path) -> dict[str, bytes]:
     source_txt = "\n".join(
         [
             f"version: {version}",
-            "source_repo: fusion-website",
+            "source_repo: skymythos-website",
             f"source_commit: {commit}",
             f"docs_zh: {len(entries_by_lang['zh'])}",
             f"docs_en: {len(entries_by_lang['en'])}",
@@ -534,7 +555,7 @@ def write_outputs(output_dir: Path, expected: dict[str, bytes]) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE, help="Path to fusion-website/content/docs")
+    parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE, help="Path to skymythos-website/content/docs")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="Output directory for cleaned Markdown docs")
     parser.add_argument("--check", action="store_true", help="Check whether output directory is up to date without writing")
     args = parser.parse_args()

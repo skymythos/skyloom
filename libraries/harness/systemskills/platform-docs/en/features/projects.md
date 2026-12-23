@@ -1,6 +1,8 @@
-# SkyBot & Project Collaboration
+# SkyBot Chats & Projects
 
 > Distinguish Quick Chats from persistent Projects in SkyBot, and organize shared directories, repositories, coordination threads, and project memory.
+
+> Official URL: https://skymythos.ai/docs/projects/
 
 SkyBot is the starting point for most daily work. It supports both lightweight **Quick Chats** for instant exploration and persistent **Projects** for multi-day goals—keeping context, files, digital employees, and deliverables together.
 
@@ -17,7 +19,7 @@ SkyBot is the starting point for most daily work. It supports both lightweight *
 
 ### Open SkyBot and Create a Project
 
-Navigate to **SkyBot** in the primary rail and click **New Project** under the `Projects` section of the context sidebar.
+Navigate to **SkyBot** in the primary rail and click “+” beside `Projects` in the context sidebar.
 
 ### Set a Clear Long-Lived Name
 
@@ -45,9 +47,19 @@ In environments supporting mid-run steering, you can add clarifications while wo
 - **Unknown Delivery State**: Keep your original message and refresh status first rather than firing duplicate conflicting instructions across multiple windows.
 - **Stopping Main vs. Worker Threads**: Stopping the active main coordination turn does not automatically cancel already-dispatched worker threads or roll back external actions. Manage active background jobs directly in their respective thread controls.
 
-### 3. Shared Directories & Project Memory
+### 3. Shared Directories, Project Memory & Durable Checkpoints
 
 Threads inside the same Project read and write to a shared working directory and leverage sourced **Project Memory** (capturing confirmed facts, decisions, and leads). At the same time, each thread keeps its own isolated conversation history so unrelated discussions stay clean.
+
+SkyBot threads now benefit from **Full-Chain Durable Execution**:
+- **Thread Checkpoints**: Long-running worker threads record checkpoints across major steps so reconnects or container restarts pick up cleanly.
+- **Durable OAuth & Approval Pause/Resume**: When an action requires user OAuth consent or `smart_approval` / MCP permission review, the thread pauses cleanly without dropping state and **automatically resumes** once approved.
+
+## SkyBot Schedules, Quick Archiving & Personal Extensions
+
+- **SkyBot Schedules (`skybot/schedules`)**: Create recurring scheduled prompts for daily check-ins, triage digests, or personal briefings directly inside SkyBot without building a full multi-step Automation Flow.
+- **Conversation Archiving**: Archive finished exploratory threads from **Other conversations** in the sidebar while retaining searchable read-only transcripts.
+- **User-Scoped Extensions & Declarative CLI Sync**: Install user-scoped Marketplace extensions directly into your SkyBot workspace, and sync your personal CLI packages declaratively across sessions via `/account/preferences`.
 
 ## Reviewing Results, Archiving, and FAQ
 
@@ -56,8 +68,8 @@ After reading the main thread summary, open the linked worker threads, tool logs
 > **Archiving vs. Deleting Projects**
 > Use **Archive** in project settings when an initiative wraps up to hide it from active lists while keeping traceable history and source files intact. Archiving is not a shortcut to abort running threads—verify no background work remains active first.
 
-- **Project Entry or Cloud Environment Unavailable**: Verify your workspace permissions and personal environment readiness; never work around access blocks using someone else's credentials.
+- **Project Entry or Cloud Environment Unavailable**: Verify your workspace permissions and Cloud Computer readiness; never work around access blocks using someone else's credentials.
 - **Background Work Continues After Stopping Main Thread**: Inspect and stop individual worker threads directly instead of repeatedly clicking stop on the main thread.
-- **Deliverables Exist Without a Task Entry**: Project threads and formal engineering Tasks are separate domain objects by design. To run frozen Flows with Unit Gates, create a task in [Engineering Tasks](/docs/tasks).
+- **Deliverables Exist Without a Task Entry**: Project threads and formal engineering Tasks are separate domain objects by design. To run frozen Flows with Unit Gates, create a task in [Engineering Tasks](en/features/engineering-suite/tasks.md).
 
-Verified materials from a project can be published into [Enterprise Knowledge](/docs/knowledge), and proven workflows can be packaged into [AI Employees](/docs/employees).
+Verified materials from a project can be published into [Enterprise Knowledge](en/features/knowledge-suite/knowledge.md), and proven workflows can be packaged into [AI Employees](en/features/employees.md).

@@ -1,42 +1,48 @@
-# Sidebar & Console Layout
+# Console Layout
 
-> Understand the four-zone SkyMythos Web Console layout, all 13 primary navigation modules, resizable context sidebars, and user preferences.
+> Understand the four-zone SkyMythos Web Console layout, primary navigation modules, resizable context sidebars, and user preferences.
 
-The SkyMythos Web Console brings daily collaboration, software delivery, reusable capabilities, and platform governance into one layout that adapts dynamically to each user's role (`Member`, `Operations`, `Admin`).
+> Official URL: https://skymythos.ai/docs/workspace-guide/
+
+The SkyMythos Web Console brings daily collaboration, software delivery, reusable capabilities, and platform governance into one layout that shows entries according to each user's effective platform and workspace permissions. Enterprise also supports custom roles.
 
 ## Four-Zone Console Layout
 
-1. **Top Status & Utility Bar**: Houses the brand mark, Workspace switcher, Personal Dev Machine health indicator (`SandboxHealthIndicator`), upgrade alerts, language/theme toggles, and the Platform Assistant trigger.
-2. **Primary Navigation Rail**: Far-left vertical rail for switching between top-level product modules.
-3. **Context Sidebar**: Adapts to the active module—displaying sub-navigation groups, SkyBot Quick Chats, and Project trees with a draggable resizer.
-4. **Main Canvas & Right Drawer**: The center canvas renders active threads, task drawers, diffs, or editors, while the right drawer opens the global `Platform Assistant` or context files on demand.
+1. **Primary Navigation Rail**: Switch Workspaces and modules in the collapsible far-left rail.
+2. **Context Sidebar**: To its right, browse the active module's groups, conversations, or Project tree; the sidebar is resizable.
+3. **Main Canvas**: Work with conversations, tasks, editors, and deliverables.
+4. **Context & Assistant Panels**: Open project files, memory, run details, or the Platform Assistant as needed.
 
 > **Screenshot**: Annotated four-zone layout of the SkyMythos Web Console
-> - 1. **Top Modules & Workspace Bar**: Switch primary modules, Workspace scope, Dev Machine health status, language, and Light/Dark appearance.
-> - 2. **Conversations & Projects Rail**: Adaptive sidebar presenting module groups, Quick Chats, and persistent Project trees.
-> - 3. **Goal Composer & Context**: Draft goals in the center workspace with bound Knowledge Bases and environment selectors.
-> - 4. **Workspace, Memory & Live Runtime Bar**: Open Collaborate threads, Workspace files, AGENTS.md rules, Project Memory, and runtime status.
+> - 1. **Workspace and main navigation**: Switch Workspace and primary modules.
+> - 2. **Conversations and Projects**: Browse SkyBot conversations, Projects and Tasks.
+> - 3. **Goal composer and context**: Enter a goal and select model, context and runtime.
+> - 4. **Collaboration, workspace and memory**: Open Collaboration, Workspace, AGENTS.md, Project memory and Live activity.
 
 ## Primary Navigation Module Reference
 
-| Module | Route Pattern | Visible To | Core Purpose |
-| --- | --- | --- | --- |
-| Overview | `overview` | All members | Landing summary of active projects, recent tasks, and pending items |
-| Inbox | `inbox` | All members | Central hub for pending approvals, agent questions, and system alerts |
-| SkyBot | `chat` | All members | Launch Quick Chats and collaborate inside persistent Projects |
-| Dev Machines | `development-environments` | Engineers | Manage your persistent Personal Dev Machine and Group Sandboxes |
-| Tasks | `tasks` / `flows` | Engineering teams | Submit Engineering Tasks and author Flow Templates & WorkNodes |
-| Automations | `agents/flows` | Business & engineering | Author scheduled or event-driven workflows and monitor Runs |
-| AI Employees | `my-ai?section=employees` | All members | Create and refine AI employees; inspect records, memory, and recalls |
-| Knowledge | `knowledge` | All members | Maintain Knowledge Bases, test retrieval, and audit sync/quality |
-| Observability | `observability` | Members & Ops | Inspect Executions, OpenTelemetry traces, and token usage/cost |
-| Capabilities | `marketplace` | All members | Browse and publish `MCP`, `Skill`, `Flow`, and `WorkNode` assets |
-| Connectors | `connectors` | All members | View enterprise connectors and authorize personal Git/IM/MCP tokens |
-| Team Settings | `settings?section=team-*` | Workspace Admins | Govern workspace members, member usage/cost, model quotas, and policies |
-| Platform | `settings?section=platform-*` | Org Admins / Ops | Govern workspaces, sandbox clusters/images, AI Gateways, and enterprise IM |
+The collapsed primary navigation shows icons; use the upper-left button to expand the entry names. Choose a module, then use the adjacent sidebar to find projects, sessions, or tools. Open your avatar menu at the lower left for account settings. Available entries depend on your permissions and deployment; SkyBot → Tasks is a secondary entry.
+
+| Navigation | Console path | What you can do |
+| --- | --- | --- |
+| [Inbox](en/getting-started/task-management.md) | `inbox` | Review approvals and follow pending tasks. |
+| [SkyBot](en/features/projects.md) | `chat` | Start a conversation and use the sidebar for Schedules, Tasks, Other conversations, Projects, and Archived. |
+| [SkyBot → Tasks](en/features/engineering-suite/tasks.md) | `tasks` | Track engineering tasks and choose a flow template. |
+| [Employees](en/features/employees.md) | `my-ai?section=employees` | Set responsibilities, skills, and tools. |
+| [Managed Agents](en/features/autopilot-suite/autopilot.md) | `agents/managed` | Manage versions, sessions, and channels. |
+| [Automations](en/features/autopilot-suite/automations.md) | `agents/flows` | Build flows, run trials, and review traces. |
+| [Knowledge](en/features/knowledge-suite/knowledge.md) | `knowledge` | Find, organize, and publish team knowledge. |
+| [Capabilities](en/features/marketplace-connectors.md) | `marketplace?type=mcp` | Browse skills and MCP tools. |
+| [Cloud PC](en/features/dev-environments.md) | `development-environments` | Manage cloud computers and local connections. |
+| [Environments](en/features/autopilot-suite/autopilot.md) | `agents/environments` | Configure shared runtimes for agents. |
+| [Connectors](en/features/connectors.md) | `connectors` | Authorize services and check connections. |
+| [Observe](en/features/observability.md) | `observability` | Inspect runs, usage, and costs. |
+| [Team](en/features/administration.md) | `settings?section=team-overview` | Manage members and team access. Enterprise can configure workspace roles under [Roles & permissions](en/features/roles-permissions.md). |
+| [Platform](en/features/administration.md) | `settings?section=platform-home` | As a platform admin, configure enterprise identity and global settings. |
 
 ## Workspace Switching & User Preferences
 
-- **Switch Workspaces**: Use the workspace switcher to move across authorized Workspaces—Projects, Tasks, Knowledge Bases, and connectors automatically scope to the selected Workspace (while your Personal Dev Machine remains globally unique per user).
-- **Theme & Language**: Toggle Light, Dark, or System appearance and switch English/Chinese UI labels at any time.
-- **Account & Credentials**: Open your profile menu to inspect linked SSO (`IdentityLink`), update passwords, or jump straight to personal model and Git tokens.
+- **Switch Workspaces**: Use the workspace switcher to move across authorized Workspaces (your default workspace renders as `Default`)—Projects, Tasks, Knowledge Bases, and connectors automatically scope to the selected Workspace while Cloud Computer remains globally unique per user.
+- **Theme, Language & Conversation Detail Preferences**: Toggle Light, Dark, or System appearance, switch English/Chinese labels, and set conversation verbosity (`chatDetailMode`, defaulting to `verbose`) plus personal extension sync under `/account/preferences`.
+- **Account, 1:1 IM Sign-In Linking & Credentials**: Open `/account/profile#login-methods` to link your 1:1 Enterprise IM identity (Feishu, Lark, Slack, WeCom, DingTalk), manage passwords, or jump straight to personal model and Git tokens.
+- **Interactive User Guide**: Launch the built-in interactive User Guide from the console for step-by-step onboarding across workspace modules.

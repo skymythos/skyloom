@@ -1,6 +1,8 @@
-# Core Concepts & Domain Model
+# Core Concepts
 
 > A structured reference to SkyMythos's four-layer domain objects, ownership boundaries, and execution vs. acceptance semantics.
+
+> Official URL: https://skymythos.ai/docs/domain-model/
 
 To prevent transient chat state, raw materials, and authoritative organizational assets from blurring together, SkyMythos enforces a strict four-layer domain model. Understanding these objects and their boundaries helps teams collaborate cleanly and govern enterprise rollouts accurately.
 
@@ -11,7 +13,7 @@ To prevent transient chat state, raw materials, and authoritative organizational
 | `Organization` | Single enterprise governance boundary per deployment | Exactly one Organization exists per deployment; manages authentication, global gateways, and enterprise connectors without cross-org switching. |
 | `Workspace` | Logical collaboration scope for access, work, and shared assets | Belongs to the Organization; includes one system-wide `Public Workspace` (auto-joined by active members) plus team or private workspaces. |
 | `User` & `IdentityLink` | Stable human account and external SSO binding | Local or enterprise identities (e.g., Lark/Feishu) bind via explicit `IdentityLink`; accounts never auto-merge by email. Disabling preserves access history; deletion leaves a permanent tombstone. |
-| Dual-Layer Roles | Organization- and workspace-level access control | Org roles: `Admin`, `Operations`, `Member`. Workspace roles: `Admin`, `Member`, `Viewer`. Platform admin privileges do not automatically grant read access to private workspace sessions. |
+| Two layers of roles | Platform and workspace access control | Both editions include platform `Admin`, `Operations`, and `Member`, plus workspace `Admin`, `Member`, and `Viewer`. Enterprise supports custom roles and combines permissions across assigned roles. Private content remains subject to resource access rules. See [Roles and permissions](en/features/roles-permissions.md). |
 
 ## Layer 2: Execution Surfaces
 
@@ -23,7 +25,9 @@ SkyMythos offers four complementary work surfaces tailored to different levels o
 4. **Automation Definition & Run**: Organizes recurring work into saved workflow definitions and trigger rules (manual, cron schedule, webhook, or connector events). The `Automation Definition` stores configuration, whereas each actual execution produces an independent `Automation Run`.
 
 > **Keep Execution Objects Distinct from Traces**
-> SkyBot Turns, Engineering Tasks, and Automation Runs remain distinct business entities. In Observability, always navigate from the originating business object to inspect its correlated OpenTelemetry `Trace` and `Span` records.
+> SkyBot turns, engineering tasks and automation runs are distinct objects. Find the corresponding execution summary and trace ID first.
+>
+> <Enterprise /> Open [execution details](en/features/observability.md) to inspect the associated OpenTelemetry trace and spans.
 
 ## Layer 3: Reusable Capabilities
 

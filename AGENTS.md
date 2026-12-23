@@ -14,7 +14,7 @@
 
 | 任务范围 | 入口 |
 | --- | --- |
-| Console 前端页面、共享组件或布局 | [fusion-console-ui](.agents/skills/fusion-console-ui/SKILL.md) · [Console 规范](context-kg/technical/standards/console-frontend.md) |
-| 内置 RuntimeTool / MCP 装配 | [工具装配规范](context-kg/technical/standards/runtime-tools.md) |
+| Console 前端页面、共享组件或布局 | [fusion-console-ui](.agents/skills/fusion-console-ui/SKILL.md) · [Console Web 边界](components/console/web/AGENTS.md) · [官方文档](https://skymythos.ai/zh/docs/) |
+| 内置 RuntimeTool / MCP 装配 | [Control Plane 边界](components/control-plane/AGENTS.md)（校验：`python3 scripts/quality/check_runtime_tools.py`） |
 
-专项可执行工具：`scripts/local-verify/`（本地验证栈与桌面视口截图）、`make formal-smoke`（`scripts/formal/` TLA+/Lean 4）、`python3 scripts/context-kg/scripts/context_kg_lint.py context-kg`（知识库校验）。
+专项可执行工具：`scripts/local-verify/`（本地验证栈与桌面视口截图）、`make formal-smoke`（`tests/formal/` TLA+/Lean 4）。

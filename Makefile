@@ -287,7 +287,7 @@ run-api:
 deploy-local:
 	./deploy/helm/deploy-local.sh
 
-# deploy-agents-e2e 在 OrbStack 上安装 Fusion Agents e2e 环境。默认读取 ~/Downloads/apigo-key。
+# deploy-agents-e2e 在 OrbStack 上安装 Fusion Agents e2e 环境。默认读取 ~/.config/fusion/llm-api-key（可通过 FUSION_LLM_API_KEY_FILE 覆盖）。
 deploy-agents-e2e:
 	./tests/e2e/agents/deploy-agents-e2e.sh
 

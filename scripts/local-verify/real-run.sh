@@ -77,7 +77,7 @@ step_build() {
 
 step_deploy() {
   mkdir -p ~/Downloads
-  [ -s ~/Downloads/apigo-key ] || printf 'sk-fake-local-only' > ~/Downloads/apigo-key
+  [ -s ~/.config/fusion/llm-api-key ] || printf 'sk-fake-local-only' > ~/.config/fusion/llm-api-key
   (cd "$root" && ./tests/e2e/agents/deploy-agents-e2e.sh)
 }
 

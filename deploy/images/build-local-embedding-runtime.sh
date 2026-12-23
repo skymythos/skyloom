@@ -3,7 +3,7 @@
 set -eu
 
 project_root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-runtime_image=${FUSION_EMBEDDING_RUNTIME_IMAGE:-fusion-private/ai-gateway-embedding-runtime:llama-b10621}
+runtime_image=${FUSION_EMBEDDING_RUNTIME_IMAGE:-ghcr.io/skymythos/fusion-embedding-runtime:llama-b10621}
 target_arch=${FUSION_EMBEDDING_RUNTIME_ARCH:-$(uname -m)}
 runtime_asset_path=${FUSION_EMBEDDING_RUNTIME_ASSET_PATH:-}
 build_context=$(mktemp -d "${TMPDIR:-/tmp}/fusion-ai-gateway-embedding-runtime.XXXXXX")

@@ -125,8 +125,8 @@ class DeployAgentsE2ETests(unittest.TestCase):
             fake.chmod(0o755)
         for name in ('secrets', 'api'):
             (self.temp / name).mkdir()
-        (self.temp / 'Downloads').mkdir()
-        self.key = self.temp / 'Downloads' / 'apigo-key'
+        (self.temp / '.config' / 'fusion').mkdir(parents=True, exist_ok=True)
+        self.key = self.temp / '.config' / 'fusion' / 'llm-api-key'
         self.key.write_text(API_KEY + '\n')
         self.state = self.temp / 'state'
         self.env = dict(os.environ, PATH=f'{bin_dir}:{os.environ["PATH"]}',
@@ -160,7 +160,7 @@ class DeployAgentsE2ETests(unittest.TestCase):
                     self.key.write_text(value)
                 result = self.run_script()
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn('Downloads/apigo-key', result.stderr)
+                self.assertIn('.config/fusion/llm-api-key', result.stderr)
                 self.assertEqual(self.calls(), [])
 
     def test_single_install_order_and_credentials(self):

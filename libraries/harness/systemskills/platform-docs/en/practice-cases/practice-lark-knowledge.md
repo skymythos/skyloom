@@ -1,21 +1,23 @@
-# Practice 7: Lark/Feishu Knowledge Compounding
+# Case 7: Syncing Feishu / Lark Docs into Knowledge
 
 > Connect enterprise Lark/Feishu Docx links to Knowledge Bases, publish indexed revisions, and power source-traceable answers across Projects and Tasks.
 
-Many teams keep product specs, SOPs, and postmortems inside Lark or Feishu Docs. This case shows how to bring high-value documents into SkyMythos Knowledge Bases under clear governance boundaries so Projects and AI Employees stay grounded in current truth.
+> Official URL: https://skymythos.ai/docs/practice-lark-knowledge/
+
+<Enterprise /> This walkthrough [imports a document](en/features/knowledge-suite/knowledge-sync.md) from a Feishu or Lark link. In Community, create and publish the document manually, then start at step 3 to test search and citations.
 
 ## Goal & Prerequisites
 
 - **Expected Deliverable**: Key Lark/Feishu documents imported, published, indexed, and verified for source-traceable answers inside SkyBot Projects.
 - **Prerequisites**:
-  1. An Org Admin configured the integration per the [Feishu Integration Guide](/docs/im-integration/feishu) or [Lark International Integration Guide](/docs/im-integration/lark) with `docs:document.content:read` and `offline_access`.
+  1. An Org Admin configured the integration per the [Feishu Integration Guide](en/im-integration/feishu.md) or [Lark International Integration Guide](en/im-integration/lark.md) with `docs:document.content:read` and `offline_access`.
   2. You hold `Workspace Admin` (or authorized maintainer) rights for the target Knowledge Base and have the exact Docx URLs to import.
 
 ## Step-by-Step Walkthrough
 
 ### 1. Import Explicit Docx URLs
 
-In the target Knowledge Base's [sync view](/docs/knowledge-sync), paste the explicit Lark/Feishu Docx URL to pull its content into a controlled Markdown document (SkyMythos imports only the specified URL and never crawls your entire drive).
+In the target Knowledge Base's [sync view](en/features/knowledge-suite/knowledge-sync.md), paste the explicit Lark/Feishu Docx URL to pull its content into a controlled Markdown document (SkyMythos imports only the specified URL and never crawls your entire drive).
 
 ### 2. Verify Sync Job & Publish Release
 

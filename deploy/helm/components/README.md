@@ -153,11 +153,9 @@ Chart 对其管理的已有 Secret 使用 Kubernetes `lookup` 检查 API Key 变
 验证入口：
 
 ```sh
-python3 deploy/helm/test-chart.py
-python3 deploy/helm/test-embedding-seed.py
-python3 deploy/helm/test-lightrag-rotation.py
-# 可选真实 SQL 验证：仅创建/删除自身临时容器，镜像必须事先存在。
-python3 deploy/helm/test-lightrag-postgres.py --image pgvector/pgvector:pg16
+python3 tests/helm/test-chart.py
+python3 tests/helm/test-embedding-seed.py
+python3 tests/helm/test-lightrag-rotation.py
 helm lint deploy/helm/fusion-harness \
   -f deploy/helm/fusion-harness/ci/test-values.yaml \
   -f deploy/helm/fusion-harness/ci/components-values.yaml

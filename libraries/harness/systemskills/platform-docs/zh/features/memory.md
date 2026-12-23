@@ -2,6 +2,8 @@
 
 > 理解 SkyMythos 的分层记忆机制：个人工作偏好、带来源的项目记忆、异步记忆提炼与审阅管道，以及记忆与权威知识库的严格边界。
 
+> 官方文档：https://skymythos.ai/zh/docs/memory/
+
 为了让 AI 协作既能记住团队和个人的工作习惯，又不会把未经核实的历史对话当成真理，SkyMythos 将 **记忆（Memory）** 设计为一套**有作用域隔离、可异步提炼、须审阅确认、且严格区别于知识库**的分层机制。
 
 ## 三类上下文记忆的作用域隔离
@@ -12,17 +14,21 @@
 | **项目记忆（Project Memory）** | 单个 `Project` | 属于该项目的事实、已拍板决策、有效经验与问题线索，均附带来源 | 仅服务于同一项目内共享上下文，不等同于整个工作空间的权威知识 |
 | **数字员工记忆（Employee Memory）** | 单个专业 `AI Employee` | 绑定该员工职责的工作经验、记忆条目与知识召回记录 | 与员工自身详情对应，不把别人的历史运行混成新员工经历 |
 
-## 分层虚拟文件树与原生持久化引擎
+## 从执行证据到可审阅记忆的提炼管道
 
-SkyMythos 不把原始聊天流水账直接灌进长期记忆，而是由控制面内置的原生记忆引擎直接在 PostgreSQL `fusion_agent_memory` Schema 中持久化管理 L0 / L1 / L2 分层 Markdown 文档与目录索引，结合 CJK 双字+标识符词法 `tsvector` GIN 索引和受控无连接巩固流水线协同工作：
+SkyMythos 不把原始聊天流水账直接灌进长期记忆，而是通过一条受控的异步提炼管道（由 PostgreSQL 权威存储与 Mem0 检索投影协同支撑）：
 
-### 收集记忆证据（L2 Episodes）
+### 收集记忆证据（Memory Evidence）
 
-持久化保存的 Session 交互、Task 结果或 Artifact 会先经过隐私与注入护栏校验，再高速写入 L2 原始情节日志，保留其原始作用域与出处，绝不未经核对直接污染核心常驻区。
+持久化保存的 Session 交互、Task 结果或 Artifact 构成原始 `Memory Evidence`，保留其原始作用域与出处，但其本身**不会被直接注入后续 Prompt**。
 
-### 无连接巩固与目录投影（L0 / L1 / Index）
+### 异步提炼候选记忆（Memory Distillation Job）
 
-后台低频率异步巩固任务将近期 L2 情节合并提炼为 L1 专题文档与 L0 `MEMORY.md` 索引摘要，同时附带原文 `evidenceQuote` 溯源；沙箱可通过只读 `.fusion/memory/` 快照或受控的 `skymythos memory ls|read|search` 命令按需渐进式读取。
+可重试的后台提炼任务将原始证据归纳为结构化的 **Memory Candidate（候选记忆）**，供使用方审阅核对，而非静默生效。
+
+### 事务一致性索引（Memory Index Outbox）
+
+经确认的权威 Memory 存储在 PostgreSQL 中，并通过同事务 `Memory Index Outbox` 异步更新为有界、脱敏的 `Memory Retrieval Projection`，确保检索索引始终忠实于权威状态。
 
 ## 记忆 vs 企业知识库：不要混为一谈
 

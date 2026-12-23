@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deterministic single-command minikube-ubuntu release & live upgrade pipeline.
+# Deterministic single-command minikube release & live upgrade pipeline.
 # Builds linux/amd64 artifacts from a clean detached git worktree, imports them
 # incrementally into containerd, updates application-images.json atomically,
 # runs deploy-local.sh --check then live upgrade (no backups), cleans up all
@@ -10,10 +10,10 @@ script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 project_root=$(CDPATH= cd -- "$script_dir/../.." && pwd)
 
 commit=
-kube_context=${FUSION_KUBE_CONTEXT:-minikube-ubuntu}
+kube_context=${FUSION_KUBE_CONTEXT:-minikube}
 namespace=${FUSION_HELM_NAMESPACE:-fusion}
-config_dir=${FUSION_MINIKUBE_CONFIG_DIR:-$HOME/.config/fusion/minikube-ubuntu}
-public_url=${FUSION_PUBLIC_URL:-https://harness.dev.skymythos.ai}
+config_dir=${FUSION_MINIKUBE_CONFIG_DIR:-$HOME/.config/fusion/minikube}
+public_url=${FUSION_PUBLIC_URL:-https://harness.example.com}
 skip_probe=0
 check_only=0
 
@@ -23,10 +23,10 @@ Usage: deploy/tools/release-minikube.sh [options]
 
 Options:
   --commit <sha>        Git commit to build (default: HEAD in repo)
-  --context <ctx>       Kubernetes context (default: minikube-ubuntu)
+  --context <ctx>       Kubernetes context (default: minikube)
   --namespace <ns>      Kubernetes namespace (default: fusion)
-  --config-dir <dir>    Installation config directory (default: ~/.config/fusion/minikube-ubuntu)
-  --public-url <url>    Public HTTPS URL for post-deploy probe (default: https://harness.dev.skymythos.ai)
+  --config-dir <dir>    Installation config directory (default: ~/.config/fusion/minikube)
+  --public-url <url>    Public HTTPS URL for post-deploy probe (default: https://harness.example.com)
   --skip-probe          Skip post-deploy-probe.py after upgrade
   --check-only          Validate parameters, toolchain tags, and config layout without modifying cluster
   -h, --help            Show help and exit

@@ -76,7 +76,7 @@ case "$command_name" in
 esac
 
 if ! printf '%s' "$registry" | grep -Eq '^[a-z0-9.:-]+(/[a-z0-9._-]+)*$'; then
-  echo "--registry 必须是小写的镜像仓库前缀，例如 ghcr.io/skymythos-ai" >&2
+  echo "--registry 必须是小写的镜像仓库前缀，例如 ghcr.io/skymythos" >&2
   exit 2
 fi
 case "$cache" in none|registry) ;; *) echo "--cache 只能是 none 或 registry" >&2; exit 2 ;; esac

@@ -40,7 +40,7 @@ def repository(value):
 def image_refs(args):
     refs = {"toolchain": args.toolchain, "controlPlane": args.control_plane, "runtime": args.runtime}
     for key, name in IMAGES.items():
-        if not re.fullmatch(rf"ghcr\.io/skymythos-ai/{name}@sha256:[0-9a-f]{{64}}", refs[key]):
+        if not re.fullmatch(rf"ghcr\.io/(?:skymythos|skymythos-ai)/{name}@sha256:[0-9a-f]{{64}}", refs[key]):
             raise ValueError(f"{key} 必须是对应 GHCR 镜像的 sha256 digest 引用")
     return refs
 

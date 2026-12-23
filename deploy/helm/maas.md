@@ -41,7 +41,7 @@ maas:
 
 ### 3. 对接外部独立 `ai-gateway`
 
-先按 `ai-gateway` 仓库 `docs/kubernetes.zh-CN.md` 独立部署 `ai-gateway`，创建 `maas-management`（`integration-token`）与 `maas-oidc-clients`（`clients-json`）后配置：
+先按官网 [Lyra Kubernetes 部署指南](https://skymythos.ai/zh/docs/lyra/kubernetes/) 独立部署 `ai-gateway`（平台对接说明见 [Lyra 平台集成指南](https://skymythos.ai/zh/docs/lyra/platform-integration/)），创建 `maas-management`（`integration-token`）与 `maas-oidc-clients`（`clients-json`）后配置：
 
 ```yaml
 maas:
@@ -73,7 +73,7 @@ Skymythos 自身使用飞书登录时，ai-gateway 仍以 Skymythos 为 OIDC 身
 ## 验收
 
 ```sh
-python3 deploy/helm/test-maas-integration.py
+python3 tests/helm/test-maas-integration.py
 ```
 
 该检查验证默认内置开启、`maas.enabled=false` 零资源渲染、外部独立模式、HTTP/缺失凭据拒绝、Secret 最小权限隔离以及升级时既有 PVC/Secret 保留。真实集群验收须核对 `ai_gateway` 独立库初始化、管理员在设置页选择「内置 MaaS」、原生控制台 SSO、供应商/模型配置、成员自动发钥以及经由 Gateway 的真实推理与用量结算。

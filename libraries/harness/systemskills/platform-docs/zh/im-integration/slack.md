@@ -1,14 +1,16 @@
 # Slack 接入指南
 
-> 配置 Slack 企业统一登录（SSO）、单一 OAuth 回调与 Workspace ID 核验，并为托管数字员工绑定基于 HTTP Events API 的独立 Slack Bot。
+> 配置 Slack 企业统一登录（SSO）、单一 OAuth 回调与 Workspace ID 核验，并在 Managed Agent 详情页绑定基于 HTTP Events API 的独立 Slack Bot。
 
-SkyMythos 对 **Slack** 提供两条相互配合、权限边界清晰的接入链路：**组织级企业统一登录与个人授权**（`设置 → 企业 IM → Slack`），以及**托管数字员工独立 Slack Role Bot**（通过 HTTP Events API 接入频道与私聊协同）。
+> 官方文档：https://skymythos.ai/zh/docs/im-integration/slack/
+
+SkyMythos 对 **Slack** 提供两条相互配合、权限边界清晰的接入链路：**组织级企业统一登录与个人授权**（`平台 → 企业身份 → Slack`），以及 **Autopilot Managed Agent 独立 Slack 机器人**（通过 HTTP Events API 接入频道与私聊协同）。
 
 ## 能力架构与前置要求
 
 - **组织身份与个人授权**：支持通过 `Client ID`、`Client Secret` 与必填 `Slack Workspace ID` 打通 Slack 企业 SSO 登录与成员个人 OAuth 授权（统一使用单一回调 `/auth/enterprise/slack/callback`）。
-- **独立 Role Bot**：Slack 侧暂不作为全平台共享「平台 Bot」使用，而是支持在各**托管数字员工**详情页为其绑定独立的 Slack App Bot（`App ID` + `xoxb-` Bot Token + `Signing Secret`），实现频道协作、群文件收录、Thread 续聊与进度更新。
-- **公网/可达回调要求**：Slack Role Bot 采用 HTTP Events API 接收事件，因此 Slack 服务器必须能够通过 HTTPS 访问 SkyMythos 的角色连接回调地址。
+- **Managed Agent 独立 Slack Bot**：Slack 侧不作为全平台共享「平台 Bot」使用，而是在 **Managed Agents → 概览 → 接入通道 → Slack → 配置** 为每个托管智能体绑定独立的 Slack App Bot（`App ID` + `xoxb-` Bot Token + `Signing Secret`），实现频道协作、群文件收录、Thread 续聊与进度更新。
+- **公网/可达回调要求**：Managed Agent 的 Slack 通道采用 HTTP Events API 接收事件。配置平台公网基址并完成绑定后，可在通道配置弹窗中复制系统生成的 **Slack 事件回调 URL**（`/api/v1/autopilot/im/connections/{connectionId}/events`），并粘贴到 Slack App 的 **Event Subscriptions → Request URL**。
 
 ## 第一部分：配置组织企业登录（SSO）与个人授权
 
@@ -26,7 +28,7 @@ https://<your-domain>/auth/enterprise/slack/callback
 
 ### 在 SkyMythos 保存并启用能力
 
-打开 **设置 → 企业 IM → Slack**（`settings/enterprise-im/slack`），填入 `Client ID`、`Client Secret`（只写不回显）与 `Slack Workspace ID`，按需开启「企业登录（含首次登录策略）」与「个人内容授权」，保存并在需要作为组织身份源时点击**设为当前身份源**。
+打开 **平台 → 企业身份 → Slack**（`settings/enterprise-im/slack`），填入 `Client ID`、`Client Secret`（只写不回显）与 `Slack Workspace ID`，按需开启「企业登录（含首次登录策略）」与「个人内容授权」，保存并在需要作为组织身份源时点击**设为当前身份源**。
 
 > **界面说明**：Slack 组织接入配置页：校验 Workspace ID 一致性并配置唯一 OAuth 回调地址
 > - 1. **Client 凭据与 Workspace ID**：填写 Client ID、只写加密的 Client Secret 与必填的 Slack Workspace ID（如 T08SKYMYTHOS）。
@@ -34,27 +36,31 @@ https://<your-domain>/auth/enterprise/slack/callback
 > - 3. **企业登录与个人授权**：控制 Slack SSO 登录策略（自动开户/仅限绑定）与成员个人 OAuth 授权入口。
 
 > **Slack Canvas 官方 MCP 与权限隔离**
-> 若团队需要由成员本人创建或编辑 Slack Canvas，请通过 Slack 官方 MCP 服务（`https://mcp.slack.com/mcp`）搭配用户 OAuth `canvases:read` / `canvases:write` 权限接入。SkyMythos 绝不会把 Role Bot 的消息权限冒充为成员个人 Canvas 授权。
+> 若团队需要由成员本人创建或编辑 Slack Canvas，请通过 Slack 官方 MCP 服务（`https://mcp.slack.com/mcp`）搭配用户 OAuth `canvases:read` / `canvases:write` 权限接入。SkyMythos 绝不会把 Managed Agent 机器人令牌冒充为成员个人 Canvas 授权。
 
-## 第二部分：为数字员工绑定独立 Slack Bot
+自动开户会将新成员加入 `Public Workspace`。企业版登录返回的组匹配规则时还可通过 [IdP 组映射](zh/features/roles-permissions.md)追加角色。
 
-当组织渠道设置为 Slack 后，可为已发布的托管数字员工绑定各自独立的 Slack 机器人：
+## 第二部分：为 Managed Agent 绑定独立 Slack Bot
+
+先保存智能体草稿以生成 Agent ID。绑定、解绑和通道开关立即生效。IM 版本模式保存在草稿中，由同一智能体的所有 IM 通道共享。保存后可将后续消息路由至已有发布版本，不必为调整策略再次发布。运行中或待审批的会话不会立即切断，如目标版本已变化，空闲后的下一条消息才会按目标版本切换。智能体定义的变更仍需发布。应用占用或个人授权问题参阅[通道排障](zh/im-integration/index.md)。
+
+当组织渠道或企业 IM 配置就绪后，可为已创建的 Managed Agent 绑定独立 Slack 机器人：
 
 ### 在 Slack App 后台配置 Bot 权限与 Events API
 
-为该数字员工对应的 Slack App 配置 **Bot Token Scopes** 并安装到工作区获取 `Bot User OAuth Token`（必须以 `xoxb-` 开头）：
+为该智能体对应的 Slack App 配置 **Bot Token Scopes** 并安装到工作区获取 `Bot User OAuth Token`（必须以 `xoxb-` 开头）：
 - 基础消息收发：`chat:write`、频道历史/消息读取权限（`channels:history`、`groups:history`、`im:history`、`mpim:history` 等）。
-- **重要提醒**：在 **Event Subscriptions** 中除 `app_mention` 外，请按需订阅频道消息事件（如 `message.channels`、`message.groups`、`message.im`），否则机器人将无法收录群内非 `@` 讨论上下文。
+- <Enterprise /> **群聊上下文**。如需收录未提及机器人的频道讨论，在 **Event Subscriptions** 中除 `app_mention` 外，按需订阅 `message.channels` 和 `message.groups`。私信使用 `message.im`。
 - 群文件收录：如需读取频道内分享的文件，须开通 `files:read`；服务端会通过 `files.info` 严格校验文件归属当前频道与消息后才下载（拒绝外部未知重定向或超限文件）。
 
-### 在接入通道配置中执行两步校验并绑定
+### 在 Managed Agent 详情页绑定并复制 Events 回调地址
 
-进入 **Autopilot → Managed Agents** → 打开或创建目标托管 Agent → 进入 **概览 → 接入通道**（新建时为 **托管与接入**），选择 Slack 渠道并依次填入 `App ID`（如 `A...`）、`Bot User OAuth Token`（`xoxb-...`）与 `Signing Secret`，点击**校验凭据**完成只读探测，核对 Bot 身份与工作区信息无误后点击**确认绑定**并开启启用开关。
+进入 **Managed Agents** → 打开目标 Managed Agent（先保存基础定义以生成 Agent ID）→ 打开 **概览 → 接入通道 → Slack → 配置**。填入机器人名称、`App ID`（`A...`）、`Bot Token`（`xoxb-...`）与 `Signing Secret`，点击**校验并绑定通道**。绑定成功后面板会展示 `已绑定凭据 ID` 与可一键复制的 **Slack Events 回调 URL**，将其填回 Slack App 的 **Event Subscriptions → Request URL** 并通过校验即可。
 
-> **界面说明**：在 Managed Agent 的「概览 → 接入通道」（新建时为「托管与接入」）中填入独立 Slack 应用凭据并完成两步验证
-> - 1. **Managed Agent 独立 Bot 配置**：采用「校验凭据 → 确认绑定」两步流程，确认归属与工作区一致后再落库。
-> - 2. **App ID · xoxb Token · Secret**：仅接受 Bot User OAuth Token（xoxb- 开头），Signing Secret 用于入站请求签名校验。
-> - 3. **提交只读凭据校验**：探测应用身份与所属 Slack Workspace；校验成功后立即清空页面表单中的明文密钥。
+> **界面说明**：在智能体概览中配置 Slack 机器人并复制 Events 回调地址
+> - 1. **Slack 渠道配置**：在概览的接入通道中选择 Slack 的配置入口。
+> - 2. **通道开关与回调地址**：启停或解绑立即生效；复制 Events 回调 URL 至 Slack Event Subscriptions。
+> - 3. **Slack 应用凭据**：填写 App ID、Bot Token 与 Signing Secret，点击校验并绑定通道。
 
 ## 群聊与私聊协作特性及排障
 
@@ -63,4 +69,4 @@ https://<your-domain>/auth/enterprise/slack/callback
 - **常见排障**：
   - 校验失败提示工作区不匹配：检查填写的 `xoxb-` Token 是否安装到了组织配置中登记的同一个 `Slack Workspace ID`（`T...`）。
   - 群里发消息无反应或漏消息：核对 Slack Event Subscriptions 是否同时订阅了 `message.channels` / `message.groups` 而不仅有 `app_mention`，并确认 `Signing Secret` 与 Slack App 后台完全一致。
-  - 点击交互或调用任务提示未绑定账号：成员需先完成个人 Slack 与 SkyMythos 账号关联（`IdentityLink`）。
+  - **发言人身份**。独立机器人使用渠道发言人标识，不支持个人 OBO 委托。若工具要求个人授权，改用支持该授权方式的飞书或 Lark 通道。

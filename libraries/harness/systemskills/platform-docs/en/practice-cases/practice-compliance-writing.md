@@ -1,6 +1,8 @@
-# Practice 2: Policy Retrieval & Compliance Drafting
+# Case 2: Drafting Compliance Docs from Policies
 
 > Combine permission-isolated Knowledge Bases with specialized AI Employees to draft HR and legal compliance memos under strict human sign-off.
+
+> Official URL: https://skymythos.ai/docs/practice-compliance-writing/
 
 When HR, Legal, or Finance teams draft policy notices, role adjustment agreements, or contract risk checklists, every clause must align strictly with active company policies while keeping sensitive documents restricted to authorized departments.
 
@@ -15,7 +17,7 @@ When HR, Legal, or Finance teams draft policy notices, role adjustment agreement
 
 ### 1. Start Collaboration with the Specialist
 
-Open [AI Employees](/docs/employees) and click **Start Collaboration** on "HR Employee Relations Specialist" inside your authorized workspace, then upload sanitized discussion notes.
+Open [AI Employees](en/features/employees.md) and click **Start Collaboration** on "HR Employee Relations Specialist" inside your authorized workspace, then upload sanitized discussion notes.
 
 ### 2. Submit the Structured Drafting Request
 

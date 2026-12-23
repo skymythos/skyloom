@@ -7,7 +7,7 @@
 每个场景输出 runId 和耗时；最后输出 Sandbox 启动时间（创建到就绪）和步骤准备时间的中位数。
 E2E_PARALLEL 设置同时运行的线数，默认 4，设为 1 时全部串行。
 用法：run.py [场景名 ...]；不带参数时运行全部场景。脚本不打印凭据。
-冒烟场景的探针读取 ~/Downloads/apigo-key：密钥只经 stdin 交给 Control Plane Pod 内的探针。
+冒烟场景的探针读取 ~/.config/fusion/llm-api-key：密钥只经 stdin 交给 Control Plane Pod 内的探针。
 """
 
 import concurrent.futures

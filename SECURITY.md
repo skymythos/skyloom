@@ -20,6 +20,8 @@ We particularly welcome reports covering:
 - **Identity & Multi-Workspace Authorization** — Cross-workspace read/write escalation, RBAC bypasses, enterprise OAuth/OBO callback forgery, or session hijacking.
 - **Archive & Command Injection** — Path traversal (Zip Slip) in Skill/Artifact archive extraction, or MCP/CLI argument injection.
 
+For an overview of isolation layers and trust boundaries, see [Technical Architecture & Security Boundaries](https://skymythos.ai/docs/architecture/) and [Sandbox Security](https://skymythos.ai/docs/security-sandbox/).
+
 ### What to Include
 
 Please include affected component/version (or commit SHA), reproduction steps or proof-of-concept, potential impact, and any suggested remediation. We will acknowledge receipt, investigate confidentially, and coordinate a fix before public disclosure.

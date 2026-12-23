@@ -60,7 +60,7 @@ func larkScheduleNotifyFixture(t *testing.T) (*larkScheduleRunNotifier, *stubSch
 	notifier := &larkScheduleRunNotifier{
 		source:      cfg,
 		identity:    idSvc,
-		consoleBase: func(context.Context) (string, error) { return "https://harness.dev.skymythos.ai/", nil },
+		consoleBase: func(context.Context) (string, error) { return "https://harness.example.com/", nil },
 		sendCard: func(_ context.Context, domain, appID, appSecret, openID, cardJSON, uuid string) error {
 			sent = append(sent, capturedScheduleCard{domain, appID, appSecret, openID, cardJSON, uuid})
 			return nil
@@ -116,10 +116,10 @@ func TestLarkScheduleRunNotifierSendsFindingAndFailureCards(t *testing.T) {
 	actions := elements[3].(map[string]any)["columns"].([]any)
 	schedBtnURL := actions[0].(map[string]any)["elements"].([]any)[0].(map[string]any)["behaviors"].([]any)[0].(map[string]any)["default_url"].(string)
 	chatBtnURL := actions[1].(map[string]any)["elements"].([]any)[0].(map[string]any)["behaviors"].([]any)[0].(map[string]any)["default_url"].(string)
-	if schedBtnURL != "https://harness.dev.skymythos.ai/w/"+wsID+"/skybot/schedules?schedule=sched-1" {
+	if schedBtnURL != "https://harness.example.com/w/"+wsID+"/skybot/schedules?schedule=sched-1" {
 		t.Fatalf("unexpected schedules console URL: %q", schedBtnURL)
 	}
-	if chatBtnURL != "https://harness.dev.skymythos.ai/w/"+wsID+"/chat?mode=agent&conversation=conv-run-1" {
+	if chatBtnURL != "https://harness.example.com/w/"+wsID+"/chat?mode=agent&conversation=conv-run-1" {
 		t.Fatalf("unexpected conversation console URL: %q", chatBtnURL)
 	}
 

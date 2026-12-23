@@ -1,4 +1,4 @@
-# 本地 minikube-ubuntu；fusion-nfs 由安装点的标准 NFS CSI 提供。
+# 本地 minikube；fusion-nfs 由安装点的标准 NFS CSI 提供。
 environment: local
 publicURL: https://harness.example.com
 sandbox:

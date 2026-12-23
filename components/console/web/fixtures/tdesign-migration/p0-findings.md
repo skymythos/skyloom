@@ -219,7 +219,7 @@ grep -rn "aria\|role" es/dialog/Dialog.js es/drawer/Drawer.js   # 无命中
 focus trap、关闭回焦、Escape 分层与滚动锁（`@radix-ui/react-dialog/dist/index.mjs`）。
 
 **结论：交互型浮层与选择器不能用 TDesign 组件替换**，否则会同时丢掉对话框语义、组合框语义、
-焦点陷阱与回焦，违反 [Console 前端规范](../../../../context-kg/technical/standards/console-frontend.md)
+焦点陷阱与回焦，违反 [工作台规范](https://skymythos.ai/zh/docs/workspace-guide/)
 与质量门禁里“语义 role、键盘、焦点与受控状态”的要求。这也解释了为什么 Button/Input/Textarea
 采用“原生元素 + TDesign 类名配方”是正确取舍：原生元素自带 role/键盘/ARIA，TDesign 只提供视觉。
 

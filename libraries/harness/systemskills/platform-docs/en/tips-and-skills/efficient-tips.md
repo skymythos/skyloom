@@ -1,6 +1,8 @@
-# 10 Essential Usage Tips
+# 10 Practical Tips
 
 > Ten practical habits with good-vs-bad examples to help you turn vague ideas into reliable, verifiable deliverables in SkyMythos.
+
+> Official URL: https://skymythos.ai/docs/efficient-tips/
 
 If you are new to SkyMythos, adopting these ten habits upfront will prevent most prompt drift, permission surprises, and wasted rework.
 
@@ -28,22 +30,22 @@ When kicking off unfamiliar work, start with: "I want to accomplish X. Given our
 
 ## 5. Query Published Knowledge Instead of Pasting Whole Manuals
 
-Pasting massive raw documents into chat bloats input tokens, slows responses, and dilutes focus. Publish team standards into [Enterprise Knowledge](/docs/knowledge) so agents retrieve only relevant passages with exact source links.
+Pasting massive raw documents into chat bloats input tokens, slows responses, and dilutes focus. Publish team standards into [Enterprise Knowledge](en/features/knowledge-suite/knowledge.md) so agents retrieve only relevant passages with exact source links.
 
 ## 6. Match the Work Surface to the Determinism Needed
 
 - Quick exploration or Q&A → **SkyBot Quick Chats**
 - Multi-day initiatives sharing files and memory → **SkyBot Projects**
 - Code changes requiring diffs and deterministic tests → **Engineering Tasks**
-- Recurring scheduled or event-driven workflows → **Automations**
+- Recurring workflows or 7×24 stateful IM/OpenAPI sessions → **Autopilot (Managed Agents / Automations)**
 
 ## 7. Turn Proven Runs into AI Employees or Skills
 
-Whenever a project thread nails a repeatable workflow or review checklist, immediately capture it via **Learn from Work Experience** in [AI Employees](/docs/employees) or package it as a shared `Skill`.
+Whenever a project thread nails a repeatable workflow or review checklist, immediately review the experience and train an employee in [AI Employees](en/features/employees.md) or package it as a shared `Skill`.
 
-## 8. Always Run a Sample Test Run Before Enabling Cron Schedules
+## 8. Always Run an Inline Trial Before Enabling Cron Schedules
 
-Before turning on recurring Cron or event triggers in `Automations`, run a **Test Run** against sanitized sample data to validate field mappings and output formatting (keeping in mind Test Runs can still execute real bound tools).
+Before turning on recurring Cron or event triggers under `Automations`, run an inline trial against sanitized or mocked upstream data (keeping in mind trials can still execute real bound tools).
 
 ## 9. State Human Decision Gates Explicitly
 

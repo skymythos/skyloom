@@ -1,27 +1,30 @@
-# Observability, Tracing & Cost Analysis
+# Observability & Cost
 
-> Use the four Observability views to drill down from business objects into OpenTelemetry traces and spans, inspect latency, and analyze token usage and costs.
+> Review run summaries, token usage and model cost estimates. Explore collection health, execution traces and content audits in Enterprise.
 
-As teams run multiple SkyBot conversations, engineering Tasks, and Automations concurrently, **Observability** gives operators and builders unified visibility into what agents actually did, where latency or failures occurred, and how token consumption is distributed.
+> Official URL: https://skymythos.ai/docs/observability/
 
-## Four Core Observability Views
+Both editions provide run summaries, token usage, model cost estimates and OpenTelemetry integration. Copy a trace ID from an execution record to look up the run in your tracing system.
 
-Open **Observability** (`observability`) from the primary rail to switch across four linked views:
+## Observability views and Autopilot usage
 
-| View | Query Scope | Primary Purpose |
+Open **Observability** for execution records or **Managed Agents → Observe → Usage** to compare agents and automations.
+
+| View | Query Scope / Route | Primary Purpose |
 | --- | --- | --- |
 | Overview | `observability` | Summarizes recent execution activity, success/failure rates, latency trends, and quick drill-downs |
-| Executions | `?scope=runs` | Lists execution records across surfaces with deep links into run, worknode, and context inspections |
-| Usage & Cost | `?scope=cost` | Breaks down input/output tokens, call counts, and known spend by model and workflow surface |
-| Collection | `?scope=collection` | Monitors health and ingestion status of OpenTelemetry Collectors and GreptimeDB telemetry pipelines |
+| Executions | `?scope=runs` | Find execution summaries by workload and copy a trace ID. |
+| Usage & Cost | `?scope=cost` | Breaks down input/output/cache tokens, call counts, and known spend by model and workflow surface |
+| <Enterprise /> Collection | `?scope=collection` | Monitors health and ingestion status of OpenTelemetry Collectors and GreptimeDB telemetry pipelines |
+| Autopilot usage | `cowork/dashboard` | Compare agent usage and [high-usage sessions](en/features/autopilot-suite/managed-sessions.md). |
 
 ## Drilling Down from Business Objects to Traces & Spans
 
-SkyMythos keeps observability anchored to familiar business entities rather than exposing raw internal runtime IDs as top-level objects:
+<Enterprise /> **Execution details and content audits.** Open the session waterfall in the console to identify slow model and tool calls. You can inspect recorded content only if collection was enabled and your role permits access.
 
 ### Start from the Originating Work Object
 
-Identify whether you are investigating a **SkyBot Turn**, an **Engineering Task (WorkNode Attempt)**, or an **Automation Run**—never conflate IDs across these separate surfaces.
+Identify whether you are investigating a **SkyBot Turn**, a **Managed Agent Session**, an **Engineering Task (WorkNode Attempt)**, or an **Autopilot Automation Run**—never conflate IDs across these separate surfaces.
 
 ### Inspect Context & Stage Evidence
 
@@ -33,11 +36,12 @@ Follow the correlated OpenTelemetry `Trace` (execution evidence) and `Span` tree
 
 ## Reading Token Usage & Diagnostic Signals
 
-During operational reviews, watch for three common telemetry signals:
+Use these checks to investigate an unexpected result.
 
 - **Context Bloat**: If input tokens climb sharply across consecutive turns while outputs remain small, tighten named input bindings or switch from pasting raw files to scoped Knowledge retrieval.
-- **Repeated Gate Failures**: Multiple `Attempt` retries failing on the same deterministic Unit Gate error indicate a missing constraint or environment mismatch—step in via `SkyMythos Resume` with targeted guidance instead of looping blindly.
-- **Telemetry Collection Health**: If charts appear empty or cost metrics are missing, inspect the **Collection** tab to confirm OTel Collector and GreptimeDB connectivity and verify whether model pricing metadata was configured. **Missing cost data never implies zero spend.**
+- **Repeated Gate Failures**: Multiple `Attempt` retries failing on the same deterministic Unit Gate error indicate a missing constraint or environment mismatch—step in via `Fusion Resume` with targeted guidance instead of looping blindly.
+- **Missing costs.** Check the model’s pricing configuration first. Unknown cost does not mean a free call.
+- <Enterprise /> **Collection** shows connectivity and ingestion issues with OpenTelemetry Collector and GreptimeDB.
 
 > **Visibility & Cost Rollup Scope**
-> Workspace members only see telemetry for runs they are authorized to view. Team-wide and organization-level member usage and cost rollups are governed in [Workspace & Platform Administration](/docs/administration).
+> Members see only authorized runs. Enterprise roles can grant access to metrics, traces, and run content separately. See [team settings](en/features/administration.md) and [roles and permissions](en/features/roles-permissions.md) for member usage and cost analysis.

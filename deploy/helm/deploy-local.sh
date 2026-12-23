@@ -4,7 +4,7 @@ set -eu
 
 project_root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 private_values=${FUSION_HELM_VALUES:-}
-kube_context=${FUSION_KUBE_CONTEXT:-minikube-ubuntu}
+kube_context=${FUSION_KUBE_CONTEXT:-orbstack}
 namespace=${FUSION_HELM_NAMESPACE:-fusion}
 release=${FUSION_HELM_RELEASE:-fusion}
 check_only=false
@@ -19,8 +19,8 @@ usage() {
   cat <<'EOF'
 用法：deploy/helm/deploy-local.sh [private-values.yaml] [-f site.yaml] [-f images.yaml] [--with-lyra] [--lyra-chart path] [--maas-secrets file] [--check]
 
-在已有本地 Kubernetes 上一键安装或升级；默认 context=minikube-ubuntu、namespace/release=fusion。
-minikube-ubuntu 使用 minikube.yaml；其他 context 保持 local.yaml，可用安装点 -f 覆盖。
+在已有本地 Kubernetes 上一键安装或升级；默认 context=orbstack、namespace/release=fusion。
+minikube* context 使用 minikube.yaml；其他 context 保持 local.yaml，可用安装点 -f 覆盖。
 私密文件也可通过 FUSION_HELM_VALUES 指定。-f/--values 可重复，按顺序覆盖配置；
 最终始终强制 lightrag.required=true，不允许把缺少 LightRAG 的 bootstrap 当成完整部署。
 --with-lyra 会自动桥接独立部署开源 lyra-gateway（ai-gateway Chart），共享 OIDC 与 integration Secret。
@@ -72,7 +72,7 @@ kubectl --context "$kube_context" --request-timeout=10s get crd sandboxes.agents
   || fail "Agent Sandbox CRD 不可用；请检查集群权限，首次安装见 deploy/prerequisites/agent-sandbox/README.md"
 
 environment_values="$project_root/deploy/helm/environments/local.yaml"
-if [ "$kube_context" = minikube-ubuntu ]; then
+if [[ "$kube_context" == minikube* ]]; then
   environment_values="$project_root/deploy/helm/environments/minikube.yaml"
 fi
 helm_args=(upgrade --install "$release" "$project_root/deploy/helm/fusion-harness"

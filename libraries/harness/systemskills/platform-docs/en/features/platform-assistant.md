@@ -1,6 +1,8 @@
-# Right Sidebar & Platform Assistant
+# Platform Assistant
 
 > Open the deployment-wide Platform Assistant in the right sidebar for product guidance, status checks, Flow/WorkNode drafting, and confirmed ActionProposals.
+
+> Official URL: https://skymythos.ai/docs/platform-assistant/
 
 From the right sidebar of the Web Console, you can open or pin the **Platform Assistant** at any time. Unlike workspace AI employees or task execution agents, the Platform Assistant serves as a **deployment-wide guide and governed authoring helper** for all authorized users.
 
@@ -25,10 +27,10 @@ When suggesting a governed platform action, the assistant renders an `ActionProp
 
 ## Panel Controls & Session Scope
 
-- **Toggle, Pin & Resize**: Open or collapse the right sidebar from the top utility bar, pin it alongside wide views, and drag the panel resizer to adjust width.
+- **Toggle, Pin & Resize**: Open or collapse the right sidebar using the floating trigger on the right edge, pin it alongside wide views, and drag the panel resizer to adjust width.
 - **Clean Context Separation**: Platform Assistant conversations never bind to your Personal Dev Machine processes or pollute Project directories and AI employee memory.
 
-> **Screenshot**: Launch the global Platform Assistant via the bottom-right trigger on Flow authoring and console pages
-> - 1. **Flows & Reusable Nodes Tabs**: Switch between Flow Templates and reusable Task Node definitions.
-> - 2. **Create Flow Template**: Start a Flow draft or pair it with a Platform Assistant Design Session.
-> - 3. **Published Flow & Launch Task**: Inspect immutable Flow Releases while keeping the bottom-right assistant one click away.
+> **Screenshot**: Launch the global Platform Assistant via the floating trigger on the right edge on Flow authoring and console pages
+> - 1. **Flows and node library**: Switch between flow orchestration and reusable nodes.
+> - 2. **New Flow Template**: Open the flow template creation entry.
+> - 3. **Flow card and launch task**: Review version and nodes, then launch a task.

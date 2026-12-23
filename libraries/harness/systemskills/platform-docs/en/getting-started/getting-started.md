@@ -2,6 +2,8 @@
 
 > A five-step beginner guide covering prerequisites, entry-point selection, structured prompting, execution monitoring, and artifact acceptance.
 
+> Official URL: https://skymythos.ai/docs/getting-started/
+
 This guide is designed for members who already have workspace access. Teams evaluating deployment can [request a POC](/poc) first. Follow the five steps below to complete your first verifiable piece of work.
 
 ## Minimum Prerequisites Checklist
@@ -9,7 +11,7 @@ This guide is designed for members who already have workspace access. Teams eval
 Before starting your first task, confirm these three items:
 
 1. **Workspace Membership**: Verify you are signed into the target Workspace with collaborator permissions (such as Member).
-2. **Available Model & Credentials**: Confirm at least one compatible model is visible in your workspace; if personal keys are required, configure them under personal credentials (see [Model Gateways & Credentials](/docs/models-tools)).
+2. **Available Model & Credentials**: Confirm at least one compatible model is visible in your workspace; if personal keys are required, configure them under personal credentials (see [Model Gateways & Credentials](en/features/models-tools.md)).
 3. **Material & Repository Access**: Confirm target Knowledge Bases are published and indexed for document work, or confirm your Git credential and repository read access for code work.
 
 ## Five Steps to Complete Your First Verifiable Work
@@ -22,9 +24,9 @@ For your first run, select work with bounded inputs and an easily inspectable re
 
 | Your Goal | Recommended Surface | Key Fields to Verify First |
 | --- | --- | --- |
-| Add context iteratively, share files, and collaborate on a lasting goal | [SkyBot & Projects](/docs/projects) | Project name, shared directory, main thread vs. worker threads |
-| Deliver staged, gate-checked code changes in a Git repository | [Engineering Tasks](/docs/tasks) | Requirements, Repository, Base branch, Flow, required inputs |
-| Repeat a standardized workflow on a schedule or external event | [Automations](/docs/automations) | Workflow definition, runtime environment, triggers, individual runs |
+| Add context iteratively, share files, and collaborate on a lasting goal | [SkyBot & Projects](en/features/projects.md) | Project name, shared directory, main thread vs. worker threads |
+| Deliver staged, gate-checked code changes in a Git repository | [Engineering Tasks](en/features/engineering-suite/tasks.md) | Requirements, Repository, Base branch, Flow, required inputs |
+| Repeat a standardized workflow on a schedule, webhook, event, or IM channel | [Autopilot](en/features/autopilot-suite/autopilot.md) / [Automations](en/features/autopilot-suite/automations.md) | Flow definition, inline trial, channel bindings, and individual runs |
 
 These are distinct entry points tailored to different jobs—a single task does not need to pass through all three sequentially.
 
@@ -41,12 +43,12 @@ Boundaries: Produce a reviewable report only; do not modify production configs o
 
 ### Monitor Progress & Respond to Approvals
 
-On the execution page, monitor input acceptance, live tool logs, and emerging artifacts. If the agent raises an explicit question or action approval request, read the target object and impact carefully before approving or replying.
+  On the execution page, monitor input acceptance, live tool logs, and emerging artifacts. If the agent raises an explicit question or action approval request, read the target object and impact carefully before approving or replying.
 
 > **Screenshot**: Centralized Inbox for answering agent questions, approving proposals, and reviewing deliverables
-> - 1. **Inbox Category Filters**: Filter pending work by Action Needed, Questions, Authorizations, Acceptance, and Exceptions.
-> - 2. **Search & Source Filters**: Narrow items by keyword and origin (SkyBot, Tasks, Automations, Platform Assistant).
-> - 3. **Actionable Decisions & Approvals**: Open any row to inspect full evidence and approve or respond cleanly.
+> - 1. **Inbox category filters**: Choose Needs attention, Questions, Authorization, Acceptance or Following.
+> - 2. **Search, source and sort**: Search by keyword, filter by source and choose an ordering.
+> - 3. **Actionable items**: Review questions, authorization requests and deliverables and open their work context.
 
 ### Accept Work Based on Real Artifacts & Citations
 
@@ -59,6 +61,6 @@ Once execution finishes, inspect four items: can deliverables be opened, do they
 
 - **No Models or Repositories Visible**: Check your personal connection and authorization settings for the gateway or Git OAuth status; use the page retry button on network errors instead of assuming the resource does not exist.
 - **Output Drifts from Expectations**: Keep clarifications inside the original working context rather than scattering conflicting instructions across multiple new threads.
-- **Ready to Reuse a Good Approach**: Verify the deliverable first, then promote reviewed methods into an [AI Employee](/docs/employees) or publish verified facts to [Enterprise Knowledge](/docs/knowledge).
+- **Ready to Reuse a Good Approach**: Verify the deliverable first, then promote reviewed methods into an [AI Employee](en/features/employees.md) or publish verified facts to [Enterprise Knowledge](en/features/knowledge-suite/knowledge.md).
 
-Next, explore [Console Navigation & Platform Assistant](/docs/workspace-guide) to familiarize yourself with every area of the workspace.
+Next, explore [Console Layout](en/features/workspace-guide.md) to familiarize yourself with every area of the workspace.

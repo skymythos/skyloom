@@ -5,7 +5,7 @@
 工具权限自动批准并能写入工作目录。
 
 每个 Run 的 Sandbox 在 Run 结束时删除，所以探针在 Control Plane Pod 内运行：Sandbox 使用同一个镜像，
-有同样的 claude-agent-acp。探针需要的 ApiGo 密钥由本脚本从 ~/Downloads/apigo-key 读取，
+有同样的 claude-agent-acp。探针需要的模型密钥由本脚本从 ~/.config/fusion/llm-api-key 读取，
 只经 kubectl exec 的 stdin 交给探针，不进入 argv 或输出。
 """
 
@@ -88,8 +88,8 @@ def ensure_model_admission(api):
 
 
 def probe_model(ref=MODEL_REF, key_file=None):
-    """返回探针使用的模型分配。密钥默认从 ~/Downloads/apigo-key 读取，与本地部署脚本相同。"""
-    path = pathlib.Path(key_file) if key_file else pathlib.Path.home() / "Downloads" / "apigo-key"
+    """返回探针使用的模型分配。密钥默认从 ~/.config/fusion/llm-api-key 读取，与本地部署脚本相同。"""
+    path = pathlib.Path(key_file) if key_file else pathlib.Path.home() / ".config" / "fusion" / "llm-api-key"
     try:
         secret = path.read_text(encoding="utf-8").rstrip()
     except OSError:

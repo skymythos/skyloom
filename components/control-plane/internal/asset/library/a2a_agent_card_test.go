@@ -115,7 +115,7 @@ func validAgentCard(t *testing.T) []byte {
 		],
 		"provider":{"organization":"SkyMythos","url":"https://skymythos.ai"},
 		"version":"2.4.1",
-		"documentationUrl":"https://docs.skymythos.ai/agents/api-reviewer",
+		"documentationUrl":"https://skymythos.ai/docs/agents/api-reviewer",
 		"iconUrl":"https://assets.skymythos.ai/agents/api-reviewer.svg",
 		"capabilities":{"streaming":true,"pushNotifications":true,"extendedAgentCard":true,"extensions":[{"uri":"urn:skymythos:audit-evidence:v1","description":"Audit evidence","required":false,"params":{"format":"json"}}]},
 		"securitySchemes":{"oidc":{"openIdConnectSecurityScheme":{"openIdConnectUrl":"https://identity.example.com/.well-known/openid-configuration"}}},

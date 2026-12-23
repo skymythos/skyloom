@@ -1,6 +1,8 @@
-# Frequently Asked Questions
+# FAQ
 
 > Answers to common questions about SkyMythos architecture, workspace isolation, AI employee training, knowledge publishing, private deployment, and POCs.
+
+> Official URL: https://skymythos.ai/docs/faq/
 
 Below are answers to the most common questions from daily users, workspace admins, and enterprise evaluation teams.
 
@@ -8,15 +10,15 @@ Below are answers to the most common questions from daily users, workspace admin
 
 ### Is SkyMythos a chatbot or an enterprise work platform?
 
-Chat is only one entry point. SkyMythos brings together business goals, AI employees, persistent projects, engineering Tasks, Automations, Enterprise Knowledge, and isolated sandboxes—focusing on governed execution, inspectable deliverables, and compounding team capabilities.
+Chat is only one entry point. SkyMythos brings together business goals, AI employees, persistent projects, engineering Tasks, Autopilot (Managed Agents, stateful Sessions, and Flows), Enterprise Knowledge, and isolated sandboxes—focusing on governed execution, inspectable deliverables, and compounding team capabilities.
 
 ### Do threads created inside a SkyBot Project become Engineering Tasks automatically?
 
 No. Project threads and formal Engineering Tasks are distinct domain objects. Projects suit iterative exploration over shared working directories, while Tasks freeze requirements, repository baselines, and Flow revisions inside isolated sandboxes with deterministic Unit Gates and Git diffs.
 
-### Does switching Workspaces create a new Personal Dev Machine?
+### Does switching Workspaces create a new Cloud Computer?
 
-No. Your `Personal Development Environment` is globally unique per `User` and backed by a dedicated Kubernetes PVC (`/workspace` and `/home/fusion`), preserving files and tooling seamlessly across workspaces and restarts.
+No. Your `Cloud Computer` is globally unique per `User` and backed by a dedicated Kubernetes PVC and shared NFS drive (`/workspace` and `/home/fusion`), preserving files and tooling seamlessly across workspaces, hibernation, and cold-wake restarts.
 
 ## AI Employees, Knowledge & Access Control
 
@@ -40,8 +42,8 @@ No. Platform infrastructure privileges do not grant automatic read access to pri
 
 ### Does private deployment guarantee 100% zero outbound traffic?
 
-Every integration path must be audited explicitly. While the Control Plane, Knowledge, and Sandboxes run inside your infrastructure, configuring external LLM gateways, Git hosts, or IM connectors sends scoped payloads to those endpoints. Audit egress paths using [Enterprise Readiness & POC](/docs/private-deployment).
+Every integration path must be audited explicitly. While the Control Plane, Knowledge, and Sandboxes run inside your infrastructure, configuring external LLM gateways, Git hosts, or IM connectors sends scoped payloads to those endpoints. Audit egress paths using [Enterprise Readiness & POC](en/enterprise-reference/private-deployment.md).
 
-### Is there a public self-serve trial, and how do teams evaluate SkyMythos?
+### How can I try or evaluate SkyMythos Harness?
 
-SkyMythos targets enterprise private deployments rather than public self-serve trials. Teams start by [requesting a POC](/poc) around 1–2 measurable scenarios with clear acceptance criteria. Commercial terms are quoted per POC and enterprise scope; see [Licensing, Usage & Support](/docs/licensing-and-support).
+The source-available Community Edition can be self-hosted for evaluation and permitted internal use under its license. Follow the [Community Edition steps and edition comparison](en/enterprise-reference/licensing-and-support.md). For Enterprise Edition private deployment and customization, teams can [request a POC](/poc) around measurable scenarios and acceptance criteria; commercial terms are agreed per project.

@@ -1,6 +1,6 @@
 # OrbStack 统一 Gateway 入口
 
-Fusion Console、Connector 下载与 WSS 注册统一使用 `https://fusion.localhost`，经现有 `tidemind/tidemind-gateway` 到 `fusion/fusion-control-plane:8080`。不运行额外 Compose 代理，不修改 hosts，不关闭 TLS 校验。原 HTTP listener 和其他产品路由保留。
+Fusion Console、Connector 下载与 WSS 注册统一使用 `https://fusion.localhost`，经共享 Envoy Gateway（示例 `<gateway-namespace>/<gateway-name>`，清单默认占位 `tidemind/tidemind-gateway`）转发到 `fusion/fusion-control-plane:8080`。不运行额外 Compose 代理，不修改 hosts，不关闭 TLS 校验。原 HTTP listener 和其他产品路由保留。
 
 ## 维护者配置
 

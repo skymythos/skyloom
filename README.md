@@ -11,7 +11,7 @@
 <p>
   <a href="./LICENSE"><img alt="License: SkyMythos Source-Available" src="https://img.shields.io/badge/License-SkyMythos_Source--Available-475569?style=flat-square"></a>
   <img alt="Edition: Community" src="https://img.shields.io/badge/Edition-Community-3156FF?style=flat-square">
-  <img alt="Go 1.26+" src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?style=flat-square&logo=go&logoColor=white">
+  <img alt="Go 1.26.9+ / toolchain 1.27.5" src="https://img.shields.io/badge/Go-1.26.9%2B-00ADD8?style=flat-square&logo=go&logoColor=white">
   <img alt="Console: React + TypeScript" src="https://img.shields.io/badge/Console-React_%2B_TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Sandbox: K8s gVisor & E2B" src="https://img.shields.io/badge/Sandbox-K8s_gVisor_%26_E2B-0F172A?style=flat-square&logo=kubernetes&logoColor=white">
   <img alt="Formal Verification: TLA+ & Lean 4" src="https://img.shields.io/badge/Formal_Specs-9_TLA%2B_%2F_Lean_4-10B981?style=flat-square">
@@ -21,13 +21,13 @@
 <h3>Turn requirements and repositories into governed, observable, deliverable engineering tasks.</h3>
 
 <p>
-  <a href="#why-skyloom">Why Skyloom</a> &nbsp;·&nbsp;
+  <a href="./README.zh-CN.md">简体中文</a> &nbsp;·&nbsp;
+  <a href="https://skymythos.ai/docs/">Documentation</a> &nbsp;·&nbsp;
+  <a href="https://skymythos.ai/zh/docs/">中文文档</a> &nbsp;·&nbsp;
+  <a href="https://skymythos.ai/docs/openapi/">OpenAPI</a> &nbsp;·&nbsp;
   <a href="#editions">Editions</a> &nbsp;·&nbsp;
-  <a href="#how-it-works">Architecture</a> &nbsp;·&nbsp;
-  <a href="#key-capabilities">Capabilities</a> &nbsp;·&nbsp;
   <a href="#quick-start">Quick Start</a> &nbsp;·&nbsp;
   <a href="#verification--testing">Verification</a> &nbsp;·&nbsp;
-  <a href="#contributing--security">Contributing</a> &nbsp;·&nbsp;
   <a href="#license">License</a>
 </p>
 
@@ -46,7 +46,7 @@ Instead of wrapping a language model in a chat box, Skyloom turns every requirem
 - Hands off work across stages via **deterministic Artifact contracts and Unit Gates**.
 - Delivers reviewable **Git diffs, verification evidence, and merge-ready summaries**.
 
-> **Compatibility note:** Internal Go modules, API prefixes, CLI flags, storage keys, and Kubernetes resources retain `fusion` identifiers for backward compatibility.
+> **Compatibility note:** Internal Go modules, API prefixes, CLI flags, storage keys, and Kubernetes resources retain `fusion` identifiers for backward compatibility. Full product guides and references are maintained at **[skymythos.ai/docs](https://skymythos.ai/docs/)** ([中文文档](https://skymythos.ai/zh/docs/)).
 
 ---
 
@@ -56,12 +56,13 @@ Instead of wrapping a language model in a chat box, Skyloom turns every requirem
 | --- | --- | --- |
 | **License** | [SkyMythos Source-Available License](LICENSE), including Additional Commercial Terms | Proprietary commercial license under a written agreement with SkyMythos |
 | **Deployment** | Self-hosted and self-managed; permitted personal, academic, evaluation, and internal organizational use is free under the license | Private deployment and customization scoped to the organization |
-| **Capabilities** | Core Flows, Tasks, Managed Agents, sandboxes, artifacts, knowledge, and connectors | Community capabilities plus enterprise security gateway, group collaboration, extended observability, and knowledge governance |
-| **Support** | Documentation and self-management | Delivery and support as agreed in the commercial agreement |
+| **Access Control (RBAC)** | Built-in fixed roles (`System Admin`, `Workspace Admin`, `Member`, `Viewer`) with zero extra RBAC tables | Pluggable custom RBAC role matrix, page/button-level visibility, IdP group mapping, and authorization audit logs |
+| **Capabilities** | Core Flows, Tasks, Managed Agents, sandboxes, artifacts, knowledge, and connectors | Community capabilities plus enterprise security gateway, group collaboration, extended observability, team cost analysis, and knowledge governance |
+| **Support** | [Official documentation](https://skymythos.ai/docs/) and self-management | Delivery and support as agreed in the commercial agreement |
 
 Community Edition uses the SkyMythos Source-Available License, which combines Apache License 2.0 with Additional Commercial Terms. The exact terms are in [LICENSE](LICENSE). Enterprise evaluation, staging, and production use require an executed written Enterprise License Agreement.
 
-To start with Community Edition, follow [Quick Start](#quick-start). For Enterprise Edition, private deployment, customization, or commercial licensing, contact **`licensing@skymythos.ai`**. See the [Harness edition comparison](https://skymythos.ai/docs/licensing-and-support/#editions) for an overview.
+To start with Community Edition, follow [Quick Start](#quick-start). For Enterprise Edition, private deployment, customization, or commercial licensing, contact **`licensing@skymythos.ai`**. See the [Harness edition comparison](https://skymythos.ai/docs/licensing-and-support/#editions) for a full breakdown.
 
 ---
 
@@ -96,6 +97,8 @@ Every **Task** executes from an immutable, frozen input snapshot. Each **Stage**
 - **Control Plane** owns identity, RBAC, versioned registries, policies, sandbox lifecycle, Managed Agents, and the Console UI.
 - **In-Sandbox DAG Supervisor** executes the task DAG, tracks attempts and sessions, and validates stage Artifact contracts locally inside the isolated runtime.
 
+See [Technical Architecture & Security Boundaries](https://skymythos.ai/docs/architecture/) for details.
+
 ---
 
 ## Key Capabilities
@@ -107,7 +110,7 @@ Every **Task** executes from an immutable, frozen input snapshot. Each **Stage**
 - **Lineage-Aware Snapshot & Stage Resume** — Preserve execution generations, attempts, and runtime snapshots so you can resume a task from an exact stage boundary instead of re-running everything.
 - **Project Knowledge & Personal Memory** — Maintain curated repository knowledge and project decisions recalled read-only into sandboxes, alongside native Go **Fusion Agent Memory** frozen per task.
 - **Skill Marketplace & MCP Connectors** — Package and distribute versioned Skills, MCP servers, and enterprise connectors so tasks consume only resolved, pinned capabilities.
-- **OpenTelemetry Observability & Formal Verification** — Deploy a stateless `fusion-otel-collector` (`collector-otel-ce.yaml`) paired with PostgreSQL run summaries and Grafana dashboards. Nine critical concurrency, isolation, and lifecycle subsystems are backed by **TLA+ and Lean 4** specs under [`tests/formal/`](tests/formal/).
+- **OpenTelemetry Observability & Formal Verification** — Deploy a stateless `fusion-otel-collector` (`collector-otel-ce.yaml`) paired with PostgreSQL run summaries and Grafana templates under [`deploy/observability/`](deploy/observability/). Nine critical concurrency, isolation, and lifecycle subsystems are backed by **TLA+ and Lean 4** specs under [`tests/formal/`](tests/formal/).
 
 ---
 
@@ -129,28 +132,37 @@ Every **Task** executes from an immutable, frozen input snapshot. Each **Stage**
 | [`deploy/`](deploy/) | Helm charts, Kubernetes deployment scripts, observability templates, and `agent-sandbox` prerequisites |
 | [`tests/`](tests/) | E2E suites (`agents`, `bookworm`, `knowledge`, `smoke`), container & Helm contract tests, and 9 TLA+ / Lean 4 formal verification specs (`tests/formal/`) |
 | [`templates/`](templates/) | Reserved for optional community-imported Flow, WorkNode, and Skill templates |
-| [`context-kg/`](context-kg/) | Product strategy, architecture overview, ADRs, and engineering standards *(mostly zh-CN)* |
 
 ---
 
 ## Quick Start
 
-### 1. Run Locally (Real ACP Task Runtime)
+### Prerequisites
+
+- **Source development:** Go `1.26.9+` (repository toolchain: `go1.27.5`), Node.js `24`, `pnpm`, Docker Buildx (for container builds).
+- **Kubernetes deployment:** Kubernetes `1.26+`, Helm `3`, `kubectl`, `jq`, Python `3.9+`.
+
+### 1. Run Locally
+
+For **control plane + Console UI** development (uses existing local PostgreSQL / dev setup):
+
+```bash
+pnpm install
+pnpm build:web
+make run-api
+```
+
+To run with the Kubernetes sandbox driver attached (`-coding-driver=kubernetes`):
 
 ```bash
 make run-local
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080) and navigate to **Settings → LLM Gateways**:
-
-1. Set your Gateway Base URL.
-2. Save your API Key.
-3. Add the models (Provider / Model ID) available to Tasks.
-4. Select a model in **Create Task** and start your first run.
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080) and navigate to **Settings → LLM Gateways** to add your Gateway Base URL, API Key, and available models. For a full step-by-step walkthrough, see [Start Your First Task](https://skymythos.ai/docs/getting-started/).
 
 ### 2. Deploy to Local Kubernetes
 
-When your Kubernetes cluster, private values, site config, and image config are ready:
+When your Kubernetes cluster (e.g. OrbStack / Kind), private values, site config, and image config are ready:
 
 ```bash
 deploy/helm/deploy-local.sh "$HOME/.config/fusion/helm-private.yaml" \
@@ -158,7 +170,13 @@ deploy/helm/deploy-local.sh "$HOME/.config/fusion/helm-private.yaml" \
   -f "$HOME/.config/fusion/images.yaml"
 ```
 
-See the [Local Kubernetes Deployment Guide (zh-CN)](deploy/helm/local.md) for initial setup, upgrades, and troubleshooting, and [Agent Sandbox Prerequisites (zh-CN)](deploy/prerequisites/agent-sandbox/README.md) to install the Agent Sandbox Controller, RuntimeClass, and network policy executor beforehand.
+`deploy-local.sh` defaults to context `orbstack` with [`deploy/helm/environments/local.yaml`](deploy/helm/environments/local.yaml); pass `FUSION_KUBE_CONTEXT=minikube` to target a Minikube cluster using `minikube.yaml`.
+
+See:
+- [Local Kubernetes Deployment Guide (zh-CN)](deploy/helm/local.md)
+- [Helm Chart Reference (zh-CN)](deploy/helm/README.md)
+- [Agent Sandbox Prerequisites (zh-CN)](deploy/prerequisites/agent-sandbox/README.md)
+- [Self-Host Community Edition Guide](https://skymythos.ai/docs/licensing-and-support/#community-self-hosting)
 
 ### 3. Enterprise Identity & Document Connectors (Lark / Feishu / Slack)
 
@@ -173,13 +191,20 @@ FUSION_PUBLIC_BASE_URL=https://fusion.example.com
 FUSION_LARK_AUTO_PROVISION=true
 ```
 
-- **OAuth callbacks:** Register `/auth/enterprise/lark/callback` (Lark), `/auth/enterprise/feishu/callback` (Feishu), or `/auth/enterprise/slack/callback` (Slack).
-- **Document import:** Requires `docs:document.content:read` and `offline_access`. Workspace Admins import explicit Docx URLs as Markdown (full space crawling and upstream ACL inheritance are not performed).
-- **International Lark:** Optionally set `FUSION_LARK_AUTHORIZATION_URL=https://accounts.larksuite.com/open-apis/authen/v1/authorize` and `FUSION_LARK_API_BASE_URL=https://open.larksuite.com`.
-- **Auto-provisioning:** When enabled, new accounts join as Public Workspace Members; when disabled, an explicit `IdentityLink` must exist (accounts are never auto-merged by matching email).
-- **Official Lark/Feishu CLI:** No manual scope configuration is required in Skyloom. Member authorization queries user-identity permissions from the app (requires `application:application:self_manage` or equivalent admin read permission in the provider console).
+- **OAuth callbacks:** `/auth/enterprise/lark/callback` (Lark), `/auth/enterprise/feishu/callback` (Feishu), or `/auth/enterprise/slack/callback` (Slack).
+- **Document import:** Requires `docs:document.content:read` and `offline_access`.
+- **Full setup guides:** [IM Integrations](https://skymythos.ai/docs/im-integration/) ([Feishu](https://skymythos.ai/docs/im-integration/feishu/), [Lark](https://skymythos.ai/docs/im-integration/lark/), [Slack](https://skymythos.ai/docs/im-integration/slack/)) · [Connectors](https://skymythos.ai/docs/connectors/).
 
-Kubernetes manifests read these keys from the optional Secret: `lark-app-id`, `lark-app-secret`, `public-base-url`, and `lark-auto-provision`.
+---
+
+## Documentation
+
+User guides, architecture references, and API docs live at **[skymythos.ai/docs](https://skymythos.ai/docs/)** (English) and **[skymythos.ai/zh/docs](https://skymythos.ai/zh/docs/)** (简体中文):
+
+- **Getting Started & Concepts:** [Harness Guide](https://skymythos.ai/docs/) · [Start Your First Task](https://skymythos.ai/docs/getting-started/) · [Console Workspace Layout](https://skymythos.ai/docs/workspace-guide/) · [Domain Model](https://skymythos.ai/docs/domain-model/) · [Product Whitepaper](https://skymythos.ai/docs/whitepaper/)
+- **Architecture & Security:** [Technical Architecture & Security Boundaries](https://skymythos.ai/docs/architecture/) · [Sandbox Security & Isolation](https://skymythos.ai/docs/security-sandbox/) · [Cloud Computer](https://skymythos.ai/docs/dev-environments/)
+- **Core Workflows & Agents:** [Engineering Tasks](https://skymythos.ai/docs/tasks/) · [Flows & WorkNodes](https://skymythos.ai/docs/flows-worknodes/) · [Autopilot & Managed Agents](https://skymythos.ai/docs/autopilot/) · [Managed Sessions](https://skymythos.ai/docs/managed-sessions/) · [Automations](https://skymythos.ai/docs/automations/) · [AI Employees](https://skymythos.ai/docs/employees/)
+- **Knowledge, Connectors & API:** [Enterprise Knowledge](https://skymythos.ai/docs/knowledge/) · [Layered Memory](https://skymythos.ai/docs/memory/) · [Skills & Marketplace](https://skymythos.ai/docs/marketplace-connectors/) · [IM Integrations](https://skymythos.ai/docs/im-integration/) · [Harness OpenAPI Reference](https://skymythos.ai/docs/openapi/) · [FAQ & Troubleshooting](https://skymythos.ai/docs/troubleshooting/)
 
 ---
 
@@ -216,16 +241,6 @@ Skyloom already runs end-to-end across local and OrbStack vertical slices coveri
 - Not a DAG-canvas-first tool — active Tasks and Agent Sessions are the primary workspace.
 - Not prompt-based security — credentials and external side effects are enforced at the platform boundary.
 - Not raw chat history dumps — long-term Knowledge must be reviewable, traceable, and grounded in authoritative sources.
-
-### Further Reading *(zh-CN)*
-
-- [Product Strategy & Domain Model](context-kg/business/product-strategy-and-domain-model.md)
-- [Architecture Overview & Decision Map](context-kg/technical/architecture-overview.md)
-- [ADR: Sandbox Local DAG Runtime](context-kg/technical/adr/sandbox-local-dag-runtime.md)
-- [ADR: Native Go Fusion Agent Memory](context-kg/technical/adr/fusion-agent-memory.md)
-- [ADR: Managed Agents & Standard E2B Architecture](context-kg/technical/adr/managed-agents-e2b-architecture.md)
-- [ADR: Console Workspace Experience](context-kg/technical/adr/console-workspace-experience.md)
-- [Quality Strategy & Verification Boundaries](context-kg/quality/current-slice-quality-strategy.md)
 
 ---
 

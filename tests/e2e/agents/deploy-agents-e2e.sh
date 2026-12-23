@@ -25,7 +25,7 @@ fail() {
   exit 1
 }
 
-key_file=${FUSION_LLM_API_KEY_FILE:-$HOME/Downloads/apigo-key}
+key_file=${FUSION_LLM_API_KEY_FILE:-$HOME/.config/fusion/llm-api-key}
 [ -r "$key_file" ] && [ -s "$key_file" ] || fail "ApiGo 密钥文件 $key_file 不可读或为空"
 for tool in helm kubectl jq curl python3; do
   command -v "$tool" >/dev/null 2>&1 || fail "缺少命令 $tool"

@@ -117,7 +117,7 @@ jobs:
         id: build
         run: |
           deploy/images/build-release.sh build \
-            --registry ghcr.io/skymythos-ai \
+            --registry "ghcr.io/$(printf '%s' "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')" \
             --platform linux/amd64 \
             --cache registry \
             --env-file "$RUNNER_TEMP/images.env" \

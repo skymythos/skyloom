@@ -18,6 +18,7 @@ export const catalogShellMessages = {
   "shell.navigation.newChat": {"zh-CN":"新会话","en":"New chat"},
   "shell.navigation.mySandboxes": {"zh-CN":"我的云电脑","en":"My Cloud Computer"},
   "shell.navigation.personalSettings": {"zh-CN":"个人设置","en":"Profile"},
+  "shell.navigation.documentation": {"zh-CN":"官方文档","en":"Documentation"},
   "shell.navigation.personalAIWorkspace": {"zh-CN":"AI 指令与记忆","en":"AI instructions & memory"},
   "shell.navigation.skybotInstructionsAndMemory": {"zh-CN":"SkyBot 指令与记忆","en":"SkyBot instructions & memory"},
   "shell.navigation.skybotJumpHint": {"zh-CN":"前往 Employees 配置全局指令、记忆与本机迁移","en":"Configure global instructions, memory, and local migration in Employees"},

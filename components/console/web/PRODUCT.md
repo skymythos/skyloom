@@ -38,7 +38,7 @@ SkyMythos 是面向企业私有化部署的 Agent 协作平台。Console 为用�
 
 ## Capabilities and Constraints
 
-- 使用现有 Web 技术栈和共享组件。具体依赖版本以 [package.json](package.json) 为准，工程约束以 [Console 前端规范](../../../context-kg/technical/standards/console-frontend.md) 为准。
+- 使用现有 Web 技术栈和共享组件。具体依赖版本以 [package.json](package.json) 为准，工作台布局与交互见官网 [左侧导航栏与工作台布局](https://skymythos.ai/zh/docs/workspace-guide/)。
 - 当前基础控件采用 TDesign 视觉体系，对话呈现保留 assistant-ui，既有后端会话、事件、授权和执行状态继续承担业务权威。专业编辑器、图表与终端按原用途保留。
 - 用户、Workspace、Project、Conversation、Thread、Turn、Task 和执行尝试保留各自身份。管理员的系统管理权限不自动扩大其业务数据读取范围。
 - 执行环境或能力不可用时，说明当前状态、原因及可采取的下一步；保留用户输入。能力入口、动作和结果应符合实际配置与授权。
@@ -54,9 +54,9 @@ SkyMythos 是面向企业私有化部署的 Agent 协作平台。Console 为用�
 
 ## Evidence on Hand
 
-- [产品策略与领域模型](../../../context-kg/business/product-strategy-and-domain-model.md)：产品边界、对象及授权语义。其早期研发定位不应被用来排除本次确认的产品用户。
-- [专业数字员工的成长、沉淀与协作](../../../context-kg/business/digital-colleague-scenarios.md)：已确认的职责、经验、贡献和交付合同。
-- [SkyBot 会话优先交互](../../../context-kg/technical/proposals/skybot-conversation-first-interaction.md)：会话、项目和渐进上下文方向；其中实现与验收状态须结合最新源码及任务记录核对。
+- [领域模型与边界](https://skymythos.ai/zh/docs/domain-model/)：产品边界、对象及授权语义。其早期研发定位不应被用来排除本次确认的产品用户。
+- [数字员工构建与经验进化](https://skymythos.ai/zh/docs/employees/)：已确认的职责、经验、贡献和交付合同。
+- [SkyBot 对话与项目协作](https://skymythos.ai/zh/docs/projects/)：会话、项目和渐进上下文方向；其中实现与验收状态须结合最新源码核对。
 - [正式应用源码](src/App.tsx)、[全局外壳](src/components/product-shell.tsx)与[页面](src/pages/)：已有界面及业务入口的当前实现。
 - [Logo 图形](public/logo-mark.svg)、[Logo 字标](public/logo-wordmark.svg)与[角色头像组件](src/components/agent-avatar.tsx)：现有品牌资产。
 - 仓库中的原型、fixture、截图和本地验证记录仅证明其注明的范围。真实用户、模型、后端持久化和部署结果分别验收；不存在可据此编造的客户案例、推荐语或性能承诺。

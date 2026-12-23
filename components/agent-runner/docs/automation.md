@@ -6,7 +6,7 @@ Worker 执行一个 Fusion Agents 编排 Run。控制面为每个 Run 创建一�
 fusion-harness workflow --execution-engine=automation --address=0.0.0.0:8081 --runtime-dir=/var/lib/fusion
 ```
 
-Sandbox 的生命周期、实例序号和限制见 [ADR](../../../context-kg/technical/adr/automation-run-sandbox.md)。`<runtime-dir>` 是 Sandbox 的临时卷，Sandbox 删除时一起删除。Worker 只服务一个 Run，其他 Run ID 按不存在处理。
+Sandbox 的生命周期、实例序号和限制见官网 [自动化编排文档](https://skymythos.ai/zh/docs/automations/)。`<runtime-dir>` 是 Sandbox 的临时卷，Sandbox 删除时一起删除。Worker 只服务一个 Run，其他 Run ID 按不存在处理。
 
 控制面下发的环境变量：
 
@@ -86,4 +86,4 @@ Worker 使用 `execution/state` 的 SQLite journal，记录 Run/Attempt、事件
 
 旧包、命令模式、HTTP 路由及环境变量不保留 alias。没有长期运行的 Worker 和数据卷，也没有旧数据目录的升级读取器。
 
-完整能力归属与数据边界见 [Runner ADR](../../../context-kg/technical/adr/agent-runner-module-boundaries.md)，验证范围见 [验证记录](../../../context-kg/quality/agent-runner-refactor.md)。
+完整能力归属与数据边界见官网 [技术架构与安全边界](https://skymythos.ai/zh/docs/architecture/) 与 [自动化编排文档](https://skymythos.ai/zh/docs/automations/)。

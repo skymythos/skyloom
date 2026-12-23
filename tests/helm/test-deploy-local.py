@@ -70,14 +70,14 @@ class LocalDeployTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         args = self.calls('helm')[0]
         files = [args[i + 1] for i, arg in enumerate(args) if arg == '--values']
-        self.assertEqual(files, [str(self.root / 'deploy/helm/environments/minikube.yaml'),
+        self.assertEqual(files, [str(self.root / 'deploy/helm/environments/local.yaml'),
                                  str(self.private), str(images), str(self.site)])
         self.assertGreater(args.index('lightrag.required=true'), args.index(str(self.site)))
         self.assertNotIn('--dry-run=server', args)
         self.assertEqual(len(self.calls('check-capability-materializer-deployment.sh')), 1)
 
     def test_default_target_and_orbstack_override_choose_matching_presets(self):
-        for context, preset in [('minikube-ubuntu', 'minikube'), ('orbstack', 'local')]:
+        for context, preset in [('minikube', 'minikube'), ('minikube-ubuntu', 'minikube'), ('orbstack', 'local')]:
             with self.subTest(context=context):
                 result = self.run_script(self.private, FUSION_KUBE_CONTEXT=context)
                 self.assertEqual(result.returncode, 0, result.stderr)
@@ -85,7 +85,7 @@ class LocalDeployTests(unittest.TestCase):
                 self.assertEqual(args[args.index('--kube-context') + 1], context)
                 self.assertEqual(args[args.index('--values') + 1],
                                  str(self.root / f'deploy/helm/environments/{preset}.yaml'))
-        self.assertIn('context=minikube-ubuntu', self.run_script('--help').stdout)
+        self.assertIn('context=orbstack', self.run_script('--help').stdout)
 
     def test_environment_file_and_explicit_target_are_forwarded(self):
         result = self.run_script('-f', self.site, FUSION_HELM_VALUES=str(self.private),

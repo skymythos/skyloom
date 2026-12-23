@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Post-deploy synthetic verification probe for Fusion minikube-ubuntu releases."""
+"""Post-deploy synthetic verification probe for Fusion minikube releases."""
 
 from __future__ import annotations
 
@@ -130,9 +130,9 @@ def evaluate_endpoints(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--context", default="minikube-ubuntu")
+    parser.add_argument("--context", default="minikube")
     parser.add_argument("--namespace", default="fusion")
-    parser.add_argument("--public-url", default="https://harness.dev.skymythos.ai")
+    parser.add_argument("--public-url", default="https://harness.example.com")
     parser.add_argument("--cacert", required=True)
     parser.add_argument("--control-plane-image", default="")
     parser.add_argument("--mcp-gateway-image", default="")

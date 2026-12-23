@@ -1,28 +1,30 @@
-# SkyMythos 简介
+# Harness 使用指南
 
-> 私有化部署的企业级数字员工与 AI-Native Harness 工作平台。用结构化目标、企业知识、专业数字员工与隔离执行环境，交付有据可查的工作成果。
+> 在 SkyBot 中发起任务，配置数字员工和知识库，在收件箱跟进审批与交付。
 
-**SkyMythos** 是面向企业私有化部署的 **AI-Native Harness** 工作平台。你可以使用自然语言描述工作目标，由 SkyMythos 结合团队知识、连接器工具与专业数字员工，在受控的隔离环境中规划并执行任务，交付带原文引用、代码变更与检查记录的可验收成果，并将确认后的经验沉淀为企业可复用的长期能力。
+> 官方文档：https://skymythos.ai/zh/docs/
 
-> **使用与评估提示**
-> 本手册覆盖从产品介绍、新手入门、全功能说明、实践案例到私有化部署运维的完整指南。不同企业部署环境的可用模型、连接器与运行配置以当前工作空间为准；尚未接入的企业团队可先[预约 POC](/zh/poc) 或查看[定价与授权说明](/zh/pricing)。
+SkyMythos Harness 由 Skyloom 提供支持。社区版可[自行部署](zh/enterprise-reference/licensing-and-support.md)，企业版包含社区版的全部功能，并提供私有化部署与定制服务。
+
+左侧目录中的“企业版”表示主要操作需要企业版，“含企业版”表示只有部分功能需要企业版。正文会在对应功能旁标出 <Enterprise />，点击标记即可对比两个版本。
 
 ## 核心能力
 
-- **自然语言与结构化意图交互**：通过清晰的目标、资料、交付物与边界描述发起工作，无需手写复杂脚本或反复拷贝背景。
-- **受控规划与多阶段执行**：支持从即问即答的 SkyBot 对话，到围绕长期目标的 Project 协作，再到严格分阶段门禁的研发 Flow 编排。
-- **代码与多格式文档处理**：支持读取与解析文本、Markdown、PDF、图片及代码仓库，产出文档报告、结构化数据摘要或可审查的 Git Diff。
-- **工作空间与持久开发机操作**：每位研发成员拥有独立持久化的个人开发机，每个正式研发任务在隔离 Sandbox 内执行，文件与权限边界清晰。
-- **多会话与后台任务并行**：支持同时推进多个 Project Thread、研发 Task 与定时自动化 Run，并在统一收件箱处理等待人工确认的事项。
-- **结果交付与能力复利**：每项交付保留工具日志、原文引用与门禁检查证据；人工确认后的有效做法可提炼为数字员工技能与企业知识版本。
+- [SkyBot 与项目](zh/features/projects.md)：开展对话，围绕共享上下文持续协作。
+- [研发任务](zh/features/engineering-suite/tasks.md)：围绕仓库和需求组织工程工作。
+- [Autopilot](zh/features/autopilot-suite/autopilot.md)：管理托管智能体、会话与自动化。
+- [数字员工](zh/features/employees.md)与[知识库](zh/features/knowledge-suite/knowledge.md)：管理可复用的专业能力和资料。
+- [连接器](zh/features/connectors.md)与[云电脑](zh/features/dev-environments.md)：配置工具连接和执行环境。
+- [Harness OpenAPI](zh/openapi/index.md) 提供接口规范和示例，方便业务系统调用智能体、触发流程和检索知识。
 
 ## 适用场景
 
 | 场景类别 | 可以用 SkyMythos 做什么 | 推荐起点 |
 | --- | --- | --- |
 | 日常办公与职能协作 | 撰写与校对制度文书、归因客户反馈、起草合规核对清单、生成经营分析简报 | [创建任务](zh/getting-started/create-task.md) / [SkyBot 项目](zh/features/projects.md) |
-| 代码开发与工程交付 | 阅读代码仓库、实现限定功能需求、补全单元测试、开展审查并交付 Git Diff | [研发任务（Tasks）](zh/features/engineering-suite/tasks.md) / [个人开发机](zh/features/dev-environments.md) |
+| 代码开发与工程交付 | 阅读代码仓库、实现限定功能需求、补全单元测试、开展审查并交付 Git Diff | [研发任务（Tasks）](zh/features/engineering-suite/tasks.md) / [云电脑与本机连接器](zh/features/dev-environments.md) |
 | 长期项目协同 | 围绕同一业务或技术专项持续补充资料、共享项目目录与积累项目记忆 | [项目（Projects）](zh/features/projects.md) |
+| Autopilot 托管与自动化 | 发布 7×24 云端 Managed Agents（含多轮有状态 Sessions 与 MCP 审批门禁），或编排定时/事件自动化流程 | [Autopilot 与托管智能体](zh/features/autopilot-suite/autopilot.md) / [Managed Agent Sessions](zh/features/autopilot-suite/managed-sessions.md) |
 | 专业数字员工任务 | 召唤已配置的岗位数字员工（HR、财务、法务、研发等），复用标准工作方法 | [数字员工（专家）](zh/features/employees.md) |
 | 外部服务与 IM 协同 | 通过连接器对接 Git 仓库、飞书 / Lark、Slack、企业微信、钉钉与受控 MCP 服务执行工作 | [连接器](zh/features/connectors.md) / [IM 渠道接入](zh/im-integration/index.md) |
 | 企业资料与知识复利 | 集中维护团队知识库、控制版本发布与权限范围，让每次结论都能回到原文 | [企业知识库](zh/features/knowledge-suite/knowledge.md) |
@@ -45,22 +47,11 @@
 
 | 界面区域 | 所在位置与核心功能 |
 | --- | --- |
-| 顶部工具与状态栏 | 切换当前 Workspace、查看个人开发机健康指示器、打开通知中心与切换中英文/明暗主题 |
-| 左侧导航栏 | 一级模块入口（工作总览、收件箱、SkyBot、开发机、研发任务、自动化、数字员工、知识库、可观测性、市场、连接器、设置）及上下文侧栏 |
-| 中央对话与工作区 | 承载对话消息流、项目任务创建表单、代码差异/产物明细或流程编排视图 |
+| 工作空间与账号 | 在左侧栏切换 Workspace，并通过账号入口管理个人偏好 |
+| 左侧导航栏 | 切换一级模块，并在对应上下文侧栏中浏览会话、项目或功能分组 |
+| 中央对话与工作区 | 承载对话消息流、项目任务创建表单、代码差异/产物明细或 Autopilot 流程编排视图 |
 | 右侧助手与结果区 | 呼出全局平台助手（Platform Assistant）辅助问答或起草提案，以及查看执行详情、文件上下文与交付产物 |
-
-> **界面说明**：SkyMythos Web Console 四区协同界面实景（带功能分区标注）
-> - 1. **顶部模块与空间切换栏**：切换 SkyBot、Employees、Automations、Knowledge 与 Capabilities（能力市场），并开关工作空间与中英文/明暗主题。
-> - 2. **左侧会话与项目导航**：在 Quick Chat、持久化 Projects 与正式 Tasks 之间快速切换，不混杂上下文。
-> - 3. **目标输入框与上下文区**：用自然语言与四要素描述目标，并安全绑定已发布知识库、目录或模型。
-> - 4. **项目协作、工作区与记忆工具栏**：快速打开项目协作线程、共享工作区文件、AGENTS.md、项目记忆与当前运行实况。
 
 ## 建议阅读顺序
 
-- **1. 创建任务** (`zh/getting-started/create-task.md`) — 了解如何选择合适的工作入口、填写结构化指令并绑定上下文资料。
-- **2. 任务管理** (`zh/getting-started/task-management.md`) — 了解如何查看全局任务状态、处理收件箱审批以及恢复失败阶段。
-- **3. 任务对话** (`zh/getting-started/conversation.md`) — 了解如何在对话中追问微调、补充材料、召唤数字员工与控制运行。
-- **4. 结果查看** (`zh/getting-started/results.md`) — 了解如何核查交付产物、代码 Diff、测试门禁与知识引用原文。
-- **5. 开启你的第一个任务** (`zh/getting-started/getting-started.md`) — 跟着五步实战演练，完成第一项带有清晰验收标准的工作。
-- **6. 10 个高效上手技巧** (`zh/tips-and-skills/efficient-tips.md`) — 掌握正反面提问示范与分段推进技巧，快速提升交付稳定度。
+- **快速入门** (`zh/getting-started/getting-started.md`) — <Card title="工作台布局" href="/zh/docs/workspace-guide">认识导航、会话与项目上下文。</Card> <Card title="创建任务" href="/zh/docs/create-task">选择工作入口并组织指令。</Card> <Card title="任务管理" href="/zh/docs/task-management">查看状态并处理待办。</Card> <Card title="任务对话" href="/zh/docs/conversation">补充材料并控制运行。</Card> <Card title="结果查看" href="/zh/docs/results">核验产物、检查记录与引用。</Card> <Card title="高效使用技巧" href="/zh/docs/efficient-tips">用清晰指令与分段推进提升协作效果。</Card> </Cards> 开始使用前可先查看[版本对照](/zh/docs/licensing-and-support#editions)；如需企业版部署，可查看[版本与定价](/zh/pricing)并[预约演示](/zh/poc)确认需求。

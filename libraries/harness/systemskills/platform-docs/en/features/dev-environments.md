@@ -1,46 +1,64 @@
-# Personal Dev Machines & Sandboxes
+# Cloud Computer & Local Connector
 
-> Operate your persistent PVC-backed Personal Development Environment, monitor managed service health, and apply runtime upgrades safely.
+> Operate your persistent PVC-backed Cloud Computer with resource telemetry and cold-wake, plus the dedicated Local Connector for desktop VS Code, local browser, and desktop GUI automation.
 
-To support both continuous hands-on engineering and strict per-task isolation, SkyMythos separates execution environments into three distinct surfaces managed by the Control Plane.
+> Official URL: https://skymythos.ai/docs/dev-environments/
 
-## Three Execution Environments Compared
+To support continuous engineering, controlled collaboration with local desktop tools, and strict per-task isolation, SkyMythos organizes execution environments into **Cloud Computer**, **Local Connector**, **Group Sandboxes**, and **Task Sandboxes** under unified Control Plane governance.
 
-| Environment Type | Console Path | Ownership Boundary | Persistence Guarantee |
+## Execution Environments Compared
+
+| Environment Type | Console Path | Ownership Boundary | Persistence & Integration Guarantee |
 | --- | --- | --- | --- |
-| Personal Development Environment | `Dev Machines → My Sandboxes` (`development-environments`) | Globally unique per `User` across workspaces | Backed by a dedicated Kubernetes PVC (`/workspace` and `/home/fusion`) that survives stop, idle exit, and pod rebuilds |
-| Group Sandboxes | `Dev Machines → Group Sandboxes` (`group-chats`) | Shared environment bound to collaborative or IM group threads | Lifecycle scoped to group collaboration sessions |
-| Task Sandbox | Provisioned automatically by `Tasks` | One isolated sandbox pod per Task, separate from your personal machine | Holds runtime stage journals and artifacts; durable code outputs hand over via Git diffs and deliverables |
+| Cloud Computer | `Cloud PC → My Cloud Computer` (`development-environments`) | Globally unique per `User` across workspaces | Persistent PVC & shared NFS cloud drive (`/workspace`, `/home/fusion`) surviving hibernation, cold-wake, tier changes, and pod rebuilds |
+| Local Connector | `Cloud PC → My Cloud Computer → Local connection` (`development-environments?tab=connector`) | Paired with the user's own macOS or Windows tray app | Bridges explicitly consented local folders, desktop VS Code / `code-server`, background browser tabs, and guarded desktop GUI actions with full job auditing |
+| Group Sandboxes <Enterprise /> | `Cloud PC → Group Sandbox` (`group-chats`) | Shared environment bound to collaborative or IM group threads | Lifecycle scoped to group collaboration sessions |
+| Task Sandbox | Provisioned automatically by `Tasks` | One isolated sandbox pod per Task, separate from Cloud Computer | Holds runtime stage journals and artifacts; durable code outputs hand over via Git diffs and deliverables |
 
-## Core Mechanics of Personal Dev Machines
+## Core Mechanics of Cloud Computer
 
-1. **Single Persistent Workspace per User**: Every member has one persistent `Personal Development Environment` across the deployment rather than duplicate machines per workspace. Code under `/workspace` and profile data under `/home/fusion` live on a dedicated PVC that stays attached across idle sleep, manual stop, and Control Plane restarts.
-2. **Governed Managed Services (`Managed Service Manifest`)**: Platform-hosted entries—such as Workspace API and Web Terminal—are defined in the runtime's frozen manifest. **SkyMythos never auto-exposes arbitrary ports discovered by scanning listening processes inside your container.**
-3. **Protocol-Level Health Checks (`Managed Service Health`)**: The header indicator and machine view probe managed services along real access paths, reporting `healthy`, `unhealthy`, `checking`, or `unknown` independently of pod lifecycle state.
+1. **Frameless Cloud Computer Console & Resource Telemetry**: The Cloud Computer view provides a frameless workspace console tracking live CPU and memory trends, shared NFS drive usage, and a **Companion Cloud Tier** selector so engineers can right-size compute capacity.
+2. **Idle Hibernation & Cold-Wake Lifecycle (`EnvironmentStatusPill`)**: Idle instances automatically hibernate to conserve cluster resources and wake cleanly on demand when opening sessions or IDEs, with `EnvironmentStatusPill` distinguishing provisioning, sleeping, waking, and ready phases while keeping persistent files intact.
+3. **Governed Managed Services & Protocol Health Checks**: Platform-hosted entries (`Workspace API`, `Web Terminal`) come strictly from the frozen `Managed Service Manifest`—**never auto-exposing arbitrary open container ports**—and probe real protocol paths for `healthy`, `unhealthy`, `checking`, or `unknown` states.
 
-> **Screenshot**: Personal Dev Machine overview showing PVC-backed storage and live Managed Services health checks
-> - 1. **Personal Dev Machine & Status**: Displays your globally unique machine status, vCPU/RAM specs, persistent PVC, and `/workspace` path.
-> - 2. **Start Session & WebTerminal**: Launch a governed browser terminal routed safely through the Sandbox Gateway.
-> - 3. **Managed Services Health Table**: Monitors protocol-level health (`Workspace API`, `Web Terminal`) with live check timestamps.
+> **Screenshot**: Cloud Computer overview showing PVC-backed storage, telemetry trends, and live Managed Services health checks
+> - 1. **Cloud Computer and telemetry**: Review status, resources and persistent storage.
+> - 2. **Start session and WebTerminal**: Start a session or open WebTerminal.
+> - 3. **Managed services health**: Review Workspace API and Web Terminal health.
 
-> **Web Terminal Access**
-> Interactive shell access routes through the governed Sandbox Gateway Web Terminal rather than exposing unauthenticated raw host ports.
+## Local Connector & Desktop Integration
+
+Many real-world engineering and office workflows require reading local repositories, opening desktop IDEs, or driving authenticated local browsers and desktop software safely. Switch to **`Cloud PC → My Cloud Computer → Local connection`** (`development-environments?tab=connector`) to manage your desktop bridge:
+
+- **macOS Menu Bar & Windows Win32 Tray Apps**: Lightweight native companion apps with real-time presence and **multi-cluster switching** across SkyMythos control planes.
+- **Native Folder Picker & Local Command Output**: Grant folder access strictly through your OS native picker (no full-disk scanning) and inspect local command streams directly in Console.
+- **One-Click Desktop VS Code & Browser `code-server`**: Jump straight into your local VS Code workspace or open browser-hosted `code-server` with zero manual SSH tunneling.
+- **Local Browser & Desktop CUA (`local_connector_desktop`)**: Operate background browser tabs safely with Snapshot Epoch verification, and invoke desktop GUI actions bounded by explicit application redlines.
+- **Durable Job Ledger**: Every folder read, local command, browser action, and desktop step records into a durable ledger for reconnect recovery and auditing.
+
+> **Screenshot**: Local connection: client status and authorized project directories
+> - 1. **Cloud Computer, Local Connector and extensions**: Switch between overview, local connection and Skill / MCP.
+> - 2. **Desktop client status**: Review the paired client and its online status.
+> - 3. **Authorized local directories**: Add, review or remove synchronized project directories.
+
+> **Web Terminal & Local Access Boundaries**
+> Cloud terminal access routes through the governed Sandbox Gateway Web Terminal without raw host port exposure; local capabilities operate exclusively inside user-approved directories, browser tabs, and non-redlined desktop applications.
 
 ## Daily Operations & Safe Runtime Upgrades
 
-### Start & Connect
+### Wake Cloud Computer or Pair Local Connector
 
-Open **Dev Machines**, start the machine if stopped or idle, wait for managed services to report `healthy`, and launch Web Terminal or link the environment in SkyBot.
+Open **Cloud PC → My Cloud Computer**, wake the cloud instance if idle/hibernated, or open the **Local connection** tab to verify desktop client health. Once managed services report `healthy`, launch Web Terminal, VS Code, or bind the environment in SkyBot and Autopilot.
 
 ### Check Upgrade Notices
 
-When platform ops release a new runtime image, an upgrade banner appears in notifications and the Dev Machine page. Existing machines **are never forcibly restarted or swapped mid-session** when ops update platform templates.
+When platform ops release a new runtime image, check the Cloud Computer page for an available upgrade plan. Existing machines **are never forcibly restarted or swapped mid-session** when ops update platform templates.
 
 ### Apply Upgrades on Your Schedule
 
-Once active terminal commands have finished, trigger the upgrade action. Because `/workspace` and `/home/fusion` reside on your persistent PVC, standard runtime upgrades preserve your files.
+Once active terminal commands have finished, trigger the upgrade action. Because `/workspace` and `/home/fusion` reside on your persistent PVC and shared NFS storage, standard runtime upgrades preserve your files.
 
 > **Where to Store Durable Files**
 > Always place repositories and persistent scripts inside `/workspace` or `/home/fusion`. Files stored in ephemeral container paths like `/tmp` are lost whenever a pod is recreated.
 
-If a PVC remains `Pending` or files seem missing after a restart, see [Troubleshooting & Diagnostics](/docs/troubleshooting).
+If a PVC remains `Pending`, cold-wake stalls, or Local Connector shows offline, see [Troubleshooting & Diagnostics](en/faq-troubleshooting/troubleshooting.md).

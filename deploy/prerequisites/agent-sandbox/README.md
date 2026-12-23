@@ -2,12 +2,12 @@
 
 该目录属于 Chart 之外的 Kubernetes 前置安装层；Go Adapter 实现位于 `components/sandbox/agent-sandbox`。安装脚本会装配 CRD、Controller、Runtime 与网络策略，因此不放入某个 Go Module。
 
-本地当前默认目标为 `minikube-ubuntu`，使用 Agent Sandbox `v0.5.4` Controller 和节点默认普通 OCI runtime。`install-controller.sh` 安装固定摘要的 CRD/Controller 与 SIG Network reference NetworkPolicy 执行器，不修改托管节点 CRI；`smoke-runtime.sh` 会创建真实 Sandbox CR，确认 Controller 生成的 Pod Ready 且省略 `runtimeClassName`。存储与域名入口见 [Minikube 前置说明](../local-minikube.md)。
+本地当前默认目标为 `minikube`，使用 Agent Sandbox `v0.5.4` Controller 和节点默认普通 OCI runtime。`install-controller.sh` 安装固定摘要的 CRD/Controller 与 SIG Network reference NetworkPolicy 执行器，不修改托管节点 CRI；`smoke-runtime.sh` 会创建真实 Sandbox CR，确认 Controller 生成的 Pod Ready 且省略 `runtimeClassName`。存储与域名入口见 [Minikube 前置说明](../local-minikube.md)。
 
 ```sh
-FUSION_KUBE_CONTEXT=minikube-ubuntu FUSION_SANDBOX_RUNTIME_CLASS=default \
+FUSION_KUBE_CONTEXT=minikube FUSION_SANDBOX_RUNTIME_CLASS=default \
   deploy/prerequisites/agent-sandbox/install-controller.sh
-FUSION_KUBE_CONTEXT=minikube-ubuntu FUSION_SANDBOX_RUNTIME_CLASS=default \
+FUSION_KUBE_CONTEXT=minikube FUSION_SANDBOX_RUNTIME_CLASS=default \
   deploy/prerequisites/agent-sandbox/smoke-runtime.sh
 ```
 

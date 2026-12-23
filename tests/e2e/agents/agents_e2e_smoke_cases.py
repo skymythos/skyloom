@@ -70,8 +70,8 @@ class ProbeInputTest(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.temp = pathlib.Path(directory.name)
-        (self.temp / "Downloads").mkdir()
-        self.key = self.temp / "Downloads" / "apigo-key"
+        (self.temp / ".config" / "fusion").mkdir(parents=True, exist_ok=True)
+        self.key = self.temp / ".config" / "fusion" / "llm-api-key"
         self.key.write_text(API_KEY + "\n")
 
     def test_model_reads_trimmed_key_and_runtime_base_url(self):

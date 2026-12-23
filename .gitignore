@@ -74,9 +74,8 @@ test-results/
 *.prof
 coverage.out
 
-# 本地 task 以及 todo 文件；分层导航索引随仓库维护
-context-kg/tasks/*
-!context-kg/tasks/index.md
+# 本地内部知识库（仅在企业研发仓维护；开源仓忽略残留本机目录）
+/context-kg/
 # 在组件目录直接 go build 生成的本机二进制
 /components/control-plane/control-plane
 /components/helpers/lark-cli/lark-cli

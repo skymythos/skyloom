@@ -1,6 +1,8 @@
-# 常见问题（FAQ）
+# 常见问题
 
 > 集中解答关于 SkyMythos 产品定位、角色权限、数字员工训练、知识库发布、私有化数据流与企业 POC 评估的高频疑问。
+
+> 官方文档：https://skymythos.ai/zh/docs/faq/
 
 以下整理了使用者、团队管理员与企业评估团队最常提出的问题。
 
@@ -8,15 +10,15 @@
 
 ### SkyMythos 是聊天机器人，还是工作平台？
 
-对话只是发起工作的入口之一。SkyMythos 将业务目标、数字员工、项目目录、研发 Tasks、自动化 Automations、企业知识库与隔离沙箱组织在一起，核心关注“工作如何受控推进、交付物如何检查、经验如何沉淀留存”。
+对话只是发起工作的入口之一。SkyMythos 将业务目标、数字员工、项目目录、研发 Tasks、Autopilot（托管智能体、有状态 Sessions 与自动化 Flows）、企业知识库与隔离沙箱组织在一起，核心关注“工作如何受控推进、交付物如何检查、经验如何沉淀留存”。
 
 ### 在 SkyBot 项目里写的线程（Thread）会变成研发 Task 吗？
 
 不会。项目 Thread 与正式研发 Task 是两类独立的领域对象：项目适合围绕长期目标多轮探索与共享工作目录；研发 Task 则会冻结需求、Repository、基线分支与 Flow 版本进入隔离沙箱，产出自测门禁记录与代码 Diff。
 
-### 切换工作空间（Workspace）时，我的个人开发机会新建一台吗？
+### 切换工作空间（Workspace）时，我的个人云电脑（Cloud Computer）会新建一台吗？
 
-不会。`Personal Development Environment` 以 `User` 为单位全局唯一，绑定独立 Kubernetes PVC（持久化 `/workspace` 与 `/home/fusion`），确保你的代码和工具环境跨工作空间与停机重启保持连续。
+不会。个人云电脑（`Personal Development Environment`）以 `User` 为单位全局唯一，绑定独立 Kubernetes PVC 与共享 NFS 云盘（持久化 `/workspace` 与 `/home/fusion`），支持闲置休眠与冷唤醒，跨工作空间保持连续。
 
 ## 数字员工、知识库与权限治理
 
@@ -42,6 +44,6 @@
 
 需要按实际配置逐项核对。控制面、知识库与执行环境可部署在企业自有集群中，但如果配置了外部公有云模型网关、外部代码托管或第三方 IM 连接器，相关请求就会按配置出站。请参考[企业接入准备与 POC 验收](zh/enterprise-reference/private-deployment.md)核对完整数据流。
 
-### 产品支持个人在线免费注册试用吗？企业怎么评估合作？
+### 如何试用或评估 SkyMythos Harness？
 
-当前产品定位面向企业私有化部署与团队级落地，不提供公开自助试用。需要评估时请[预约 POC](/zh/poc)，团队会配合约定 1–2 个真实场景及验收标准；商业授权采用 POC 与企业项目单独报价模式，详情见[授权、用量与联系支持](zh/enterprise-reference/licensing-and-support.md)。
+源码可用的社区版可按许可条款自行部署，用于评估和获许可的组织内部使用，详见[版本对照与社区版步骤](zh/enterprise-reference/licensing-and-support.md)。如需企业版私有化部署与定制，团队可[预约 POC](/zh/poc)，围绕具体场景约定验收标准；商业条款按项目协商。

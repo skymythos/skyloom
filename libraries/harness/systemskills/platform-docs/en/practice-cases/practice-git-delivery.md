@@ -1,6 +1,8 @@
-# Practice 6: End-to-End Git Feature Delivery
+# Case 6: Delivering Features Against a Git Repo
 
 > Bind a Git repository and base branch in Engineering Tasks, run staged Flows with deterministic Unit Gates in an isolated Sandbox, and hand over diffs for review.
+
+> Official URL: https://skymythos.ai/docs/practice-git-delivery/
 
 This case walks software engineers through using **Tasks + Flows + Isolated Sandboxes** to deliver a bounded validation enhancement—from written requirements to reviewed Git diffs and passing unit test logs.
 
@@ -8,19 +10,19 @@ This case walks software engineers through using **Tasks + Flows + Isolated Sand
 
 - **Expected Deliverable**: A Git diff implementing parameter validation, new unit tests, verified `Unit Gate` execution logs, and a delivery summary.
 - **Prerequisites**:
-  1. Authorize your personal Git credential in [Connectors](/docs/connectors) with read access to the target repository.
+  1. Authorize your personal Git credential in [Connectors](en/features/connectors.md) with read access to the target repository.
   2. Confirm a compatible model gateway is active and choose a published team Flow (or dynamic Preflight orchestration).
 
 ## Step-by-Step Walkthrough
 
 ### 1. Bind Repository & Base Branch in Tasks
 
-Open **Tasks** (`tasks`), click **New Task**, select the target `Repository` and a `dev` base branch (avoid protected production release branches), and pick your engineering Flow.
+  Open **Tasks** (`tasks`), click **New Task**, select the target `Repository` and a `dev` base branch (avoid protected production release branches), and pick your engineering Flow.
 
 > **Screenshot**: Verify target branches and Unit Gate pass status in Engineering Tasks
-> - 1. **Tasks & Task Flow Nav**: Switch between running Tasks and Flow Templates.
-> - 2. **Create Engineering Task**: Open the Task creation drawer to bind repo, branch, and Flow.
-> - 3. **Status, Base Branch & Actions**: Confirm the source-to-target branch pair and inspect Unit Gate evidence.
+> - 1. **Tasks in SkyBot**: Open the task list from the SkyBot sidebar.
+> - 2. **Create engineering task**: Open the task creation form.
+> - 3. **Status, base branch and actions**: Inspect progress, branches and view, rebuild or delete actions.
 
 ### 2. Write Actionable Requirements with Clear Boundaries
 
@@ -34,7 +36,7 @@ Follow-up: Prepare diff and summary for human code review; do not auto-merge or 
 
 ### 3. Monitor Isolated Stages & Resume Cleanly if Needed
 
-The Control Plane freezes `TaskSpec` and launches an isolated Sandbox. Track "Understand → Implement → Unit Gate" progress on the detail page. If a gate fails, inspect the exact error logs and invoke `SkyMythos Resume` on that WorkNode with targeted guidance.
+The Control Plane freezes `TaskSpec` and launches an isolated Sandbox. Track "Understand → Implement → Unit Gate" progress on the detail page. If a gate fails, inspect the exact error logs and invoke `Fusion Resume` on that WorkNode with targeted guidance.
 
 ### 4. Review Diffs, Verify Gates & Merge Manually
 

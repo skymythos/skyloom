@@ -2,6 +2,8 @@
 
 > Connect Git providers, enterprise IM, and governed MCP servers through separated admin catalogs and private member OAuth or token authorizations.
 
+> Official URL: https://skymythos.ai/docs/connectors/
+
 **Connectors** link SkyMythos to your existing enterprise toolchain—including Git hosts, Lark/Feishu, Slack, and MCP tool servers. By separating **admin-defined catalogs** from **personal member authorizations**, private tokens never leak when teams share workflows.
 
 ## Two-Layer Model: Enterprise Catalog vs. Personal Grants
@@ -12,9 +14,9 @@
 | **Personal Connections** (`connectors`) | Individual Members | Browse open enterprise connectors and bind personal OAuth grants or private tokens | Sharing Skills, AI employees, or Projects never transfers the author's personal credentials |
 
 > **Screenshot**: Personal Connectors workbench keeping Enterprise LLM Gateways, Git OAuth, Lark/Feishu, and private keys cleanly isolated
-> - 1. **Authorization Status Tabs**: Filter services across All, Ready to use, Needs setup, and Status unconfirmed.
-> - 2. **Browse Capabilities MCPs**: Jump to the Capabilities MCP catalog to review available tool integrations.
-> - 3. **Git, Enterprise & Personal Tokens**: Inspect personal readiness per service and manage or revoke tokens independently.
+> - 1. **Authorization filters**: Filter connections by availability or configuration status.
+> - 2. **Browse Marketplace**: Open Marketplace to install MCP capabilities.
+> - 3. **Connections and personal grants**: Review and manage model, code hosting and enterprise content connections.
 
 ## Authorizing an External Service
 
@@ -35,4 +37,4 @@ For MCP connectors, inspect the list of exposed tools, descriptions, and paramet
 - **Missing Connector Prompt**: If an AI employee, Skill, or Flow requires a `Connector Slot` you have not yet authorized, SkyMythos surfaces an explicit connection prompt rather than falling back to another user's credentials.
 - **Refresh, Rotation & Revocation**: When a token expires or status fails to load, refresh authoritative status and re-authorize. Revoking a grant blocks all new requests immediately, though prior completed external writes cannot be undone automatically.
 
-To learn how Skills and MCP definitions are packaged and version-pinned, read [Skills & Capabilities](/docs/marketplace-connectors).
+To learn how Skills and MCP definitions are packaged and version-pinned, read [Skills & Capability Marketplace](en/features/marketplace-connectors.md).

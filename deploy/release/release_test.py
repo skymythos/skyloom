@@ -12,7 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 TAG = "v1.2.3-rc.1"
-REFS = {name: f"ghcr.io/skymythos-ai/fusion-{name}@sha256:" + digit * 64
+REFS = {name: f"ghcr.io/skymythos/fusion-{name}@sha256:" + digit * 64
         for name, digit in [("toolchain", "1"), ("control-plane", "2"), ("runtime", "3")]}
 
 

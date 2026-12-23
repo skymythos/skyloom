@@ -15,6 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 ROOT = REPO_ROOT / 'deploy' / 'helm'
 CHART = ROOT / 'fusion-harness'
 FIXTURE = CHART / 'ci/test-values.yaml'
+HAS_GREPTIME_BUNDLE = (CHART / 'files/observability/collector-greptimedb.yaml').exists()
 
 
 def render(values=None, profile=None, failure=False, upgrade=False):
@@ -189,12 +190,16 @@ class ChartTests(unittest.TestCase):
         for claim in claims:
             self.assertEqual(claim['spec']['storageClassName'], 'fusion-nfs')
             self.assertEqual(claim['metadata']['annotations']['helm.sh/resource-policy'], 'keep')
-        for name in ('fusion-postgresql', 'fusion-greptimedb'):
+        stateful_names = ('fusion-postgresql', 'fusion-greptimedb') if HAS_GREPTIME_BUNDLE else ('fusion-postgresql',)
+        for name in stateful_names:
             workload = objects['StatefulSet', name]
             self.assertEqual(workload['spec']['persistentVolumeClaimRetentionPolicy'],
                              {'whenDeleted': 'Retain', 'whenScaled': 'Retain'})
             for claim in workload['spec']['volumeClaimTemplates']:
                 self.assertEqual(claim['spec']['storageClassName'], 'fusion-nfs')
+        if not HAS_GREPTIME_BUNDLE:
+            self.assertNotIn(('StatefulSet', 'fusion-greptimedb'), objects)
+            self.assertNotIn(('NetworkPolicy', 'fusion-greptimedb'), objects)
         env = {item['name']: item for item in cp(objects)['containers'][0]['env']}
         self.assertEqual(env['FUSION_PUBLIC_BASE_URL']['value'], 'https://harness.example.com')
         self.assertEqual(env['FUSION_WEBHOOK_ADDRESS']['value'], '0.0.0.0:8081')
@@ -222,12 +227,12 @@ class ChartTests(unittest.TestCase):
         self.assertEqual(gateway['metadata']['namespace'], 'fusion')
         listeners = {item['name']: item for item in gateway['spec']['listeners']}
         expected_hosts = {
-            'http': ('HTTP', 80, 'harness.dev.skymythos.ai'),
-            'https': ('HTTPS', 443, 'harness.dev.skymythos.ai'),
-            'maas-http': ('HTTP', 80, 'maas.dev.skymythos.ai'),
-            'maas-https': ('HTTPS', 443, 'maas.dev.skymythos.ai'),
-            'models-http': ('HTTP', 80, 'models.dev.skymythos.ai'),
-            'models-https': ('HTTPS', 443, 'models.dev.skymythos.ai'),
+            'http': ('HTTP', 80, 'harness.example.com'),
+            'https': ('HTTPS', 443, 'harness.example.com'),
+            'maas-http': ('HTTP', 80, 'maas.example.com'),
+            'maas-https': ('HTTPS', 443, 'maas.example.com'),
+            'models-http': ('HTTP', 80, 'models.example.com'),
+            'models-https': ('HTTPS', 443, 'models.example.com'),
         }
         self.assertEqual(set(listeners), set(expected_hosts))
         for name, (protocol, port, hostname) in expected_hosts.items():
@@ -254,7 +259,7 @@ class ChartTests(unittest.TestCase):
                           for item in ports},
                          {'http': (80, 10080, 30080, 'TCP'), 'https': (443, 10443, 30443, 'TCP')})
         route = objects['HTTPRoute', 'fusion-console']['spec']
-        self.assertEqual(route['hostnames'], ['harness.dev.skymythos.ai'])
+        self.assertEqual(route['hostnames'], ['harness.example.com'])
         self.assertEqual(route['parentRefs'], [
             {'name': 'fusion-gateway', 'sectionName': 'http'},
             {'name': 'fusion-gateway', 'sectionName': 'https'},
@@ -267,7 +272,7 @@ class ChartTests(unittest.TestCase):
         for rule in rules.values():
             self.assertEqual(rule['backendRefs'], [{'name': 'fusion-control-plane', 'port': 8080}])
         maas_console = objects['HTTPRoute', 'fusion-maas-console']['spec']
-        self.assertEqual(maas_console['hostnames'], ['maas.dev.skymythos.ai'])
+        self.assertEqual(maas_console['hostnames'], ['maas.example.com'])
         self.assertEqual(maas_console['parentRefs'], [
             {'name': 'fusion-gateway', 'sectionName': 'maas-http'},
             {'name': 'fusion-gateway', 'sectionName': 'maas-https'},
@@ -275,7 +280,7 @@ class ChartTests(unittest.TestCase):
         self.assertEqual(maas_console['rules'][0]['backendRefs'],
                          [{'name': 'lyra-ai-gateway-control-plane', 'port': 18888}])
         maas_models = objects['HTTPRoute', 'fusion-maas-models']['spec']
-        self.assertEqual(maas_models['hostnames'], ['models.dev.skymythos.ai'])
+        self.assertEqual(maas_models['hostnames'], ['models.example.com'])
         self.assertEqual(maas_models['parentRefs'], [
             {'name': 'fusion-gateway', 'sectionName': 'models-http'},
             {'name': 'fusion-gateway', 'sectionName': 'models-https'},
@@ -757,7 +762,11 @@ class ChartTests(unittest.TestCase):
             with self.subTest(profile=profile):
                 objects = render(cloud_values() if profile != 'local' else {}, profile)
                 self.assertIn(('StatefulSet', 'fusion-postgresql'), objects)
-                self.assertIn(('StatefulSet', 'fusion-greptimedb'), objects)
+                if HAS_GREPTIME_BUNDLE:
+                    self.assertIn(('StatefulSet', 'fusion-greptimedb'), objects)
+                else:
+                    self.assertNotIn(('StatefulSet', 'fusion-greptimedb'), objects)
+                    self.assertNotIn(('NetworkPolicy', 'fusion-greptimedb'), objects)
                 self.assertIn(('Deployment', 'fusion-otel-collector'), objects)
                 for (kind, _), obj in objects.items():
                     if kind not in ('ClusterRole', 'ClusterRoleBinding'):
@@ -843,7 +852,7 @@ class ChartTests(unittest.TestCase):
             {'postgresql': {'external': {'host': 'pg.example', 'password': ''}}},
             {'postgresql': {'auth': {'password': ''}}},
             {'secrets': {'encryptionKeyBase64': 'dGVzdA=='}},
-            {'observability': {'greptimeDB': {'enabled': False}}},
+            *([{'observability': {'greptimeDB': {'enabled': False}}}] if HAS_GREPTIME_BUNDLE else []),
             {'observability': {'collector': {'enabled': False}}},
             {'ministack': {'enabled': False}},
             {'knowledge': {'lightrag': {'baseURL': 'https://rag.example'}}},
@@ -957,22 +966,32 @@ class ChartTests(unittest.TestCase):
 
     def test_observability_modes_and_initialization(self):
         objects = render()
-        init = objects['ConfigMap', 'fusion-greptimedb-init']['data']['init.sh']
-        for raw in re.findall(r"--data-binary '([^']+)'", init):
-            data = json.loads(raw)
-            nested = data.get('LogAttributes', {}).get('fusion.knowledge.event_json')
-            if nested:
-                json.loads(nested)
-        self.assertIn('X-Greptime-DB-Name', init)
-        for (kind, name), obj in objects.items():
-            if name != 'fusion-runtime-catalog-sync':
-                self.assertNotIn('helm.sh/hook', obj['metadata'].get('annotations', {}))
-        collector = objects['Deployment', 'fusion-otel-collector']['spec']['template']['spec']
-        self.assertTrue(collector['initContainers'])
-        objects = render({'observability': {'greptimeDB': {'enabled': False, 'queryEndpoint': 'https://greptime.example'}}})
-        self.assertNotIn(('StatefulSet', 'fusion-greptimedb'), objects)
-        endpoint = next(x for x in cp(objects)['containers'][0]['env'] if x['name'] == 'FUSION_OBSERVABILITY_QUERY_ENDPOINT')['value']
-        self.assertEqual(endpoint, 'https://greptime.example')
+        if HAS_GREPTIME_BUNDLE:
+            init = objects['ConfigMap', 'fusion-greptimedb-init']['data']['init.sh']
+            for raw in re.findall(r"--data-binary '([^']+)'", init):
+                data = json.loads(raw)
+                nested = data.get('LogAttributes', {}).get('fusion.knowledge.event_json')
+                if nested:
+                    json.loads(nested)
+            self.assertIn('X-Greptime-DB-Name', init)
+            for (kind, name), obj in objects.items():
+                if name != 'fusion-runtime-catalog-sync':
+                    self.assertNotIn('helm.sh/hook', obj['metadata'].get('annotations', {}))
+            collector = objects['Deployment', 'fusion-otel-collector']['spec']['template']['spec']
+            self.assertTrue(collector['initContainers'])
+            objects = render({'observability': {'greptimeDB': {'enabled': False, 'queryEndpoint': 'https://greptime.example'}}})
+            self.assertNotIn(('StatefulSet', 'fusion-greptimedb'), objects)
+            endpoint = next(x for x in cp(objects)['containers'][0]['env'] if x['name'] == 'FUSION_OBSERVABILITY_QUERY_ENDPOINT')['value']
+            self.assertEqual(endpoint, 'https://greptime.example')
+        else:
+            self.assertIn(('ConfigMap', 'fusion-otel-collector-config'), objects)
+            self.assertNotIn(('StatefulSet', 'fusion-greptimedb'), objects)
+            self.assertNotIn(('NetworkPolicy', 'fusion-greptimedb'), objects)
+            for (kind, name), obj in objects.items():
+                if name != 'fusion-runtime-catalog-sync':
+                    self.assertNotIn('helm.sh/hook', obj['metadata'].get('annotations', {}))
+            collector = objects['Deployment', 'fusion-otel-collector']['spec']['template']['spec']
+            self.assertFalse(collector.get('initContainers'))
         objects = render({'observability': {'enabled': False}})
         self.assertNotIn(('Deployment', 'fusion-otel-collector'), objects)
         self.assertFalse(any(x['name'].startswith('OTEL_') for x in cp(objects)['containers'][0]['env']))
@@ -983,6 +1002,9 @@ class ChartTests(unittest.TestCase):
                 objects = render(upgrade=upgrade)
                 jobs = [obj for (kind, _), obj in objects.items() if kind == 'Job'
                         and obj['metadata']['labels'].get('app.kubernetes.io/name') == 'fusion-greptimedb-init']
+                if not HAS_GREPTIME_BUNDLE:
+                    self.assertEqual(len(jobs), 0)
+                    continue
                 self.assertEqual(len(jobs), 1)
                 self.assertNotIn('ttlSecondsAfterFinished', jobs[0]['spec'])
                 self.assertNotIn('helm.sh/resource-policy', jobs[0]['metadata'].get('annotations', {}))
@@ -1034,19 +1056,20 @@ class ChartTests(unittest.TestCase):
                 if container.get('command') == ['python', '-c']:
                     compile(container['args'][0], '<chart-init>', 'exec')
         script = CHART / 'files/observability/init.sh'
-        subprocess.run(['sh', '-n', str(script)], check=True)
-        with tempfile.TemporaryDirectory() as temp:
-            curl = Path(temp) / 'curl'
-            curl.write_text('#!/bin/sh\ncase "$*" in *health*) echo "{}";; *) echo "$TEST_GREPTIME_RESPONSE";; esac\n')
-            curl.chmod(0o755)
-            env = dict(os.environ, PATH=temp + ':' + os.environ['PATH'],
-                       GREPTIMEDB_ENDPOINT='http://fixture', GREPTIMEDB_DATABASE='public')
-            for response, success in [('{"code":0,"output":[]}', True),
-                                      ('{"code":1000}', False),
-                                      ('{"error":"test failure"}', False)]:
-                env['TEST_GREPTIME_RESPONSE'] = response
-                result = subprocess.run(['sh', str(script)], env=env, capture_output=True)
-                self.assertEqual(result.returncode == 0, success)
+        if HAS_GREPTIME_BUNDLE:
+            subprocess.run(['sh', '-n', str(script)], check=True)
+            with tempfile.TemporaryDirectory() as temp:
+                curl = Path(temp) / 'curl'
+                curl.write_text('#!/bin/sh\ncase "$*" in *health*) echo "{}";; *) echo "$TEST_GREPTIME_RESPONSE";; esac\n')
+                curl.chmod(0o755)
+                env = dict(os.environ, PATH=temp + ':' + os.environ['PATH'],
+                           GREPTIMEDB_ENDPOINT='http://fixture', GREPTIMEDB_DATABASE='public')
+                for response, success in [('{"code":0,"output":[]}', True),
+                                          ('{"code":1000}', False),
+                                          ('{"error":"test failure"}', False)]:
+                    env['TEST_GREPTIME_RESPONSE'] = response
+                    result = subprocess.run(['sh', str(script)], env=env, capture_output=True)
+                    self.assertEqual(result.returncode == 0, success)
 
     def test_all_required_secret_keys_are_projected(self):
         objects = render()
@@ -1376,7 +1399,8 @@ class ChartTests(unittest.TestCase):
         self.assertNotIn('fusion-lark-mcp', json.dumps(mcp_netpol['egress']))
         self.assertIn({'podSelector': {'matchLabels': {'fusion.io/e2b-sandbox': 'true'}}},
                       enabled[('NetworkPolicy', 'fusion-ministack')]['spec']['ingress'][0]['from'])
-        for protected in ('fusion-postgresql', 'fusion-greptimedb'):
+        protected_targets = ('fusion-postgresql', 'fusion-greptimedb') if HAS_GREPTIME_BUNDLE else ('fusion-postgresql',)
+        for protected in protected_targets:
             self.assertNotIn('e2b-sandbox', json.dumps(enabled[('NetworkPolicy', protected)]))
 
         deduped = render({

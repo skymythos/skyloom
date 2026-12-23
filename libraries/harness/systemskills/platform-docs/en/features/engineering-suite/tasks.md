@@ -1,6 +1,8 @@
-# Engineering Tasks & Code Delivery
+# Engineering Tasks
 
 > Bind repositories, base branches, and Flows in Engineering Tasks, track staged execution, and review diffs, Artifacts, and Unit Gates before merge.
+
+> Official URL: https://skymythos.ai/docs/tasks/
 
 **Engineering Tasks** are built for structured software delivery against a real codebase. Unlike open-ended chats, a Task freezes its input specification (`TaskSpec`) at creation, executes across isolated stages, and hands over reviewable code diffs alongside deterministic check evidence.
 
@@ -15,7 +17,7 @@ Before creating a Task, confirm four prerequisites:
 
 ## Creating a Task & Form Fields
 
-Open **Tasks** (`tasks`) from the primary rail and click **New Task** to open the creation drawer:
+Open **SkyBot → Tasks** (`tasks`) and click **New Task** to open the creation drawer:
 
 | Input Field | Purpose & What to Check |
 | --- | --- |
@@ -23,14 +25,14 @@ Open **Tasks** (`tasks`) from the primary rail and click **New Task** to open th
 | Task Name | Concise title identifying the engineering objective |
 | Repository | Target repository authorized for reading and generating diffs |
 | Base branch | Starting branch baseline for task execution |
-| Flow | Choose intelligent dynamic orchestration or a published workspace/Capabilities Flow template |
+| Flow | Choose intelligent dynamic orchestration or a published workspace/marketplace Flow template |
 | Flow Inputs | Dynamically rendered from the selected Flow revision; verify all required parameters after switching Flows |
 | Knowledge & Connections | Attach only the Knowledge Bases and tools needed and authorized for this task |
 
 > **Screenshot**: Engineering Tasks list: inspect target branches, Flow versions, Unit Gate progress, and recovery actions
-> - 1. **Tasks & Task Flow Nav**: Toggle between the active Tasks list and reusable Flow Templates from the left rail.
-> - 2. **Create Engineering Task**: Click + Create task to bind your Repository, Base branch, and Flow.
-> - 3. **Status, Base Branch & Actions**: Monitor execution stage, Unit Gate pass rate, branch target, and view/rebuild actions.
+> - 1. **Tasks in SkyBot**: Open the task list from the SkyBot sidebar.
+> - 2. **Create engineering task**: Open the task creation form.
+> - 3. **Status, base branch and actions**: Inspect progress, branches and view, rebuild or delete actions.
 
 ### Writing Actionable Engineering Requirements
 
@@ -72,7 +74,7 @@ When an MR/PR link is produced, inspect the full diff and target branch in your 
 ## Handling Prompts, Failures & Recovery
 
 - **Waiting for Input**: Respond directly on the active node prompt or approval card when execution pauses for clarification.
-- **Stage Failures & `SkyMythos Resume`**: Fix expired credentials first; for code or check failures, preserve prior attempt logs and use the recovery control on the detail page to resume from a selected WorkNode or supply targeted rework instructions.
+- **Stage Failures & `Fusion Resume`**: Fix expired credentials first; for code or check failures, preserve prior attempt logs and use the recovery control on the detail page to resume from a selected WorkNode or supply targeted rework instructions.
 - **Changing Scope or Baseline**: When requirements or base branches change fundamentally, create a new Task and re-verify every binding—neither retries nor new tasks automatically undo prior external side effects.
 
-To design custom multi-stage workflows and deterministic gates, continue to [Engineering Flows & WorkNode Authoring](/docs/flows-worknodes).
+To design custom multi-stage workflows and deterministic gates, continue to [Engineering Flows & WorkNode Authoring](en/features/engineering-suite/flows-worknodes.md).

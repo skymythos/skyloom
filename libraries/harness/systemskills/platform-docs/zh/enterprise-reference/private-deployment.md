@@ -2,7 +2,15 @@
 
 > 规划可量化验收的企业 POC 试点范围，明确各方职责与全链路数据流向，按六步标准流程收集真实环境验收证据。
 
-当企业决定评估或正式引入 SkyMythos 时，建议通过范围清晰、可量化核验的小型试点（POC）完成端到端检查；对于需求边界已经十分明确的企业项目，也可以直接进入交付评估。需要规划评估环境时，欢迎先[联系团队预约 POC](/zh/poc)。
+> 官方文档：https://skymythos.ai/zh/docs/private-deployment/
+
+<Enterprise /> 交付团队按项目提供私有化部署、身份系统与内网应用对接，以及协议约定的技术支持。可以先[预约小范围试点](/zh/poc)，也可以直接评估交付范围。自行部署社区版请参阅[自部署步骤](zh/enterprise-reference/licensing-and-support.md)。
+
+## 选择模型网关部署方式
+
+已有模型服务时，可单独部署 Harness，在[模型与工具](zh/features/models-tools.md)中配置网关地址和凭据。需要统一登录、自动分配账号和区分个人与项目用量时，可[联合安装 Harness 和 Lyra](https://skymythos.ai/zh/docs/lyra/platform-integration#joint-installation)。两者使用独立的 Helm Release，分别核对升级状态。
+
+验收时用一个普通成员账号检查登录、模型可见范围和推理结果，再用项目 Key 复核费用归属。旧版内嵌 MaaS 迁移还要确认受管账号恢复可用，并验证旧地址已停止接收流量。
 
 ## 规划一个可验收的试点范围
 
@@ -67,4 +75,4 @@
 
 完成小范围试点后，建议沉淀一份包含**实际使用版本、部署拓扑、交付物清单、遇到的问题与人工干预步骤**的试点总结报告。在扩大到更多部门、更大并发或长期生产运行前，需补充目标环境的容量压测、备份与灾备恢复演练、升级维护窗口验证以及企业高可用方案确认。
 
-当前产品已具备可运行的本地与云原生验证切片；具体生产交付边界与服务保障范围以项目交付合同为准。下一步可继续阅读[技术架构与安全边界](zh/architecture.md)、[授权、用量与联系支持](zh/enterprise-reference/licensing-and-support.md)，或[联系团队规划 POC](/zh/poc)。
+当前产品已具备可运行的本地与云原生验证切片；具体生产交付边界与服务保障范围以项目交付合同为准。下一步可继续阅读[技术架构与安全边界](zh/architecture.md)、[版本对照、授权与支持](zh/enterprise-reference/licensing-and-support.md)，或[联系团队规划 POC](/zh/poc)。

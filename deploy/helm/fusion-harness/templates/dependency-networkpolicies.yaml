@@ -1,9 +1,10 @@
 # 内置数据库不对 Sandbox 工作负载开放，只允许实际消费者和初始化器。
+{{- $hasGreptimeBundle := ne ($.Files.Get "files/observability/collector-greptimedb.yaml") "" -}}
 {{- $targets := list "fusion-postgresql" "fusion-greptimedb" "fusion-ministack" -}}
 {{- range $target := $targets }}
 {{- $enabled := false -}}
 {{- if eq $target "fusion-postgresql" }}{{ $enabled = not (or $.Values.postgresql.external.host $.Values.postgresql.external.existingSecret) }}{{ end -}}
-{{- if eq $target "fusion-greptimedb" }}{{ $enabled = and $.Values.observability.enabled $.Values.observability.greptimeDB.enabled }}{{ end -}}
+{{- if eq $target "fusion-greptimedb" }}{{ $enabled = and $hasGreptimeBundle $.Values.observability.enabled $.Values.observability.greptimeDB.enabled }}{{ end -}}
 {{- if eq $target "fusion-ministack" }}{{ $enabled = $.Values.ministack.enabled }}{{ end -}}
 {{- if $enabled }}
 ---

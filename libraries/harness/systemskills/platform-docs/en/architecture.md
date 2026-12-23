@@ -2,6 +2,8 @@
 
 > Deep dive into the SkyMythos Control Plane, isolated Sandbox Runner, version freezing contracts, LightRAG pipeline, and observability storage.
 
+> Official URL: https://skymythos.ai/docs/architecture/
+
 SkyMythos is architected around three structural separations: **Control Plane vs. Execution Plane**, **Capability Definitions vs. User Credentials**, and **Process Telemetry vs. Business Truth**. This ensures agents can work autonomously inside isolated environments while permissions, egress boundaries, and failure recovery stay governed by the platform.
 
 ## Control Plane & Execution Plane Responsibilities
@@ -10,17 +12,17 @@ SkyMythos is architected around three structural separations: **Control Plane vs
 | --- | --- | --- | --- |
 | Presentation Layer | Web Console (React) & Platform Assistant | Renders work surfaces, displays delivery evidence, and collects human approvals or draft reviews | Accepting a UI action means the request was submitted; authoritative gating lives in the Control Plane |
 | Control Plane | Control Plane (Go) | Enforces Org/Workspace AuthZ, resolves Asset/Flow versions, gates knowledge access, schedules Sandboxes | Queuing execution does not equal runtime readiness or task completion |
-| Execution Plane | Agent Sandbox (K8s / E2B Pool) & Runner / Supervisor | Runs stage DAGs, tracks Attempts/Generations, hosts Agent Sessions, and evaluates artifact contracts | Container readiness proves runtime health, not business success |
-| Knowledge Data Plane | LightRAG & Dedicated Embedding Service | Parses, chunks, embeds, and indexes published document revisions | Serves retrieval compute only; access decisions always remain with the Control Plane |
-| Persistence & Telemetry | PostgreSQL, SQLite Journal, Git, S3 Storage, OTel + GreptimeDB | Stores authoritative domain state, local run journals, Git commits, large artifacts, and trace spans | Cancellation acceptance, process exit, and business acceptance are recorded separately |
+| Execution Plane | Agent Sandbox (K8s / Stateless Cloud E2B), Local Connector & Runner / Supervisor | Runs stage DAGs, tracks Attempts/Generations, hosts 5 Agent Runtimes, brokers consented desktop/browser jobs via Durable Job Ledger | Container or desktop readiness proves runtime health, not business success |
+| Knowledge Data Plane | LightRAG & 3-Tier Embedding Service | Parses, chunks, embeds, and indexes published document revisions | Serves retrieval compute only; access decisions always remain with the Control Plane |
+| Persistence & Telemetry | PostgreSQL, RunJournal v2 / SQLite Journal, Git, S3 Storage, OTel + GreptimeDB | Stores authoritative domain state, durable pause/resume journals (`RunJournal v2`), thread checkpoints, Git commits, artifacts, and traces | Cancellation acceptance, process exit, and business acceptance are recorded separately |
 
-## Input Freezing, Artifact Handoff & SkyMythos Resume
+## Input Freezing, Artifact Handoff & Fusion Resume
 
 To eliminate long-context drift and destructive retries in engineering workflows, SkyMythos relies on three deterministic mechanisms:
 
 1. **Frozen Specifications (`TaskSpec` & `CapabilityLock`)**: Before execution starts, the Control Plane resolves requirements, repository, base branch, Flow snapshot, model bindings, and exact Skill/MCP digests into an immutable `TaskSpec` (with zero plaintext secrets). Active runs never silently pick up unreviewed draft edits.
 2. **Contractual Stage Handoff (`Artifact` & `Unit Gate`)**: Each WorkNode executes in its own isolated Agent Session. Beyond narrative summaries (`result.md`), stages communicate via explicit `artifacts.json` manifests and deterministic `Unit Gate` commands (tests, linters, schema checks).
-3. **Generation-Based Recovery (`SkyMythos Resume`)**: When a stage fails a gate or requires human steering, all prior Attempts and evidence remain intact. Users or Gate Decisions invoke `SkyMythos Resume` from a chosen WorkNode to spin up a new Execution Generation and rerun only the affected subgraph.
+3. **Generation-Based Recovery (`Fusion Resume`)**: When a stage fails a gate or requires human steering, all prior Attempts and evidence remain intact. Users or Gate Decisions invoke `Fusion Resume` from a chosen WorkNode to spin up a new Execution Generation and rerun only the affected subgraph.
 
 ## Real-Time Authorized Knowledge Recall
 
@@ -34,9 +36,10 @@ Rather than baking static knowledge dumps into sandbox containers, SkyMythos spl
 
 ## Isolation Runtime & Cluster Security Boundaries
 
-- **Persistent Dev Machines vs. Ephemeral Task Sandboxes**: Personal Dev Machines mount a single-user Kubernetes PVC accessed through governed gateway endpoints (Workspace API, Web Terminal) rather than raw open ports. Engineering Tasks launch one isolated Sandbox per task.
-- **Container Runtime Options**: Local setups default to the Kubernetes `agent-sandbox` controller with standard OCI runtime (`default`). Clusters requiring kernel-level isolation can deploy verified **gVisor** (`runsc`) node handlers or connect external multi-cluster pools via the standard **E2B** protocol.
-- **Network & Secret Hygiene**: Cluster `NetworkPolicy` enforcement governs outbound sandbox traffic; private user Git tokens and model API keys are consumed solely along authorized runtime paths and never written into `TaskSpec` or shared assets.
+- **Cloud Computer & Local Connector vs. Ephemeral Task Sandboxes**: Personal Cloud Computers mount persistent PVCs and shared NFS storage behind governed gateway endpoints (`Workspace API`, `Web Terminal`) with idle hibernation and cold-wake; Local Connector pairs macOS/Windows desktop clients for consented folder, browser, and guarded desktop GUI actions; Engineering Tasks launch isolated sandboxes per task.
+- **Container Runtime Options**: Local setups default to the Kubernetes `agent-sandbox` controller with standard OCI runtime (`default`). Clusters requiring kernel-level isolation can deploy verified **gVisor** (`runsc`) node handlers or connect **OpenKruise Agents 0.6.0** stateless cloud sandbox pools via the standard **E2B** protocol.
+- **Network isolation and approvals** use cluster `NetworkPolicy` and tool-level `Allow / Ask / Deny` policies. `RunJournal v2` resumes execution after a disconnect or approval.
+- <Enterprise /> **Vault Gateway** injects credentials outside the sandbox and checks each destination against the key’s `allowedHosts`. See [sandbox security](en/features/security-sandbox.md).
 
 > **Next Steps for Evaluation & Architecture**
-> Review [Enterprise Readiness & POC Acceptance](/docs/private-deployment) to map real data flows and pilot checks, or proceed to the [Product Whitepaper](/docs/whitepaper) for the broader product design overview.
+> Review [Enterprise Readiness & POC Acceptance](en/enterprise-reference/private-deployment.md) to map real data flows and pilot checks, or proceed to the [Product Whitepaper](en/enterprise-reference/whitepaper.md) for the broader product design overview.

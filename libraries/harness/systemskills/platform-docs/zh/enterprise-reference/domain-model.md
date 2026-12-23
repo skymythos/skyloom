@@ -1,6 +1,8 @@
-# 核心概念与领域模型
+# 核心概念
 
 > 系统梳理 SkyMythos 的四层核心领域对象、所有权与访问范围规则，以及执行与验收的状态语义。
+
+> 官方文档：https://skymythos.ai/zh/docs/domain-model/
 
 为了避免把临时会话状态、原始资料与长期权威资产混为一谈，SkyMythos 在平台底层定义了一套清晰、严格的四层领域模型。理解这组对象及其边界，有助于团队在日常协作与企业治理中做出准确设计。
 
@@ -11,7 +13,7 @@
 | `Organization` | 一套部署内唯一的企业治理边界 | 每套部署恰好对应一个 Organization，统一管理认证登录、全局模型网关与企业连接目录，不跨部署切换。 |
 | `Workspace` | 承载团队成员授权、工作与资产的逻辑协作空间 | 明确归属于唯一 Organization；包含一个全员自动加入的共享 `Public Workspace`，以及成员按需创建的私有/团队工作空间。 |
 | `User` & `IdentityLink` | 人类成员稳定身份与企业 SSO 绑定关系 | 本地或外部身份（如飞书/Lark）经显式 `IdentityLink` 绑定；不支持凭同邮箱隐式合并账号。账户禁用可恢复，账户删除保留永久墓碑且历史数据不随邮箱复用转移。 |
-| 角色分级 | 组织级与工作空间级双层权限体系 | 组织级区分 `Admin`、`Operations`、`Member`；工作空间级区分 `Admin`、`Member`、`Viewer`。平台管理权不自动等价于工作空间私有会话的读取权。 |
+| 角色分级 | 平台与工作空间双层权限体系 | 两版均提供平台 `Admin`、`Operations`、`Member` 与工作空间 `Admin`、`Member`、`Viewer`。企业版支持自定义角色和权限并集。私有内容仍受资源访问规则约束。参阅[角色与权限](zh/features/roles-permissions.md)。 |
 
 ## 第二层：四大工作入口（Execution Surfaces）
 
@@ -23,7 +25,9 @@ SkyMythos 提供四类互补的工作与调度对象，分别对应不同的协�
 4. **自动化（Automation Definition & Run）**：将重复性任务组织为版本化自动化流程与触发规则（手动、定时、Webhook、连接器事件）。`Automation Definition` 描述工作方法与配置，每次实际触发产生的记录是独立的 `Automation Run`，二者在界面与审计上严格分离。
 
 > **注意区分执行对象与观测对象**
-> SkyBot 对话（Turn）、研发任务（Task）与自动化运行（Automation Run）都是彼此独立的业务对象。在可观测性视图中，请先定位原业务对象，再下钻查看其关联的 OpenTelemetry `Trace` 与 `Span` 执行证据。
+> SkyBot 对话（Turn）、研发任务（Task）与自动化运行（Automation Run）是独立的业务对象。先找到相应的执行摘要和 Trace ID。
+>
+> <Enterprise /> 在[执行详情](zh/features/observability.md)中可展开关联的 OpenTelemetry Trace 和 Span。
 
 ## 第三层：可复用能力资产（Reusable Capabilities）
 

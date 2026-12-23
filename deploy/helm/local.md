@@ -1,6 +1,6 @@
 # 本地 Kubernetes 部署指南
 
-面向已有 Kubernetes 的本地安装与升级，当前默认目标为 `minikube-ubuntu` context、`fusion` namespace 和 `fusion` release，域名为 `harness.dev.skymythos.ai`。命令均从仓库根目录执行。本文维护本地部署操作顺序；[Helm 配置参考](README.md)说明通用参数，[Minikube 运维 SOP](../../context-kg/technical/operations/local-minikube-service-deployment-sop.md)负责当前安装点的存储、Gateway 和恢复，[OrbStack 运维 SOP](../../context-kg/technical/operations/local-orbstack-service-deployment-sop.md)保留原环境的凭据与恢复说明。
+面向已有 Kubernetes 的本地安装与升级，默认目标为 `orbstack` context、`fusion` namespace 和 `fusion` release（使用 `environments/local.yaml`；若 `FUSION_KUBE_CONTEXT=minikube` 则自动切换 `environments/minikube.yaml`）。命令均从仓库根目录执行。本文维护本地部署操作顺序；[Helm 配置参考](README.md)说明通用参数，排障与安全边界见官网 [常见问题与故障排查](https://skymythos.ai/zh/docs/troubleshooting/) 和 [沙箱安全与隔离](https://skymythos.ai/zh/docs/security-sandbox/)。
 
 ## 已有配置：一键安装或升级
 
@@ -14,7 +14,7 @@ deploy/helm/deploy-local.sh "$HOME/.config/fusion/helm-private.yaml" \
 
 同一命令用于首次完整安装和日常升级。入口等待工作负载、初始化 Job 就绪，再检查实际部署的物化镜像和参数。已有安装必须复用原配置路径、密钥和 PVC，不能用下文的新建步骤覆盖它们。
 
-本地 Fusion 镜像使用 GHCR 私有包，拉取仅用 `read:packages`，写凭据使用独立推送配置。凭据初始化与轮换、同 digest 搬仓、既有 Runtime 更新及旧版本回滚见[运维 SOP](../../context-kg/technical/operations/local-orbstack-service-deployment-sop.md#ghcr-私有镜像与凭据分离)。
+本地或私有镜像仓库拉取凭据仅授予只读 `read:packages`，写凭据使用独立推送配置，不要将写 token 写入 values 或集群 Secret。
 
 只想检查配置时，在同一命令末尾加 `--check`。它读取集群并执行服务端 Helm dry-run，不安装、升级或打印渲染清单；通过不等于镜像能拉取、Secret 内容完整、Sandbox 隔离有效或模型可用。
 
@@ -34,12 +34,12 @@ deploy/helm/deploy-local.sh "$HOME/.config/fusion/helm-private.yaml" \
 准备 `kubectl`、Helm、Bash、`jq` 和 Python 3。`--check` 需要 Helm 支持 `--dry-run=server` 与 `--hide-secret`；旧客户端须先升级。Kubernetes 版本要求见 [Chart.yaml](fusion-harness/Chart.yaml)。
 
 ```bash
-kubectl --context minikube-ubuntu get nodes
-kubectl --context minikube-ubuntu get storageclass
-kubectl --context minikube-ubuntu get crd sandboxes.agents.x-k8s.io
+kubectl --context minikube get nodes
+kubectl --context minikube get storageclass
+kubectl --context minikube get crd sandboxes.agents.x-k8s.io
 ```
 
-尚未安装 Agent Sandbox Controller 和网络策略执行器时，先按[前置安装说明](../prerequisites/agent-sandbox/README.md)安装并验证，执行时显式设置 `FUSION_KUBE_CONTEXT=minikube-ubuntu`。当前本地使用节点普通 OCI runtime，即 `sandbox.runtimeClass: default`；仅存在 `RuntimeClass` 或 `NetworkPolicy` 对象不能证明隔离有效。
+尚未安装 Agent Sandbox Controller 和网络策略执行器时，先按[前置安装说明](../prerequisites/agent-sandbox/README.md)安装并验证，执行时显式设置 `FUSION_KUBE_CONTEXT=minikube`。当前本地使用节点普通 OCI runtime，即 `sandbox.runtimeClass: default`；仅存在 `RuntimeClass` 或 `NetworkPolicy` 对象不能证明隔离有效。
 
 本文首次安装示例通过端口转发访问 `http://localhost:8080`。当前域名接入按 [Minikube Gateway 与存储说明](../prerequisites/local-minikube.md)配置，站点 `publicURL` 必须与实际访问来源一致；已有 HTTPS 安装保留原 URL 与有效证书。原 OrbStack 安装点继续使用其[专用 Gateway 说明](../prerequisites/local-orbstack-gateway.md)。
 
@@ -59,14 +59,14 @@ kubectl --context minikube-ubuntu get crd sandboxes.agents.x-k8s.io
 
 ```yaml
 images:
-  controlPlane: ghcr.io/skymythos-ai/fusion-control-plane@sha256:<实际64位摘要>
-  runtime: ghcr.io/skymythos-ai/fusion-runtime@sha256:<实际64位摘要>
+  controlPlane: ghcr.io/skymythos/fusion-control-plane@sha256:<实际64位摘要>
+  runtime: ghcr.io/skymythos/fusion-runtime@sha256:<实际64位摘要>
   pullSecrets:
     - name: fusion-ghcr-pull
 lightrag:
-  image: ghcr.io/skymythos-ai/fusion-lightrag:v1.5.6-namespace.3@sha256:<实际64位摘要>
+  image: ghcr.io/skymythos/fusion-lightrag:v1.5.6-namespace.3@sha256:<实际64位摘要>
 embedding:
-  image: ghcr.io/skymythos-ai/fusion-embedding-runtime@sha256:<实际64位摘要>
+  image: ghcr.io/skymythos/fusion-embedding-runtime@sha256:<实际64位摘要>
 ```
 
 `fusion-ghcr-pull` 必须事先创建在安装 namespace 中，内容仅包含 GHCR 专用只读认证；本机 `docker login` 不会自动给 Kubernetes 配置凭据。不要将写 token 写入 values，也不要直接把含 credential helper 的宿主 Docker config 当作拉取 Secret。
@@ -121,8 +121,8 @@ with os.fdopen(fd, 'w') as stream:
     stream.write(secrets.token_hex(32))
 PY
 
-kubectl --context minikube-ubuntu create namespace fusion
-kubectl --context minikube-ubuntu -n fusion create secret generic fusion-memory-auth \
+kubectl --context minikube create namespace fusion
+kubectl --context minikube -n fusion create secret generic fusion-memory-auth \
   --from-file=project-memory-master="$HOME/.config/fusion/project-memory-master"
 ```
 
@@ -134,7 +134,7 @@ kubectl --context minikube-ubuntu -n fusion create secret generic fusion-memory-
 
 ```bash
 helm upgrade --install fusion deploy/helm/fusion-harness \
-  --kube-context minikube-ubuntu --namespace fusion \
+  --kube-context minikube --namespace fusion \
   -f deploy/helm/environments/minikube.yaml \
   -f "$HOME/.config/fusion/helm-private.yaml" \
   -f "$HOME/.config/fusion/site.yaml" \
@@ -146,7 +146,7 @@ helm upgrade --install fusion deploy/helm/fusion-harness \
 在另一个终端保持端口转发运行：
 
 ```bash
-kubectl --context minikube-ubuntu -n fusion port-forward service/fusion-http 8080:8080
+kubectl --context minikube -n fusion port-forward service/fusion-http 8080:8080
 ```
 
 打开 [http://localhost:8080](http://localhost:8080)，用私密配置中的 `secrets.setupToken` 完成首位管理员和组织初始化，取得该组织真实的 Organization ID，填回 `site.yaml` 的 `lightrag.orgId`。在平台中配置有效的模型网关、平台凭据和支持 OpenAI Chat Completions 的默认模型；原生记忆引擎复用这套配置，无须第二套模型 Key。
@@ -167,11 +167,11 @@ deploy/helm/deploy-local.sh "$HOME/.config/fusion/helm-private.yaml" \
 
 通过后去掉 `--check` 再执行。标准入口最后强制 `lightrag.required=true`，不接受第4步的临时关闭参数。首次下载模型较慢时，可在命令前加 `FUSION_HELM_TIMEOUT=40m`。
 
-覆盖顺序为 Chart 默认值 → context 对应 preset（`minikube-ubuntu` 使用 `minikube.yaml`，其他 context 使用 `local.yaml`）→ 私密配置 → 按顺序出现的各份 `-f` 文件。文件名不会改变优先级，额外的组件私密配置可以继续用 `-f` 叠加。
+覆盖顺序为 Chart 默认值 → context 对应 preset（`minikube*` 使用 `minikube.yaml`，其他 context 使用 `local.yaml`）→ 私密配置 → 按顺序出现的各份 `-f` 文件。文件名不会改变优先级，额外的组件私密配置可以继续用 `-f` 叠加。
 
 | 可选环境变量 | 默认值 |
 | --- | --- |
-| `FUSION_KUBE_CONTEXT` | `minikube-ubuntu` |
+| `FUSION_KUBE_CONTEXT` | `orbstack` |
 | `FUSION_HELM_NAMESPACE` / `FUSION_HELM_RELEASE` | `fusion` / `fusion` |
 | `FUSION_HELM_TIMEOUT` | `10m` |
 | `FUSION_HELM_VALUES` | 无默认值；可替代私密文件位置参数 |
@@ -183,8 +183,8 @@ deploy/helm/deploy-local.sh "$HOME/.config/fusion/helm-private.yaml" \
 先检查安装结果：
 
 ```bash
-helm --kube-context minikube-ubuntu -n fusion status fusion
-kubectl --context minikube-ubuntu -n fusion get deploy,pod,svc,pvc,job
+helm --kube-context minikube -n fusion status fusion
+kubectl --context minikube -n fusion get deploy,pod,svc,pvc,job
 curl --fail http://localhost:8080/healthz
 curl --fail http://localhost:8080/readyz
 ```
@@ -238,6 +238,6 @@ curl --fail http://localhost:8080/readyz
 | `ImagePullBackOff`、模型下载或组件启动超时 | 核对节点架构、镜像可达性、pull Secret、模型下载网络和 Pod events |
 | LightRAG 缺 orgId、关闭或鉴权失败 | 完成第4步；核对技术密钥及组织 Runtime，勿用关闭组件绕过门禁 |
 | 端口转发可用但 iframe、Cookie 或预览异常 | 保持浏览器访问来源与 `publicURL` 一致；域名入口按 Gateway 文档配置 |
-| 旧记忆升级被拒绝、需要迁移/回退 | 按[运维 SOP](../../context-kg/technical/operations/local-orbstack-service-deployment-sop.md)及其专用迁移链接处理 |
+| 旧记忆升级被拒绝、需要迁移/回退 | 参见 [分层记忆文档](https://skymythos.ai/zh/docs/memory/) 与 [故障排查指南](https://skymythos.ai/zh/docs/troubleshooting/) |
 
 应用资源继续由 Helm 管理；不要把 `helm template` 输出对已有 release 执行 `kubectl apply`。离线渲染没有完整的集群 `lookup` 保护。测试 fixtures 的 ID、密码和镜像 digest 只用于离线检查，不能用于真实安装；`helm uninstall` 也不等于安全清空数据或恢复旧版本。

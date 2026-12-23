@@ -32,7 +32,7 @@ CLI 构造器位于 `internal/command`；每次构造创建独立选项。领域
 
 ## 能力分层（2026-09-29，已退役沙箱内 Workflow/Automation 旧栈）
 
-`command/sandbox` 只保留命令，开发环境组装归 `bootstrap/development`。项目/Git/IDE/托管执行/记忆各归对应能力包。原生会话及记忆的进程内调用使用 typed 接口。已退役的 `command/workflow`、`bootstrap/workflow`、`execution/automation`、`execution/supervisor`、`transport/grpc`、`transport/automation`、`transport/automationauth`、`webaccess`、`contract` 与 `developer` 已从代码树移除，`fusion-harness` 不再提供 `workflow` 子命令或 `fusion-runner-controller` 别名。领域不得导入 command/bootstrap/transport，完整规则见 [Runner 能力 ADR](../../../context-kg/technical/adr/agent-runner-module-boundaries.md) 和 [验证记录](../../../context-kg/quality/agent-runner-refactor.md)。
+`command/sandbox` 只保留命令，开发环境组装归 `bootstrap/development`。项目/Git/IDE/托管执行/记忆各归对应能力包。原生会话及记忆的进程内调用使用 typed 接口。已退役的 `command/workflow`、`bootstrap/workflow`、`execution/automation`、`execution/supervisor`、`transport/grpc`、`transport/automation`、`transport/automationauth`、`webaccess`、`contract` 与 `developer` 已从代码树移除，`fusion-harness` 不再提供 `workflow` 子命令或 `fusion-runner-controller` 别名。领域不得导入 command/bootstrap/transport，完整架构边界见官网 [技术架构与安全边界](https://skymythos.ai/zh/docs/architecture/)。
 
 ## 仓库准备命令与预算（2026-11-04）
 

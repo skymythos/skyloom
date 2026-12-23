@@ -49,14 +49,14 @@ spec:
     - name: http
       protocol: HTTP
       port: 80
-      hostname: harness.dev.skymythos.ai
+      hostname: harness.example.com
       allowedRoutes:
         namespaces:
           from: Same
     - name: https
       protocol: HTTPS
       port: 443
-      hostname: harness.dev.skymythos.ai
+      hostname: harness.example.com
       tls:
         mode: Terminate
         certificateRefs:
@@ -69,14 +69,14 @@ spec:
     - name: maas-http
       protocol: HTTP
       port: 80
-      hostname: maas.dev.skymythos.ai
+      hostname: maas.example.com
       allowedRoutes:
         namespaces:
           from: Same
     - name: maas-https
       protocol: HTTPS
       port: 443
-      hostname: maas.dev.skymythos.ai
+      hostname: maas.example.com
       tls:
         mode: Terminate
         certificateRefs:
@@ -89,14 +89,14 @@ spec:
     - name: models-http
       protocol: HTTP
       port: 80
-      hostname: models.dev.skymythos.ai
+      hostname: models.example.com
       allowedRoutes:
         namespaces:
           from: Same
     - name: models-https
       protocol: HTTPS
       port: 443
-      hostname: models.dev.skymythos.ai
+      hostname: models.example.com
       tls:
         mode: Terminate
         certificateRefs:
@@ -113,7 +113,7 @@ metadata:
   name: fusion-console
   namespace: fusion
 spec:
-  hostnames: [harness.dev.skymythos.ai]
+  hostnames: [harness.example.com]
   parentRefs:
     - name: fusion-gateway
       sectionName: http
@@ -139,7 +139,7 @@ metadata:
   name: fusion-maas-console
   namespace: fusion
 spec:
-  hostnames: [maas.dev.skymythos.ai]
+  hostnames: [maas.example.com]
   parentRefs:
     - name: fusion-gateway
       sectionName: maas-http
@@ -159,7 +159,7 @@ metadata:
   name: fusion-maas-models
   namespace: fusion
 spec:
-  hostnames: [models.dev.skymythos.ai]
+  hostnames: [models.example.com]
   parentRefs:
     - name: fusion-gateway
       sectionName: models-http

@@ -1,6 +1,8 @@
-# Practice 1: Document Parsing & Feedback Triage
+# Case 1: Triaging Multi-Doc Customer Feedback
 
 > Combine a SkyBot Project with published Knowledge Bases to parse multi-format customer feedback, attribute root causes, and cite source specs.
+
+> Official URL: https://skymythos.ai/docs/practice-doc-processing/
 
 When Support, Operations, or Product teams receive dozens of customer feedback items across exported logs, Markdown notes, and PDFs each week, manually cross-referencing product specs takes hours. This case walks through building a source-cited triage report in minutes using **SkyBot Projects + Enterprise Knowledge**.
 
@@ -8,13 +10,13 @@ When Support, Operations, or Product teams receive dozens of customer feedback i
 
 - **Expected Deliverable**: A categorized triage report ("UX Bug / Feature Gap / Documentation Clarity") linking every finding to its feedback source and published product spec.
 - **Prerequisites**:
-  1. Publish the latest "Product Boundaries & Onboarding Guide" in [Enterprise Knowledge](/docs/knowledge) and wait for status `Searchable`.
+  1. Publish the latest "Product Boundaries & Onboarding Guide" in [Enterprise Knowledge](en/features/knowledge-suite/knowledge.md) and wait for status `Searchable`.
   2. Prepare sanitized weekly feedback exports (text or PDF, stripped of PII and secrets).
 
-> **Screenshot**: Confirm your specification Knowledge Base is published and testable before running triage
-> - 1. **Scopes, Sync & Quality Nav**: Filter to Workspace or Public Knowledge Bases authorized for your project.
-> - 2. **Retrieval Test & New Base**: Run a quick retrieval test against the published guide prior to agent execution.
-> - 3. **Published Knowledge Bases**: Verify visibility scope and recent update date before attaching in SkyBot.
+> **Screenshot**: Find the target knowledge base, then open it to check document publication and indexing before triage
+> - 1. **Knowledge navigation**: Switch knowledge scope. Sync and quality tools require Enterprise.
+> - 2. **Search and create**: Search knowledge content or create a knowledge base.
+> - 3. **Knowledge base list**: Review names, purposes, scopes and update times.
 
 ## Step-by-Step Walkthrough
 

@@ -1,6 +1,8 @@
-# 默认权限与安全沙箱
+# 权限与安全沙箱
 
 > 了解 SkyMythos 如何用平台级身份鉴权、凭据隔离、隔离沙箱运行时、NetworkPolicy 与人工审批关口替代脆弱的“提示词自律”。
+
+> 官方文档：https://skymythos.ai/zh/docs/security-sandbox/
 
 在企业环境中，“让模型在 Prompt 里承诺不删库、不泄密”并不是安全机制。SkyMythos 明确规定：**Prompt、Skill 与 Agent 自律不构成安全边界**；真正的安全边界由控制面鉴权、凭据隔离、沙箱运行时以及高风险动作的人工审批共同保证。
 
@@ -8,16 +10,18 @@
 
 | 防线维度 | 机制设计 | 实际约束效果 |
 | --- | --- | --- |
-| **1. 双层角色与最小权限** | Organization（`Admin`/`Operations`/`Member`）与 Workspace（`Admin`/`Member`/`Viewer`）分别鉴权 | 成员只访问获授权的工作空间、知识库与连接；平台管理员亦不越权直读成员私有会话 |
-| **2. 凭据与任务规格隔离** | 个人模型密钥、Git Token 加密归属个人；`TaskSpec` 冻结规格不含明文密钥 | 共享数字员工、Skill 或 Flow 时绝不泄露创建者密钥；撤销连接后新请求立即失效 |
-| **3. 容器级沙箱与网络策略** | 个人开发机与研发 Task 分别运行在受控容器或 `agent-sandbox` / 标准 E2B 池内，配合集群 `NetworkPolicy` | 限制沙箱出站网络，未授权访问被集群网络层阻断；开发机仅暴露声明过的受管服务而非扫描任意端口 |
-| **4. 关键动作人工确认关口** | `ActionProposal` 审批、Inbox 待办与代码交付人工 Review 机制 | 涉及代码合并、生产变更、对外发送通知等高影响动作，由责任人确认后才可执行 |
+| **1. 双层角色与最小权限** | 平台与工作区分别鉴权。企业版支持自定义角色与细粒度权限矩阵 | 成员按有效角色访问资源。私有会话和凭据另受资源访问规则保护 |
+| **2. 密钥代理** <Enterprise /> | Vault Gateway 托管模型密钥和 Git Token，按密钥的 `allowedHosts` 校验目标域名 | 沙箱只拿到临时凭据，网关核对请求目标后才注入原始密钥 |
+| **3. 容器沙箱、无状态云 E2B 与网络策略** | 云电脑、研发 Task 与 Autopilot 分别运行在受控容器或 `agent-sandbox` / OpenKruise Agents 0.6.0 无状态云 E2B 池内，配合集群 `NetworkPolicy` | 由集群网络层限制沙箱出站访问。云电脑仅暴露声明过的受管服务 |
+| **4. 人工审批、`smart_approval` 与 MCP 门禁** | `ActionProposal` 审批、`smart_approval` 模型分级分类器与工具级 `Allow / Ask / Deny` 策略，配合全链路持久恢复 | 低风险只读平稳放行；代码合并、生产变更、外发通知等高影响动作由 RunJournal v2 安全挂起，责任人确认后自动断点续跑 |
 
-## 隔离沙箱运行时路线（OCI / gVisor / E2B）
+内置角色、企业版权限配置和审计操作详见[角色与权限](zh/features/roles-permissions.md)。
+
+## 隔离沙箱运行时路线（OCI / gVisor / 无状态云 E2B）
 
 - **本地与默认集群路线**：内置 Kubernetes `agent-sandbox` 控制器默认使用节点标准 OCI 容器运行时（`default`）。
 - **强内核隔离路线（gVisor）**：对多租户或高敏感执行有强内核隔离诉求的环境，可在集群节点部署并验证 `runsc` handler 后启用 gVisor 运行时（注意：必须在目标集群完成真实运行时与网络探针验收）。
-- **外部多集群云沙箱（E2B）**：控制面支持通过标准 E2B 协议对接外部云沙箱池（`e2bpool`），统一纳入平台调度与生命周期管理。
+- **无状态云沙箱池（OpenKruise Agents 0.6.0 / E2B）**：控制面支持通过标准 E2B 协议对接基于 OpenKruise Agents 0.6.0 构建的无状态多集群云沙箱池（`e2bpool`），统一纳入平台调度与生命周期管理。
 
 ## 正确理解“默认安全”与企业核查要求
 

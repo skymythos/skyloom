@@ -1,6 +1,6 @@
 # Kubernetes Helm 部署
 
-一个 Chart，三份环境预设。基础平台安装 Control Plane（含 Console、AgentBot）、Sandbox Gateway、运行器 ServiceAccount/RBAC/网络策略、PostgreSQL、GreptimeDB 与 OTel Collector；完整 Fusion 交付还必须安装 LightRAG。当前本地预设和部署入口对此设有硬门禁；云环境也须在安装点启用并验收 LightRAG。Automation 和 Embedding 根据运行需求配置。本地额外安装 Ministack 和两个对象存储 bucket。
+一个 Chart，三份环境预设。社区版基础平台安装 Control Plane（含 Console、AgentBot）、Sandbox Gateway、运行器 ServiceAccount/RBAC/网络策略、PostgreSQL 与无状态 OpenTelemetry Collector（`collector-otel-ce.yaml`；持久化 GreptimeDB 仅企业版发行包含）；完整 Fusion 交付还必须安装 LightRAG。当前本地预设和部署入口对此设有硬门禁；云环境也须在安装点启用并验收 LightRAG。Automation 和 Embedding 根据运行需求配置。本地额外安装 Ministack 和两个对象存储 bucket。
 
 执行环境使用云 Sandbox；本机 Connector 的登记、连接与下载适配已移除，旧入口明确返回停用状态，不迁移或重跑历史资源。控制面镜像不再构建或携带本机客户端下载制品。
 
@@ -14,7 +14,7 @@
 | 标准 Kubernetes 安装与外部数据库、对象存储 | 下文通用配置与生产 Kubernetes 章节 |
 | LightRAG、Automation、Embedding 详细配置 | [组件配置参考](components/README.md) |
 | 默认内置开源 MaaS、关闭开关与外部对接配置 | [内置 MaaS 部署](maas.md) |
-| 本地运行排障、数据备份与恢复 | [Minikube 运维 SOP](../../context-kg/technical/operations/local-minikube-service-deployment-sop.md)；原环境见 [OrbStack SOP](../../context-kg/technical/operations/local-orbstack-service-deployment-sop.md) |
+| 本地运行排障、数据备份与恢复 | [常见问题与故障排查](https://skymythos.ai/zh/docs/troubleshooting/) · [社区版自部署](https://skymythos.ai/zh/docs/licensing-and-support/#community-self-hosting) |
 
 ## Release 发布包
 
@@ -43,7 +43,7 @@ node --test deploy/release/workflows_test.cjs
 python3 deploy/release/release.py validate --tag v1.2.3
 # 干净 tag checkout 下，将冒烟通过的真实 digest 传入；产物目录必须不存在且位于仓库外：
 python3 deploy/release/release.py package --tag v1.2.3 \
-  --repository SkyMythos-ai/fusion-harness --output /absolute/path/fusion-release \
+  --repository skymythos/skyloom --output /absolute/path/fusion-release \
   --toolchain "$TOOLCHAIN" --control-plane "$CONTROL_PLANE" --runtime "$RUNTIME"
 ```
 
@@ -78,7 +78,7 @@ kubectl --context YOUR_CONTEXT get runtimeclass
 
 统一入口为 `deploy/helm/deploy-local.sh`，接受私密文件、重复的 `-f` 文件和只读 `--check`；本节不重复维护操作步骤。`make deploy-local` 保留单文件配置调用兼容。
 
-记忆启用（`memory.enabled`）、PostgreSQL `fusion_agent_memory` schema 复用与 Secret（`project-memory-master`）配置见 [Agent Memory 运维手册](../../context-kg/technical/operations/agent-memory-runtime.md)。没有原生记忆表的新环境会在控制面启动时自动初始化 `fusion_agent_memory` schema；存量环境升级使用 `fusion-migrate-agent-memory` 执行只读复制迁移。
+记忆启用（`memory.enabled`）、PostgreSQL `fusion_agent_memory` schema 复用与 Secret（`project-memory-master`）配置见 [分层记忆文档](https://skymythos.ai/zh/docs/memory/)。没有原生记忆表的新环境会在控制面启动时自动初始化 `fusion_agent_memory` schema；存量环境升级使用 `fusion-migrate-agent-memory` 执行只读复制迁移。
 
 Chart 默认所有服务、sidecar、初始化容器和初始化 Job 的 limit 至少为 `2 CPU / 4 GiB`；控制面保留 `4 CPU / 5 GiB`，Embedding 保留 `4 CPU / 8 GiB`。requests 保持较小以允许调度超卖，公共初始化预算通过 `initResources` 配置。动态 Sandbox 的资源来自平台 Runtime Catalog，需另行配置；已有安装的 values 覆盖优先于新默认值，升级时须同步原资源覆盖。
 
@@ -203,7 +203,7 @@ sandbox:
 edge:
   enabled: true
   host: skyloom.example.com
-  image: ghcr.io/skymythos-ai/fusion-deps/caddy:2.11.4-alpine@sha256:98eb57d882ccd5213d1688764db10c1ca2c58a1ca3a6717a3411ad798f7a423a
+  image: ghcr.io/skymythos/fusion-deps/caddy:2.11.4-alpine@sha256:98eb57d882ccd5213d1688764db10c1ca2c58a1ca3a6717a3411ad798f7a423a
   persistence:
     storageClass: standard
     size: 20Gi
@@ -238,25 +238,15 @@ LightRAG、Automation 与 Embedding 已纳入同一 Chart。完整交付须启�
 
 保留旧的 `knowledge.lightrag` 三元组供现有外部数据面安装兼容使用；它与 `lightrag.enabled: true` 互斥，不能代替本次要求的完整交付验收。外部模型桥接 Token 可用 `knowledge.lightrag.modelBridgeToken` 配置。`controlPlane.extraEnv` 可接入既有 Lark、Automation 例行任务等 Secret，避免重复覆盖 Chart 已生成的变量。
 
-## 6. GreptimeDB 与 OTel
+## 6. OpenTelemetry Collector
 
-默认路径：Control Plane / Task Sandbox → `fusion-otel-collector:4318` → GreptimeDB OTLP HTTP 接口，控制面通过 `4000` 查询。Chart 包含内容/知识事件表、pipeline、质量队列 PVC、启动初始化和健康探针。初始化器运行幂等 SQL、上传 pipeline 并 dry-run 后，Collector 才启动；未使用会与 `helm --wait` 相互阻塞的安装后 hook。质量事件队列持久化，其他信号仍按已有 Collector 配置使用内存队列。
+开源社区版默认部署无状态 `fusion-otel-collector`（配置文件 `files/observability/collector-otel-ce.yaml`），接收 Control Plane 与 Task Sandbox 发送的 OTLP 信号（`4317/4318`）并通过 Prometheus metrics（`8889`）与调试输出导出。详见官网 [架构与可观测说明](https://skymythos.ai/zh/docs/architecture/)；Grafana 看板模板见 [`deploy/observability/`](../observability/)。
 
-默认 `observability.captureContent: false`；明确允许采集正文后再开启。内置 GreptimeDB 是持久化 standalone；云上高可用需求应另行部署 GreptimeDB 集群，再配置：
-
-```yaml
-observability:
-  greptimeDB:
-    enabled: false
-    queryEndpoint: http://greptime.internal:4000
-    database: public
-```
-
-当前外部 GreptimeDB 只支持受信网络内的无认证 HTTP(S) 端点；Chart 未实现 Basic Auth、自定义 CA 或客户端证书投影。数据库须已创建；内置默认库为 `public`。`observability.enabled: false` 会同时关闭本 Chart 的遥测组件及控制面 exporter 配置。
+`observability.enabled: false` 会同时关闭本 Chart 的遥测组件及控制面 exporter 配置。企业版在此基础上额外提供内置持久化 GreptimeDB 与执行内容审计链路。
 
 ## 7. 升级、数据与验收
 
-- 所有新安装均应使用新 namespace 或已完成显式迁移的空 namespace；不使用 `--take-ownership` 直接接管旧 shell 资源。已有环境先按 [命名升级 ADR](../../context-kg/technical/adr/fusion-naming-and-upgrade.md) 完成停写、备份、数据迁移与镜像确认。
+- 所有新安装均应使用新 namespace 或已完成显式迁移的空 namespace；不使用 `--take-ownership` 直接接管旧 shell 资源。已有环境升级前请先完成停写、备份、数据迁移与镜像确认（参见 [社区版自部署](https://skymythos.ai/zh/docs/licensing-and-support/#community-self-hosting)）。
 - PG / GreptimeDB StatefulSet 卷保留；Ministack / Collector PVC 带 keep 注解。`helm uninstall` 不意味着删除业务数据。重新安装必须复用原密钥与密码；备份私密 values/Secret 以及 PVC，特别是平台 32 字节加密密钥。
 - 升级不需要 post-renderer。Chart 用 `lookup` 读取发布命名空间里已有的 PVC。对象已绑定（`status.phase` 为 `Bound`）时，渲染保留它当前的 `spec.volumeName`、`spec.volumeMode`、`spec.storageClassName` 和申请容量，Helm 不会清掉这些不可变字段。`helm template` 和全新安装看不到已绑定 PVC，渲染只使用 Chart values，不写出 `volumeName` 或 `volumeMode`。StatefulSet 的 `volumeClaimTemplates` 仍由控制器创建数据卷，不在这次 lookup 范围内。
 - 把 PG 从内置切换到外部仅改变资源和连接配置，不复制数据。先恢复数据和权限再切换；旧 PG PVC 留存供回退。改变 StorageClass、PVC 容量或数据库主版本需单独规划，Helm 不完成磁盘迁移或数据库跨版本升级。
@@ -266,9 +256,8 @@ observability:
 离线验证：
 
 ```sh
-python3 deploy/helm/test-chart.py
-python3 deploy/helm/test-deploy-local.py
-python3 deploy/helm/test-pvc-binding.py
+python3 tests/helm/test-chart.py
+python3 tests/helm/test-deploy-local.py
 helm unittest deploy/helm/fusion-harness
 helm lint deploy/helm/fusion-harness -f deploy/helm/fusion-harness/ci/test-values.yaml
 helm template fusion deploy/helm/fusion-harness -n chart-test \
@@ -287,7 +276,7 @@ HTTP IP 测试模式下，企业公网回调要求的 HTTPS 域名与 TLS 尚未
 
 新安装和升级按以下顺序验收：
 
-1. **离线渲染**：执行 `python3 deploy/helm/test-chart.py`（已纳入 `make verify`），覆盖 local/aliyun/aws、默认复用、独立物化镜像、无效 digest 与重复参数。安装点执行 `helm lint` / `helm template`；输出含 Secret，保留在受限位置，不能贴到日志或提交仓库。缺项直接停止安装。
+1. **离线渲染**：执行 `python3 tests/helm/test-chart.py`（已纳入 `make test`），覆盖 local/minikube/kubernetes、默认复用、独立物化镜像、无效 digest 与重复参数。安装点执行 `helm lint` / `helm template`；输出含 Secret，保留在受限位置，不能贴到日志或提交仓库。缺项直接停止安装。
 2. **发布前核对**：固定 Chart 快照与镜像摘要，升级复用原 values 和 Secret；比较渲染结果与既有 release，确认只包含本次变更。镜像包必须包含 `/app/fusion-capability-materializer`，不能只检查镜像名。
 3. **部署后配置检查**：等待 rollout 后执行下列只读检查，核对 Deployment 与 Ready Pod 中实际生效的镜像和参数。检查失败即部署验收失败。本地 `make deploy-local` 已自动执行此检查；直接使用 Helm 的云端部署需执行下列命令。
 4. **业务验收**：使用验收用户通过正式 API 创建或重试含已发布 Skill 的任务，确认能力冻结、任务专属 Token 下载授权、物化 initContainer 成功退出、Runner 启动。Pod Ready 或配置检查通过均不代替业务验收；记录 Task ID 和终止结果，外部依赖失败独立报告。

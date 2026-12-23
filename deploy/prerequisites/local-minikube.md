@@ -1,6 +1,6 @@
 # Minikube 本地存储与 Gateway
 
-当前安装点使用 `minikube-ubuntu`，应用 namespace/release 均为 `fusion`，域名为 `harness.dev.skymythos.ai`。应用安装与升级继续使用 [Helm 本地入口](../helm/local.md)；存量恢复和验收见 [Minikube 运维 SOP](../../context-kg/technical/operations/local-minikube-service-deployment-sop.md)。
+当前安装点使用 `minikube`，应用 namespace/release 均为 `fusion`，域名为 `harness.example.com`。应用安装与升级继续使用 [Helm 本地入口](../helm/local.md)；排障与恢复参见官网 [常见问题与故障排查](https://skymythos.ai/zh/docs/troubleshooting/)。
 
 ## 标准 PVC 与存储前置
 
@@ -23,10 +23,10 @@ docker run -d --name fusion-nfs --restart unless-stopped --privileged \
 安装固定版本的官方 `csi-driver-nfs`，然后核对并应用 [StorageClass](local-minikube-storage.yaml)：
 
 ```sh
-kubecm switch minikube-ubuntu
-kubectl --context minikube-ubuntu get csidriver nfs.csi.k8s.io
-kubectl --context minikube-ubuntu apply --server-side --dry-run=server -f deploy/prerequisites/local-minikube-storage.yaml
-kubectl --context minikube-ubuntu apply -f deploy/prerequisites/local-minikube-storage.yaml
+kubecm switch minikube
+kubectl --context minikube get csidriver nfs.csi.k8s.io
+kubectl --context minikube apply --server-side --dry-run=server -f deploy/prerequisites/local-minikube-storage.yaml
+kubectl --context minikube apply -f deploy/prerequisites/local-minikube-storage.yaml
 ```
 
 `fusion-nfs` 每个动态 PV 使用独立子目录，PV 回收和 CSI `onDelete` 均为 `Retain`；不声明尚未验证的扩容或快照能力。Minikube 自带 `standard` 使用节点 hostPath，不能替代本方案的集群外持久目录。`Retain` 不自动备份、不阻止显式删除，也不自动完成跨集群重新绑定。
@@ -45,12 +45,12 @@ Capability Secret 的 endpoint 使用 `192.168.49.1:8333`、secure 使用 `0`；
 
 ## Gateway 域名路由
 
-前置为 Envoy Gateway `v1.9.3` 及其 CRD。应用 namespace 已创建后，先准备同 namespace 的 `kubernetes.io/tls` Secret `fusion-gateway-tls`，包含 `tls.crt` 和 `tls.key`；证书的 SAN 必须覆盖 `harness.dev.skymythos.ai`，并提供客户端可验证的完整证书链。
+前置为 Envoy Gateway `v1.9.3` 及其 CRD。应用 namespace 已创建后，先准备同 namespace 的 `kubernetes.io/tls` Secret `fusion-gateway-tls`，包含 `tls.crt` 和 `tls.key`；证书的 SAN 必须覆盖 `harness.example.com`，并提供客户端可验证的完整证书链。
 
-证书、私钥与开发 CA 材料仅保存在安装点私密目录 `~/.config/fusion/minikube-ubuntu/tls`，不放入仓库或 values。设置 `FUSION_TLS_CERT_FILE` 和 `FUSION_TLS_KEY_FILE` 指向该目录中的实际证书链与私钥文件，首次创建 Secret：
+证书、私钥与开发 CA 材料仅保存在安装点私密目录 `~/.config/fusion/minikube/tls`，不放入仓库或 values。设置 `FUSION_TLS_CERT_FILE` 和 `FUSION_TLS_KEY_FILE` 指向该目录中的实际证书链与私钥文件，首次创建 Secret：
 
 ```sh
-kubectl --context minikube-ubuntu -n fusion create secret tls fusion-gateway-tls \
+kubectl --context minikube -n fusion create secret tls fusion-gateway-tls \
   --cert="${FUSION_TLS_CERT_FILE:?设置证书链文件路径}" \
   --key="${FUSION_TLS_KEY_FILE:?设置私钥文件路径}"
 ```
@@ -60,27 +60,27 @@ kubectl --context minikube-ubuntu -n fusion create secret tls fusion-gateway-tls
 TLS Secret 就绪后核对并应用 Gateway 清单：
 
 ```sh
-kubectl --context minikube-ubuntu apply --server-side --dry-run=server -f deploy/prerequisites/local-minikube-gateway.yaml
-kubectl --context minikube-ubuntu apply -f deploy/prerequisites/local-minikube-gateway.yaml
-kubectl --context minikube-ubuntu -n fusion get gateway,httproute
+kubectl --context minikube apply --server-side --dry-run=server -f deploy/prerequisites/local-minikube-gateway.yaml
+kubectl --context minikube apply -f deploy/prerequisites/local-minikube-gateway.yaml
+kubectl --context minikube -n fusion get gateway,httproute
 ```
 
-[Gateway 配置](local-minikube-gateway.yaml) 接收 Host `harness.dev.skymythos.ai`，在 HTTPS listener 通过 `fusion-gateway-tls` 终止 TLS，再转发到 `fusion-control-plane:8080`，由控制面代理同源 Sandbox 请求。同一 HTTPRoute 挂到 HTTP 和 HTTPS listener，保留机器连接与 Console 路径及其长连接超时。
+[Gateway 配置](local-minikube-gateway.yaml) 接收 Host `harness.example.com`，在 HTTPS listener 通过 `fusion-gateway-tls` 终止 TLS，再转发到 `fusion-control-plane:8080`，由控制面代理同源 Sandbox 请求。同一 HTTPRoute 挂到 HTTP 和 HTTPS listener，保留机器连接与 Console 路径及其长连接超时。
 
-Envoy Service 使用固定 NodePort，Ubuntu 宿主机的 TCP 转发须同时覆盖：
+Envoy Service 使用固定 NodePort，宿主机的 TCP 转发须同时覆盖（以下 `100.64.0.10` 为 RFC 6598 私网示例地址）：
 
-| 宿主机 Tailscale 入口 | Minikube 节点 NodePort | Envoy targetPort |
+| 宿主机私网入口（示例） | Minikube 节点 NodePort | Envoy targetPort |
 | --- | --- | --- |
-| `100.75.77.0:80` | `192.168.49.2:30080` | `10080` |
-| `100.75.77.0:443` | `192.168.49.2:30443` | `10443` |
+| `100.64.0.10:80` | `192.168.49.2:30080` | `10080` |
+| `100.64.0.10:443` | `192.168.49.2:30443` | `10443` |
 
-转发必须持久化，不能依赖临时终端中的 `port-forward`。DNS A 记录指向 `100.75.77.0`，访问方需能连接该 Tailscale 网络。[Minikube preset](../helm/environments/minikube.yaml) 使用 `publicURL=https://harness.dev.skymythos.ai` 和 `gateway.insecureCookie=false`；安装点私密覆盖文件也须保持这两个值。HTTP listener 保留，产品访问统一使用 HTTPS。公开域名的 HTTP 入口不满足企业连接器回调的启动合同，不能放宽生产 URL 校验来启动控制面。
+转发必须持久化，不能依赖临时终端中的 `port-forward`。DNS A 记录指向宿主机实际可达地址，访问方需能连接该私网。[Minikube preset](../helm/environments/minikube.yaml) 使用 `publicURL=https://harness.example.com` 和 `gateway.insecureCookie=false`；安装点私密覆盖文件也须保持这两个值。HTTP listener 保留，产品访问统一使用 HTTPS。公开域名的 HTTP 入口不满足企业连接器回调的启动合同，不能放宽生产 URL 校验来启动控制面。
 
 使用已受信证书时直接通过 HTTPS 检查；私网开发 CA 可为 curl 显式提供 CA 公钥证书路径，同时仍需为浏览器和其他客户端配置信任：
 
 ```sh
-curl --fail --cacert "${FUSION_TLS_CA_FILE:?设置开发 CA 公钥证书路径}" https://harness.dev.skymythos.ai/healthz
-curl --fail --cacert "$FUSION_TLS_CA_FILE" https://harness.dev.skymythos.ai/readyz
+curl --fail --cacert "${FUSION_TLS_CA_FILE:?设置开发 CA 公钥证书路径}" https://harness.example.com/healthz
+curl --fail --cacert "$FUSION_TLS_CA_FILE" https://harness.example.com/readyz
 ```
 
 Gateway 与 HTTPRoute 条件的 `observedGeneration` 必须对应当前配置，HTTPS listener 的 `ResolvedRefs` 须证明证书引用有效。路由存在并不证明后端服务已启动；部署完成后实际检查 `/healthz`、`/readyz`、Console 和受影响业务。

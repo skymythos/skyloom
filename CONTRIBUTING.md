@@ -1,6 +1,6 @@
 # Contributing to SkyMythos
 
-Thank you for your interest in contributing to **SkyMythos**! Please follow our [Code of Conduct](./CODE_OF_CONDUCT.md) and review the development workflow and [Contributor License Agreement (CLA v1.0)](./CLA.md) before opening a Pull Request.
+Thank you for your interest in contributing to **SkyMythos**! Please follow our [Code of Conduct](./CODE_OF_CONDUCT.md), review the [official documentation](https://skymythos.ai/docs/) ([中文文档](https://skymythos.ai/zh/docs/)), and read the development workflow and [Contributor License Agreement (CLA v1.0)](./CLA.md) before opening a Pull Request.
 
 ## Development Workflow & Pre-Push Checks
 

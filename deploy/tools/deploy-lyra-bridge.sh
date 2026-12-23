@@ -5,7 +5,7 @@ set -euo pipefail
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 project_root=$(CDPATH= cd -- "$script_dir/../.." && pwd)
 
-context=${FUSION_KUBE_CONTEXT:-minikube-ubuntu}
+context=${FUSION_KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || printf 'orbstack')}
 namespace=${FUSION_HELM_NAMESPACE:-fusion}
 lyra_release=${FUSION_LYRA_RELEASE:-lyra}
 lyra_chart=${FUSION_LYRA_CHART:-}
@@ -20,7 +20,7 @@ usage() {
 Usage: deploy/tools/deploy-lyra-bridge.sh --phase pre-secrets|install|check [options]
 
 Options:
-  --context <ctx>           Kubernetes context (default: minikube-ubuntu)
+  --context <ctx>           Kubernetes context (default: current kubectl context)
   --namespace <ns>          Kubernetes namespace (default: fusion)
   --lyra-release <name>     Helm release name for Lyra (default: lyra)
   --lyra-chart <path>       Path to lyra-gateway/deploy/helm/ai-gateway
@@ -62,8 +62,7 @@ if [ -z "$lyra_chart" ]; then
   for cand in \
     "$project_root/../lyra-gateway/deploy/helm/ai-gateway" \
     "$project_root/../../lyra-gateway/deploy/helm/ai-gateway" \
-    "$project_root/../../../lyra-gateway/deploy/helm/ai-gateway" \
-    "/Users/chuntao.liao/Github/apigo-oversea/enterprises/lyra-gateway/deploy/helm/ai-gateway"
+    "$project_root/../../../lyra-gateway/deploy/helm/ai-gateway"
   do
     if [ -f "$cand/Chart.yaml" ]; then
       lyra_chart=$cand

@@ -77,7 +77,7 @@ class PostDeployProbeTest(unittest.TestCase):
                 return 200, '{"status":"ready"}'
             return 200, "<!doctype html>"
 
-        ep_errs, checks = probe.evaluate_endpoints("https://harness.dev.skymythos.ai", "/ca.crt", fake_fetch)
+        ep_errs, checks = probe.evaluate_endpoints("https://harness.example.com", "/ca.crt", fake_fetch)
         self.assertEqual(ep_errs, [])
         self.assertEqual(checks["/readyz"]["status"], 200)
 

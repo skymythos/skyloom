@@ -1,6 +1,8 @@
-# Practice 3: Business Data Analysis & Review Report
+# Case 3: Auditing Spreadsheets & Variance Review
 
 > Analyze sanitized CSV exports in SkyBot using a two-step schema-first workflow to produce variance reports and audit checklists.
+
+> Official URL: https://skymythos.ai/docs/practice-data-analysis/
 
 When reviewing monthly sales exports, expense sheets, or campaign conversion tables, analysts spend significant effort reconciling column definitions, spotting outliers, and writing executive summaries. This case shows a reliable two-step workflow in SkyBot.
 

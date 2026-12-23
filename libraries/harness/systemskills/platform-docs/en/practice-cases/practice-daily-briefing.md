@@ -1,6 +1,8 @@
-# Practice 4: Scheduled Weekly Briefing Automation
+# Case 4: Scheduled Weekly Briefing Drafts
 
-> Build a recurring briefing workflow in Automations, validate with a scoped Test Run first, configure timezone-safe Cron triggers, and inspect each Run.
+> Build a recurring briefing workflow in Automations, validate single steps with the Inline Trial Workbench and upstream mocks, then enable timezone-safe Cron triggers and inspect Runs and Usage.
+
+> Official URL: https://skymythos.ai/docs/practice-daily-briefing/
 
 For recurring Monday morning tasks—such as summarizing weekly team updates or compiling triage digests—turning the routine into an **Automation** replaces manual copy-pasting with auditable, repeatable Runs.
 
@@ -8,27 +10,27 @@ For recurring Monday morning tasks—such as summarizing weekly team updates or 
 
 - **Expected Deliverable**: An automated weekly briefing generated every Monday at 09:00, stored in its own `Automation Run` record (and optionally routed to an approved notification target).
 - **Prerequisites**:
-  1. An active runtime environment and an assigned AI Employee (e.g., "Weekly Digest Specialist").
+  1. An active runtime environment and, if reusing a role, an existing Managed Agent.
   2. A sanitized sample payload ready for initial Test Run validation.
 
 ## Step-by-Step Walkthrough
 
-### 1. Create a Single-Agent Automation Workflow
+### 1. Create a Single-Agent Flow in Automations
 
-Open **Automations** (`agents/flows`) and click **New Workflow**. Name it "Weekly Operations Briefing", attach the runtime environment and AI employee, and define instructions with clean runtime input parameters.
+Open **Automations** (`agents/flows`) and click **New flow**. Name it "Weekly Operations Briefing". Use an existing Managed Agent, or choose **Write instructions directly** and create and bind an executor. Choose an environment, write the Prompt, and declare inputs.
 
-### 2. Save & Validate with a Test Run First
+### 2. Validate Single Steps via the Inline Trial Workbench
 
-Click **Save** to establish a runnable revision, then execute a **Test Run** with sample inputs. Confirm the generated briefing format and citations before scheduling (remember Test Runs suppress final notifications but still invoke real bound tools).
+Below the Prompt, review or edit test inputs and click **Test run**. Inspect the result, steps, and rendered instructions; optionally ask AI to rewrite the instructions and test again. Select **Save draft** to retain edits, then **Save and apply** when ready. Test runs suppress final notifications but can still invoke bound tools, so use test resources.
 
 ### 3. Enable Timezone-Checked Cron Triggers & Inspect Runs
 
-Enable a Cron schedule, explicitly verifying frequency, run time, and **timezone** (e.g., Monday 09:00 `Asia/Shanghai`). After the first scheduled or manual run completes, inspect its exact inputs, outputs, and telemetry under **Runs** (`agents/runs`).
+Configure a Cron schedule and select **Save and apply**, explicitly verifying frequency, run time, and **timezone** (e.g., Monday 09:00 `Asia/Shanghai`). After the first scheduled or manual run completes, inspect its exact inputs and outputs under **`Automations → Traces`** (`agents/runs`) and track weekly spend in **`Managed Agents → Usage`** (`cowork/dashboard`).
 
 > **Screenshot**: Manage weekly digest schedules, Test Runs, and trace links inside Automations
-> - 1. **Flows, Envs, Webhooks & Traces**: Inspect runtime environments, webhooks, traces, and cost analytics from the left rail.
-> - 2. **New Automation Workflow**: Create a recurring briefing definition and verify with Test Run first.
-> - 3. **Scheduled & Event Workflow List**: Review active state, trigger type, and trigger ad-hoc runs safely.
+> - 1. **Automation and traces**: Open Automations or traces from the contextual navigation.
+> - 2. **New Automation Flow**: Create a flow in the editor.
+> - 3. **Scheduled and event workflows**: Review status, trigger, recent runs and cost.
 
 ## Acceptance Checklist
 

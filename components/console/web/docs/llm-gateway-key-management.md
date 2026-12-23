@@ -23,4 +23,4 @@ Fusion 生成稳定、路径安全的不透明 `request_id`；`subject_id` 是�
 
 ## 模型目录
 
-使用推理凭据访问推理服务的 `/v1/models`，基础兼容合同只要求 `data[].id`。响应顶层显式声明 `catalog_version: "ai-gateway.v1"` 时，Fusion 可读取已知扩展：`context_size` / `context_window`、`max_output_tokens` / `max_completion_tokens`、`capabilities` 中的 `anthropic_messages`、`responses`、`chat_completions`，以及 `billing_unit`、`pricing_headline`、`price_items`。无版本或未知版本按 ID-only 处理；容量应为有效正整数，价格只在明确 USD 和 `billing_unit: "1M"`、明细单位 `/1M` 等条件满足时导入，冲突或阶梯价格不推断固定价。字段及冲突规则见 [模型发现记录](../../../../context-kg/technical/adr/apigo-model-discovery.md)。目录存在不等于推理健康。
+使用推理凭据访问推理服务的 `/v1/models`，基础兼容合同只要求 `data[].id`。响应顶层显式声明 `catalog_version: "ai-gateway.v1"` 时，Fusion 可读取已知扩展：`context_size` / `context_window`、`max_output_tokens` / `max_completion_tokens`、`capabilities` 中的 `anthropic_messages`、`responses`、`chat_completions`，以及 `billing_unit`、`pricing_headline`、`price_items`。无版本或未知版本按 ID-only 处理；容量应为有效正整数，价格只在明确 USD 和 `billing_unit: "1M"`、明细单位 `/1M` 等条件满足时导入，冲突或阶梯价格不推断固定价。字段及冲突规则见官网 [模型网关与工具文档](https://skymythos.ai/zh/docs/models-tools/)。目录存在不等于推理健康。

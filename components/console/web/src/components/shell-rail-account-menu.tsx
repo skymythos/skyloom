@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDownToLine, ChevronRight, LogOut, UserRound } from "lucide-react";
+import { ArrowDownToLine, BookOpen, ChevronRight, ExternalLink, LogOut, UserRound } from "lucide-react";
 import { Link, NavLink } from "react-router-dom";
 import type { AuthIdentity } from "../lib/types";
 import { cn } from "../lib/utils";
@@ -41,9 +41,10 @@ export function ShellRailAccountMenu({
   onLogout: () => void;
   notices: RailPendingNotice[];
 }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [accountOpen, setAccountOpen] = useState(false);
   const accountLabel = identity?.displayName ?? t("catalog.paired.productShell.localUserText");
+  const docsHref = language === "zh-CN" ? "https://skymythos.ai/zh/docs/" : "https://skymythos.ai/docs/";
   const closeAndNavigate = () => setAccountOpen(false);
 
   const trigger = (
@@ -147,6 +148,19 @@ export function ShellRailAccountMenu({
           </Link>
         </DropdownMenuItem>
         <ShellPlatformGuideMenuItem onSelected={closeAndNavigate} />
+        <DropdownMenuItem asChild>
+          <a
+            href={docsHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-slot="role-shell-docs-link"
+            onClick={closeAndNavigate}
+          >
+            <BookOpen size={15} />
+            <span>{t("shell.navigation.documentation")}</span>
+            <ExternalLink size={13} className="ml-auto text-muted-foreground" aria-hidden="true" />
+          </a>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <ShellPreferenceMenuItems />
         <DropdownMenuSeparator />
