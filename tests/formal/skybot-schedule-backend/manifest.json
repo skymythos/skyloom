@@ -1,6 +1,6 @@
 {
   "id": "skybot-schedule-backend",
-  "sync_commit": "d24482d6e21d78824d21f9bfc96b1ff5dd048ce8",
+  "sync_commit": "40c0ed5d87299873c2900ac1a8053b3850e8a175",
   "specs": [
     {
       "engine": "tlc",
