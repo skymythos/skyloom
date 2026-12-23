@@ -1,0 +1,591 @@
+PlatformConfigEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {}
+PlatformConfigListEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data, total]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {type: array, items: {type: object, additionalProperties: true}}
+    total: {type: integer, minimum: 0}
+PlatformConfigErrorEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, pattern: '^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$'}
+    info: {type: string}
+    data: {type: object, additionalProperties: true}
+CustomConnectorWrite:
+  type: object
+  additionalProperties: false
+  required: [id, workspaceId, name]
+  properties:
+    id: {type: string}
+    workspaceId: {type: string}
+    name: {type: string}
+    description: {type: string}
+    environmentName: {type: string}
+    authorizationUrl: {type: string, format: uri}
+    tokenUrl: {type: string, format: uri}
+    clientId: {type: string}
+    scopes: {type: array, items: {type: string}}
+    notificationOrigins:
+      type: array
+      maxItems: 16
+      items: {type: string, format: uri}
+      description: 可携带 OAuth token 的通知 HTTPS origin，不含路径、查询或通配符；留空禁止用于通知。
+    exposed: {type: boolean}
+CustomConnectorSaveRequest:
+  type: object
+  additionalProperties: false
+  required: [connector, expectedRevision]
+  properties:
+    connector: {$ref: '#/CustomConnectorWrite'}
+    clientSecret: {type: string, writeOnly: true}
+    expectedRevision: {type: integer, minimum: 0}
+WorkspaceConnectorRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, connectorId]
+  properties:
+    workspaceId: {type: string}
+    connectorId: {type: string}
+    expectedRevision: {type: integer, minimum: 0}
+    returnTo: {type: string}
+ModelIconBrand:
+  type: string
+  description: 仅用于模型图标展示；省略时按原生模型 ID 自动识别，generic 强制使用通用图标。
+  enum: [openai, claude, gemini, deepseek, qwen, kimi, zai, mistral, grok, minimax, generic]
+GatewayCatalogType:
+  type: string
+  enum: [auto, apigo, openrouter, llmgateway, new-api, one-api, custom]
+GatewayWrite:
+  type: object
+  additionalProperties: false
+  required: [id, name, baseUrl, models]
+  properties:
+    catalogType: {$ref: '#/GatewayCatalogType'}
+    enabled: {type: boolean, default: true, description: 缺省启用；禁用保留配置与已有引用，拒绝新的模型解析。}
+    id: {type: string}
+    name: {type: string}
+    baseUrl: {type: string, format: uri}
+    protocols: {type: array, items: {type: string}}
+    models:
+      type: array
+      items:
+        type: object
+        additionalProperties: true
+        properties:
+          iconBrand: {$ref: '#/ModelIconBrand'}
+          preferredRuntimeId: {type: string, description: "模型偏好的执行 CLI；须与 supportedProtocols 和容量兼容。省略时按协议选择默认运行器。"}
+          defaultRuntimeId: {type: string, deprecated: true, description: "仅兼容旧客户端；保存时忽略。CLI 由执行上下文选择。"}
+          protocol: {type: string, deprecated: true, description: "仅兼容缺少 supportedProtocols 的旧数据；新配置由支持协议集合派生。"}
+          contextWindowTokens: {type: integer, minimum: 1}
+          maxOutputTokens: {type: integer, minimum: 0, description: "模型明确声明的最大输出 token；0 表示未知。"}
+          inputModalities:
+            type: array
+            uniqueItems: true
+            description: 模型声明支持的输入模态；省略表示未显式声明（默认仅文本），含 image 表示支持图片输入。
+            items:
+              type: string
+              enum: [text, image]
+          supportedProtocols:
+            type: array
+            minItems: 1
+            uniqueItems: true
+            description: 模型支持的协议；执行时按 CLI 能力匹配，Pi 优先 Messages、其次 Responses、最后 Chat Completions。
+            items:
+              type: string
+              enum: [openai-responses, openai-chat-completions, anthropic-messages]
+GatewaySaveRequest:
+  type: object
+  additionalProperties: false
+  required: [gateway, expectedRevision]
+  properties:
+    gateway: {$ref: '#/GatewayWrite'}
+    expectedRevision: {type: integer, minimum: 0}
+GatewayDeleteRequest:
+  type: object
+  additionalProperties: false
+  required: [gatewayId, expectedRevision]
+  properties:
+    gatewayId: {type: string, minLength: 1}
+    expectedRevision: {type: integer, minimum: 1}
+GatewayDiscoveryRequest:
+  type: object
+  additionalProperties: false
+  required: [baseUrl]
+  properties:
+    gatewayId: {type: string}
+    baseUrl: {type: string, format: uri}
+    apiKey: {type: string, writeOnly: true}
+    modelId: {type: string}
+    catalogType: {$ref: '#/GatewayCatalogType'}
+    includeMetadata:
+      type: boolean
+      default: false
+      description: LLM 模型发现返回 modelId、可选 contextWindowTokens、maxOutputTokens、inputModalities、supportedProtocols、supportsEmbeddings 和 pricing（五项 USD/百万 tokens 单价）；默认及 Embedding 发现仍返回模型 ID 字符串数组。
+EmbeddingGatewayWrite:
+  type: object
+  additionalProperties: false
+  required: [id, name, models]
+  properties:
+    id: {type: string}
+    source: {type: string, enum: [builtin, custom]}
+    sourceGatewayId: {type: string}
+    name: {type: string}
+    baseUrl: {type: string, format: uri}
+    protocols: {type: array, items: {type: string}}
+    revision: {type: integer, minimum: 0}
+    models:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [modelId, providerId, embeddingDimension]
+        properties:
+          logicalName: {type: string}
+          providerId: {type: string}
+          modelId: {type: string}
+          embeddingDimension: {type: integer, minimum: 1}
+EmbeddingGatewaySaveRequest:
+  type: object
+  additionalProperties: false
+  required: [gateway, expectedRevision]
+  properties:
+    gateway: {$ref: '#/EmbeddingGatewayWrite'}
+    expectedRevision: {type: integer, minimum: 0}
+EmbeddingCredentialInput:
+  type: object
+  additionalProperties: false
+  required: [expectedRevision]
+  description: apiKey 为旧版 Bearer 输入，与 headerKey/headerValue 互斥；Header 必须成对提交。
+  properties:
+    apiKey: {type: string, writeOnly: true}
+    headerKey: {type: string}
+    headerValue: {type: string, writeOnly: true}
+    expectedRevision: {type: integer, minimum: 0}
+EmbeddingCredentialSetRequest:
+  type: object
+  additionalProperties: false
+  required: [gatewayId, expectedRevision]
+  description: apiKey 与 headerKey/headerValue 互斥；Header 必须成对提交。
+  properties:
+    gatewayId: {type: string}
+    apiKey: {type: string, writeOnly: true}
+    headerKey: {type: string}
+    headerValue: {type: string, writeOnly: true}
+    expectedRevision: {type: integer, minimum: 0}
+EmbeddingGatewayDiscoveryRequest:
+  type: object
+  additionalProperties: false
+  required: [baseUrl]
+  description: 无新凭据时仅允许复用同一 gatewayId 及 baseUrl 或所引用 sourceGatewayId（LLM Gateway）的平台凭据。
+  properties:
+    gatewayId: {type: string}
+    sourceGatewayId: {type: string}
+    baseUrl: {type: string, format: uri}
+    apiKey: {type: string, writeOnly: true}
+    headerKey: {type: string}
+    headerValue: {type: string, writeOnly: true}
+    includeMetadata: {type: boolean, default: false}
+EmbeddingGatewayProbeRequest:
+  type: object
+  additionalProperties: false
+  required: [baseUrl, modelId]
+  properties:
+    gatewayId: {type: string}
+    sourceGatewayId: {type: string}
+    baseUrl: {type: string, format: uri}
+    modelId: {type: string}
+    apiKey: {type: string, writeOnly: true}
+    headerKey: {type: string}
+    headerValue: {type: string, writeOnly: true}
+EmbeddingGatewaySaveConnectionRequest:
+  type: object
+  additionalProperties: false
+  required: [gateway, expectedRevision]
+  properties:
+    gateway: {$ref: '#/EmbeddingGatewayWrite'}
+    sourceGatewayId: {type: string}
+    expectedRevision: {type: integer, minimum: 0}
+    credential: {$ref: '#/EmbeddingCredentialInput'}
+EmbeddingCredentialStatus:
+  type: object
+  additionalProperties: false
+  required: [gatewayId, configured, revision]
+  properties:
+    gatewayId: {type: string}
+    configured: {type: boolean}
+    revision: {type: integer, minimum: 0}
+    authMode: {type: string, enum: [bearer, header]}
+    headerKey: {type: string}
+    needsReauthorization: {type: boolean}
+    updatedAt: {type: string, format: date-time}
+EmbeddingGatewayOptions:
+  type: object
+  additionalProperties: false
+  required: [builtin, custom]
+  properties:
+    builtin:
+      type: object
+      additionalProperties: false
+      required: [available, models]
+      properties:
+        available: {type: boolean}
+        gatewayId: {type: string}
+        unavailableReason: {type: string, enum: [not_configured, credential_unavailable]}
+        models:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [modelId, embeddingDimension]
+            properties:
+              modelId: {type: string}
+              embeddingDimension: {type: integer, minimum: 1}
+    custom:
+      type: object
+      additionalProperties: false
+      properties:
+        gatewayId: {type: string}
+EmbeddingGatewayOptionsEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/EmbeddingGatewayOptions'}
+EmbeddingConnectionEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data:
+      type: object
+      additionalProperties: false
+      required: [gateway, credential]
+      properties:
+        gateway: {$ref: '#/EmbeddingGatewayWrite'}
+        credential: {$ref: '#/EmbeddingCredentialStatus'}
+CredentialSetRequest:
+  type: object
+  additionalProperties: false
+  required: [gatewayId, apiKey, expectedRevision]
+  properties:
+    gatewayId: {type: string}
+    apiKey: {type: string, writeOnly: true}
+    expectedRevision: {type: integer, minimum: 0}
+CredentialDeleteRequest:
+  type: object
+  additionalProperties: false
+  required: [gatewayId, expectedRevision]
+  properties:
+    gatewayId: {type: string}
+    expectedRevision: {type: integer, minimum: 1}
+WorkspaceCredentialSetRequest:
+  allOf:
+    - $ref: '#/CredentialSetRequest'
+    - type: object
+      required: [workspaceId]
+      properties: {workspaceId: {type: string}}
+WorkspaceCredentialDeleteRequest:
+  allOf:
+    - $ref: '#/CredentialDeleteRequest'
+    - type: object
+      required: [workspaceId]
+      properties: {workspaceId: {type: string}}
+GitCredentialSetRequest:
+  type: object
+  additionalProperties: false
+  required: [connectorId, token, expectedRevision]
+  properties:
+    connectorId: {type: string}
+    token: {type: string, writeOnly: true}
+    expectedRevision: {type: integer, minimum: 0}
+GitCredentialDeleteRequest:
+  type: object
+  additionalProperties: false
+  required: [connectorId, expectedRevision]
+  properties:
+    connectorId: {type: string}
+    expectedRevision: {type: integer, minimum: 1}
+EnterpriseConnectorSaveRequest:
+  type: object
+  additionalProperties: false
+  required: [organizationId, provider, region, appId, externalTenantId, publicBaseUrl, loginEnabled, contentEnabled, autoProvision, expectedRevision]
+  properties:
+    organizationId: {type: string}
+    provider: {type: string, enum: [lark, feishu, slack, wecom, dingtalk]}
+    region: {type: string, enum: [feishu, lark, global, china]}
+    appId: {type: string, description: Enterprise application ID.}
+    externalTenantId:
+      type: string
+      description: >-
+        For lark and feishu this value is informational only: the server
+        discovers the tenant key from the application credentials and stores
+        that. Slack keeps the administrator-entered Workspace ID.
+    appSecret: {type: string, writeOnly: true}
+    publicBaseUrl: {type: string, description: HTTP origin for OAuth providers; may be empty for IM-only providers.}
+    loginEnabled: {type: boolean}
+    contentEnabled: {type: boolean}
+    larkCLIEnabled:
+      type: boolean
+      default: false
+      description: Enable the official CLI with the current user's delegated content grant. No per-command business allowlist.
+    messageEnabled:
+      type: boolean
+      default: false
+      description: Hold the bot long connection with these credentials (lark and feishu only; one provider per organization).
+    autoProvision: {type: boolean}
+    expectedRevision: {type: integer, minimum: 0}
+EnterpriseVerifyCredentialsRequest:
+  type: object
+  additionalProperties: false
+  required: [organizationId, provider, region, appId, expectedRevision]
+  properties:
+    organizationId: {type: string}
+    provider: {type: string, enum: [lark, feishu]}
+    region: {type: string, enum: [feishu, lark]}
+    appId: {type: string, minLength: 1}
+    appSecret: {type: string, writeOnly: true, description: Omit to re-verify with the stored secret of the same App ID.}
+    expectedRevision: {type: integer, minimum: 0}
+EnterpriseVerifiedTenant:
+  type: object
+  additionalProperties: false
+  required: [tenantKey, tenantName]
+  properties:
+    tenantKey: {type: string}
+    tenantName: {type: string}
+EnterpriseVerifiedTenantEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/EnterpriseVerifiedTenant'}
+EnterpriseMessageChannelStatus:
+  type: object
+  additionalProperties: false
+  required: [provider, revision, state, updatedAt]
+  properties:
+    provider: {type: string}
+    revision: {type: integer, minimum: 0}
+    state: {type: string, enum: [disabled, connecting, connected, reconnecting, disconnected, connection_failed, configuration_unavailable]}
+    lastError: {type: string, description: Sanitized single-line diagnostic; never carries credentials.}
+    updatedAt: {type: string, format: date-time}
+EnterpriseMessageChannelStatusEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/EnterpriseMessageChannelStatus'}
+EnterpriseActivateRequest:
+  type: object
+  additionalProperties: false
+  required: [organizationId, provider, expectedRevision]
+  properties: {organizationId: {type: string}, provider: {type: string}, expectedRevision: {type: integer, minimum: 0}}
+EnterpriseGrantRequest:
+  type: object
+  additionalProperties: false
+  required: [organizationId, provider, workspaceId, returnTo]
+  properties: {organizationId: {type: string}, provider: {type: string}, workspaceId: {type: string}, returnTo: {type: string}}
+EnterpriseSyncRequest:
+  type: object
+  additionalProperties: false
+  required: [projectId, connectionId, url]
+  properties: {projectId: {type: string}, connectionId: {type: string}, url: {type: string, format: uri}}
+KnowledgeRuntimeConfigureRequest:
+  type: object
+  additionalProperties: false
+  required: [organizationId, baseUrl, expectedRevision]
+  properties: {organizationId: {type: string}, baseUrl: {type: string, format: uri}, apiKey: {type: string, writeOnly: true}, expectedRevision: {type: integer, minimum: 0}}
+RevisionedDomainCommand:
+  type: object
+  additionalProperties: false
+  required: [value, expectedRevision]
+  properties:
+    value: {type: object, additionalProperties: true}
+    expectedRevision: {type: integer, minimum: 0}
+DomainCommand:
+  type: object
+  additionalProperties: true
+SandboxRuntimeSaveRequest:
+  type: object
+  additionalProperties: false
+  required: [expectedRevision]
+  properties:
+    catalog:
+      $ref: './runtime-admin.yaml#/RuntimeCatalog'
+    expectedRevision: {type: integer, minimum: 0}
+    workspaceId: {type: string, minLength: 1}
+    resetOverride: {type: boolean}
+SkybotPersonalRunnerSettingsSaveRequest:
+  type: object
+  additionalProperties: false
+  required: [enabled, expectedRevision]
+  properties:
+    enabled: {type: boolean}
+    expectedRevision: {type: integer, minimum: 0}
+SkybotPersonalRunnerSettings:
+  type: object
+  additionalProperties: false
+  required: [enabled, revision]
+  properties:
+    enabled: {type: boolean}
+    revision: {type: integer, minimum: 0}
+SkybotPersonalRunnerSettingsEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/SkybotPersonalRunnerSettings'}
+AssistantRuntimeSettingsSaveRequest:
+  type: object
+  additionalProperties: false
+  required: [turnTimeoutMinutes, expectedRevision]
+  properties:
+    turnTimeoutMinutes: {type: integer, minimum: 1, maximum: 60}
+    smartApprovalModel:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [gatewayId, model]
+      properties:
+        gatewayId: {type: string, minLength: 1}
+        model: {type: string, minLength: 1}
+    expectedRevision: {type: integer, minimum: 0}
+AssistantRuntimeSettings:
+  type: object
+  additionalProperties: false
+  required: [turnTimeoutMinutes, defaultMinutes, minMinutes, maxMinutes, revision]
+  properties:
+    turnTimeoutMinutes: {type: integer, minimum: 1, maximum: 60}
+    smartApprovalModel:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [gatewayId, model]
+      properties:
+        gatewayId: {type: string, minLength: 1}
+        model: {type: string, minLength: 1}
+    defaultMinutes: {type: integer, minimum: 1, maximum: 60}
+    minMinutes: {type: integer, minimum: 1, maximum: 60}
+    maxMinutes: {type: integer, minimum: 1, maximum: 60}
+    revision: {type: integer, minimum: 0}
+    updatedBy: {type: string}
+    updatedAt: {type: string, format: date-time}
+AssistantRuntimeSettingsEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/AssistantRuntimeSettings'}
+MemoryDistillationSaveRequest:
+  type: object
+  additionalProperties: false
+  required: [enabled, expectedRevision]
+  properties:
+    enabled: {type: boolean}
+    expectedRevision: {type: integer, minimum: 0}
+MemoryDistillationOverview:
+  type: object
+  additionalProperties: false
+  required: [enabled, revision, source, status]
+  properties:
+    enabled: {type: boolean}
+    revision: {type: integer, minimum: 0}
+    updatedBy: {type: string}
+    updatedAt: {type: string, format: date-time}
+    source: {type: string, enum: [native]}
+    status: {type: string, enum: [disabled, ready]}
+    statusCode: {type: string}
+MemoryDistillationOverviewEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/MemoryDistillationOverview'}
+
+GitRemoteRepository:
+  type: object
+  additionalProperties: false
+  required: [connectorId, provider, fullName, cloneUrl, webUrl, defaultBranch, private]
+  properties:
+    connectorId: {type: string}
+    provider: {type: string, enum: [github, gitlab]}
+    fullName: {type: string}
+    cloneUrl: {type: string}
+    webUrl: {type: string}
+    defaultBranch: {type: string}
+    private: {type: boolean}
+GitRemoteRepositoryEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/GitRemoteRepository'}
+
+GatewayKeyManagementProvider:
+  type: string
+  enum: [apigo, openrouter, llmgateway, new-api, one-api, custom]
+GatewayKeyManagementRequest:
+  type: object
+  additionalProperties: false
+  required: [gatewayId, enabled, expectedRevision]
+  properties:
+    gatewayId: {type: string, minLength: 1}
+    enabled: {type: boolean}
+    provider: {$ref: '#/GatewayKeyManagementProvider'}
+    baseUrl: {type: string, format: uri}
+    scope: {type: string, description: ApiGo Workspace ID or LLMGateway Project ID}
+    userId: {type: string}
+    memberId: {type: string, description: Optional fixed ApiGo workspace member ID}
+    quota: {type: integer, minimum: 1, maximum: 9007199254740991}
+    token: {type: string, writeOnly: true, maxLength: 16384}
+    expectedRevision: {type: integer, minimum: 0}
+GatewayKeyManagementStatus:
+  type: object
+  additionalProperties: false
+  required: [gatewayId, enabled, configured, revision, ready, pending, failed]
+  properties:
+    gatewayId: {type: string}
+    enabled: {type: boolean}
+    provider: {$ref: '#/GatewayKeyManagementProvider'}
+    baseUrl: {type: string, format: uri}
+    scope: {type: string}
+    userId: {type: string}
+    memberId: {type: string, description: Optional fixed ApiGo workspace member ID}
+    quota: {type: integer, minimum: 1, maximum: 9007199254740991}
+    configured: {type: boolean}
+    revision: {type: integer, minimum: 0}
+    ready: {type: integer, minimum: 0}
+    pending: {type: integer, minimum: 0}
+    failed: {type: integer, minimum: 0}
+GatewayKeyManagementEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {$ref: '#/GatewayKeyManagementStatus'}

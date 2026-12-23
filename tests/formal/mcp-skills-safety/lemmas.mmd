@@ -1,0 +1,27 @@
+---
+title: MCPSkillsProtocolSafety (Lean 4 Dependency Graph)
+---
+flowchart TD
+    advertiseSkillsExtension["def advertiseSkillsExtension (VERIFIED)"]
+    isSafeSkillSegment["def isSafeSkillSegment (VERIFIED)"]
+    validateSkillURI["def validateSkillURI (VERIFIED)"]
+    verifySkillDigest["def verifySkillDigest (VERIFIED)"]
+    isScriptResource["def isScriptResource (VERIFIED)"]
+    authorizeSkillResource["def authorizeSkillResource (VERIFIED)"]
+    legacy_sse_never_advertises_skills["theorem legacy_sse_never_advertises_skills (VERIFIED)"]
+    skills_advertised_iff_streamable_and_enabled["theorem skills_advertised_iff_streamable_and_enabled (VERIFIED)"]
+    non_skill_scheme_rejected["theorem non_skill_scheme_rejected (VERIFIED)"]
+    skill_uri_dotdot_rejected["theorem skill_uri_dotdot_rejected (VERIFIED)"]
+    tampered_digest_always_rejected["theorem tampered_digest_always_rejected (VERIFIED)"]
+    disabled_scripts_policy_blocks_script_resource["theorem disabled_scripts_policy_blocks_script_resource (VERIFIED)"]
+    isSafeSkillSegment --> validateSkillURI
+    validateSkillURI --> authorizeSkillResource
+    isScriptResource --> authorizeSkillResource
+    advertiseSkillsExtension --> legacy_sse_never_advertises_skills
+    advertiseSkillsExtension --> skills_advertised_iff_streamable_and_enabled
+    validateSkillURI --> non_skill_scheme_rejected
+    isSafeSkillSegment --> skill_uri_dotdot_rejected
+    validateSkillURI --> skill_uri_dotdot_rejected
+    verifySkillDigest --> tampered_digest_always_rejected
+    isScriptResource --> disabled_scripts_policy_blocks_script_resource
+    authorizeSkillResource --> disabled_scripts_policy_blocks_script_resource

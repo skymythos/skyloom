@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Product Documentation (English)
+    url: https://skymythos.ai/docs/
+    about: Read guides for Skyloom architecture, tasks, Managed Agents, connectors, and OpenAPI.
+  - name: 官方产品文档（简体中文）
+    url: https://skymythos.ai/zh/docs/
+    about: 查阅 Skyloom 快速上手、部署配置、飞书/IM 集成、知识库与 OpenAPI 中文文档。
+  - name: Troubleshooting & FAQ
+    url: https://skymythos.ai/docs/troubleshooting/
+    about: Check common deployment, sandbox, and model gateway diagnostics before opening a bug report.
+  - name: Enterprise Edition & Commercial Licensing
+    url: https://skymythos.ai/poc/?enquiry=enterprise
+    about: Inquire about Skyloom Enterprise Edition, custom RBAC, private deployment, and commercial licensing.

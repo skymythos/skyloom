@@ -1,0 +1,76 @@
+profile:
+  get:
+    tags: [role-settings]
+    operationId: roleProfileGet
+    summary: 读取本人当前角色配置及 CAS 版本。
+    security:
+    - sessionCookie: []
+    parameters:
+    - {name: employeeId, in: query, required: false, schema: {type: string, minLength: 1, maxLength: 200}}
+    - {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 200}}
+    - {name: agentId, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 200}}
+    - {name: projectId, in: query, required: false, schema: {type: string, minLength: 1, maxLength: 200}}
+    responses:
+      '200':
+        description: 已发布角色对应的本人当前配置。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-settings.yaml#/RoleProfileEnvelope
+      default:
+        description: 固定错误码。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+  post:
+    tags: [role-settings]
+    operationId: roleProfileSave
+    summary: 保存本人对已发布角色的 Skill、MCP 和连接选择。
+    security:
+    - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/role-settings.yaml#/RoleProfileCommand
+    responses:
+      '200':
+        description: 服务器计算摘要后追加的新版本。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-settings.yaml#/RoleProfileEnvelope
+      default:
+        description: 固定错误码。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+participation:
+  post:
+    tags: [role-settings]
+    operationId: roleChannelParticipationBind
+    summary: 按当前授权的角色 Bot 绑定登记群参与。
+    security:
+    - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/role-settings.yaml#/RoleChannelParticipationCommand
+    responses:
+      '200':
+        description: 供应商事实决定的参与状态。调用方不能提交 scope 或代次。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-settings.yaml#/RoleChannelParticipationEnvelope
+      default:
+        description: 固定错误码。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope

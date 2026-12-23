@@ -1,0 +1,57 @@
+Summary:
+  type: object
+  additionalProperties: false
+  required: [runs, completed, failed, canceled, running, knownUsageRuns, unknownUsageRuns, knownCostRuns, unknownCostRuns, inputTokens, outputTokens, unclassifiedTokens, toolCalls, cacheReadTokens, cacheWriteTokens, reasoningTokens, estimatedCostUsd, durationMillis]
+  properties:
+    runs: {type: integer, minimum: 0}
+    completed: {type: integer, minimum: 0}
+    failed: {type: integer, minimum: 0}
+    canceled: {type: integer, minimum: 0}
+    running: {type: integer, minimum: 0}
+    knownUsageRuns: {type: integer, minimum: 0}
+    unknownUsageRuns: {type: integer, minimum: 0}
+    knownCostRuns: {type: integer, minimum: 0}
+    unknownCostRuns: {type: integer, minimum: 0}
+    inputTokens: {type: integer, minimum: 0, description: Uncached input tokens; cacheReadTokens and cacheWriteTokens are separate exclusive buckets.}
+    outputTokens: {type: integer, minimum: 0, description: Output tokens including the informational reasoningTokens subset.}
+    unclassifiedTokens: {type: integer, minimum: 0, description: Reported tokens without an input or output classification.}
+    toolCalls: {type: integer, minimum: 0, description: Total observed tool invocations including failed attempts.}
+    cacheReadTokens: {type: integer, minimum: 0}
+    cacheWriteTokens: {type: integer, minimum: 0}
+    reasoningTokens: {type: integer, minimum: 0}
+    estimatedCostUsd: {type: number, minimum: 0}
+    durationMillis: {type: integer, minimum: 0}
+    durationKnownRuns: {type: integer, minimum: 0, description: Terminal Runs with valid start/end and duration samples.}
+    durationUnknownRuns: {type: integer, minimum: 0}
+    durationP50Millis: {type: [number, 'null'], minimum: 0, description: Nearest-rank P50 of terminal endedAt minus startedAt wall-clock samples; excludes invalid timing and negative reported duration.}
+    durationP90Millis: {type: [number, 'null'], minimum: 0}
+Bucket:
+  type: object
+  additionalProperties: false
+  required: [start, summary]
+  properties: {start: {type: string, format: date-time}, summary: {$ref: '#/Summary'}}
+ModelCost:
+  type: object
+  additionalProperties: false
+  required: [modelId, summary]
+  properties: {modelId: {type: string}, providerId: {type: string}, summary: {$ref: '#/Summary'}}
+WorkspaceReport:
+  type: object
+  additionalProperties: false
+  required: [from, to, timezone, bucket, summary, buckets, models, indexEvidence, detailEvidence]
+  properties:
+    from: {type: string, format: date-time}
+    to: {type: string, format: date-time}
+    timezone: {type: string}
+    bucket: {type: string, enum: [hour, day]}
+    summary: {$ref: '#/Summary'}
+    buckets: {type: array, items: {$ref: '#/Bucket'}}
+    models: {type: array, items: {$ref: '#/ModelCost'}}
+    indexEvidence: {type: string, enum: [postgresql_run_index]}
+    detailEvidence: {type: string, enum: [not_queried]}
+WorkspaceReportEnvelope: {type: object, required: [code, info, data], properties: {code: {type: string, enum: [ok]}, info: {type: string}, data: {$ref: '#/WorkspaceReport'}}}
+HeatmapEnvelope: {type: object, required: [code, info, data], properties: {code: {type: string, enum: [ok]}, info: {type: string}, data: {type: object, additionalProperties: true}}}
+ModelCostEnvelope: {type: object, required: [code, info, data], properties: {code: {type: string, enum: [ok]}, info: {type: string}, data: {type: object, additionalProperties: true}}}
+SessionListEnvelope: {type: object, required: [code, info, data, total], properties: {code: {type: string, enum: [ok]}, info: {type: string}, data: {type: array, items: {type: object, additionalProperties: true}}, total: {type: integer, minimum: 0}}}
+SessionDetailEnvelope: {type: object, required: [code, info, data], properties: {code: {type: string, enum: [ok]}, info: {type: string}, data: {type: object, additionalProperties: true}}}
+StatusEnvelope: {type: object, required: [code, info, data], properties: {code: {type: string, enum: [ok]}, info: {type: string}, data: {type: object, additionalProperties: true}}}

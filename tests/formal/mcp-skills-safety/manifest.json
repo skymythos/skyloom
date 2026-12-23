@@ -1,0 +1,24 @@
+{
+  "id": "mcp-skills-safety",
+  "sync_commit": "d24482d6e21d78824d21f9bfc96b1ff5dd048ce8",
+  "specs": [
+    {
+      "engine": "lean4",
+      "spec": "MCPSkillsProtocolSafety.lean",
+      "mutants_dir": "mutants"
+    }
+  ],
+  "covered_paths": [
+    "components/mcp-gateway/internal/gateway/skills_extension.go",
+    "libraries/mcp/mcpskills",
+    "libraries/mcp/mcpskills/types.go",
+    "libraries/mcp/mcpskills/uri.go",
+    "libraries/mcp/mcpskills/verify.go"
+  ],
+  "covered_sha256": {
+    "components/mcp-gateway/internal/gateway/skills_extension.go": "f4754637d81ee5469646277e553273c1ea1779f6d166a1cb12fd48d7294d450d",
+    "libraries/mcp/mcpskills/types.go": "b094d3a8437508c3c4b65f1b59d7979dee5b5cfdb475dd1b2a0dbd094ebac57b",
+    "libraries/mcp/mcpskills/uri.go": "372f5d63dcb711d3ccc1fc7d4b4d658df69b201db75fe98de0923f8e72ea7631",
+    "libraries/mcp/mcpskills/verify.go": "bda25160815084fa3ee197d91e9ed9af69d89aa6a3d5b1144c9dc5fb6a544c1e"
+  }
+}

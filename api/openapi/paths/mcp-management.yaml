@@ -1,0 +1,123 @@
+preview:
+  post:
+    tags: [marketplace]
+    operationId: marketplaceMcpPreview
+    summary: 预览未保存的远程 MCP 或 OpenAPI 工具，不保存凭据或执行工具
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: ./mcp-connection.yaml#/idempotency}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [workspaceId, source]
+            properties:
+              workspaceId: {type: string, minLength: 1}
+              source: {$ref: ../schemas/marketplace-mcp.yaml#/MCPSource}
+    responses:
+      '200':
+        description: 实时工具声明与不含凭据的冻结文档
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, info, data]
+              properties:
+                code: {type: string}
+                info: {type: string}
+                data:
+                  type: object
+                  required: [tools]
+                  properties:
+                    tools: {type: array, items: {$ref: ../schemas/marketplace-mcp.yaml#/MCPTool}}
+                    source:
+                      type: object
+                      additionalProperties: false
+                      required: [type, url, document]
+                      properties:
+                        type: {type: string}
+                        url: {type: string}
+                        document: {type: string}
+      '400': {description: 来源或请求格式无效}
+      '401': {description: 需要登录}
+      '403': {description: Workspace 不可访问}
+      '422': {description: 来源不支持预览或需要个人授权}
+      '502': {description: 上游发现或文档解析失败}
+      '503': {description: Gateway 不可用}
+catalog:
+  post:
+    tags: [marketplace]
+    operationId: marketplaceMcpToolCatalog
+    summary: 读取发布范围内的完整工具目录和当前用户的工具选择
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: ./mcp-connection.yaml#/idempotency}]
+    requestBody: {$ref: ./mcp-connection.yaml#/bindingBody}
+    responses:
+      '200':
+        description: 工具目录保留发布和管理员范围，包含尚未选中的工具
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, info, data]
+              properties:
+                code: {type: string}
+                info: {type: string}
+                data:
+                  allOf:
+                    - {$ref: '#/policyResult'}
+                    - type: object
+                      required: [tools]
+                      properties:
+                        tools: {type: array, items: {$ref: ../schemas/marketplace-mcp.yaml#/MCPTool}}
+      '400': {description: 请求格式无效}
+      '401': {description: 需要登录}
+      '403': {description: 当前用户不能访问该连接}
+      '422': {description: 个人参数缺失或本地 MCP 不适用}
+      '502': {description: Gateway 或上游失败}
+      '503': {description: Gateway 不可用}
+savePolicy:
+  post:
+    tags: [marketplace]
+    operationId: marketplaceMcpToolPolicySave
+    summary: 保存当前用户的工具范围，保留管理员启停状态
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: ./mcp-connection.yaml#/idempotency}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: ./mcp-connection.yaml#/binding}
+              - type: object
+                required: [allowedTools]
+                properties:
+                  allowedTools: {type: array, maxItems: 1000, uniqueItems: true, items: {type: string, minLength: 1}}
+    responses:
+      '200':
+        description: 保存后的个人选择，空数组明确禁用全部
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, info, data]
+              properties:
+                code: {type: string}
+                info: {type: string}
+                data: {$ref: '#/policyResult'}
+      '400': {description: 请求或工具名称无效}
+      '401': {description: 需要登录}
+      '403': {description: 当前用户不能访问连接或范围}
+      '422': {description: 个人参数缺失或本地 MCP 不适用}
+      '502': {description: Gateway 或上游失败}
+      '503': {description: Gateway 不可用}
+policyResult:
+  type: object
+  required: [connectionId, authStatus, allowedTools]
+  properties:
+    connectionId: {type: string}
+    authStatus: {type: string}
+    allowedTools: {type: [array, 'null'], items: {type: string}}

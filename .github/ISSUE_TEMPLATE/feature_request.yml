@@ -1,0 +1,24 @@
+name: Feature Request
+description: Propose an enhancement, connector, MCP integration, or harness improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use Case / Problem Statement
+      description: What workflow or problem are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: How should this work from a user or API perspective?
+    validations:
+      required: true
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution Willingness
+      options:
+        - label: I am interested in submitting a Pull Request for this feature under the SkyMythos CLA.

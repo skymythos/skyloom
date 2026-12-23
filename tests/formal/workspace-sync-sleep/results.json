@@ -1,0 +1,176 @@
+{
+  "ok": true,
+  "spec": "WorkspaceSyncAndSleep.tla",
+  "config": "WorkspaceSyncAndSleep.cfg",
+  "primary": {
+    "ok": true,
+    "states": 145,
+    "distinct": 73,
+    "depth": 9,
+    "violation": "",
+    "violation_kind": "",
+    "trace": []
+  },
+  "mutants": [
+    {
+      "name": "bump_env_gen_on_wake",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "EnvironmentGenerationImmutable",
+      "violation_kind": "invariant",
+      "states": 15,
+      "distinct": 13,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"none\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 0, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"none\", podB |-> \"none\"] /\\ dbIncarnation = 0 /\\ podState = [podA |-> \"warm_clean\", podB |-> \"warm_clean\"]"
+        },
+        {
+          "step": "2",
+          "action": "ClaimFromWarmPool line 74, col 5 to line 86, col 98 of module WorkspaceSyncAndSleep",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"podA\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 1, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"user1\", podB |-> \"none\"] /\\ dbIncarnation = 1 /\\ podState = [podA |-> \"running\", podB |-> \"warm_clean\"]"
+        },
+        {
+          "step": "3",
+          "action": "LongIdleOrUpgradeDestroy line 128, col 5 to line 137, col 122 of module WorkspaceSyncAndSleep",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"none\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 1, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"user1\", podB |-> \"none\"] /\\ dbIncarnation = 1 /\\ podState = [podA |-> \"destroyed\", podB |-> \"warm_clean\"]"
+        },
+        {
+          "step": "4",
+          "action": "ClaimFromWarmPool line 74, col 5 to line 86, col 98 of module WorkspaceSyncAndSleep",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 2 /\\ activePod = \"podB\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 1, podB |-> 2] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"user1\", podB |-> \"user1\"] /\\ dbIncarnation = 2 /\\ podState = [podA |-> \"destroyed\", podB |-> \"running\"]"
+        }
+      ]
+    },
+    {
+      "name": "destroy_without_sync",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NoUserFileLostOnDestroy",
+      "violation_kind": "invariant",
+      "states": 15,
+      "distinct": 13,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"none\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 0, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"none\", podB |-> \"none\"] /\\ dbIncarnation = 0 /\\ podState = [podA |-> \"warm_clean\", podB |-> \"warm_clean\"]"
+        },
+        {
+          "step": "2",
+          "action": "ClaimFromWarmPool line 74, col 5 to line 86, col 98 of module WorkspaceSyncAndSleep",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"podA\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 1, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"user1\", podB |-> \"none\"] /\\ dbIncarnation = 1 /\\ podState = [podA |-> \"running\", podB |-> \"warm_clean\"]"
+        },
+        {
+          "step": "3",
+          "action": "WriteLocalNVMe line 90, col 5 to line 95, col 157 of module WorkspaceSyncAndSleep",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> TRUE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"podA\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 1, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"user1\", podB |-> \"none\"] /\\ dbIncarnation = 1 /\\ podState = [podA |-> \"running\", podB |-> \"warm_clean\"]"
+        },
+        {
+          "step": "4",
+          "action": "LongIdleOrUpgradeDestroy line 128, col 5 to line 137, col 122 of module WorkspaceSyncAndSleep",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"none\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 1, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = TRUE /\\ podUser = [podA |-> \"user1\", podB |-> \"none\"] /\\ dbIncarnation = 1 /\\ podState = [podA |-> \"destroyed\", podB |-> \"warm_clean\"]"
+        }
+      ]
+    },
+    {
+      "name": "include_creds_in_snapshot",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NoCredentialInRollbackSnapshot",
+      "violation_kind": "invariant",
+      "states": 12,
+      "distinct": 12,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"none\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 0, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"none\", podB |-> \"none\"] /\\ dbIncarnation = 0 /\\ podState = [podA |-> \"warm_clean\", podB |-> \"warm_clean\"]"
+        },
+        {
+          "step": "2",
+          "action": "ClaimFromWarmPool line 74, col 5 to line 86, col 98 of module WorkspaceSyncAndSleep",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"podA\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 1, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"user1\", podB |-> \"none\"] /\\ dbIncarnation = 1 /\\ podState = [podA |-> \"running\", podB |-> \"warm_clean\"]"
+        },
+        {
+          "step": "3",
+          "action": "WriteLocalNVMe line 90, col 5 to line 95, col 157 of module WorkspaceSyncAndSleep",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> TRUE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"podA\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 1, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"user1\", podB |-> \"none\"] /\\ dbIncarnation = 1 /\\ podState = [podA |-> \"running\", podB |-> \"warm_clean\"]"
+        },
+        {
+          "step": "4",
+          "action": "SyncToS3 line 99, col 5 to line 109, col 120 of module WorkspaceSyncAndSleep",
+          "state": "/\\ s3HasCredsInSnapshot = TRUE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"podA\" /\\ dbManifestSeq = 1 /\\ podIncarnation = [podA |-> 1, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"user1\", podB |-> \"none\"] /\\ dbIncarnation = 1 /\\ podState = [podA |-> \"running\", podB |-> \"warm_clean\"]"
+        }
+      ]
+    },
+    {
+      "name": "reuse_dirty_pod",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "WarmPoolNeverCrossTenant",
+      "violation_kind": "invariant",
+      "states": 16,
+      "distinct": 14,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"none\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 0, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"none\", podB |-> \"none\"] /\\ dbIncarnation = 0 /\\ podState = [podA |-> \"warm_clean\", podB |-> \"warm_clean\"]"
+        },
+        {
+          "step": "2",
+          "action": "ClaimFromWarmPool line 74, col 5 to line 86, col 98 of module WorkspaceSyncAndSleep",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"podA\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 1, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"user1\", podB |-> \"none\"] /\\ dbIncarnation = 1 /\\ podState = [podA |-> \"running\", podB |-> \"warm_clean\"]"
+        },
+        {
+          "step": "3",
+          "action": "LongIdleOrUpgradeDestroy line 128, col 5 to line 137, col 122 of module WorkspaceSyncAndSleep",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"none\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 1, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"user1\", podB |-> \"none\"] /\\ dbIncarnation = 1 /\\ podState = [podA |-> \"destroyed\", podB |-> \"warm_clean\"]"
+        },
+        {
+          "step": "4",
+          "action": "ErroneousReusePodForOtherUser line 164, col 5 to line 169, col 148 of module WorkspaceSyncAndSleep",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"none\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 1, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"user2\", podB |-> \"none\"] /\\ dbIncarnation = 1 /\\ podState = [podA |-> \"running\", podB |-> \"warm_clean\"]"
+        }
+      ]
+    },
+    {
+      "name": "skip_incarnation_cas",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NoStaleZombieManifestWrite",
+      "violation_kind": "invariant",
+      "states": 32,
+      "distinct": 28,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"none\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 0, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"none\", podB |-> \"none\"] /\\ dbIncarnation = 0 /\\ podState = [podA |-> \"warm_clean\", podB |-> \"warm_clean\"]"
+        },
+        {
+          "step": "2",
+          "action": "ClaimFromWarmPool line 74, col 5 to line 86, col 98 of module WorkspaceSyncAndSleep",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"podA\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 1, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"user1\", podB |-> \"none\"] /\\ dbIncarnation = 1 /\\ podState = [podA |-> \"running\", podB |-> \"warm_clean\"]"
+        },
+        {
+          "step": "3",
+          "action": "PartitionToZombie line 141, col 5 to line 147, col 146 of module WorkspaceSyncAndSleep",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"none\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 1, podB |-> 0] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"user1\", podB |-> \"none\"] /\\ dbIncarnation = 1 /\\ podState = [podA |-> \"zombie\", podB |-> \"warm_clean\"]"
+        },
+        {
+          "step": "4",
+          "action": "ClaimFromWarmPool line 74, col 5 to line 86, col 98 of module WorkspaceSyncAndSleep",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"podB\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 1, podB |-> 2] /\\ zombieWroteStale = FALSE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"user1\", podB |-> \"user1\"] /\\ dbIncarnation = 2 /\\ podState = [podA |-> \"zombie\", podB |-> \"running\"]"
+        },
+        {
+          "step": "5",
+          "action": "ZombieAttemptsCommit line 153, col 5 to line 160, col 139 of module WorkspaceSyncAndSleep",
+          "state": "/\\ s3HasCredsInSnapshot = FALSE /\\ podDirty = [podA |-> FALSE, podB |-> FALSE] /\\ envGen = 1 /\\ activePod = \"podB\" /\\ dbManifestSeq = 0 /\\ podIncarnation = [podA |-> 1, podB |-> 2] /\\ zombieWroteStale = TRUE /\\ userFileLost = FALSE /\\ podUser = [podA |-> \"user1\", podB |-> \"user1\"] /\\ dbIncarnation = 2 /\\ podState = [podA |-> \"destroyed\", podB |-> \"running\"]"
+        }
+      ]
+    }
+  ]
+}

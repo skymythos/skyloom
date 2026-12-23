@@ -1,0 +1,81 @@
+name: web
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同一分支再 push 时，取消上一次运行。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  billing:
+    uses: ./.github/workflows/billing-gate.yml
+    secrets:
+      billing_token: ${{ secrets.ACTIONS_BILLING_TOKEN }}
+
+  # i18n 目录检查、TypeScript 检查和 production build。
+  build:
+    needs: billing
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.billing.outputs.proceed != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # 版本来自根目录 package.json 的 packageManager。
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          # 与 Dockerfile 的 node:24-alpine 一致。
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir components/console/web test:i18n-check
+      - run: pnpm build:web
+
+  # 测试分两片。三片的安装和按分钟取整比省下的等待更贵。
+  test:
+    needs: billing
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.billing.outputs.proceed != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: test
+        name: 分片单测与覆盖率
+        working-directory: components/console/web
+        run: pnpm exec vitest run --shard=${{ matrix.shard }}/2 --coverage
+      - name: 归一化前端覆盖率路径
+        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+        run: sed -i 's|^SF:src/|SF:components/console/web/src/|' components/console/web/coverage/lcov.info
+      - name: 上传前端覆盖率到 Codecov
+        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v6.0.2
+        with:
+          files: components/console/web/coverage/lcov.info
+          flags: console-web
+          name: console-web-shard-${{ matrix.shard }}
+          disable_search: true
+          use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false

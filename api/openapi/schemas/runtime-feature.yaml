@@ -1,0 +1,90 @@
+BrowserFeatureStatus:
+  type: object
+  additionalProperties: false
+  required: [id, version, state, installed, revision, downloadedBytes, totalBytes, mode, updatedAt]
+  properties:
+    id: {type: string, enum: [browser]}
+    version: {type: string}
+    state: {type: string, enum: [not_installed, downloading, starting, running, stopping, stopped, uninstalling, failed]}
+    installed: {type: boolean}
+    downloadCachePresent: {type: boolean, description: HOME 中是否存在可清理的浏览器下载缓存；旧 Runtime 可省略。}
+    revision: {type: integer, format: int64, minimum: 1}
+    downloadedBytes: {type: integer, format: int64, minimum: 0}
+    totalBytes: {type: integer, format: int64, minimum: 0, description: 0 表示服务器未提供总量。}
+    mode: {type: string, enum: [headless, headed], description: 运行模式；headless 为默认的无显示模式，headed 在 Sandbox 虚拟显示中运行有头浏览器。}
+    errorCode: {type: string}
+    updatedAt: {type: string, format: date-time}
+BrowserFeatureCommand:
+  type: object
+  additionalProperties: false
+  required: [id, action, operationId, expectedRevision]
+  properties:
+    id: {type: string, minLength: 1}
+    action: {type: string, enum: [enable, start, stop, uninstall]}
+    operationId: {type: string, minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$'}
+    expectedRevision: {type: integer, format: int64, minimum: 1}
+    mode: {type: string, enum: [headless, headed], description: 可选；省略时沿用当前模式。仅 enable/start 生效，运行中改变模式会重启浏览器。}
+BrowserFeatureEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/BrowserFeatureStatus'}
+DevelopmentEnvironmentMetricPoint:
+  type: object
+  additionalProperties: false
+  required: [timestamp, cpuUsedMillis, cpuUtilizationPercent, memoryUsedBytes, memoryUtilizationPercent]
+  properties:
+    timestamp: {type: string, format: date-time}
+    cpuUsedMillis: {type: integer, format: int64, minimum: 0}
+    cpuUtilizationPercent: {type: number, format: double, minimum: 0, maximum: 100}
+    memoryUsedBytes: {type: integer, format: int64, minimum: 0}
+    memoryUtilizationPercent: {type: number, format: double, minimum: 0, maximum: 100}
+DevelopmentEnvironmentMetricsWindow:
+  type: string
+  enum: [15m, 1h]
+  default: 15m
+DevelopmentEnvironmentMetrics:
+  type: object
+  additionalProperties: false
+  required:
+    - environmentId
+    - state
+    - window
+    - cpuLimitMillis
+    - cpuUsedMillis
+    - cpuUtilizationPercent
+    - memoryLimitBytes
+    - memoryUsedBytes
+    - memoryUtilizationPercent
+    - storageLimitBytes
+    - storageUsedBytes
+    - storageUtilizationPercent
+    - points
+  properties:
+    environmentId: {type: string, minLength: 1}
+    state: {type: string, enum: [running, stopped, starting, unsupported, unavailable]}
+    window: {$ref: '#/DevelopmentEnvironmentMetricsWindow'}
+    sampledAt: {type: string, format: date-time}
+    cpuLimitMillis: {type: integer, format: int64, minimum: 0}
+    cpuUsedMillis: {type: integer, format: int64, minimum: 0}
+    cpuUtilizationPercent: {type: number, format: double, minimum: 0, maximum: 100}
+    memoryLimitBytes: {type: integer, format: int64, minimum: 0}
+    memoryUsedBytes: {type: integer, format: int64, minimum: 0}
+    memoryUtilizationPercent: {type: number, format: double, minimum: 0, maximum: 100}
+    storageLimitBytes: {type: integer, format: int64, minimum: 0}
+    storageUsedBytes: {type: integer, format: int64, minimum: 0}
+    storageUtilizationPercent: {type: number, format: double, minimum: 0, maximum: 100}
+    points:
+      type: array
+      items: {$ref: '#/DevelopmentEnvironmentMetricPoint'}
+DevelopmentEnvironmentMetricsEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/DevelopmentEnvironmentMetrics'}

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/knip@6.43.0/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.{mjs,cjs}", "scripts/quality/*.mjs"],
+      "project": ["scripts/**/*.{mjs,cjs}"]
+    },
+    "components/console/web": {
+      "entry": ["src/main.tsx!", "fixtures/**/*.{ts,tsx,js,mjs,html}", "scripts/*.mjs"],
+      "project": ["src/**/*.{ts,tsx}!", "fixtures/**/*.{ts,tsx,js,mjs}", "scripts/*.mjs"],
+      "ignore": ["src/api/generated/**"]
+    }
+  }
+}

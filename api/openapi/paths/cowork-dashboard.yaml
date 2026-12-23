@@ -1,0 +1,216 @@
+{
+  "coworkDashboard": {
+    "get": {
+      "tags": [
+        "cowork"
+      ],
+      "operationId": "coworkDashboard",
+      "summary": "Workspace Cowork overview across all runs in the selected period",
+      "security": [
+        {
+          "sessionCookie": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Cowork result",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/CoworkDashboard"
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "code",
+                  "info",
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid request"
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "Workspace access denied"
+        },
+        "404": {
+          "description": "Resource not found"
+        },
+        "409": {
+          "description": "Revision or idempotency conflict"
+        },
+        "503": {
+          "description": "Worker unavailable"
+        }
+      },
+      "parameters": [
+        {
+          "name": "workspaceId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "period",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "24h",
+              "7d",
+              "30d"
+            ],
+            "default": "7d"
+          }
+        }
+      ]
+    }
+  },
+  "components": {
+    "schemas": {
+      "CoworkDashboard": {
+        "type": "object",
+        "required": [
+          "definitions",
+          "publishedDefinitions",
+          "activeRuns",
+          "total",
+          "succeeded",
+          "failed",
+          "canceled",
+          "queued",
+          "running",
+          "canceling",
+          "generatedAt",
+          "since",
+          "averageDurationMs",
+          "trend",
+          "recentRuns",
+          "recentFailures"
+        ],
+        "properties": {
+          "definitions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "publishedDefinitions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "activeRuns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "succeeded": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "canceled": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "queued": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "running": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "canceling": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "averageDurationMs": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "trend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoworkDashboardBucket"
+            }
+          },
+          "recentRuns": {
+            "type": "array",
+            "items": {
+              "$ref": "./cowork.yaml#/components/schemas/CoworkRun"
+            }
+          },
+          "recentFailures": {
+            "type": "array",
+            "items": {
+              "$ref": "./cowork.yaml#/components/schemas/CoworkRun"
+            }
+          }
+        }
+      },
+      "CoworkDashboardBucket": {
+        "type": "object",
+        "required": [
+          "start",
+          "total",
+          "succeeded",
+          "failed"
+        ],
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "succeeded": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

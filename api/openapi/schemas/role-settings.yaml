@@ -1,0 +1,85 @@
+RoleChannelParticipationCommand:
+  type: object
+  additionalProperties: false
+  required: [rootId, agentId, provider, externalChatId, operationId]
+  properties:
+    rootId: {type: string, minLength: 1, maxLength: 200}
+    agentId: {type: string, minLength: 1, maxLength: 200}
+    provider: {type: string, minLength: 1, maxLength: 64}
+    externalChatId: {type: string, minLength: 1, maxLength: 200}
+    operationId: {type: string, minLength: 1, maxLength: 200}
+RoleChannelParticipationResult:
+  type: object
+  additionalProperties: false
+  required: [state, sendAllowed]
+  properties:
+    state: {type: string, enum: [joining, joined, internal, action_required, unavailable]}
+    sendAllowed: {type: boolean}
+RoleProfileSelection:
+  type: object
+  additionalProperties: false
+  required: [kind, name]
+  properties:
+    kind: {type: string, enum: [skill, mcp]}
+    name: {type: string, minLength: 1, maxLength: 200}
+RoleProfileCommand:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, agentId, releaseId, expectedRevision, selections]
+  properties:
+    employeeId: {type: string, minLength: 1, maxLength: 200}
+    workspaceId: {type: string, minLength: 1, maxLength: 200}
+    projectId: {type: string, minLength: 1, maxLength: 200}
+    agentId: {type: string, minLength: 1, maxLength: 200}
+    releaseId: {type: string, minLength: 1, maxLength: 200}
+    expectedRevision: {type: integer, minimum: 0}
+    selections:
+      type: array
+      minItems: 1
+      maxItems: 32
+      items:
+        $ref: '#/RoleProfileSelection'
+    connectionRef: {type: string, minLength: 1, maxLength: 200}
+RoleProfileRef:
+  type: object
+  additionalProperties: false
+  required: [kind, name, version, digest]
+  properties:
+    kind: {type: string, enum: [skill, mcp]}
+    name: {type: string}
+    version: {type: string}
+    digest: {type: string}
+RoleProfileResult:
+  type: object
+  additionalProperties: false
+  required: [revision, profileDigest, releaseId, releaseDigest, capabilityDigest, selections]
+  properties:
+    employeeId: {type: string, minLength: 1, maxLength: 200}
+    profileDigest: {type: string}
+    revision: {type: integer, minimum: 1}
+    releaseId: {type: string}
+    releaseDigest: {type: string}
+    capabilityDigest: {type: string}
+    connectionRef: {type: string}
+    selections:
+      type: array
+      items:
+        $ref: '#/RoleProfileRef'
+RoleProfileEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      $ref: '#/RoleProfileResult'
+RoleChannelParticipationEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      $ref: '#/RoleChannelParticipationResult'

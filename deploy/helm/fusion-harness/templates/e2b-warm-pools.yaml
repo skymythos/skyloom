@@ -1,0 +1,199 @@
+{{- if .Values.managedAgents.e2b.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fusion-e2b-sandbox
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/part-of: fusion
+spec:
+  podSelector:
+    matchLabels:
+      fusion.io/e2b-sandbox: "true"
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fusion-control-plane
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fusion-sandbox-gateway
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: sandbox-system
+        {{- if .Values.networkPolicy.localCompatibility }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+        {{- end }}
+  egress:
+    {{- $np := default (dict) .Values.managedAgents.e2b.networkPolicy }}
+    {{- $nonPublic := include "fusion.nonPublicIPv4CIDRs" . | fromJsonArray }}
+    {{- $blocked := concat $nonPublic (list "169.254.169.254/32") (default (list) $np.blockedCIDRs) | uniq }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        {{- if and .Values.gateway.egress .Values.gateway.egress.enabled (ne (default "split" .Values.gateway.topology) "sidecar") }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fusion-gateway-egress
+        {{- else }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fusion-control-plane
+        {{- end }}
+        {{- if .Values.ministack.enabled }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fusion-ministack
+        {{- end }}
+        {{- if and .Values.maas.enabled (dig "networkPolicy" "enabled" true .Values.maas) (dig "networkPolicy" "podLabels" (dict) .Values.maas) }}
+        - podSelector:
+            matchLabels: {{ toJson .Values.maas.networkPolicy.podLabels }}
+        {{- end }}
+        {{- range $ns := default (list) $np.allowedNamespaces }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $ns | quote }}
+        {{- end }}
+    {{- range $cidr := default (list) $np.allowExternalCIDRs }}
+    - to:
+        - ipBlock:
+            cidr: {{ $cidr | quote }}
+            except:
+              {{- range $exc := $blocked }}
+              - {{ $exc | quote }}
+              {{- end }}
+    {{- end }}
+    {{- if .Values.mcpGateway.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fusion-mcp-gateway
+      ports:
+        - protocol: TCP
+          port: 8093
+    {{- end }}
+{{- if .Values.managedAgents.e2b.warmPools.enabled }}
+{{- $poolImage := default (include "fusion.runtimeImage" .) .Values.managedAgents.e2b.warmPools.image -}}
+{{- $sameTemplate := eq .Values.managedAgents.e2b.taskTemplateID .Values.managedAgents.e2b.agentsTemplateID -}}
+{{- $taskReplicas := int .Values.managedAgents.e2b.warmPools.taskReplicas -}}
+{{- $agentsReplicas := int .Values.managedAgents.e2b.warmPools.agentsReplicas -}}
+{{- $pools := list (dict "name" .Values.managedAgents.e2b.taskTemplateID "role" "task" "replicas" (ternary (add $taskReplicas $agentsReplicas) $taskReplicas $sameTemplate)) -}}
+{{- if not $sameTemplate -}}
+{{- $pools = append $pools (dict "name" .Values.managedAgents.e2b.agentsTemplateID "role" "automation" "replicas" $agentsReplicas) -}}
+{{- end -}}
+{{- range $pool := $pools }}
+---
+apiVersion: agents.kruise.io/v1alpha1
+kind: SandboxSet
+metadata:
+  name: {{ $pool.name | quote }}
+  namespace: {{ $.Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/part-of: fusion
+    fusion.io/e2b-role: {{ $pool.role | quote }}
+spec:
+  replicas: {{ $pool.replicas }}
+  runtimes:
+    - name: agent-runtime
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: fusion
+        fusion.io/e2b-sandbox: "true"
+        fusion.io/e2b-role: {{ $pool.role | quote }}
+    spec:
+      automountServiceAccountToken: false
+      {{- if and $.Values.sandbox.runtimeClass (ne $.Values.sandbox.runtimeClass "default") }}
+      runtimeClassName: {{ $.Values.sandbox.runtimeClass | quote }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      imagePullSecrets: {{ $.Values.images.pullSecrets | toJson }}
+      {{- with $.Values.managedAgents.e2b.warmPools.nodeSelector }}
+      nodeSelector: {{ . | toJson }}
+      {{- end }}
+      {{- with $.Values.managedAgents.e2b.warmPools.tolerations }}
+      tolerations: {{ . | toJson }}
+      {{- end }}
+      volumes:
+        - name: workspace
+          emptyDir: {}
+      {{- if and (eq (default "split" $.Values.gateway.topology) "sidecar") $.Values.gateway.egress $.Values.gateway.egress.enabled }}
+      initContainers:
+        - name: fusion-gateway-egress
+          image: {{ $.Values.gateway.egress.image | quote }}
+          imagePullPolicy: {{ $.Values.images.pullPolicy | quote }}
+          restartPolicy: Always
+          args:
+            - serve
+            - --role=egress-sidecar
+            - --egress-listen=127.0.0.1:{{ int (default 8090 $.Values.gateway.egress.port) }}
+            - --sidecar-admin-listen=:8091
+            - --control-plane-url={{ printf "http://fusion-control-plane.%s.svc:8086" $.Release.Namespace }}
+          env:
+            - name: FUSION_GATEWAY_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.gateway.egress.existingSecret | quote }}
+                  key: service-token
+            - name: FUSION_SIDECAR_CONTROL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.gateway.egress.existingSecret | quote }}
+                  key: sidecar-control-token
+            {{- include "fusion.mcpEnv" $ | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8091
+            periodSeconds: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources: {{ toYaml $.Values.gateway.egress.resources | nindent 12 }}
+      {{- end }}
+      containers:
+        - name: sandbox
+          image: {{ $poolImage | quote }}
+          imagePullPolicy: {{ $.Values.images.pullPolicy | quote }}
+          command: ["/bin/bash", "-c", "sleep infinity"]
+          volumeMounts:
+            - name: workspace
+              mountPath: /workspace
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 4Gi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+{{- end }}
+{{- end }}
+{{- end }}

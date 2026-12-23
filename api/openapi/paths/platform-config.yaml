@@ -1,0 +1,2571 @@
+embeddingGatewayOptions:
+  get:
+    tags: [platform-config]
+    operationId: embeddingGatewayOptions
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 内置模型列表与自定义连接标识；不含服务地址和密钥。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/platform-config.yaml#/EmbeddingGatewayOptionsEnvelope
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+embeddingGatewaySaveConnection:
+  post:
+    tags: [platform-config]
+    operationId: embeddingGatewaySaveConnection
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/EmbeddingGatewaySaveConnectionRequest
+    responses:
+      '200':
+        description: 原子保存后的网关与凭据状态，分别包含 revision。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/platform-config.yaml#/EmbeddingConnectionEnvelope
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+platformCustomConnectorDelete:
+  post:
+    tags:
+    - platform-config
+    operationId: platformCustomConnectorDelete
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/DomainCommand
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+platformCustomConnectorList:
+  get:
+    tags:
+    - platform-config
+    operationId: platformCustomConnectorList
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigWorkspaceID'
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+platformCustomConnectorSave:
+  post:
+    tags:
+    - platform-config
+    operationId: platformCustomConnectorSave
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/CustomConnectorSaveRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+dependencySourceProfileSave:
+  post:
+    tags:
+    - platform-config
+    operationId: dependencySourceProfileSave
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/DomainCommand
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+developerAgentCLIProfilesConfigure:
+  post:
+    tags:
+    - platform-config
+    operationId: developerAgentCLIProfilesConfigure
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/DomainCommand
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+developerAgentCLIProfilesList:
+  get:
+    tags:
+    - platform-config
+    operationId: developerAgentCLIProfilesList
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+embeddingCredentialDelete:
+  post:
+    tags:
+    - platform-config
+    operationId: embeddingCredentialDelete
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/CredentialDeleteRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+embeddingCredentialSet:
+  post:
+    tags:
+    - platform-config
+    operationId: embeddingCredentialSet
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/EmbeddingCredentialSetRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+embeddingCredentialStatus:
+  get:
+    tags:
+    - platform-config
+    operationId: embeddingCredentialStatus
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigGatewayID'
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+embeddingGatewayDiscoverModels:
+  post:
+    tags:
+    - platform-config
+    operationId: embeddingGatewayDiscoverModels
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/EmbeddingGatewayDiscoveryRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+embeddingGatewayGet:
+  get:
+    tags:
+    - platform-config
+    operationId: embeddingGatewayGet
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: id
+      in: query
+      schema:
+        type: string
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+embeddingGatewayProbe:
+  post:
+    tags:
+    - platform-config
+    operationId: embeddingGatewayProbe
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/EmbeddingGatewayProbeRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+embeddingGatewaySave:
+  post:
+    tags:
+    - platform-config
+    operationId: embeddingGatewaySave
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/EmbeddingGatewaySaveRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+enterpriseConnectorActivate:
+  post:
+    tags:
+    - platform-config
+    operationId: enterpriseConnectorActivate
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/EnterpriseActivateRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+enterpriseConnectorGet:
+  get:
+    tags:
+    - platform-config
+    operationId: enterpriseConnectorGet
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: organizationId
+      in: query
+      required: true
+      schema:
+        type: string
+    - name: provider
+      in: query
+      required: true
+      schema:
+        type: string
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+enterpriseConnectorSave:
+  post:
+    tags:
+    - platform-config
+    operationId: enterpriseConnectorSave
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/EnterpriseConnectorSaveRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+gitConnectorAdminList:
+  get:
+    tags:
+    - platform-config
+    operationId: gitConnectorAdminList
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+gitConnectorSave:
+  post:
+    tags:
+    - platform-config
+    operationId: gitConnectorSave
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/DomainCommand
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+knowledgeRuntimeConfigure:
+  post:
+    tags:
+    - platform-config
+    operationId: knowledgeRuntimeConfigure
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/KnowledgeRuntimeConfigureRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+knowledgeRuntimeGet:
+  get:
+    tags:
+    - platform-config
+    operationId: knowledgeRuntimeGet
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: organizationId
+      in: query
+      required: true
+      schema:
+        type: string
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+llmAgentModelGet:
+  get:
+    tags:
+    - platform-config
+    operationId: llmAgentModelGet
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+llmAgentModelSelect:
+  post:
+    tags:
+    - platform-config
+    operationId: llmAgentModelSelect
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/DomainCommand
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+platformLLMCredentialDelete:
+  post:
+    tags:
+    - platform-config
+    operationId: platformLLMCredentialDelete
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/CredentialDeleteRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+platformLLMCredentialSet:
+  post:
+    tags:
+    - platform-config
+    operationId: platformLLMCredentialSet
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/CredentialSetRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+platformLLMCredentialStatus:
+  get:
+    tags:
+    - platform-config
+    operationId: platformLLMCredentialStatus
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigGatewayID'
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+llmGatewayDiscoverModels:
+  post:
+    tags:
+    - platform-config
+    operationId: llmGatewayDiscoverModels
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/GatewayDiscoveryRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+llmGatewayGet:
+  get:
+    tags:
+    - platform-config
+    operationId: llmGatewayGet
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: id
+      in: query
+      schema:
+        type: string
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+llmGatewayKeyManagementGet:
+  get:
+    tags: [platform-config]
+    operationId: llmGatewayKeyManagementGet
+    summary: 读取网关自动分配状态。
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: gatewayId
+      in: query
+      required: true
+      schema: {type: string, minLength: 1}
+    responses:
+      '200':
+        description: 自动分配配置与交付计数。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/platform-config.yaml#/GatewayKeyManagementEnvelope
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+llmGatewayKeyManagementVerify:
+  post:
+    tags: [platform-config]
+    operationId: llmGatewayKeyManagementVerify
+    summary: 验证网关管理连接，支持未保存的网关。
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/GatewayKeyManagementRequest
+    responses:
+      '200':
+        description: 自动分配配置状态。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/platform-config.yaml#/GatewayKeyManagementEnvelope
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+llmGatewayKeyManagementSave:
+  post:
+    tags: [platform-config]
+    operationId: llmGatewayKeyManagementSave
+    summary: 保存网关自动分配配置。
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/GatewayKeyManagementRequest
+    responses:
+      '200':
+        description: 自动分配配置状态。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/platform-config.yaml#/GatewayKeyManagementEnvelope
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+llmGatewayDelete:
+  post:
+    tags: [platform-config]
+    operationId: llmGatewayDelete
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/GatewayDeleteRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+llmGatewaySave:
+  post:
+    tags:
+    - platform-config
+    operationId: llmGatewaySave
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/GatewaySaveRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+platformKnowledgeModelList:
+  get:
+    tags:
+    - platform-config
+    operationId: platformKnowledgeModelList
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+platformKnowledgeModelSave:
+  post:
+    tags:
+    - platform-config
+    operationId: platformKnowledgeModelSave
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/DomainCommand
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+sandboxProviderDefinitionList:
+  get:
+    tags:
+    - platform-config
+    operationId: sandboxProviderDefinitionList
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+sandboxProviderInstanceList:
+  get:
+    tags:
+    - platform-config
+    operationId: sandboxProviderInstanceList
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+sandboxProviderInstanceSave:
+  post:
+    tags:
+    - platform-config
+    operationId: sandboxProviderInstanceSave
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/DomainCommand
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+sandboxRuntimeGet:
+  get:
+    tags:
+    - platform-config
+    operationId: sandboxRuntimeGet
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigOptionalWorkspaceID'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+sandboxRuntimeSave:
+  post:
+    tags:
+    - platform-config
+    operationId: sandboxRuntimeSave
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/SandboxRuntimeSaveRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+toolchainReleasePublish:
+  post:
+    tags:
+    - platform-config
+    operationId: toolchainReleasePublish
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/DomainCommand
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+workspaceLLMCredentialDelete:
+  post:
+    tags:
+    - platform-config
+    operationId: workspaceLLMCredentialDelete
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/WorkspaceCredentialDeleteRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+workspaceLLMCredentialSet:
+  post:
+    tags:
+    - platform-config
+    operationId: workspaceLLMCredentialSet
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/WorkspaceCredentialSetRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+workspaceLLMCredentialStatus:
+  get:
+    tags:
+    - platform-config
+    operationId: workspaceLLMCredentialStatus
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigWorkspaceID'
+    - $ref: '#/components/parameters/PlatformConfigGatewayID'
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+customConnectorList:
+  get:
+    tags:
+    - platform-config
+    operationId: customConnectorList
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigWorkspaceID'
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+dependencySourceProfileList:
+  get:
+    tags:
+    - platform-config
+    operationId: dependencySourceProfileList
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+enterpriseConnectionList:
+  get:
+    tags:
+    - platform-config
+    operationId: enterpriseConnectionList
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigWorkspaceID'
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+enterpriseConnectionRevoke:
+  post:
+    tags:
+    - platform-config
+    operationId: enterpriseConnectionRevoke
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/DomainCommand
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+enterpriseContentGrantBegin:
+  post:
+    tags:
+    - platform-config
+    operationId: enterpriseContentGrantBegin
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/EnterpriseGrantRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+enterpriseDocumentSyncURL:
+  post:
+    tags:
+    - platform-config
+    operationId: enterpriseDocumentSyncURL
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/EnterpriseSyncRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+experienceResourceList:
+  get:
+    tags:
+    - platform-config
+    operationId: experienceResourceList
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigWorkspaceID'
+    - name: kind
+      in: query
+      schema:
+        type: string
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+experienceResourceSave:
+  post:
+    tags:
+    - platform-config
+    operationId: experienceResourceSave
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/DomainCommand
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+gitConnectorGetIssue:
+  get:
+    tags:
+    - platform-config
+    operationId: gitConnectorGetIssue
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: connectorId
+      in: query
+      required: true
+      schema:
+        type: string
+    - name: uri
+      in: query
+      required: true
+      schema:
+        type: string
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+gitConnectorListAvailable:
+  get:
+    tags:
+    - platform-config
+    operationId: gitConnectorListAvailable
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+gitConnectorListBranches:
+  get:
+    tags:
+    - platform-config
+    operationId: gitConnectorListBranches
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: connectorId
+      in: query
+      required: true
+      schema:
+        type: string
+    - name: repository
+      in: query
+      required: true
+      schema:
+        type: string
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+gitConnectorListRepositories:
+  get:
+    tags:
+    - platform-config
+    operationId: gitConnectorListRepositories
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: connectorId
+      in: query
+      required: true
+      schema:
+        type: string
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+governanceConnectorDelete:
+  post:
+    tags:
+    - platform-config
+    operationId: governanceConnectorDelete
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/DomainCommand
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+governanceConnectorList:
+  get:
+    tags:
+    - platform-config
+    operationId: governanceConnectorList
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigWorkspaceID'
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+governanceConnectorSave:
+  post:
+    tags:
+    - platform-config
+    operationId: governanceConnectorSave
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/DomainCommand
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+governanceModelPolicyList:
+  get:
+    tags:
+    - platform-config
+    operationId: governanceModelPolicyList
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigWorkspaceID'
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+governanceModelPolicySave:
+  post:
+    tags:
+    - platform-config
+    operationId: governanceModelPolicySave
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/DomainCommand
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+modelListAvailable:
+  get:
+    tags:
+    - platform-config
+    operationId: modelListAvailable
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: workspaceId
+      in: query
+      schema:
+        type: string
+    - name: purpose
+      in: query
+      description: 个人 Task 创建目录包含当前浏览器用户可用的官方模型。此用途要求 workspaceId。
+      schema:
+        type: string
+        enum: [personal_task]
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+notificationList:
+  get:
+    tags:
+    - platform-config
+    operationId: notificationList
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigWorkspaceID'
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+notificationRead:
+  post:
+    tags:
+    - platform-config
+    operationId: notificationRead
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/DomainCommand
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+sandboxRuntimeOptions:
+  get:
+    tags:
+    - platform-config
+    operationId: sandboxRuntimeOptions
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigOptionalWorkspaceID'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+customConnectorBegin:
+  post:
+    tags:
+    - platform-config
+    operationId: customConnectorBegin
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/DomainCommand
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+customConnectorRevoke:
+  post:
+    tags:
+    - platform-config
+    operationId: customConnectorRevoke
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/DomainCommand
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+customConnectorStatus:
+  get:
+    tags:
+    - platform-config
+    operationId: customConnectorStatus
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigWorkspaceID'
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+userGitCredentialDelete:
+  post:
+    tags:
+    - platform-config
+    operationId: userGitCredentialDelete
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/GitCredentialDeleteRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+userGitCredentialSet:
+  post:
+    tags:
+    - platform-config
+    operationId: userGitCredentialSet
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/GitCredentialSetRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+userGitCredentialStatus:
+  get:
+    tags:
+    - platform-config
+    operationId: userGitCredentialStatus
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigConnectorID'
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+userLLMCredentialStatus:
+  get:
+    tags:
+    - platform-config
+    operationId: userLLMCredentialStatus
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigOptionalWorkspaceID'
+    - $ref: '#/components/parameters/PlatformConfigGatewayID'
+    - $ref: '#/components/parameters/PlatformConfigPage'
+    - $ref: '#/components/parameters/PlatformConfigSize'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigListResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+toolchainPolicyGet:
+  get:
+    tags:
+    - platform-config
+    operationId: toolchainPolicyGet
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigWorkspaceID'
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+toolchainPolicySave:
+  post:
+    tags:
+    - platform-config
+    operationId: toolchainPolicySave
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/DomainCommand
+    responses:
+      '200':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      '201':
+        $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+components:
+  parameters:
+    PlatformConfigIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    PlatformConfigPage:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PlatformConfigSize:
+      name: size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    PlatformConfigWorkspaceID:
+      name: workspaceId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    PlatformConfigOptionalWorkspaceID:
+      name: workspaceId
+      in: query
+      schema:
+        type: string
+        minLength: 1
+    PlatformConfigGatewayID:
+      name: gatewayId
+      in: query
+      schema:
+        type: string
+    PlatformConfigConnectorID:
+      name: connectorId
+      in: query
+      schema:
+        type: string
+  responses:
+    PlatformConfigEnvelopeResponse:
+      description: Successful operation.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/PlatformConfigEnvelope
+    PlatformConfigListResponse:
+      description: Successful paginated query.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/PlatformConfigListEnvelope
+    PlatformConfigErrorResponse:
+      description: Classified failure.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/PlatformConfigErrorEnvelope
+    SkybotPersonalRunnerSettingsResponse:
+      description: SkyBot 个人 Runner 的平台设置。
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/SkybotPersonalRunnerSettingsEnvelope
+    AssistantRuntimeSettingsResponse:
+      description: 平台级助手/Agent 单轮执行超时设置。
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/AssistantRuntimeSettingsEnvelope
+    MemoryDistillationOverviewResponse:
+      description: Current platform memory distillation configuration and worker state.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/MemoryDistillationOverviewEnvelope
+    EnterpriseVerifiedTenantResponse:
+      description: The tenant that owns the verified application credentials.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/EnterpriseVerifiedTenantEnvelope
+    EnterpriseMessageChannelStatusResponse:
+      description: Current bot long connection state for the provider.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/EnterpriseMessageChannelStatusEnvelope
+  x-queries:
+    platformCustomConnectorList:
+      get:
+        tags:
+        - platform-config
+        operationId: platformCustomConnectorList
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigWorkspaceID'
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigListResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    developerAgentCLIProfilesList:
+      get:
+        tags:
+        - platform-config
+        operationId: developerAgentCLIProfilesList
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigListResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    embeddingCredentialStatus:
+      get:
+        tags:
+        - platform-config
+        operationId: embeddingCredentialStatus
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigGatewayID'
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigListResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    embeddingGatewayGet:
+      get:
+        tags:
+        - platform-config
+        operationId: embeddingGatewayGet
+        security:
+        - sessionCookie: []
+        parameters:
+        - name: id
+          in: query
+          schema:
+            type: string
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    enterpriseConnectorGet:
+      get:
+        tags:
+        - platform-config
+        operationId: enterpriseConnectorGet
+        security:
+        - sessionCookie: []
+        parameters:
+        - name: organizationId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: provider
+          in: query
+          required: true
+          schema:
+            type: string
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    gitConnectorAdminList:
+      get:
+        tags:
+        - platform-config
+        operationId: gitConnectorAdminList
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigListResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    platformGitCredentialStatus:
+      get:
+        tags:
+        - platform-config
+        operationId: platformGitCredentialStatus
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigConnectorID'
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigListResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    knowledgeRuntimeGet:
+      get:
+        tags:
+        - platform-config
+        operationId: knowledgeRuntimeGet
+        security:
+        - sessionCookie: []
+        parameters:
+        - name: organizationId
+          in: query
+          required: true
+          schema:
+            type: string
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    llmAgentModelGet:
+      get:
+        tags:
+        - platform-config
+        operationId: llmAgentModelGet
+        security:
+        - sessionCookie: []
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    platformLLMCredentialStatus:
+      get:
+        tags:
+        - platform-config
+        operationId: platformLLMCredentialStatus
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigGatewayID'
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigListResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    llmGatewayGet:
+      get:
+        tags:
+        - platform-config
+        operationId: llmGatewayGet
+        security:
+        - sessionCookie: []
+        parameters:
+        - name: id
+          in: query
+          schema:
+            type: string
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    platformKnowledgeModelList:
+      get:
+        tags:
+        - platform-config
+        operationId: platformKnowledgeModelList
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigListResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    sandboxProviderDefinitionList:
+      get:
+        tags:
+        - platform-config
+        operationId: sandboxProviderDefinitionList
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigListResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    sandboxProviderInstanceList:
+      get:
+        tags:
+        - platform-config
+        operationId: sandboxProviderInstanceList
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigListResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    sandboxRuntimeGet:
+      $ref: '#/components/x-queries/emptySandboxRuntimeGet'
+    emptySandboxRuntimeGet:
+      get:
+        tags:
+        - platform-config
+        operationId: sandboxRuntimeGet
+        security:
+        - sessionCookie: []
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    workspaceLLMCredentialStatus:
+      get:
+        tags:
+        - platform-config
+        operationId: workspaceLLMCredentialStatus
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigWorkspaceID'
+        - $ref: '#/components/parameters/PlatformConfigGatewayID'
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigListResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    customConnectorList:
+      $ref: '#/components/x-queries/platformCustomConnectorList'
+    dependencySourceProfileList:
+      $ref: '#/components/x-queries/developerAgentCLIProfilesList'
+    enterpriseConnectionList:
+      get:
+        tags:
+        - platform-config
+        operationId: enterpriseConnectionList
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigWorkspaceID'
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigListResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    experienceResourceList:
+      get:
+        tags:
+        - platform-config
+        operationId: experienceResourceList
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigWorkspaceID'
+        - name: kind
+          in: query
+          schema:
+            type: string
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigListResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    gitConnectorGetIssue:
+      get:
+        tags:
+        - platform-config
+        operationId: gitConnectorGetIssue
+        security:
+        - sessionCookie: []
+        parameters:
+        - name: connectorId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: uri
+          in: query
+          required: true
+          schema:
+            type: string
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    gitConnectorListAvailable:
+      $ref: '#/components/x-queries/developerAgentCLIProfilesList'
+    gitConnectorListBranches:
+      get:
+        tags:
+        - platform-config
+        operationId: gitConnectorListBranches
+        security:
+        - sessionCookie: []
+        parameters:
+        - name: connectorId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: repository
+          in: query
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigListResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    gitConnectorListRepositories:
+      get:
+        tags:
+        - platform-config
+        operationId: gitConnectorListRepositories
+        security:
+        - sessionCookie: []
+        parameters:
+        - name: connectorId
+          in: query
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigListResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    governanceConnectorList:
+      $ref: '#/components/x-queries/enterpriseConnectionList'
+    governanceModelPolicyList:
+      $ref: '#/components/x-queries/enterpriseConnectionList'
+    modelListAvailable:
+      get:
+        tags:
+        - platform-config
+        operationId: modelListAvailable
+        security:
+        - sessionCookie: []
+        parameters:
+        - name: workspaceId
+          in: query
+          schema:
+            type: string
+        - name: purpose
+          in: query
+          description: 个人 Task 创建目录包含当前浏览器用户可用的官方模型。此用途要求 workspaceId。
+          schema:
+            type: string
+            enum: [personal_task]
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigListResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    notificationList:
+      get:
+        tags:
+        - platform-config
+        operationId: notificationList
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigWorkspaceID'
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigListResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    sandboxRuntimeOptions:
+      get:
+        tags:
+        - platform-config
+        operationId: sandboxRuntimeOptions
+        security:
+        - sessionCookie: []
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    customConnectorStatus:
+      $ref: '#/components/x-queries/platformCustomConnectorList'
+    userGitCredentialStatus:
+      $ref: '#/components/x-queries/platformGitCredentialStatus'
+    userLLMCredentialStatus:
+      get:
+        tags:
+        - platform-config
+        operationId: userLLMCredentialStatus
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigOptionalWorkspaceID'
+        - $ref: '#/components/parameters/PlatformConfigGatewayID'
+        - $ref: '#/components/parameters/PlatformConfigPage'
+        - $ref: '#/components/parameters/PlatformConfigSize'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigListResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    toolchainPolicyGet:
+      get:
+        tags:
+        - platform-config
+        operationId: toolchainPolicyGet
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigWorkspaceID'
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+  x-commands:
+    platformCustomConnectorDelete:
+      $ref: '#/components/x-commands/genericCommand'
+    platformCustomConnectorSave:
+      $ref: '#/components/x-commands/customSave'
+    dependencySourceProfileSave:
+      $ref: '#/components/x-commands/genericCommand'
+    developerAgentCLIProfilesConfigure:
+      $ref: '#/components/x-commands/genericCommand'
+    embeddingCredentialDelete:
+      $ref: '#/components/x-commands/credentialDelete'
+    embeddingCredentialSet:
+      $ref: '#/components/x-commands/credentialSet'
+    embeddingGatewayDiscoverModels:
+      $ref: '#/components/x-commands/gatewayDiscover'
+    embeddingGatewayProbe:
+      $ref: '#/components/x-commands/gatewayDiscover'
+    embeddingGatewaySave:
+      $ref: '#/components/x-commands/gatewaySave'
+    enterpriseConnectorActivate:
+      $ref: '#/components/x-commands/enterpriseActivate'
+    enterpriseConnectorSave:
+      $ref: '#/components/x-commands/enterpriseSave'
+    gitConnectorSave:
+      $ref: '#/components/x-commands/genericCommand'
+    platformGitCredentialDelete:
+      $ref: '#/components/x-commands/gitCredentialDelete'
+    platformGitCredentialSet:
+      $ref: '#/components/x-commands/gitCredentialSet'
+    knowledgeRuntimeConfigure:
+      $ref: '#/components/x-commands/knowledgeRuntime'
+    llmAgentModelSelect:
+      $ref: '#/components/x-commands/genericCommand'
+    platformLLMCredentialDelete:
+      $ref: '#/components/x-commands/credentialDelete'
+    platformLLMCredentialSet:
+      $ref: '#/components/x-commands/credentialSet'
+    llmGatewayDiscoverModels:
+      $ref: '#/components/x-commands/gatewayDiscover'
+    llmGatewaySave:
+      $ref: '#/components/x-commands/gatewaySave'
+    platformKnowledgeModelSave:
+      $ref: '#/components/x-commands/genericCommand'
+    sandboxProviderInstanceSave:
+      $ref: '#/components/x-commands/genericCommand'
+    sandboxRuntimeSave:
+      $ref: '#/components/x-commands/genericCommand'
+    toolchainReleasePublish:
+      $ref: '#/components/x-commands/genericCommand'
+    workspaceLLMCredentialDelete:
+      $ref: '#/components/x-commands/workspaceCredentialDelete'
+    workspaceLLMCredentialSet:
+      $ref: '#/components/x-commands/workspaceCredentialSet'
+    enterpriseConnectionRevoke:
+      $ref: '#/components/x-commands/genericCommand'
+    enterpriseContentGrantBegin:
+      $ref: '#/components/x-commands/enterpriseGrant'
+    enterpriseDocumentSyncURL:
+      $ref: '#/components/x-commands/enterpriseSync'
+    experienceResourceSave:
+      $ref: '#/components/x-commands/genericCommand'
+    governanceConnectorDelete:
+      $ref: '#/components/x-commands/genericCommand'
+    governanceConnectorSave:
+      $ref: '#/components/x-commands/genericCommand'
+    governanceModelPolicySave:
+      $ref: '#/components/x-commands/genericCommand'
+    notificationRead:
+      $ref: '#/components/x-commands/genericCommand'
+    customConnectorBegin:
+      $ref: '#/components/x-commands/genericCommand'
+    customConnectorRevoke:
+      $ref: '#/components/x-commands/genericCommand'
+    userGitCredentialDelete:
+      $ref: '#/components/x-commands/gitCredentialDelete'
+    userGitCredentialSet:
+      $ref: '#/components/x-commands/gitCredentialSet'
+    toolchainPolicySave:
+      $ref: '#/components/x-commands/genericCommand'
+    genericCommand:
+      post:
+        tags:
+        - platform-config
+        operationId: platformConfigGenericCommand
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/platform-config.yaml#/DomainCommand
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          '201':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    customSave:
+      post:
+        tags:
+        - platform-config
+        operationId: platformCustomConnectorSave
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/platform-config.yaml#/CustomConnectorSaveRequest
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          '201':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    credentialSet:
+      post:
+        tags:
+        - platform-config
+        operationId: platformCredentialSet
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/platform-config.yaml#/CredentialSetRequest
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    credentialDelete:
+      post:
+        tags:
+        - platform-config
+        operationId: platformCredentialDelete
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/platform-config.yaml#/CredentialDeleteRequest
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    workspaceCredentialSet:
+      post:
+        tags:
+        - platform-config
+        operationId: workspaceCredentialSet
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/platform-config.yaml#/WorkspaceCredentialSetRequest
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    workspaceCredentialDelete:
+      post:
+        tags:
+        - platform-config
+        operationId: workspaceCredentialDelete
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/platform-config.yaml#/WorkspaceCredentialDeleteRequest
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    gitCredentialSet:
+      post:
+        tags:
+        - platform-config
+        operationId: gitCredentialSet
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/platform-config.yaml#/GitCredentialSetRequest
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    gitCredentialDelete:
+      post:
+        tags:
+        - platform-config
+        operationId: gitCredentialDelete
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/platform-config.yaml#/GitCredentialDeleteRequest
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    gatewayDiscover:
+      post:
+        tags:
+        - platform-config
+        operationId: gatewayDiscover
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/platform-config.yaml#/GatewayDiscoveryRequest
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    gatewaySave:
+      post:
+        tags:
+        - platform-config
+        operationId: gatewaySave
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/platform-config.yaml#/GatewaySaveRequest
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          '201':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    enterpriseSave:
+      post:
+        tags:
+        - platform-config
+        operationId: enterpriseConnectorSave
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/platform-config.yaml#/EnterpriseConnectorSaveRequest
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          '201':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    enterpriseActivate:
+      post:
+        tags:
+        - platform-config
+        operationId: enterpriseConnectorActivate
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/platform-config.yaml#/EnterpriseActivateRequest
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    enterpriseGrant:
+      post:
+        tags:
+        - platform-config
+        operationId: enterpriseContentGrantBegin
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/platform-config.yaml#/EnterpriseGrantRequest
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    enterpriseSync:
+      post:
+        tags:
+        - platform-config
+        operationId: enterpriseDocumentSyncURL
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/platform-config.yaml#/EnterpriseSyncRequest
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+    knowledgeRuntime:
+      post:
+        tags:
+        - platform-config
+        operationId: knowledgeRuntimeConfigure
+        security:
+        - sessionCookie: []
+        parameters:
+        - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/platform-config.yaml#/KnowledgeRuntimeConfigureRequest
+        responses:
+          '200':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          '201':
+            $ref: '#/components/responses/PlatformConfigEnvelopeResponse'
+          default:
+            $ref: '#/components/responses/PlatformConfigErrorResponse'
+skybotPersonalRunnerSettingsGet:
+  get:
+    tags: [platform-config]
+    operationId: skybotPersonalRunnerSettingsGet
+    summary: 平台管理员查询 SkyBot 个人模型资源的启用设置。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        $ref: '#/components/responses/SkybotPersonalRunnerSettingsResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+assistantRuntimeSettingsGet:
+  get:
+    tags: [platform-config]
+    operationId: assistantRuntimeSettingsGet
+    summary: 平台管理员读取助手/Agent 单轮执行超时配置。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        $ref: '#/components/responses/AssistantRuntimeSettingsResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+assistantRuntimeSettingsSave:
+  post:
+    tags: [platform-config]
+    operationId: assistantRuntimeSettingsSave
+    summary: 平台管理员保存助手/Agent 单轮执行超时配置，新轮次即时生效。
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/AssistantRuntimeSettingsSaveRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/AssistantRuntimeSettingsResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+skybotPersonalRunnerSettingsSave:
+  post:
+    tags: [platform-config]
+    operationId: skybotPersonalRunnerSettingsSave
+    summary: 平台管理员保存 SkyBot 个人模型资源的启用设置，即时生效。
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/SkybotPersonalRunnerSettingsSaveRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/SkybotPersonalRunnerSettingsResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+memoryDistillationGet:
+  get:
+    tags:
+    - platform-config
+    operationId: memoryDistillationGet
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        $ref: '#/components/responses/MemoryDistillationOverviewResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+memoryDistillationSave:
+  post:
+    tags:
+    - platform-config
+    operationId: memoryDistillationSave
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/PlatformConfigIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/MemoryDistillationSaveRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/MemoryDistillationOverviewResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+enterpriseConnectorVerifyCredentials:
+  post:
+    tags:
+    - platform-config
+    operationId: enterpriseConnectorVerifyCredentials
+    description: >-
+      Read-only command: exchanges the App ID and App Secret for a
+      tenant_access_token and reads the owning tenant. Nothing is saved and no
+      Idempotency-Key is required. Omitting appSecret re-verifies with the
+      stored secret of the same App ID.
+    security:
+    - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/EnterpriseVerifyCredentialsRequest
+    responses:
+      '200':
+        $ref: '#/components/responses/EnterpriseVerifiedTenantResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+enterpriseConnectorMessageStatus:
+  get:
+    tags:
+    - platform-config
+    operationId: enterpriseConnectorMessageStatus
+    description: >-
+      Reports the bot long connection held for the provider whose
+      messageEnabled flag is set. The status describes the in-process
+      controller of the serving replica.
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: organizationId
+      in: query
+      required: true
+      schema:
+        type: string
+    - name: provider
+      in: query
+      required: true
+      schema:
+        type: string
+        enum: [lark, feishu, slack, wecom, dingtalk]
+    responses:
+      '200':
+        $ref: '#/components/responses/EnterpriseMessageChannelStatusResponse'
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'
+
+gitConnectorResolveRepository:
+  get:
+    tags: [platform-config]
+    operationId: gitConnectorResolveRepository
+    security: [{sessionCookie: []}]
+    parameters:
+    - {name: connectorId, in: query, required: true, schema: {type: string, minLength: 1}}
+    - {name: repositoryUrl, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 4096}}
+    responses:
+      '200':
+        description: 已使用当前用户凭据核验的规范仓库。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/platform-config.yaml#/GitRemoteRepositoryEnvelope
+      default:
+        $ref: '#/components/responses/PlatformConfigErrorResponse'

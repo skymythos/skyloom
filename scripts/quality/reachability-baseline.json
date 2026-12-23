@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "revision": "52362a8f787fcebaf29138fe315683944fcea9c6",
+  "issues": [
+    "web:files:components/console/web/src/components/ui/overlay-focus.ts:components/console/web/src/components/ui/overlay-focus.ts"
+  ]
+}

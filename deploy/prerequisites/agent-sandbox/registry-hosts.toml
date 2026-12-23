@@ -1,0 +1,6 @@
+# This file is copied into every Kind node by install.sh. Do not change the
+# server name without changing the existing local registry container name.
+server = "http://fusion-local-registry:5000"
+
+[host."http://fusion-local-registry:5000"]
+  capabilities = ["pull", "resolve"]

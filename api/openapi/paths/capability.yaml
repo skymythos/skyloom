@@ -1,0 +1,160 @@
+capabilityList:
+  get:
+    tags: [capability]
+    operationId: capabilityList
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/CapabilityWorkspaceID'}, {$ref: '#/components/parameters/CapabilityKind'}, {$ref: '#/components/parameters/IncludeDeprecated'}, {$ref: '#/components/parameters/CapabilityPage'}, {$ref: '#/components/parameters/CapabilitySize'}]
+    responses: {'200': {$ref: '#/components/responses/CapabilityListResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}}
+capabilitySaveDraft: {$ref: '#/components/x-commands/capabilitySaveDraft'}
+capabilityPublish: {$ref: '#/components/x-commands/capabilityPublish'}
+capabilityDelete: {$ref: '#/components/x-commands/capabilityDelete'}
+capabilityDeprecate: {$ref: '#/components/x-commands/capabilityDeprecate'}
+capabilityYank: {$ref: '#/components/x-commands/capabilityYank'}
+capabilityResolve: {$ref: '#/components/x-commands/capabilityResolve'}
+skillDraftCreate: {$ref: '#/components/x-commands/skillDraftCreate'}
+skillDraftRestore: {$ref: '#/components/x-commands/skillDraftRestore'}
+skillDraftDelete: {$ref: '#/components/x-commands/skillDraftDelete'}
+skillDraftUnpublish: {$ref: '#/components/x-commands/skillDraftUnpublish'}
+skillDraftDeleteFile: {$ref: '#/components/x-commands/skillDraftDeleteFile'}
+skillDraftSave: {$ref: '#/components/x-commands/skillDraftSave'}
+skillDraftSaveFile: {$ref: '#/components/x-commands/skillDraftSaveFile'}
+skillDraftUploadZIP: {$ref: '#/components/x-commands/skillDraftUploadZIP'}
+skillDraftValidate: {$ref: '#/components/x-commands/skillDraftValidate'}
+skillDraftPublish: {$ref: '#/components/x-commands/skillDraftPublish'}
+skillDraftGet:
+  get:
+    tags: [capability]
+    operationId: capabilitySkillDraftGet
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/CapabilityWorkspaceID'}, {$ref: '#/components/parameters/CapabilityID'}]
+    responses: {'200': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}}
+skillDraftList:
+  get:
+    tags: [capability]
+    operationId: capabilitySkillDraftList
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/CapabilityWorkspaceID'}, {$ref: '#/components/parameters/CapabilityPage'}, {$ref: '#/components/parameters/CapabilitySize'}]
+    responses: {'200': {$ref: '#/components/responses/CapabilityListResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}}
+skillReleaseGetBundle:
+  get:
+    tags: [capability]
+    operationId: capabilitySkillReleaseGetBundle
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/CapabilityWorkspaceID'}, {$ref: '#/components/parameters/CapabilityID'}, {$ref: '#/components/parameters/Version'}]
+    responses: {'200': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}}
+skillSourceList:
+  get:
+    tags: [capability]
+    operationId: capabilitySkillSourceList
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/CapabilityWorkspaceID'}, {$ref: '#/components/parameters/CapabilityPage'}, {$ref: '#/components/parameters/CapabilitySize'}]
+    responses: {'200': {$ref: '#/components/responses/CapabilityListResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}}
+skillSourceSave: {$ref: '#/components/x-commands/skillSourceSave'}
+skillSourceSync: {$ref: '#/components/x-commands/skillSourceSync'}
+marketplaceAssetCreate: {$ref: '#/components/x-commands/marketplaceAssetCreate'}
+marketplaceAssetSaveDraft: {$ref: '#/components/x-commands/marketplaceAssetSaveDraft'}
+marketplaceAssetDeleteDraft: {$ref: '#/components/x-commands/marketplaceAssetDeleteDraft'}
+marketplaceAssetDiscardDraft: {$ref: '#/components/x-commands/marketplaceAssetDiscardDraft'}
+marketplaceAssetUnpublish: {$ref: '#/components/x-commands/marketplaceAssetUnpublish'}
+marketplaceAssetPromote: {$ref: '#/components/x-commands/marketplaceAssetPromote'}
+marketplaceAssetGet:
+  get:
+    tags: [marketplace]
+    operationId: marketplaceAssetGet
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/AssetID'}]
+    responses: {'200': {$ref: '#/components/responses/MarketplaceAssetEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}}
+marketplaceAssetList:
+  get:
+    tags: [marketplace]
+    operationId: marketplaceAssetList
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/MarketplaceScope'}, {$ref: '#/components/parameters/CapabilityWorkspaceIDOptional'}, {$ref: '#/components/parameters/MarketplaceKind'}, {$ref: '#/components/parameters/CapabilityPage'}, {$ref: '#/components/parameters/CapabilitySize'}]
+    responses: {'200': {$ref: '#/components/responses/MarketplaceAssetListResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}}
+toolchainReleaseList:
+  get:
+    tags: [toolchain]
+    operationId: toolchainReleaseList
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/CapabilityPage'}, {$ref: '#/components/parameters/CapabilitySize'}]
+    responses: {'200': {$ref: '#/components/responses/CapabilityListResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}}
+components:
+  parameters:
+    CapabilityWorkspaceID: {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+    CapabilityWorkspaceIDOptional: {name: workspaceId, in: query, required: false, schema: {type: string, minLength: 1}}
+    CapabilityID: {name: capabilityId, in: query, required: true, schema: {type: string, minLength: 1}}
+    AssetID: {name: assetId, in: query, required: true, schema: {type: string, minLength: 1}}
+    Version: {name: version, in: query, required: true, schema: {type: string, minLength: 1}}
+    CapabilityKind: {name: kind, in: query, required: false, schema: {type: string, enum: [skill, mcp]}}
+    IncludeDeprecated: {name: includeDeprecated, in: query, required: false, schema: {type: boolean, default: false}}
+    MarketplaceScope: {name: scope, in: query, required: true, schema: {type: string, enum: [workspace, public]}}
+    MarketplaceKind: {name: kind, in: query, required: false, schema: {type: string, enum: [flow, worknode, skill, mcp, agent, cli]}}
+    CapabilityPage: {name: page, in: query, required: false, schema: {type: integer, minimum: 1, default: 1}}
+    CapabilitySize: {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+    CapabilityIdempotencyKey: {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1}}
+  requestBodies:
+    CapabilitySaveDraft: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/CapabilitySaveDraftRequest}}}}
+    CapabilityPublish: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/CapabilityPublishRequest}}}}
+    CapabilityDelete: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/CapabilityDeleteRequest}}}}
+    CapabilityMutation: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/CapabilityMutationRequest}}}}
+    CapabilityResolve: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/CapabilityResolveRequest}}}}
+    SkillDraftCreate: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/SkillDraftCreateRequest}}}}
+    SkillDraftRestore: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/SkillDraftRestoreRequest}}}}
+    SkillDraftDelete: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/SkillDraftDeleteRequest}}}}
+    SkillDraftUnpublish: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/SkillDraftUnpublishRequest}}}}
+    SkillDraftSave: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/SkillDraftSaveRequest}}}}
+    SkillDraftSaveFile: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/SkillDraftSaveFileRequest}}}}
+    SkillDraftDeleteFile: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/SkillDraftDeleteFileRequest}}}}
+    SkillDraftUploadZIP: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/SkillDraftUploadZIPRequest}}}}
+    SkillDraftValidate: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/SkillDraftValidateRequest}}}}
+    SkillDraftPublish: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/SkillDraftPublishRequest}}}}
+    SkillSourceSave: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/SkillSourceSaveRequest}}}}
+    SkillSourceSync: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/SkillSourceSyncRequest}}}}
+    MarketplaceCreate: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/MarketplaceCreateRequest}}}}
+    MarketplaceSave: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/MarketplaceSaveRequest}}}}
+    MarketplaceLifecycle: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/MarketplaceLifecycleRequest}}}}
+    MarketplacePromote: {required: true, content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/MarketplacePromoteRequest}}}}
+  responses:
+    CapabilityEnvelopeResponse: {description: Successful operation., content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/CapabilityEnvelope}}}}
+    CapabilityListResponse: {description: Successful paginated query., content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/CapabilityListEnvelope}}}}
+    MarketplaceAssetEnvelopeResponse: {description: Marketplace asset., content: {application/json: {schema: {type: object, required: [code, info, data], properties: {code: {type: string, const: ok}, info: {type: string}, data: {$ref: ../schemas/marketplace-mcp.yaml#/MarketplaceAsset}}}}}}
+    MarketplaceAssetListResponse: {description: Marketplace assets., content: {application/json: {schema: {type: object, required: [code, info, data, total], properties: {code: {type: string, const: ok}, info: {type: string}, data: {type: array, items: {$ref: ../schemas/marketplace-mcp.yaml#/MarketplaceAsset}}, total: {type: integer, minimum: 0}}}}}}
+    CapabilityErrorResponse: {description: Classified failure., content: {application/json: {schema: {$ref: ../schemas/capability.yaml#/CapabilityErrorEnvelope}}}}
+  x-commands:
+    capabilitySaveDraft: &command
+      post:
+        tags: [capability]
+        operationId: capabilitySaveDraft
+        security: [{sessionCookie: []}]
+        parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}]
+        requestBody: {$ref: '#/components/requestBodies/CapabilitySaveDraft'}
+        responses: {'201': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}
+    capabilityPublish:
+      <<: *command
+      post: {tags: [capability], operationId: capabilityPublish, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/CapabilityPublish'}, responses: {'201': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}
+    capabilityDelete:
+      post: {tags: [capability], operationId: capabilityDelete, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/CapabilityDelete'}, responses: {'200': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}
+    capabilityDeprecate:
+      post: {tags: [capability], operationId: capabilityDeprecate, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/CapabilityMutation'}, responses: {'200': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}
+    capabilityYank:
+      post: {tags: [capability], operationId: capabilityYank, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/CapabilityMutation'}, responses: {'200': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}
+    capabilityResolve:
+      post: {tags: [capability], operationId: capabilityResolve, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/CapabilityResolve'}, responses: {'200': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}
+    skillDraftCreate: {post: {tags: [capability], operationId: capabilitySkillDraftCreate, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/SkillDraftCreate'}, responses: {'201': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}
+    skillDraftRestore: {post: {tags: [capability], operationId: capabilitySkillDraftRestore, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/SkillDraftRestore'}, responses: {'201': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}
+    skillDraftDelete: {post: {tags: [capability], operationId: capabilitySkillDraftDelete, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/SkillDraftDelete'}, responses: {'200': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}
+    skillDraftUnpublish: {post: {tags: [capability], operationId: capabilitySkillDraftUnpublish, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/SkillDraftUnpublish'}, responses: {'200': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}
+    skillDraftSave: {post: {tags: [capability], operationId: capabilitySkillDraftSave, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/SkillDraftSave'}, responses: {'200': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}
+    skillDraftSaveFile: {post: {tags: [capability], operationId: capabilitySkillDraftSaveFile, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/SkillDraftSaveFile'}, responses: {'200': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}
+    skillDraftDeleteFile: {post: {tags: [capability], operationId: capabilitySkillDraftDeleteFile, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/SkillDraftDeleteFile'}, responses: {'200': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}
+    skillDraftUploadZIP: {post: {tags: [capability], operationId: capabilitySkillDraftUploadZip, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/SkillDraftUploadZIP'}, responses: {'201': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}
+    skillDraftValidate: {post: {tags: [capability], operationId: capabilitySkillDraftValidate, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/SkillDraftValidate'}, responses: {'200': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}
+    skillDraftPublish: {post: {tags: [capability], operationId: capabilitySkillDraftPublish, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/SkillDraftPublish'}, responses: {'201': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}
+    skillSourceSave: {post: {tags: [capability], operationId: capabilitySkillSourceSave, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/SkillSourceSave'}, responses: {'200': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '201': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}
+    skillSourceSync: {post: {tags: [capability], operationId: capabilitySkillSourceSync, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/SkillSourceSync'}, responses: {'202': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}
+    marketplaceAssetCreate: {post: {tags: [marketplace], operationId: marketplaceAssetCreate, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/MarketplaceCreate'}, responses: {'201': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}
+    marketplaceAssetSaveDraft: {post: {tags: [marketplace], operationId: marketplaceAssetSaveDraft, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/MarketplaceSave'}, responses: {'200': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}
+    marketplaceAssetDeleteDraft: {post: {tags: [marketplace], operationId: marketplaceAssetDeleteDraft, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/MarketplaceLifecycle'}, responses: {'200': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}
+    marketplaceAssetDiscardDraft: {post: {tags: [marketplace], operationId: marketplaceAssetDiscardDraft, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/MarketplaceLifecycle'}, responses: {'200': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}
+    marketplaceAssetUnpublish: {post: {tags: [marketplace], operationId: marketplaceAssetUnpublish, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/MarketplaceLifecycle'}, responses: {'200': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}
+    marketplaceAssetPromote: {post: {tags: [marketplace], operationId: marketplaceAssetPromote, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/CapabilityIdempotencyKey'}], requestBody: {$ref: '#/components/requestBodies/MarketplacePromote'}, responses: {'201': {$ref: '#/components/responses/CapabilityEnvelopeResponse'}, '400': {$ref: '#/components/responses/CapabilityErrorResponse'}, '401': {$ref: '#/components/responses/CapabilityErrorResponse'}, '403': {$ref: '#/components/responses/CapabilityErrorResponse'}, '404': {$ref: '#/components/responses/CapabilityErrorResponse'}, '409': {$ref: '#/components/responses/CapabilityErrorResponse'}}}}

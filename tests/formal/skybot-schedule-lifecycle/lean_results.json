@@ -1,0 +1,52 @@
+{
+  "ok": true,
+  "file": "SchedulePolicyAlgebra.lean",
+  "primary": {
+    "ok": true,
+    "exit_code": 0,
+    "theorems": [
+      "subscription_min_interval_enforced",
+      "api_key_min_interval_enforced",
+      "grace_window_floor_enforced",
+      "catchup_dispatches_at_most_one",
+      "catchup_accounting_conserved",
+      "dirty_worktree_never_gc_eligible",
+      "effective_interval_idempotent"
+    ],
+    "axioms": {
+      "subscription_min_interval_enforced": [],
+      "api_key_min_interval_enforced": [],
+      "grace_window_floor_enforced": [],
+      "catchup_dispatches_at_most_one": [],
+      "catchup_accounting_conserved": [
+        "propext"
+      ],
+      "dirty_worktree_never_gc_eligible": [],
+      "effective_interval_idempotent": [
+        "propext"
+      ]
+    },
+    "forbidden_axioms": [],
+    "errors": [],
+    "reason": ""
+  },
+  "mutants": [
+    {
+      "name": "custom_axiom",
+      "caught": true,
+      "reason": "declared_axiom:unsafe_skip_floor",
+      "forbidden_axioms": [
+        "declared_axiom:unsafe_skip_floor",
+        "fake_floor:unsafe_skip_floor"
+      ]
+    },
+    {
+      "name": "uses_sorry",
+      "caught": true,
+      "reason": "fake_schedule_claim:sorryAx",
+      "forbidden_axioms": [
+        "fake_schedule_claim:sorryAx"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,311 @@
+authMe:
+  get:
+    tags: [identity]
+    operationId: authMeGet
+    security: [{ sessionCookie: [] }]
+    responses:
+      '200': { $ref: '#/components/responses/AuthMeResponse' }
+      '401': { $ref: '#/components/responses/FailureResponse' }
+accountOnboardingHiddenConnectors:
+  get:
+    tags: [identity]
+    operationId: accountOnboardingHiddenConnectors
+    security: [{ sessionCookie: [] }]
+    parameters:
+      - { name: workspaceId, in: query, required: true, schema: { type: string, minLength: 1 } }
+    responses:
+      '200': { description: Hidden built-in Git and LLM policy IDs for the current Workspace., content: { application/json: { schema: { $ref: ../schemas/onboarding.yaml#/HiddenOnboardingConnectorsEnvelope } } } }
+      '400': { $ref: '#/components/responses/FailureResponse' }
+      '401': { $ref: '#/components/responses/FailureResponse' }
+      '403': { $ref: '#/components/responses/FailureResponse' }
+accountOnboardingRequirements:
+  get:
+    tags: [identity]
+    operationId: accountOnboardingRequirements
+    security: [{ sessionCookie: [] }]
+    responses:
+      '200': { description: Deployment requirements for initial setup; does not report service health., content: { application/json: { schema: { $ref: ../schemas/onboarding.yaml#/OnboardingRequirementsEnvelope } } } }
+      '400': { $ref: '#/components/responses/FailureResponse' }
+      '401': { $ref: '#/components/responses/FailureResponse' }
+accountOnboardingGet:
+  get:
+    tags: [identity]
+    operationId: accountOnboardingGet
+    security: [{ sessionCookie: [] }]
+    responses:
+      '200': { description: Current account setup and tour preferences., content: { application/json: { schema: { $ref: ../schemas/onboarding.yaml#/AccountOnboardingEnvelope } } } }
+      '401': { $ref: '#/components/responses/FailureResponse' }
+      '403': { $ref: '#/components/responses/FailureResponse' }
+accountOnboardingSave:
+  post:
+    tags: [identity]
+    operationId: accountOnboardingSave
+    security: [{ sessionCookie: [] }]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: ../schemas/onboarding.yaml#/SaveAccountOnboardingInput }
+    responses:
+      '200': { description: Saved account setup and tour preferences., content: { application/json: { schema: { $ref: ../schemas/onboarding.yaml#/AccountOnboardingEnvelope } } } }
+      '400': { $ref: '#/components/responses/FailureResponse' }
+      '401': { $ref: '#/components/responses/FailureResponse' }
+      '403': { $ref: '#/components/responses/FailureResponse' }
+      '409': { $ref: '#/components/responses/FailureResponse' }
+accountProfileGet:
+  get:
+    tags: [identity]
+    operationId: accountProfileGet
+    security: [{ sessionCookie: [] }]
+    responses:
+      '200': { $ref: '#/components/responses/AccountProfileResponse' }
+      '401': { $ref: '#/components/responses/FailureResponse' }
+accountProfileSave:
+  post:
+    tags: [identity]
+    operationId: accountProfileSave
+    security: [{ sessionCookie: [] }]
+    requestBody: { $ref: '#/components/requestBodies/SaveAccountProfile' }
+    responses:
+      '200': { $ref: '#/components/responses/AccountProfileResponse' }
+      '400': { $ref: '#/components/responses/FailureResponse' }
+      '409': { $ref: '#/components/responses/FailureResponse' }
+      '422': { $ref: '#/components/responses/FailureResponse' }
+personalInstructionsGet:
+  get:
+    tags: [identity]
+    operationId: personalInstructionsGet
+    security: [{ sessionCookie: [] }]
+    responses: { '200': { $ref: '#/components/responses/PersonalInstructionsResponse' }, '400': { $ref: '#/components/responses/FailureResponse' }, '401': { $ref: '#/components/responses/FailureResponse' }, '403': { $ref: '#/components/responses/FailureResponse' }, '404': { $ref: '#/components/responses/FailureResponse' } }
+personalInstructionsSave:
+  post:
+    tags: [identity]
+    operationId: personalInstructionsSave
+    security: [{ sessionCookie: [] }]
+    requestBody: { $ref: '#/components/requestBodies/SavePersonalInstructions' }
+    responses: { '200': { $ref: '#/components/responses/PersonalInstructionsResponse' }, '400': { $ref: '#/components/responses/FailureResponse' }, '401': { $ref: '#/components/responses/FailureResponse' }, '403': { $ref: '#/components/responses/FailureResponse' }, '404': { $ref: '#/components/responses/FailureResponse' }, '409': { $ref: '#/components/responses/FailureResponse' }, '422': { $ref: '#/components/responses/FailureResponse' } }
+personalInstructionsHistory:
+  get:
+    tags: [identity]
+    operationId: personalInstructionsHistory
+    security: [{ sessionCookie: [] }]
+    responses: { '200': { $ref: '#/components/responses/PersonalInstructionsHistoryResponse' }, '400': { $ref: '#/components/responses/FailureResponse' }, '401': { $ref: '#/components/responses/FailureResponse' }, '403': { $ref: '#/components/responses/FailureResponse' }, '404': { $ref: '#/components/responses/FailureResponse' } }
+organizationList:
+  get:
+    tags: [identity]
+    operationId: organizationList
+    security: [{ sessionCookie: [] }]
+    parameters: [{ $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Size' }]
+    responses: { '200': { $ref: '#/components/responses/OrganizationListResponse' }, '401': { $ref: '#/components/responses/FailureResponse' } }
+organizationCreate:
+  post:
+    tags: [identity]
+    operationId: organizationCreate
+    security: [{ sessionCookie: [] }]
+    requestBody: { $ref: '#/components/requestBodies/CreateOrganization' }
+    responses: { '201': { $ref: '#/components/responses/OrganizationResponse' }, '400': { $ref: '#/components/responses/FailureResponse' }, '403': { $ref: '#/components/responses/FailureResponse' }, '409': { $ref: '#/components/responses/FailureResponse' } }
+organizationArchive:
+  post:
+    tags: [identity]
+    operationId: organizationArchive
+    security: [{ sessionCookie: [] }]
+    requestBody: { $ref: '#/components/requestBodies/OrganizationRevisionTarget' }
+    responses: { '200': { $ref: '#/components/responses/OrganizationResponse' }, '400': { $ref: '#/components/responses/FailureResponse' }, '403': { $ref: '#/components/responses/FailureResponse' }, '409': { $ref: '#/components/responses/FailureResponse' } }
+workspaceList:
+  get:
+    tags: [identity]
+    operationId: adminWorkspaceList
+    security: [{ sessionCookie: [] }]
+    parameters: [{ $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Size' }]
+    responses: { '200': { $ref: '#/components/responses/WorkspaceListResponse' }, '401': { $ref: '#/components/responses/FailureResponse' }, '403': { $ref: '#/components/responses/FailureResponse' } }
+workspaceCreate:
+  post:
+    tags: [identity]
+    operationId: adminWorkspaceCreate
+    security: [{ sessionCookie: [] }]
+    requestBody: { $ref: '#/components/requestBodies/CreateWorkspace' }
+    responses: { '201': { $ref: '#/components/responses/WorkspaceResponse' }, '400': { $ref: '#/components/responses/FailureResponse' }, '403': { $ref: '#/components/responses/FailureResponse' }, '422': { $ref: '#/components/responses/FailureResponse' } }
+workspaceArchive:
+  post:
+    tags: [identity]
+    operationId: adminWorkspaceArchive
+    security: [{ sessionCookie: [] }]
+    requestBody: { $ref: '#/components/requestBodies/WorkspaceRevisionTarget' }
+    responses: { '200': { $ref: '#/components/responses/WorkspaceResponse' }, '400': { $ref: '#/components/responses/FailureResponse' }, '403': { $ref: '#/components/responses/FailureResponse' }, '409': { $ref: '#/components/responses/FailureResponse' }, '422': { $ref: '#/components/responses/FailureResponse' } }
+workspaceRestore:
+  post:
+    tags: [identity]
+    operationId: adminWorkspaceRestore
+    security: [{ sessionCookie: [] }]
+    requestBody: { $ref: '#/components/requestBodies/WorkspaceRevisionTarget' }
+    responses: { '200': { $ref: '#/components/responses/WorkspaceResponse' }, '400': { $ref: '#/components/responses/FailureResponse' }, '403': { $ref: '#/components/responses/FailureResponse' }, '409': { $ref: '#/components/responses/FailureResponse' }, '422': { $ref: '#/components/responses/FailureResponse' } }
+teamList:
+  get:
+    tags: [identity]
+    operationId: adminTeamList
+    security: [{ sessionCookie: [] }]
+    parameters: [{ $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Size' }]
+    responses: { '200': { $ref: '#/components/responses/PlatformUserListResponse' }, '401': { $ref: '#/components/responses/FailureResponse' }, '403': { $ref: '#/components/responses/FailureResponse' } }
+teamCreateAccount:
+  post:
+    tags: [identity]
+    operationId: adminTeamCreateAccount
+    security: [{ sessionCookie: [] }]
+    requestBody: { $ref: '#/components/requestBodies/CreatePlatformAccount' }
+    responses:
+      '201': { description: Account created without a Workspace membership; caller retains its generated initial password., headers: { Cache-Control: { schema: { type: string, const: no-store } } }, content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/PlatformAccountCreationResultEnvelope } } } }
+      '400': { $ref: '#/components/responses/FailureResponse' }
+      '403': { $ref: '#/components/responses/FailureResponse' }
+      '409': { $ref: '#/components/responses/FailureResponse' }
+teamSetPlatformRole:
+  post:
+    tags: [identity]
+    operationId: adminTeamSetPlatformRole
+    security: [{ sessionCookie: [] }]
+    requestBody: { $ref: '#/components/requestBodies/SetPlatformRole' }
+    responses: { '200': { $ref: '#/components/responses/UpdatedResponse' }, '400': { $ref: '#/components/responses/FailureResponse' }, '403': { $ref: '#/components/responses/FailureResponse' }, '404': { $ref: '#/components/responses/FailureResponse' } }
+teamDeleteUser:
+  post:
+    tags: [identity]
+    operationId: adminTeamDeleteUser
+    summary: 删除真实用户账户并撤销成员关系，保留历史业务记录。
+    security: [{ sessionCookie: [] }]
+    requestBody: { $ref: '#/components/requestBodies/DeleteUser' }
+    responses: { '200': { $ref: '#/components/responses/DeletedResponse' }, '400': { $ref: '#/components/responses/FailureResponse' }, '401': { $ref: '#/components/responses/FailureResponse' }, '403': { $ref: '#/components/responses/FailureResponse' }, '404': { $ref: '#/components/responses/FailureResponse' }, '409': { $ref: '#/components/responses/FailureResponse' } }
+teamSetUserStatus:
+  post:
+    tags: [identity]
+    operationId: adminTeamSetUserStatus
+    security: [{ sessionCookie: [] }]
+    requestBody: { $ref: '#/components/requestBodies/SetUserStatus' }
+    responses: { '200': { $ref: '#/components/responses/UpdatedResponse' }, '400': { $ref: '#/components/responses/FailureResponse' }, '403': { $ref: '#/components/responses/FailureResponse' }, '404': { $ref: '#/components/responses/FailureResponse' } }
+workspaceAccessGet:
+  get:
+    tags: [identity]
+    operationId: workspaceAccessGet
+    security: [{ sessionCookie: [] }]
+    parameters: [{ $ref: '#/components/parameters/WorkspaceIDRequired' }]
+    responses: { '200': { $ref: '#/components/responses/WorkspaceAccessResponse' }, '403': { $ref: '#/components/responses/FailureResponse' } }
+workspaceAccessInvite:
+  post:
+    tags: [identity]
+    operationId: workspaceAccessInvite
+    security: [{ sessionCookie: [] }]
+    requestBody: { $ref: '#/components/requestBodies/WorkspaceAccessInvite' }
+    responses: { '201': { $ref: '#/components/responses/WorkspaceInvitationResultResponse' }, '403': { $ref: '#/components/responses/FailureResponse' }, '409': { $ref: '#/components/responses/FailureResponse' } }
+workspaceAccessMemberCreate:
+  post:
+    tags: [identity]
+    operationId: workspaceAccessMemberCreate
+    description: Creates a new human account and Workspace membership atomically. The generated initial password is returned only in this no-store response. Existing accounts are rejected and their passwords are never changed.
+    security: [{ sessionCookie: [] }]
+    requestBody: { $ref: '#/components/requestBodies/WorkspaceAccessMemberCreate' }
+    responses:
+      '201':
+        description: Account created; the initial password is disclosed once.
+        headers: { Cache-Control: { schema: { type: string, const: no-store } } }
+        content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/WorkspaceMemberCreationResultEnvelope } } }
+      '400': { $ref: '#/components/responses/FailureResponse' }
+      '403': { $ref: '#/components/responses/FailureResponse' }
+      '404': { $ref: '#/components/responses/FailureResponse' }
+      '409': { $ref: '#/components/responses/FailureResponse' }
+workspaceAccessMemberDirectory:
+  get:
+    tags: [identity]
+    operationId: workspaceAccessMemberDirectory
+    description: Lists the active human members of a Workspace for pickers such as approver selection. Any Workspace member or platform operator can read it. The response omits email, role, join time and invitations.
+    security: [{ sessionCookie: [] }]
+    parameters: [{ $ref: '#/components/parameters/WorkspaceIDRequired' }]
+    responses: { '200': { $ref: '#/components/responses/WorkspaceMemberDirectoryResponse' }, '400': { $ref: '#/components/responses/FailureResponse' }, '403': { $ref: '#/components/responses/FailureResponse' } }
+workspaceAccessCandidates:
+  get:
+    tags: [identity]
+    operationId: workspaceAccessCandidates
+    security: [{ sessionCookie: [] }]
+    parameters: [{ $ref: '#/components/parameters/WorkspaceIDRequired' }]
+    responses: { '200': { $ref: '#/components/responses/WorkspaceCandidatesResponse' }, '403': { $ref: '#/components/responses/FailureResponse' } }
+workspaceAccessMemberAdd:
+  post:
+    tags: [identity]
+    operationId: workspaceAccessMemberAdd
+    security: [{ sessionCookie: [] }]
+    requestBody: { $ref: '#/components/requestBodies/WorkspaceAccessMemberAdd' }
+    responses: { '201': { $ref: '#/components/responses/WorkspaceMemberResponse' }, '400': { $ref: '#/components/responses/FailureResponse' }, '403': { $ref: '#/components/responses/FailureResponse' }, '409': { $ref: '#/components/responses/FailureResponse' } }
+workspaceAccessMemberUpdate:
+  post:
+    tags: [identity]
+    operationId: workspaceAccessMemberUpdate
+    security: [{ sessionCookie: [] }]
+    requestBody: { $ref: '#/components/requestBodies/WorkspaceAccessMemberUpdate' }
+    responses: { '200': { $ref: '#/components/responses/UpdatedResponse' }, '403': { $ref: '#/components/responses/FailureResponse' }, '409': { $ref: '#/components/responses/FailureResponse' } }
+workspaceAccessMemberRemove:
+  post:
+    tags: [identity]
+    operationId: workspaceAccessMemberRemove
+    security: [{ sessionCookie: [] }]
+    requestBody: { $ref: '#/components/requestBodies/WorkspaceAccessMemberRemove' }
+    responses: { '200': { $ref: '#/components/responses/DeletedResponse' }, '403': { $ref: '#/components/responses/FailureResponse' }, '409': { $ref: '#/components/responses/FailureResponse' } }
+workspaceAccessInvitationRevoke:
+  post:
+    tags: [identity]
+    operationId: workspaceAccessInvitationRevoke
+    security: [{ sessionCookie: [] }]
+    requestBody: { $ref: '#/components/requestBodies/WorkspaceAccessInvitationRevoke' }
+    responses: { '200': { $ref: '#/components/responses/RevokedResponse' }, '403': { $ref: '#/components/responses/FailureResponse' } }
+platformTelemetryGet:
+  get:
+    tags: [identity]
+    operationId: adminPlatformTelemetryGet
+    security: [{ sessionCookie: [] }]
+    responses: { '200': { $ref: '#/components/responses/PlatformTelemetryResponse' }, '401': { $ref: '#/components/responses/FailureResponse' }, '403': { $ref: '#/components/responses/FailureResponse' }, '500': { $ref: '#/components/responses/FailureResponse' } }
+requirementSourceListAvailable:
+  get:
+    tags: [identity]
+    operationId: requirementSourceListAvailable
+    security: [{ sessionCookie: [] }]
+    parameters: [{ $ref: '#/components/parameters/WorkspaceID' }, { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Size' }]
+    responses: { '200': { $ref: '#/components/responses/RequirementSourceListResponse' }, '400': { $ref: '#/components/responses/FailureResponse' }, '401': { $ref: '#/components/responses/FailureResponse' }, '403': { $ref: '#/components/responses/FailureResponse' } }
+components:
+  parameters:
+    Page: { name: page, in: query, required: false, schema: { type: integer, minimum: 1, default: 1 } }
+    Size: { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    WorkspaceID: { name: workspaceId, in: query, required: false, schema: { type: string, minLength: 1 } }
+    WorkspaceIDRequired: { name: workspaceId, in: query, required: true, schema: { type: string, minLength: 1 } }
+  requestBodies:
+    DeleteUser: { required: true, content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/DeleteUserInput } } } }
+    SaveAccountProfile: { required: true, content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/SaveAccountProfileInput } } } }
+    SavePersonalInstructions: { required: true, content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/SavePersonalInstructionsInput } } } }
+    CreateOrganization: { required: true, content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/CreateOrganizationInput } } } }
+    OrganizationRevisionTarget: { required: true, content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/OrganizationRevisionTarget } } } }
+    CreateWorkspace: { required: true, content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/CreateWorkspaceInput } } } }
+    WorkspaceRevisionTarget: { required: true, content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/WorkspaceRevisionTarget } } } }
+    SetPlatformRole: { required: true, content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/SetPlatformRoleInput } } } }
+    CreatePlatformAccount: { required: true, content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/CreatePlatformAccountInput } } } }
+    SetUserStatus: { required: true, content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/SetUserStatusInput } } } }
+    WorkspaceAccessInvite: { required: true, content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/WorkspaceAccessInviteInput } } } }
+    WorkspaceAccessMemberCreate: { required: true, content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/WorkspaceAccessMemberCreateInput } } } }
+    WorkspaceAccessMemberAdd: { required: true, content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/WorkspaceAccessMemberAddInput } } } }
+    WorkspaceAccessMemberUpdate: { required: true, content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/WorkspaceAccessMemberUpdateInput } } } }
+    WorkspaceAccessMemberRemove: { required: true, content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/WorkspaceAccessMemberRemoveInput } } } }
+    WorkspaceAccessInvitationRevoke: { required: true, content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/WorkspaceAccessInvitationRevokeInput } } } }
+  responses:
+    AuthMeResponse: { description: Authenticated principal., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/AuthMeEnvelope } } } }
+    AccountProfileResponse: { description: Account profile., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/AccountProfileEnvelope } } } }
+    PersonalInstructionsResponse: { description: Current personal AI instructions., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/PersonalInstructionsEnvelope } } } }
+    PersonalInstructionsHistoryResponse: { description: "Up to 50 immutable revisions, newest first.", content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/PersonalInstructionsHistoryEnvelope } } } }
+    OrganizationResponse: { description: Organization., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/OrganizationEnvelope } } } }
+    OrganizationListResponse: { description: Paginated organizations., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/OrganizationListEnvelope } } } }
+    WorkspaceResponse: { description: Workspace., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/WorkspaceEnvelope } } } }
+    WorkspaceListResponse: { description: Paginated workspaces., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/WorkspaceListEnvelope } } } }
+    PlatformUserListResponse: { description: Paginated platform users., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/PlatformUserListEnvelope } } } }
+    WorkspaceMemberDirectoryResponse: { description: Active Workspace members visible to any member., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/WorkspaceMemberDirectoryEnvelope } } } }
+    WorkspaceCandidatesResponse: { description: Human account candidates., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/WorkspaceCandidatesEnvelope } } } }
+    WorkspaceMemberResponse: { description: Added Workspace member., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/WorkspaceMemberEnvelope } } } }
+    PlatformTelemetryResponse: { description: Platform telemetry snapshot., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/PlatformTelemetryEnvelope } } } }
+    RequirementSourceListResponse: { description: Paginated requirement sources., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/RequirementSourceListEnvelope } } } }
+    UpdatedResponse: { description: Update accepted., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/UpdatedEnvelope } } } }
+    DeletedResponse: { description: Removal completed., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/DeletedEnvelope } } } }
+    RevokedResponse: { description: Invitation revoked., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/RevokedEnvelope } } } }
+    WorkspaceAccessResponse: { description: Workspace members and pending invitations., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/WorkspaceAccessEnvelope } } } }
+    WorkspaceInvitationResultResponse: { description: Created invitation and one-time token., content: { application/json: { schema: { $ref: ../schemas/identity.yaml#/WorkspaceInvitationResultEnvelope } } } }
+    FailureResponse: { description: Classified failure., content: { application/json: { schema: { $ref: ../schemas/error-envelope.yaml } } } }

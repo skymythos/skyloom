@@ -1,0 +1,88 @@
+{
+  "scope": "一次正式运行、三种终态、两个独立通知目标、两版目标配置、每目标最多两次发送",
+  "verified": {
+    "ok": true,
+    "states": 1184,
+    "transitions": 3312
+  },
+  "counterexamples": {
+    "lose_terminal_event": {
+      "ok": false,
+      "property": "运行终态与持久结果事件一起提交",
+      "trace": [
+        "CommitTerminalResult(1)"
+      ],
+      "states": 4,
+      "transitions": 4
+    },
+    "duplicate_outbox": {
+      "ok": false,
+      "property": "同一事件与目标只有一条投递记录",
+      "trace": [
+        "CommitTerminalResult(1)",
+        "ProjectEventToDelivery(0)",
+        "ProjectEventToDelivery(0)"
+      ],
+      "states": 53,
+      "transitions": 88
+    },
+    "retarget_queued_delivery": {
+      "ok": false,
+      "property": "排队通知不能被配置编辑改投其他地址",
+      "trace": [
+        "EditNotificationURL(v2)",
+        "CommitTerminalResult(1)",
+        "ProjectEventToDelivery(0)",
+        "Send(endpoint=0, result=2xx)"
+      ],
+      "states": 84,
+      "transitions": 151
+    },
+    "send_disabled_endpoint": {
+      "ok": false,
+      "property": "已禁用目标不能继续发送",
+      "trace": [
+        "DisableEndpoint(0)",
+        "CommitTerminalResult(1)",
+        "ProjectEventToDelivery(0)",
+        "Send(endpoint=0, result=2xx)"
+      ],
+      "states": 105,
+      "transitions": 196
+    },
+    "export_all_fields": {
+      "ok": false,
+      "property": "只发送明确导出的结果字段",
+      "trace": [
+        "CommitTerminalResult(1)",
+        "ProjectEventToDelivery(0)",
+        "Send(endpoint=0, result=2xx)"
+      ],
+      "states": 54,
+      "transitions": 89
+    },
+    "rerun_on_notification": {
+      "ok": false,
+      "property": "通知重试不重新执行流程",
+      "trace": [
+        "CommitTerminalResult(1)",
+        "ProjectEventToDelivery(0)",
+        "Send(endpoint=0, result=2xx)"
+      ],
+      "states": 54,
+      "transitions": 89
+    }
+  },
+  "assumptions": [
+    "发布结果和事件的事务原子性",
+    "执行授权判断可信",
+    "固定版本配置和导出快照"
+  ],
+  "limits": [
+    "未证明生产实现",
+    "未证明跨模型组合",
+    "未证明真实HTTP签名或SSRF防护",
+    "未证明外部效果恰好一次；ack_lost后可以重复发送",
+    "未证明任意故障下最终送达"
+  ]
+}

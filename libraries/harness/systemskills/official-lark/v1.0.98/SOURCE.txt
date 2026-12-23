@@ -1,0 +1,3 @@
+Source: https://github.com/larksuite/cli/tree/ac81f5056ab88f37d581d25916f3dab85abfca76/skills
+Commit: ac81f5056ab88f37d581d25916f3dab85abfca76
+License: MIT; see LICENSE

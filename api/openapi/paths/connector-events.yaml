@@ -1,0 +1,738 @@
+{
+  "connectorEventsCatalog": {
+    "get": {
+      "tags": [
+        "connector-events"
+      ],
+      "operationId": "connectorEventsCatalog",
+      "summary": "List connector event providers, event types and flat fields",
+      "description": "Static catalog of providers that can deliver events into the Control Plane, the exact event types a subscription can match, and the flat data fields each event may carry. Any authenticated user can read it; it contains no workspace data or credentials.",
+      "security": [
+        {
+          "sessionCookie": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Connector event catalog",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/ConnectorEventCatalog"
+                  }
+                },
+                "required": [
+                  "code",
+                  "info",
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Authentication required"
+        }
+      }
+    }
+  },
+  "connectorEventsIngress": {
+    "get": {
+      "tags": [
+        "connector-events"
+      ],
+      "operationId": "connectorEventsIngress",
+      "summary": "Describe a connector event webhook ingress",
+      "description": "Returns the global connector webhook ingress; its signing secret is restricted to platform administrators.",
+      "security": [
+        {
+          "sessionCookie": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "workspaceId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        {
+          "name": "connectorId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Connector event ingress descriptor",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/ConnectorEventIngress"
+                  }
+                },
+                "required": [
+                  "code",
+                  "info",
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid query parameters"
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "Workspace access denied"
+        },
+        "404": {
+          "description": "Connector is unknown, disabled or has no event adapter"
+        },
+        "503": {
+          "description": "Connector event ingress is not configured"
+        }
+      }
+    }
+  },
+  "connectorEventsConnectors": {
+    "get": {
+      "tags": [
+        "connector-events"
+      ],
+      "operationId": "connectorEventsConnectors",
+      "summary": "List connector event sources with readiness",
+      "description": "Returns event sources and global readiness for an authorized workspace. No credentials are included.",
+      "security": [
+        {
+          "sessionCookie": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "workspaceId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Connector event sources and their readiness",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/ConnectorEventConnectorList"
+                  }
+                },
+                "required": [
+                  "code",
+                  "info",
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid query parameters"
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "Workspace access denied"
+        },
+        "503": {
+          "description": "Connector directory or verification evidence is unavailable"
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ConnectorEventField": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Flat data field of a normalized connector event. Event trigger parameter mapping refers to it by name.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Key in the normalized event data object."
+          },
+          "type": {
+            "type": "string",
+            "description": "Leaf type: string, number or boolean."
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "description"
+        ]
+      },
+      "ConnectorEventType": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Exact event type matched by subscriptions."
+          },
+          "description": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorEventField"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "description",
+          "fields"
+        ]
+      },
+      "ConnectorEventProvider": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorEventType"
+            }
+          }
+        },
+        "required": [
+          "provider",
+          "events"
+        ]
+      },
+      "ConnectorEventCatalog": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorEventProvider"
+            }
+          }
+        },
+        "required": [
+          "providers"
+        ]
+      },
+      "ConnectorEventConnector": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A connector that can source events, projected for the event trigger selector. Contains no secret, webhook URL or provider credential.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "True only when the connector is enabled and has a delivery verified with the current derived secret fingerprint."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "disabled",
+              "webhook_disabled",
+              "not_configured"
+            ],
+            "description": "Stable machine code explaining why ready is false. Omitted when ready is true."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "provider",
+          "ready"
+        ]
+      },
+      "ConnectorEventConnectorList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorEventConnector"
+            }
+          }
+        },
+        "required": [
+          "connectors"
+        ]
+      },
+      "ConnectorEventIngress": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "connectorId": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "Global connector webhook ingress path."
+          },
+          "webhookUrl": {
+            "type": "string",
+            "description": "Platform-managed Webhook public origin plus path; only the path when that origin is not configured."
+          },
+          "secret": {
+            "type": "string",
+            "description": "Signing secret; only returned to platform administrators."
+          }
+        },
+        "required": [
+          "connectorId",
+          "provider",
+          "path",
+          "webhookUrl"
+        ]
+      },
+      "ConnectorEventAdmin": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "connectorId": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "supported": {
+            "type": "boolean"
+          },
+          "connectorEnabled": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          },
+          "webhookUrl": {
+            "type": "string"
+          },
+          "secret": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "disabled",
+              "webhook_disabled",
+              "not_configured",
+              "unsupported"
+            ]
+          },
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "connectorId",
+          "provider",
+          "supported",
+          "connectorEnabled",
+          "enabled",
+          "ready",
+          "revision",
+          "path",
+          "webhookUrl"
+        ]
+      },
+      "ConnectorEventAdminSave": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "connectorId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "expectedRevision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connectorId",
+          "enabled",
+          "expectedRevision"
+        ]
+      },
+      "ConnectorEventService": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "listenAddress": {
+            "type": "string"
+          },
+          "publicBaseUrl": {
+            "type": "string",
+            "description": "Platform-managed Webhook HTTP(S) origin for the dedicated callback listener; empty when not configured."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "consolePublicBaseUrl": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Platform-managed Console HTTP(S) origin used for login callbacks and Console links; empty when not configured."
+          }
+        },
+        "required": [
+          "listenAddress",
+          "publicBaseUrl",
+          "revision",
+          "consolePublicBaseUrl"
+        ]
+      },
+      "ConnectorEventServiceSave": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "publicBaseUrl": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Platform-managed Webhook HTTP(S) origin for the dedicated callback listener; empty when not configured."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "consolePublicBaseUrl": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Platform-managed Console HTTP(S) origin used for login callbacks and Console links; empty when not configured."
+          }
+        },
+        "required": [
+          "publicBaseUrl",
+          "expectedRevision",
+          "consolePublicBaseUrl"
+        ]
+      }
+    }
+  },
+  "connectorEventsAdminGet": {
+    "get": {
+      "tags": [
+        "connector-events"
+      ],
+      "operationId": "connectorEventsAdminGet",
+      "summary": "Get global webhook configuration",
+      "security": [
+        {
+          "sessionCookie": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/ConnectorEventAdmin"
+                  }
+                },
+                "required": [
+                  "code",
+                  "info",
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "Platform administrator required"
+        },
+        "503": {
+          "description": "Service unavailable"
+        }
+      },
+      "parameters": [
+        {
+          "name": "connectorId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      ]
+    }
+  },
+  "connectorEventsAdminSave": {
+    "post": {
+      "tags": [
+        "connector-events"
+      ],
+      "operationId": "connectorEventsAdminSave",
+      "summary": "Save global webhook configuration",
+      "security": [
+        {
+          "sessionCookie": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/ConnectorEventAdmin"
+                  }
+                },
+                "required": [
+                  "code",
+                  "info",
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "Platform administrator required"
+        },
+        "503": {
+          "description": "Service unavailable"
+        },
+        "409": {
+          "description": "Revision conflict"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ConnectorEventAdminSave"
+            }
+          }
+        }
+      }
+    }
+  },
+  "connectorEventsService": {
+    "get": {
+      "tags": [
+        "connector-events"
+      ],
+      "operationId": "connectorEventsService",
+      "summary": "Get platform Console and Webhook public addresses",
+      "security": [
+        {
+          "sessionCookie": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/ConnectorEventService"
+                  }
+                },
+                "required": [
+                  "code",
+                  "info",
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "Platform administrator required"
+        },
+        "503": {
+          "description": "Service unavailable"
+        }
+      }
+    },
+    "post": {
+      "tags": [
+        "connector-events"
+      ],
+      "operationId": "connectorEventsServiceSave",
+      "summary": "Atomically save platform Console and Webhook public addresses without restarting",
+      "security": [
+        {
+          "sessionCookie": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/ConnectorEventService"
+                  }
+                },
+                "required": [
+                  "code",
+                  "info",
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "Platform administrator required"
+        },
+        "503": {
+          "description": "Service unavailable"
+        },
+        "400": {
+          "description": "Invalid public base URL or expected revision"
+        },
+        "409": {
+          "description": "Revision conflict"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ConnectorEventServiceSave"
+            }
+          }
+        }
+      }
+    }
+  }
+}

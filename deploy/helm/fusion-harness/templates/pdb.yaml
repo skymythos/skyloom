@@ -1,0 +1,50 @@
+{{- if .Values.pdb.enabled }}
+{{- $minAvailable := default 1 .Values.pdb.minAvailable }}
+{{- if gt (int (default 1 .Values.controlPlane.replicas)) 1 }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: fusion-control-plane
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: fusion-control-plane
+    app.kubernetes.io/part-of: fusion
+spec:
+  minAvailable: {{ $minAvailable }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: fusion-control-plane
+{{- end }}
+{{- if and .Values.mcpGateway.enabled (gt (int (default 1 .Values.mcpGateway.replicas)) 1) }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: fusion-mcp-gateway
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: fusion-mcp-gateway
+    app.kubernetes.io/part-of: fusion
+spec:
+  minAvailable: {{ $minAvailable }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: fusion-mcp-gateway
+{{- end }}
+{{- if and .Values.gateway.egress .Values.gateway.egress.enabled (ne (default "split" .Values.gateway.topology) "sidecar") (gt (int (default 1 .Values.gateway.egress.replicas)) 1) }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: fusion-gateway-egress
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: fusion-gateway-egress
+    app.kubernetes.io/part-of: fusion
+spec:
+  minAvailable: {{ $minAvailable }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: fusion-gateway-egress
+{{- end }}
+{{- end }}

@@ -1,0 +1,673 @@
+syntax = "proto3";
+
+package fusion.runner.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/SkyMythos-ai/fusion-harness/contracts/gen/go/fusion/runner/v1;runnerv1";
+
+// RunnerService owns execution state inside one Task Sandbox. Requests contain
+// only frozen execution inputs; the Runner never resolves Workspace policy or
+// floating resource versions.
+service RunnerService {
+  rpc Health(HealthRequest) returns (HealthResponse);
+  rpc StartExecution(StartExecutionRequest) returns (StartExecutionResponse);
+  rpc GetExecution(GetExecutionRequest) returns (GetExecutionResponse);
+  rpc WatchExecution(WatchExecutionRequest) returns (stream WatchExecutionResponse);
+  rpc ApplyCommand(ApplyCommandRequest) returns (ApplyCommandResponse);
+  rpc ReadSessionComposer(ReadSessionComposerRequest) returns (ReadSessionComposerResponse);
+  // Reads durable evidence only; never reserves, dispatches or replays a command.
+  rpc GetCommandResult(GetCommandResultRequest) returns (GetCommandResultResponse);
+  rpc ReadEventContent(ReadEventContentRequest) returns (ReadEventContentResponse);
+  // Reads bounded, redacted logs from server-owned Task/WorkNode locations.
+  // No caller-controlled path or command is accepted.
+  rpc ReadDiagnosticLogs(ReadDiagnosticLogsRequest) returns (ReadDiagnosticLogsResponse);
+  rpc ListStageFiles(ListStageFilesRequest) returns (ListStageFilesResponse);
+  rpc ReadStageFile(ReadStageFileRequest) returns (ReadStageFileResponse);
+  // Runs one bounded Task workspace operation against a server-resolved stage scope.
+  rpc TaskWorkspace(TaskWorkspaceRequest) returns (TaskWorkspaceResponse);
+  // Reads the Git-native diff for one immutable Stage attempt. The Runner
+  // resolves both base and attempt refs; callers never supply a repository or
+  // revision.
+  rpc ReadTaskDiff(ReadTaskDiffRequest) returns (ReadTaskDiffResponse);
+  rpc PublishMergeRequest(PublishMergeRequestRequest) returns (PublishMergeRequestResponse);
+  rpc ExportRuntime(ExportRuntimeRequest) returns (stream ExportRuntimeResponse);
+  rpc ImportRuntime(stream ImportRuntimeRequest) returns (ImportRuntimeResponse);
+  // VerifyRuntimeRestore proves that an imported, idle runtime owns the
+  // expected snapshot and generations before the Control Plane publishes its
+  // route. It never schedules execution.
+  rpc VerifyRuntimeRestore(VerifyRuntimeRestoreRequest) returns (VerifyRuntimeRestoreResponse);
+}
+
+message HealthRequest {}
+
+message ReadDiagnosticLogsRequest {
+  string workspace_id = 1;
+  string task_id = 2;
+  string work_node_id = 3;
+  int64 attempt = 4;
+  int64 generation = 5;
+  string source = 6;
+  int64 limit = 7;
+}
+
+message ReadDiagnosticLogsResponse {
+  string task_id = 1;
+  string work_node_id = 2;
+  int64 attempt = 3;
+  int64 generation = 4;
+  repeated DiagnosticLog logs = 5;
+}
+
+message DiagnosticLog {
+  string source = 1;
+  string name = 2;
+  string scope = 3;
+  string text = 4;
+  bool truncated = 5;
+  string modified_at = 6;
+}
+
+message HealthResponse {
+  bool serving = 1;
+  string reason_code = 2;
+}
+
+message VerifyRuntimeRestoreRequest {
+  string workspace_id = 1;
+  string task_id = 2;
+  string snapshot_id = 3;
+  uint64 runtime_generation = 4;
+  uint64 execution_generation = 5;
+}
+
+message VerifyRuntimeRestoreResponse {
+  ExecutionProjection execution = 1;
+}
+
+// RunnerErrorDetail is attached to gRPC status details for stable, fail-closed
+// machine handling. The human-readable status message remains generic and
+// must never contain supervisor credentials or archive content.
+message RunnerErrorDetail {
+  RunnerErrorReason reason = 1;
+}
+
+enum RunnerErrorReason {
+  RUNNER_ERROR_REASON_UNSPECIFIED = 0;
+  RUNNER_ERROR_REASON_TASK_NOT_FOUND = 1;
+  RUNNER_ERROR_REASON_STAGE_NOT_RUNNING = 2;
+  RUNNER_ERROR_REASON_STAGE_NOT_RESTARTABLE = 3;
+  RUNNER_ERROR_REASON_STAGE_NOT_RESUMABLE = 4;
+  RUNNER_ERROR_REASON_RESUME_BLOCKED = 5;
+  RUNNER_ERROR_REASON_SIDE_EFFECT_CONFIRMATION_REQUIRED = 6;
+  RUNNER_ERROR_REASON_EVENT_CONTENT_NOT_FOUND = 7;
+  RUNNER_ERROR_REASON_STAGE_FILE_NOT_FOUND = 8;
+  RUNNER_ERROR_REASON_STAGE_FILES_UNAVAILABLE = 9;
+  RUNNER_ERROR_REASON_RUNTIME_ARCHIVE_INVALID = 10;
+  RUNNER_ERROR_REASON_RUNTIME_ARCHIVE_ASSIGNED = 11;
+  RUNNER_ERROR_REASON_EXECUTION_MANIFEST_INVALID = 12;
+  RUNNER_ERROR_REASON_SESSION_MODEL_UNAVAILABLE = 13;
+  RUNNER_ERROR_REASON_SESSION_CHANGED = 14;
+  RUNNER_ERROR_REASON_SESSION_CONTINUATION_UNAVAILABLE = 15;
+  RUNNER_ERROR_REASON_SESSION_CONTINUATION_BUSY = 16;
+}
+
+message StartExecutionRequest {
+  FrozenExecutionSpec spec = 1;
+  string idempotency_key = 2;
+  // Pod-internal launch material. It is intentionally outside the frozen Spec
+  // and its digest because it may contain short-lived supervisor credentials.
+  ExecutionBootstrap bootstrap = 3;
+}
+
+message ExecutionBootstrap {
+  PublishConfig publish = 1;
+}
+
+message StartExecutionResponse {
+  string task_id = 1;
+  uint64 execution_generation = 2;
+}
+
+message FrozenExecutionSpec {
+  // Manifest YAML is the sole frozen execution authority. Runner must verify
+  // both digests and reject unknown fields before materialization.
+  string manifest_schema = 1;
+  bytes manifest_yaml = 2;
+  string manifest_sha256 = 3;
+  int64 frozen_at_unix_millis = 4;
+  string spec_digest = 5;
+}
+
+message GetExecutionRequest {
+  string task_id = 1;
+  string workspace_id = 2;
+}
+
+message GetExecutionResponse {
+  ExecutionProjection execution = 1;
+  // Canonical observability/v1 Fact documents from the durable execution journal.
+  repeated bytes observation_facts_json = 2;
+}
+
+message ExecutionProjection {
+  string task_id = 1;
+  string workspace_id = 2;
+  ExecutionStatus status = 3;
+  uint64 runtime_generation = 4;
+  uint64 execution_generation = 5;
+  uint64 last_event_sequence = 6;
+  repeated StageProjection worknodes = 7;
+  repeated ArtifactProjection artifacts = 8;
+  string failure_code = 9;
+  string failure_message = 10;
+  PendingApprovalProjection pending_approval = 11;
+  MergeRequestProjection merge_request = 12;
+  // Canonical userquestion/v1 Question documents, including TaskScope.
+  repeated bytes questions_json = 13;
+  repeated ApprovalRecordProjection approval_journal = 14;
+  // JSON-encoded workspace/checkpoint/v1 Ref captured with this execution snapshot.
+  bytes workspace_checkpoint_json = 15;
+}
+
+message PendingApprovalProjection {
+  string approval_id = 1;
+  string work_node_id = 2;
+  uint32 attempt = 3;
+  uint64 execution_generation = 4;
+  ArtifactProjection artifact = 5;
+  int64 requested_at_unix_millis = 6;
+  int64 expires_at_unix_millis = 7;
+  google.protobuf.Timestamp requested_at = 8;
+}
+
+enum ExecutionStatus {
+  EXECUTION_STATUS_UNSPECIFIED = 0;
+  EXECUTION_STATUS_PENDING = 1;
+  EXECUTION_STATUS_RUNNING = 2;
+  EXECUTION_STATUS_PAUSED = 3;
+  EXECUTION_STATUS_COMPLETED = 4;
+  EXECUTION_STATUS_FAILED = 5;
+  EXECUTION_STATUS_CANCELED = 6;
+}
+
+message StageProjection {
+  string work_node_id = 1;
+  StageStatus status = 2;
+  uint32 attempt = 3;
+  int64 started_at_unix_millis = 4;
+  int64 completed_at_unix_millis = 5;
+  string failure_code = 6;
+  string failure_message = 7;
+  // Frozen code identity and observable result of the current attempt.
+  string code_revision = 8;
+  string result = 9;
+  // WorkNode generation associated with this observed attempt.
+  uint32 generation = 10;
+}
+
+enum StageStatus {
+  STAGE_STATUS_UNSPECIFIED = 0;
+  STAGE_STATUS_PENDING = 1;
+  STAGE_STATUS_RUNNING = 2;
+  STAGE_STATUS_COMPLETED = 3;
+  STAGE_STATUS_FAILED = 4;
+  STAGE_STATUS_SUPERSEDED = 5;
+}
+
+message ArtifactProjection {
+  string work_node_id = 1;
+  uint32 attempt = 2;
+  string name = 3;
+  string path = 4;
+  int64 size_bytes = 5;
+  string digest = 6;
+  string media_type = 7;
+}
+
+message WatchExecutionRequest {
+  string task_id = 1;
+  string workspace_id = 2;
+  uint64 after_sequence = 3;
+}
+
+message ExecutionEvent {
+  string task_id = 1;
+  uint64 sequence = 2;
+  int64 occurred_at_unix_millis = 3;
+  ExecutionEventType type = 4;
+  string work_node_id = 5;
+  uint32 attempt = 6;
+  ExecutionProjection projection = 7;
+  string content_ref = 8;
+  AgentSessionEvent session = 9;
+}
+
+message AgentSessionEvent {
+  uint32 schema_version = 1;
+  string event_type = 2;
+  string session_id = 3;
+  string message = 4;
+  EventContentReference content = 5;
+  string summary = 6;
+  string tool_name = 7;
+  string tool_call_id = 8;
+  int64 duration_millis = 9;
+  int64 input_tokens = 10;
+  int64 output_tokens = 11;
+  int64 reasoning_tokens = 12;
+  int64 cache_read_tokens = 13;
+  int64 cache_write_tokens = 14;
+  string provider_id = 15;
+  string model_id = 16;
+  string runtime = 17;
+  string agent_name = 18;
+  bytes data_json = 19;
+}
+
+message EventContentReference {
+  string id = 1;
+  int64 size_bytes = 2;
+  string sha256 = 3;
+  uint32 preview_bytes = 4;
+}
+
+message WatchExecutionResponse {
+  oneof response {
+    WatchExecutionAck ack = 1;
+    ExecutionEvent event = 2;
+  }
+}
+
+message WatchExecutionAck {
+  string subscription_id = 1;
+  uint64 current_sequence = 2;
+}
+
+enum ExecutionEventType {
+  EXECUTION_EVENT_TYPE_UNSPECIFIED = 0;
+  EXECUTION_EVENT_TYPE_RUNTIME_STARTED = 1;
+  EXECUTION_EVENT_TYPE_STAGE_STARTED = 2;
+  EXECUTION_EVENT_TYPE_STAGE_COMPLETED = 3;
+  EXECUTION_EVENT_TYPE_STAGE_FAILED = 4;
+  EXECUTION_EVENT_TYPE_APPROVAL_REQUIRED = 5;
+  EXECUTION_EVENT_TYPE_ARTIFACT_PUBLISHED = 6;
+  EXECUTION_EVENT_TYPE_TASK_COMPLETED = 7;
+  EXECUTION_EVENT_TYPE_TASK_FAILED = 8;
+  EXECUTION_EVENT_TYPE_RUNTIME_UNREACHABLE = 9;
+  EXECUTION_EVENT_TYPE_AGENT_SESSION = 10;
+  EXECUTION_EVENT_TYPE_QUESTION_UPDATED = 11;
+}
+
+message ApplyCommandRequest {
+  string task_id = 1;
+  string workspace_id = 2;
+  string requested_by_user_id = 3;
+  string idempotency_key = 4;
+  ExecutionCommand command = 5;
+}
+
+message ExecutionCommand {
+  oneof command {
+    PauseCommand pause = 1;
+    CancelCommand cancel = 2;
+    RestartStageCommand restart_stage = 3;
+    ResumeStageCommand resume_stage = 4;
+    SendMessageCommand send_message = 5;
+    InterveneCommand intervene = 6;
+    StopSessionCommand stop_session = 7;
+    ApprovalDecisionCommand approval_decision = 8;
+    RespondQuestionCommand respond_question = 11;
+    SessionModelMessageCommand session_model_message = 12;
+    SessionQueueCommand session_queue = 13;
+  }
+}
+
+message RespondQuestionCommand {
+  string question_id = 1;
+  string action = 2;
+  bytes answers_json = 3;
+  uint64 expected_revision = 4;
+  string work_node_id = 5;
+  uint32 attempt = 6;
+  uint64 expected_execution_generation = 7;
+}
+
+message PauseCommand {}
+
+message CancelCommand {
+  string reason = 1;
+}
+
+message RestartStageCommand {
+  string work_node_id = 1;
+  GitSelection git = 2;
+  PublishConfig publish = 3;
+}
+
+message ResumeStageCommand {
+  string work_node_id = 1;
+  // Deprecated compatibility shorthand. A complete directive takes precedence.
+  string instruction = 2;
+  uint64 expected_execution_generation = 3;
+  ResumeDirective directive = 4;
+  GitSelection git = 5;
+  PublishConfig publish = 6;
+  bool confirm_side_effects = 7;
+  int64 expected_attempt = 8;
+  string expected_session_id = 9;
+  int64 expected_runtime_generation = 10;
+}
+
+message TaskWorkspaceScope {
+  string workspace_id = 1;
+  string task_id = 2;
+  string work_node_id = 3;
+  int64 attempt = 4;
+  uint64 execution_generation = 5;
+  uint64 runtime_generation = 6;
+  string session_id = 7;
+}
+
+message TaskWorkspaceRequest {
+  TaskWorkspaceScope target = 1;
+  string area = 2;
+  string operation = 3;
+  bytes payload_json = 4;
+  string requested_by_user_id = 5;
+}
+
+message TaskWorkspaceResponse {
+  bytes data_json = 1;
+}
+
+// GitSelection is the frozen, non-secret connector selection. PublishConfig
+// is a pod-internal supervisor handoff and therefore must never be persisted,
+// emitted in events, or included in error details.
+message GitSelection {
+  string connector_id = 1;
+  uint64 connector_revision = 2;
+  uint64 credential_revision = 3;
+  string provider = 4;
+  string repository_authority = 5;
+  string base_revision = 6;
+}
+
+message PublishConfig {
+  string git_token = 1;
+  string provider = 2;
+  string api_base_url = 3;
+  string proxy_address = 4;
+  string proxy_user = 5;
+  string proxy_token = 6;
+}
+
+message ResumeDirective {
+  string id = 1;
+  string target_work_node_id = 2;
+  string text = 3;
+  string text_sha256 = 4;
+  int64 text_size = 5;
+  string markdown = 6;
+  string markdown_sha256 = 7;
+  int64 markdown_size = 8;
+  string filename = 9;
+  string created_by = 10;
+  int64 created_at_unix_millis = 11;
+}
+
+message SendMessageCommand {
+  string work_node_id = 1;
+  string message = 2;
+}
+
+message InterveneCommand {
+  string work_node_id = 1;
+  string message = 2;
+}
+
+// A distinct command prevents old Runners from silently ignoring a model
+// override and executing the message with the original model.
+message SessionModelMessageCommand {
+  string work_node_id = 1;
+  string message = 2;
+  bytes model_selection_json = 3;
+  string expected_session_id = 4;
+  bool force = 5;
+  string message_id = 6;
+  // Transient resolved instructions and MCP grants. Never persisted in a Snapshot.
+  bytes composer_runtime_json = 7;
+  int64 expected_attempt = 8;
+  uint64 expected_execution_generation = 9;
+  int64 expected_runtime_generation = 10;
+}
+
+message SessionQueueCommand {
+  string work_node_id = 1;
+  bytes control_json = 2;
+  // Refreshed invocation-scoped grants indexed by queued message ID.
+  bytes composer_runtime_json = 3;
+}
+
+message ReadSessionComposerRequest {
+  string workspace_id = 1;
+  string task_id = 2;
+  string work_node_id = 3;
+  string expected_session_id = 4;
+  string requested_by_user_id = 5;
+  string kind = 6;
+  bytes model_selection_json = 7;
+}
+
+message ReadSessionComposerResponse {
+  bytes data_json = 1;
+}
+
+// StopSessionCommand cancels only the current native ACP turn. The Runner
+// keeps the Stage session binding alive so a later message can continue it.
+message StopSessionCommand {
+  string work_node_id = 1;
+}
+
+message ApprovalDecisionCommand {
+  string approval_id = 1;
+  uint64 expected_execution_generation = 2;
+  ApprovalDecision decision = 3;
+  string reason = 4;
+  string expected_artifact_digest = 5;
+  google.protobuf.Timestamp expected_requested_at = 6;
+  string expected_work_node_id = 7;
+  // An approval can complete a Task whose Runner restarted and lost the
+  // in-memory credential. Same handling as ResumeStageCommand.publish.
+  PublishConfig publish = 8;
+}
+
+enum ApprovalDecision {
+  APPROVAL_DECISION_UNSPECIFIED = 0;
+  APPROVAL_DECISION_APPROVE = 1;
+  APPROVAL_DECISION_REQUEST_CHANGES = 2;
+  APPROVAL_DECISION_REJECT = 3;
+  APPROVAL_DECISION_TIMEOUT = 4;
+}
+
+message ApplyCommandResponse {
+  ExecutionProjection execution = 1;
+}
+
+message ApprovalRecordProjection {
+  string command_id = 1;
+  string approval_id = 2;
+  ApprovalDecision decision = 3;
+  string reason = 4;
+  int64 decided_at_unix_millis = 5;
+  google.protobuf.Timestamp requested_at = 6;
+  uint64 execution_generation = 7;
+  string artifact_digest = 8;
+  string work_node_id = 9;
+}
+
+message GetCommandResultRequest {
+  string task_id = 1;
+  string workspace_id = 2;
+  string requested_by_user_id = 3;
+  string idempotency_key = 4;
+  // Original command content is required to verify the persisted fingerprint.
+  ExecutionCommand command = 5;
+}
+
+enum CommandResultStatus {
+  COMMAND_RESULT_STATUS_UNSPECIFIED = 0;
+  COMMAND_RESULT_STATUS_NOT_FOUND = 1;
+  COMMAND_RESULT_STATUS_IN_PROGRESS = 2;
+  COMMAND_RESULT_STATUS_OUTCOME_UNKNOWN = 3;
+  COMMAND_RESULT_STATUS_COMPLETED = 4;
+  COMMAND_RESULT_STATUS_CONFLICT = 5;
+}
+
+message GetCommandResultResponse {
+  CommandResultStatus status = 1;
+  // Present only for completed commands; this is saved evidence, not current state.
+  ExecutionProjection execution = 2;
+}
+
+message ReadEventContentRequest {
+  string task_id = 1;
+  string workspace_id = 2;
+  string content_ref = 3;
+  int64 offset = 4;
+  int32 limit = 5;
+}
+
+message ReadEventContentResponse {
+  bytes content = 1;
+  int64 next_offset = 2;
+  bool eof = 3;
+}
+
+enum StageFileScope {
+  STAGE_FILE_SCOPE_UNSPECIFIED = 0;
+  STAGE_FILE_SCOPE_WORKSPACE = 1;
+  STAGE_FILE_SCOPE_ARTIFACTS = 2;
+}
+
+message ListStageFilesRequest {
+  string task_id = 1;
+  string workspace_id = 2;
+  string work_node_id = 3;
+  StageFileScope scope = 4;
+}
+
+message ListStageFilesResponse {
+  repeated StageFile files = 1;
+  string revision = 2;
+}
+
+message StageFile {
+  string path = 1;
+  int64 size_bytes = 2;
+  bool directory = 3;
+  string digest = 4;
+  string digest_algorithm = 5;
+  string media_type = 6;
+  bool text = 7;
+}
+
+message ReadStageFileRequest {
+  string task_id = 1;
+  string workspace_id = 2;
+  string work_node_id = 3;
+  StageFileScope scope = 4;
+  string path = 5;
+  int64 offset = 6;
+  int32 limit = 7;
+}
+
+message ReadStageFileResponse {
+  bytes content = 1;
+  int64 next_offset = 2;
+  bool eof = 3;
+  StageFile file = 4;
+  string revision = 5;
+}
+
+message ReadTaskDiffRequest {
+  string task_id = 1;
+  string workspace_id = 2;
+  string work_node_id = 3;
+  int64 offset = 4;
+  int32 limit = 5;
+}
+
+message ReadTaskDiffResponse {
+  string base_revision = 1;
+  string revision = 2;
+  bytes content = 3;
+  int64 next_offset = 4;
+  bool eof = 5;
+}
+
+message PublishMergeRequestRequest {
+  string task_id = 1;
+  string workspace_id = 2;
+  // Resolved by the Control Plane for this invocation only. The Runner must
+  // not persist this credential in Task snapshots or execution state.
+  PublishConfig publish = 3;
+}
+
+message PublishMergeRequestResponse {
+  MergeRequestProjection merge_request = 1;
+}
+
+message MergeRequestProjection {
+  string provider = 1;
+  string branch = 2;
+  string url = 3;
+  int32 number = 4;
+}
+
+message ExportRuntimeRequest {
+  string task_id = 1;
+  string workspace_id = 2;
+  string snapshot_id = 3;
+}
+
+message ExportRuntimeResponse {
+  string task_id = 1;
+  string snapshot_id = 2;
+  uint64 sequence = 3;
+  bytes data = 4;
+  string digest = 5;
+  bool final_chunk = 6;
+  // Present only on sequence zero. It binds this byte stream to the frozen
+  // source runtime identity before the first archive bytes are consumed.
+  RuntimeArchiveManifest manifest = 7;
+}
+
+message ImportRuntimeRequest {
+  string task_id = 1;
+  string snapshot_id = 2;
+  uint64 sequence = 3;
+  bytes data = 4;
+  string digest = 5;
+  bool final_chunk = 6;
+  // Required only on sequence zero. All following frames inherit this exact
+  // identity and must not repeat or change it.
+  RuntimeArchiveManifest source_manifest = 7;
+  uint64 target_runtime_generation = 8;
+}
+
+message ImportRuntimeResponse {
+  string task_id = 1;
+  string snapshot_id = 2;
+  string digest = 3;
+  RuntimeArchiveManifest manifest = 4;
+}
+
+message RuntimeArchiveManifest {
+  uint32 version = 1;
+  string task_id = 2;
+  string workspace_id = 3;
+  uint64 runtime_generation = 4;
+  uint64 execution_generation = 5;
+  int64 created_at_unix_millis = 6;
+}

@@ -1,0 +1,4 @@
+#!/bin/sh
+# 统计文件行数并输出 CLI 标记，证明命令随 CLI 包下载并在 PATH 中。
+[ -r "$1" ] || { echo "usage: e2e-count <file>" >&2; exit 2; }
+echo "CLI_MARK=cli-8e4 lines=$(wc -l < "$1" | tr -d ' ')"

@@ -1,0 +1,139 @@
+connectionStatus:
+  post:
+    tags: [marketplace]
+    operationId: marketplaceMcpConnectionStatus
+    summary: Read the current user's connection status for an authorized MCP release
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/idempotency'}]
+    requestBody: {$ref: '#/bindingBody'}
+    responses:
+      '200':
+        description: Current personal connection status
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, info, data]
+              properties:
+                code: {type: string}
+                info: {type: string}
+                data:
+                  type: object
+                  required: [connectionId, authStatus]
+                  properties:
+                    connectionId: {type: string}
+                    authStatus: {type: string}
+                    callbackUrl: {type: string, description: "系统生成的 OAuth 回调地址，未配置 HTTPS 时缺省。"}
+                    personalSecretConfigured: {type: boolean, description: "当前个人连接是否已经解析出 Client Secret，不返回原文。"}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '403': {description: Asset or configuration access denied}
+      '422': {description: Missing personal parameters}
+      '502': {description: Gateway failure}
+      '503': {description: Gateway unavailable}
+oauthBegin:
+  post:
+    tags: [marketplace]
+    operationId: marketplaceMcpOauthBegin
+    summary: Begin OAuth for the current user's authorized MCP release
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/idempotency'}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/binding'}
+              - type: object
+                required: [returnTo]
+                properties:
+                  returnTo: {type: string, pattern: '^/[^/]'}
+    responses:
+      '200':
+        description: Authorization URL with a single-use state
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, info, data]
+              properties:
+                code: {type: string}
+                info: {type: string}
+                data:
+                  type: object
+                  required: [url]
+                  properties:
+                    url: {type: string, format: uri}
+      '400': {description: Invalid request or return path}
+      '401': {description: Authentication required}
+      '403': {description: Asset or configuration access denied}
+      '422': {description: Missing personal parameters}
+      '502': {description: Gateway failure}
+      '503': {description: Gateway unavailable}
+oauthRevoke:
+  post:
+    tags: [marketplace]
+    operationId: marketplaceMcpOauthRevoke
+    summary: Revoke OAuth for the current user's authorized MCP release
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/idempotency'}]
+    requestBody: {$ref: '#/bindingBody'}
+    responses:
+      '200':
+        description: Personal authorization revoked
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, info, data]
+              properties:
+                code: {type: string}
+                info: {type: string}
+                data:
+                  type: object
+                  required: [revoked]
+                  properties:
+                    revoked: {type: boolean}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '403': {description: Asset or configuration access denied}
+      '422': {description: Missing personal parameters}
+      '502': {description: Gateway failure}
+      '503': {description: Gateway unavailable}
+oauthCallback:
+  get:
+    tags: [marketplace]
+    operationId: marketplaceMcpOauthCallback
+    summary: Consume the Gateway OAuth state once and return to a local path
+    security: []
+    parameters:
+      - {in: query, name: state, required: true, schema: {type: string, minLength: 1}}
+      - {in: query, name: code, schema: {type: string}}
+      - {in: query, name: error, schema: {type: string}}
+    responses:
+      '303':
+        description: Return to the recorded local path
+        headers:
+          Location: {schema: {type: string}}
+      '400': {description: Invalid or consumed OAuth state}
+      '502': {description: Gateway failure}
+      '503': {description: Gateway unavailable}
+binding:
+  type: object
+  required: [assetId, version, workspaceId, environmentId]
+  properties:
+    assetId: {type: string, minLength: 1}
+    version: {type: string, minLength: 1}
+    workspaceId: {type: string, minLength: 1}
+    environmentId: {type: string, minLength: 1}
+bindingBody:
+  required: true
+  content:
+    application/json:
+      schema: {$ref: '#/binding'}
+idempotency:
+  in: header
+  name: Idempotency-Key
+  required: true
+  schema: {type: string}

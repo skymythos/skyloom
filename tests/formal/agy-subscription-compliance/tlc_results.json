@@ -1,0 +1,218 @@
+{
+  "ok": true,
+  "spec": "AGYSubscriptionCompliance.tla",
+  "config": "AGYSubscriptionCompliance.cfg",
+  "primary": {
+    "ok": true,
+    "states": 54,
+    "distinct": 22,
+    "depth": 10,
+    "violation": "",
+    "violation_kind": "",
+    "trace": []
+  },
+  "mutants": [
+    {
+      "name": "allow_saas_agy",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NoSaaSConsumerAGY",
+      "violation_kind": "invariant",
+      "states": 3,
+      "distinct": 3,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ topology = \"saas\" /\\ turn_runtime = \"none\" /\\ login_state = \"signed_out\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 0"
+        },
+        {
+          "step": "2",
+          "action": "StartLogin line 63, col 5 to line 71, col 150 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"saas\" /\\ turn_runtime = \"none\" /\\ login_state = \"pending\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 0"
+        }
+      ]
+    },
+    {
+      "name": "concurrent_logout_during_turn",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "ProfileLockAndRevisionIsolation",
+      "violation_kind": "invariant",
+      "states": 27,
+      "distinct": 13,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"none\" /\\ login_state = \"signed_out\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 0"
+        },
+        {
+          "step": "2",
+          "action": "StartLogin line 63, col 5 to line 71, col 150 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"none\" /\\ login_state = \"pending\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 0"
+        },
+        {
+          "step": "3",
+          "action": "CompleteLogin line 75, col 5 to line 81, col 136 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"none\" /\\ login_state = \"connected\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 1"
+        },
+        {
+          "step": "4",
+          "action": "StartTurn line 92, col 5 to line 110, col 114 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"agy\" /\\ login_state = \"connected\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 1 /\\ rwlock = 1 /\\ profile_rev = 1"
+        },
+        {
+          "step": "5",
+          "action": "RequestLogout line 122, col 5 to line 125, col 167 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"agy\" /\\ login_state = \"connected\" /\\ owner_active = TRUE /\\ logout_req = TRUE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 1 /\\ rwlock = 1 /\\ profile_rev = 1"
+        },
+        {
+          "step": "6",
+          "action": "ExecuteLogout line 129, col 5 to line 134, col 138 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"agy\" /\\ login_state = \"signed_out\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 1 /\\ rwlock = 1 /\\ profile_rev = 1"
+        }
+      ]
+    },
+    {
+      "name": "fallback_to_pi",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "StrictAGYRuntimeOnly",
+      "violation_kind": "invariant",
+      "states": 15,
+      "distinct": 8,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"none\" /\\ login_state = \"signed_out\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 0"
+        },
+        {
+          "step": "2",
+          "action": "StartLogin line 63, col 5 to line 71, col 150 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"none\" /\\ login_state = \"pending\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 0"
+        },
+        {
+          "step": "3",
+          "action": "CompleteLogin line 75, col 5 to line 81, col 136 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"none\" /\\ login_state = \"connected\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 1"
+        },
+        {
+          "step": "4",
+          "action": "StartTurn line 92, col 5 to line 110, col 114 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"pi\" /\\ login_state = \"connected\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 1 /\\ rwlock = 1 /\\ profile_rev = 1"
+        }
+      ]
+    },
+    {
+      "name": "inherit_gemini_api_key",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NoTaintedEnvLaunch",
+      "violation_kind": "invariant",
+      "states": 15,
+      "distinct": 8,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"none\" /\\ login_state = \"signed_out\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 0"
+        },
+        {
+          "step": "2",
+          "action": "StartLogin line 63, col 5 to line 71, col 150 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"none\" /\\ login_state = \"pending\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 0"
+        },
+        {
+          "step": "3",
+          "action": "CompleteLogin line 75, col 5 to line 81, col 136 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"none\" /\\ login_state = \"connected\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 1"
+        },
+        {
+          "step": "4",
+          "action": "StartTurn line 92, col 5 to line 110, col 114 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"agy\" /\\ login_state = \"connected\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = TRUE /\\ turn_rev = 1 /\\ rwlock = 1 /\\ profile_rev = 1"
+        }
+      ]
+    },
+    {
+      "name": "reuse_stale_revision",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "ProfileLockAndRevisionIsolation",
+      "violation_kind": "invariant",
+      "states": 13,
+      "distinct": 7,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"none\" /\\ login_state = \"signed_out\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 0"
+        },
+        {
+          "step": "2",
+          "action": "StartLogin line 63, col 5 to line 71, col 150 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"none\" /\\ login_state = \"pending\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 0"
+        },
+        {
+          "step": "3",
+          "action": "CompleteLogin line 75, col 5 to line 81, col 136 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"none\" /\\ login_state = \"connected\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 1"
+        },
+        {
+          "step": "4",
+          "action": "StartTurn line 92, col 5 to line 110, col 114 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"agy\" /\\ login_state = \"connected\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 1 /\\ profile_rev = 1"
+        }
+      ]
+    },
+    {
+      "name": "skip_callback_state_check",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "OAuthCallbackStateMatch",
+      "violation_kind": "invariant",
+      "states": 9,
+      "distinct": 6,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"none\" /\\ login_state = \"signed_out\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 0"
+        },
+        {
+          "step": "2",
+          "action": "StartLogin line 63, col 5 to line 71, col 150 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"none\" /\\ login_state = \"pending\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 0"
+        },
+        {
+          "step": "3",
+          "action": "CompleteLogin line 75, col 5 to line 81, col 136 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"none\" /\\ login_state = \"connected\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = FALSE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 1"
+        }
+      ]
+    },
+    {
+      "name": "skip_group_guard",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "SingleOwnerNonGroupOnly",
+      "violation_kind": "invariant",
+      "states": 7,
+      "distinct": 5,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"none\" /\\ login_state = \"signed_out\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = FALSE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 0"
+        },
+        {
+          "step": "2",
+          "action": "StartLogin line 63, col 5 to line 71, col 150 of module AGYSubscriptionCompliance",
+          "state": "/\\ topology = \"private\" /\\ turn_runtime = \"none\" /\\ login_state = \"pending\" /\\ owner_active = TRUE /\\ logout_req = FALSE /\\ last_cb_matched = TRUE /\\ turn_in_group = FALSE /\\ login_in_group = TRUE /\\ turn_env_tainted = FALSE /\\ turn_rev = 0 /\\ rwlock = 0 /\\ profile_rev = 0"
+        }
+      ]
+    }
+  ]
+}

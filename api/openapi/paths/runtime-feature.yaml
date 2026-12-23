@@ -1,0 +1,65 @@
+browserFeature:
+  get:
+    tags: [runtime-admin]
+    operationId: developmentEnvironmentBrowserFeature
+    summary: 查询本人运行中 Sandbox 的可选浏览器功能
+    security: [{sessionCookie: []}]
+    parameters:
+      - {name: id, in: query, required: true, schema: {type: string, minLength: 1}}
+    responses:
+      '200': {$ref: '#/components/responses/Feature'}
+      '400': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '401': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '403': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '404': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '409': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '503': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+browserFeatureControl:
+  post:
+    tags: [runtime-admin]
+    operationId: developmentEnvironmentBrowserFeatureControl
+    summary: 受理可选浏览器安装、启动、停止或卸载命令
+    description: 默认不下载。enable 安装并启动，start 只使用已安装缓存，stop 保留缓存，uninstall 删除可选组件；命令受理不代表下载或启动完成。enable 与 start 可携带 mode（headless 或 headed，省略时沿用当前模式）；运行中切换 mode 会重启浏览器并中断当前浏览器会话。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: './runtime-admin.yaml#/components/parameters/RuntimeAdminIdempotencyKey'}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '../schemas/runtime-feature.yaml#/BrowserFeatureCommand'}
+    responses:
+      '200': {$ref: '#/components/responses/Feature'}
+      '400': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '401': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '403': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '404': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '409': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '503': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+metrics:
+  get:
+    tags: [runtime-admin]
+    operationId: developmentEnvironmentMetrics
+    summary: 查询本人个人云电脑的 CPU、内存与云盘实时用量及历史轨迹
+    description: 仅查询当前本人、指定 ID 的个人云电脑实例；停止状态不会唤醒实例，旧运行时返回 unsupported。
+    security: [{sessionCookie: []}]
+    parameters:
+      - {name: id, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: window, in: query, required: false, schema: {$ref: '../schemas/runtime-feature.yaml#/DevelopmentEnvironmentMetricsWindow'}}
+    responses:
+      '200': {$ref: '#/components/responses/DevelopmentMetrics'}
+      '400': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '401': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '403': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+      '404': {$ref: './runtime-admin.yaml#/components/responses/RuntimeAdminErrorResponse'}
+components:
+  responses:
+    Feature:
+      description: 浏览器功能当前状态
+      content:
+        application/json:
+          schema: {$ref: '../schemas/runtime-feature.yaml#/BrowserFeatureEnvelope'}
+    DevelopmentMetrics:
+      description: 个人云电脑 CPU、内存与磁盘实时用量及历史轨迹
+      content:
+        application/json:
+          schema: {$ref: '../schemas/runtime-feature.yaml#/DevelopmentEnvironmentMetricsEnvelope'}

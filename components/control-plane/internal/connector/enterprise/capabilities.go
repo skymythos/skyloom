@@ -1,0 +1,87 @@
+package enterpriseconnector
+
+import (
+	"context"
+	"strings"
+)
+
+// ProviderCapabilities 是服务端提供方合同，控制页面展示和服务端可写能力。
+type ProviderCapabilities struct {
+	AccountLogin   bool `json:"accountLogin"`
+	Documents      bool `json:"documents"`
+	IMChatBot      bool `json:"imChatBot"`
+	OrganizationIM bool `json:"organizationIM"`
+	AutoProvision  bool `json:"autoProvision"`
+}
+
+func CapabilitiesForProvider(provider string) ProviderCapabilities {
+	switch provider {
+	case "lark", "feishu":
+		return ProviderCapabilities{AccountLogin: true, Documents: true, IMChatBot: true, OrganizationIM: true, AutoProvision: true}
+	case "slack":
+		return ProviderCapabilities{AccountLogin: true, Documents: true, OrganizationIM: true, AutoProvision: true}
+	case "wecom", "dingtalk":
+		return ProviderCapabilities{OrganizationIM: true}
+	default:
+		return ProviderCapabilities{}
+	}
+}
+
+// imOnlyProvider 仅声明角色 IM 能力，不依赖组织级 OAuth 应用或凭据。
+func imOnlyProvider(id string) bool { return id == "wecom" || id == "dingtalk" }
+
+func validateSupportedCapabilities(config ProviderConfig) error {
+	c := CapabilitiesForProvider(config.ID)
+	if !c.AccountLogin && !c.OrganizationIM || config.LoginEnabled && !c.AccountLogin || config.ContentEnabled && !c.Documents || config.MessageEnabled && !c.IMChatBot || config.AutoProvision && !c.AutoProvision {
+		return ErrInvalid
+	}
+	return nil
+}
+
+// IMApplicationClaimedError reports which existing Managed Agent or platform bot
+// already owns the conflicting IM application ID.
+type IMApplicationClaimedError struct {
+	AppID      string
+	HolderKind string
+	HolderName string
+	HolderID   string
+}
+
+func (e *IMApplicationClaimedError) Error() string {
+	if e != nil && strings.TrimSpace(e.HolderName) != "" {
+		return "IM application is already bound to " + e.HolderName
+	}
+	return ErrIMApplicationClaimed.Error()
+}
+
+func (e *IMApplicationClaimedError) Unwrap() error { return ErrIMApplicationClaimed }
+
+func normalizeIMProviderFamily(providerID string) string {
+	family := strings.ToLower(strings.TrimSpace(providerID))
+	if family == "feishu" {
+		return "lark"
+	}
+	return family
+}
+
+func (r *PostgresRepository) resolveIMClaimConflict(ctx context.Context, providerID, appID string) error {
+	family := normalizeIMProviderFamily(providerID)
+	trimmedApp := strings.TrimSpace(appID)
+	if r == nil || r.pool == nil || family == "" || trimmedApp == "" {
+		return ErrIMApplicationClaimed
+	}
+	var table, connID string
+	if err := r.pool.QueryRow(ctx, `SELECT connection_table, connection_id FROM im_application_claims WHERE provider_family=$1 AND app_id=$2`, family, trimmedApp).Scan(&table, &connID); err != nil {
+		return ErrIMApplicationClaimed
+	}
+	if table == "autopilot_im_connections" {
+		var agentID, name string
+		if err := r.pool.QueryRow(ctx, `SELECT a.id, COALESCE(NULLIF(a.body->>'name', ''), a.slug, a.id) FROM autopilot_im_connections c JOIN autopilot_managed_agents a ON a.workspace_id=c.workspace_id AND a.id=c.agent_id WHERE c.id=$1`, connID).Scan(&agentID, &name); err == nil && name != "" {
+			return &IMApplicationClaimedError{AppID: trimmedApp, HolderKind: "managed_agent", HolderName: name, HolderID: agentID}
+		}
+	}
+	if table == "enterprise_connector_provider_configs" {
+		return &IMApplicationClaimedError{AppID: trimmedApp, HolderKind: "platform_bot", HolderID: connID}
+	}
+	return ErrIMApplicationClaimed
+}

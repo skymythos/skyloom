@@ -1,0 +1,42 @@
+[
+  {
+    "file": "components/project-memory-dialog.tsx",
+    "rule": "no-memory-usestate",
+    "detail": "useState",
+    "count": 7
+  },
+  {
+    "file": "components/role-memory-panel.tsx",
+    "rule": "no-memory-usestate",
+    "detail": "useState",
+    "count": 8
+  },
+  {
+    "file": "pages/fusion-agents/flow-memory-section.tsx",
+    "rule": "no-memory-usestate",
+    "detail": "useState"
+  },
+  {
+    "file": "pages/memory-distillation-settings.tsx",
+    "rule": "no-memory-usestate",
+    "detail": "useState",
+    "count": 3
+  },
+  {
+    "file": "pages/my-ai/memory-entry-dialogs.tsx",
+    "rule": "no-memory-usestate",
+    "detail": "useState",
+    "count": 5
+  },
+  {
+    "file": "pages/my-ai/project-memory-panel.tsx",
+    "rule": "no-memory-usestate",
+    "detail": "useState"
+  },
+  {
+    "file": "pages/my-ai/root-memory-panel.tsx",
+    "rule": "no-memory-usestate",
+    "detail": "useState",
+    "count": 5
+  }
+]

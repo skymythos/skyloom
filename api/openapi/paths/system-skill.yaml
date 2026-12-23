@@ -1,0 +1,34 @@
+systemSettingsGet:
+  get:
+    tags: [capability]
+    operationId: systemSkillSettingsGet
+    description: Read the platform System setting of a published public Skill. Members may read it.
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: capabilityId
+        in: query
+        required: true
+        schema: {type: string, minLength: 1}
+    responses:
+      '200': {description: Current setting, content: {application/json: {schema: {$ref: ../schemas/system-skill.yaml#/SystemSkillSettingEnvelope}}}}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '404': {description: Published public Skill not found}
+systemSettingsSave:
+  post:
+    tags: [capability]
+    operationId: systemSkillSettingsSave
+    description: Platform administrator classifies and enables a published public Skill. Enabling loads its published usage guidance automatically; it does not install any tool or copy a second prompt.
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/system-skill.yaml#/SystemSkillSettingSaveRequest}
+    responses:
+      '200': {description: Saved setting, content: {application/json: {schema: {$ref: ../schemas/system-skill.yaml#/SystemSkillSettingEnvelope}}}}
+      '400': {description: Invalid setting or no active published release}
+      '401': {description: Authentication required}
+      '403': {description: Platform administrator required}
+      '404': {description: Published public Skill not found}
+      '409': {description: Revision conflict}

@@ -1,0 +1,109 @@
+larkDocumentRootList:
+  get:
+    tags: [lark-integration]
+    operationId: larkDocumentRootList
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/LarkWorkspaceID'}]
+    responses:
+      '200': {$ref: '#/components/responses/RootListResponse'}
+      default: {$ref: '#/components/responses/LarkFailureResponse'}
+larkDocumentRootCreate:
+  post:
+    tags: [lark-integration]
+    operationId: larkDocumentRootCreate
+    security: [{sessionCookie: []}]
+    requestBody: {$ref: '#/components/requestBodies/CreateRoot'}
+    responses:
+      '201': {$ref: '#/components/responses/RootResponse'}
+      default: {$ref: '#/components/responses/LarkFailureResponse'}
+larkDocumentRootSync:
+  post:
+    tags: [lark-integration]
+    operationId: larkDocumentRootSync
+    security: [{sessionCookie: []}]
+    requestBody: {$ref: '#/components/requestBodies/RootTarget'}
+    responses:
+      '200': {$ref: '#/components/responses/RunResponse'}
+      default: {$ref: '#/components/responses/LarkFailureResponse'}
+larkDocumentRootSetPaused:
+  post:
+    tags: [lark-integration]
+    operationId: larkDocumentRootSetPaused
+    security: [{sessionCookie: []}]
+    requestBody: {$ref: '#/components/requestBodies/SetPaused'}
+    responses:
+      '200': {$ref: '#/components/responses/RootResponse'}
+      default: {$ref: '#/components/responses/LarkFailureResponse'}
+larkChatBindingSave:
+  post:
+    tags: [lark-integration]
+    operationId: larkChatBindingSave
+    summary: Bind a Lark chat to the caller (direct) or to a Workspace (group)
+    description: >-
+      Direct bindings link the caller's own user to a private chat and require agentBotId.
+      Group bindings (chatType=group) belong to the Workspace, and the caller must be able to
+      manage the Workspace. A group binding is a flow result destination. A group body must
+      not carry agentBotId.
+      A chat has at most one binding; saving again replaces it and bumps revision.
+      The save is a compare-and-swap: an optional revision in the body must match the stored one
+      (0 means "create"), and a mismatch answers 409 lark_chat_binding_conflict.
+    security: [{sessionCookie: []}]
+    requestBody: {$ref: '#/components/requestBodies/SaveChatBinding'}
+    responses:
+      '200': {$ref: '#/components/responses/ChatBindingResponse'}
+      default: {$ref: '#/components/responses/LarkFailureResponse'}
+larkChatBindingList:
+  get:
+    tags: [lark-integration]
+    operationId: larkChatBindingList
+    summary: List the Lark chat bindings of one Workspace
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/LarkWorkspaceID'}]
+    responses:
+      '200': {$ref: '#/components/responses/ChatBindingListResponse'}
+      default: {$ref: '#/components/responses/LarkFailureResponse'}
+larkDeliveryTargetList:
+  get:
+    tags: [lark-integration]
+    operationId: larkDeliveryTargetList
+    summary: List destinations a member can choose for a flow result
+    description: >-
+      Returns enabled group bindings in the workspace, the caller's own enabled direct chat,
+      and members who have already messaged the bot when their display name can be resolved.
+      Labels for members are display names. The caller never types an external id.
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/LarkWorkspaceID'}]
+    responses:
+      '200': {$ref: '#/components/responses/DeliveryTargetListResponse'}
+      default: {$ref: '#/components/responses/LarkFailureResponse'}
+larkChatBindingDelete:
+  post:
+    tags: [lark-integration]
+    operationId: larkChatBindingDelete
+    summary: Delete one Lark chat binding
+    description: >-
+      Group bindings require Workspace management rights; a direct binding may be removed by its
+      linked user or a Workspace manager. Existing thread sessions keep their conversation but no
+      new message is accepted from the chat afterwards.
+    security: [{sessionCookie: []}]
+    requestBody: {$ref: '#/components/requestBodies/DeleteChatBinding'}
+    responses:
+      '200': {$ref: '#/components/responses/ChatBindingResponse'}
+      default: {$ref: '#/components/responses/LarkFailureResponse'}
+components:
+  parameters:
+    LarkWorkspaceID: {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 128}}
+  requestBodies:
+    CreateRoot: {required: true, content: {application/json: {schema: {$ref: ../schemas/lark-integration.yaml#/CreateRootInput}}}}
+    RootTarget: {required: true, content: {application/json: {schema: {$ref: ../schemas/lark-integration.yaml#/RootTargetInput}}}}
+    SetPaused: {required: true, content: {application/json: {schema: {$ref: ../schemas/lark-integration.yaml#/SetPausedInput}}}}
+    SaveChatBinding: {required: true, content: {application/json: {schema: {$ref: ../schemas/lark-integration.yaml#/SaveChatBindingInput}}}}
+    DeleteChatBinding: {required: true, content: {application/json: {schema: {$ref: ../schemas/lark-integration.yaml#/DeleteChatBindingInput}}}}
+  responses:
+    RootListResponse: {description: Lark document roots, content: {application/json: {schema: {$ref: ../schemas/lark-integration.yaml#/RootListEnvelope}}}}
+    RootResponse: {description: Lark document root, content: {application/json: {schema: {$ref: ../schemas/lark-integration.yaml#/RootEnvelope}}}}
+    RunResponse: {description: Lark document synchronization run, content: {application/json: {schema: {$ref: ../schemas/lark-integration.yaml#/RunEnvelope}}}}
+    ChatBindingResponse: {description: Lark chat binding, content: {application/json: {schema: {$ref: ../schemas/lark-integration.yaml#/ChatBindingEnvelope}}}}
+    ChatBindingListResponse: {description: Lark chat bindings of one Workspace, content: {application/json: {schema: {$ref: ../schemas/lark-integration.yaml#/ChatBindingListEnvelope}}}}
+    DeliveryTargetListResponse: {description: Destinations a member can choose for a flow result, content: {application/json: {schema: {$ref: ../schemas/lark-integration.yaml#/DeliveryTargetListEnvelope}}}}
+    LarkFailureResponse: {description: Classified Lark integration failure, content: {application/json: {schema: {$ref: ../schemas/error-envelope.yaml}}}}

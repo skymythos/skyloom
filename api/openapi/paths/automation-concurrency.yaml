@@ -1,0 +1,63 @@
+concurrencyGet:
+  get:
+    tags: [cowork]
+    operationId: coworkConcurrencyGet
+    summary: 读取平台或工作区的单个 Automation 并发策略
+    security: [{sessionCookie: []}]
+    parameters:
+      - {name: workspaceId, in: query, required: false, schema: {type: string}, description: 留空读取平台配置}
+    responses:
+      '200': {$ref: '#/components/responses/ConcurrencyResult'}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '403': {description: Workspace access denied}
+concurrencySave:
+  post:
+    tags: [cowork]
+    operationId: coworkConcurrencySave
+    summary: 运维配置平台默认策略或工作区覆盖
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/AutomationConcurrencySettings'}
+    responses:
+      '200': {$ref: '#/components/responses/ConcurrencyResult'}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '403': {description: Platform operations permission required}
+      '409': {description: Revision conflict; reload and retry}
+components:
+  responses:
+    ConcurrencyResult:
+      description: Current limits
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, info, data]
+            properties:
+              code: {type: string}
+              info: {type: string}
+              data: {$ref: '#/components/schemas/AutomationConcurrencySettings'}
+  schemas:
+    AutomationConcurrencySettings:
+      type: object
+      additionalProperties: false
+      required: [workspaceId, workspaceLimit, automationLimit, revision]
+      properties:
+        workspaceId: {type: string, description: 空字符串代表平台配置}
+        workspaceLimit: {type: integer, minimum: 0, maximum: 1000, description: 单个 Automation 的并发上限。平台配置为 Workspace 默认值；工作区保存零值恢复继承。}
+        automationLimit: {type: integer, minimum: 1, maximum: 1000, description: 平台单个 Automation 的最高并发；工作区保存时不能修改该值。}
+        defaultLimit: {type: integer, minimum: 1, maximum: 1000, readOnly: true, description: 平台配置的每个 Automation 默认并发}
+        inherited: {type: boolean, readOnly: true, description: 工作区是否继承平台默认值}
+        revision: {type: integer, minimum: 0, description: Optimistic revision; zero creates the configuration.}
+    AutomationPolicy:
+      type: object
+      additionalProperties: false
+      properties:
+        budgetUsd: {type: number, minimum: 0, maximum: 10000, description: Per-run budget in USD; zero disables the limit.}
+        timeoutMinutes: {type: integer, minimum: 0, maximum: 1440, description: Per-run time limit in minutes; zero disables the limit.}
+        maxConcurrentRuns: {type: integer, minimum: 0, maximum: 1000, description: Zero inherits the Workspace limit. Platform limits always apply.}
+        whenBusy: {type: string, enum: [queue, skip]}

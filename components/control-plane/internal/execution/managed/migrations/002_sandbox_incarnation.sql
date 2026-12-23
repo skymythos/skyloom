@@ -1,0 +1,2 @@
+ALTER TABLE managed_runs
+    ADD COLUMN IF NOT EXISTS sandbox_incarnation INTEGER NOT NULL DEFAULT 0;

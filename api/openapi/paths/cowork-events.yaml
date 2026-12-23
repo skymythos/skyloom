@@ -1,0 +1,805 @@
+{
+  "components": {
+    "schemas": {
+      "CoworkEvent": {
+        "type": "object",
+        "properties": {
+          "deliveryDigest": { "type": "string", "readOnly": true, "description": "Internal digest of a verified Connector delivery used for durable deduplication." },
+          "initiatorId": {
+            "type": "string",
+            "readOnly": true,
+            "description": "Authenticated human recorded by the internal platform Bot command ingress. External webhook inputs cannot set it."
+          },
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "causationId": {
+            "type": "string"
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "workspaceId",
+          "source",
+          "type",
+          "data",
+          "correlationId",
+          "depth",
+          "receivedAt"
+        ]
+      },
+      "CoworkEventSubscription": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "filters": { "type": "object", "additionalProperties": false, "properties": { "branch": { "type": "string", "maxLength": 200 }, "label": { "type": "string", "maxLength": 200 } } },
+          "definitionId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "mapping": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "workspaceId",
+          "generation",
+          "enabled",
+          "source",
+          "type",
+          "definitionId",
+          "revision",
+          "createdBy",
+          "inputs",
+          "mapping"
+        ]
+      },
+      "CoworkEventRoute": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "subscriptionId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          },
+          "failure": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "subscriptionId",
+          "status",
+          "attempts"
+        ]
+      },
+      "CoworkEventReceipt": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/CoworkEvent"
+          },
+          "status": {
+            "type": "string"
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoworkEventRoute"
+            }
+          }
+        },
+        "required": [
+          "event",
+          "status",
+          "routes"
+        ]
+      },
+      "CoworkEventDelivery": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastStatus": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "nextAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "connectionId": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          },
+          "lastError": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "attempts",
+          "lastStatus",
+          "nextAt",
+          "connectionId",
+          "runId",
+          "lastError"
+        ]
+      }
+    }
+  },
+  "coworkEventsRequestRun": {
+    "post": {
+      "operationId": "coworkEventsRequestRun",
+      "tags": [
+        "cowork"
+      ],
+      "summary": "Cowork durable events: request-run",
+      "deprecated": true,
+      "description": "Deprecated. Use agentFlowsRunCreate (POST /api/v1/agent-flows/run-create) instead.",
+      "security": [
+        {
+          "sessionCookie": []
+        }
+      ],
+      "responses": {
+        "202": {
+          "description": "Cowork event result",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/CoworkEventReceipt"
+                  }
+                },
+                "required": [
+                  "code",
+                  "info",
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid request"
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "Workspace access denied"
+        },
+        "404": {
+          "description": "Not found"
+        },
+        "409": {
+          "description": "Conflict"
+        },
+        "503": {
+          "description": "Unavailable"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "workspaceId": {
+                  "type": "string"
+                },
+                "definitionId": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "inputs": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              },
+              "required": [
+                "workspaceId",
+                "definitionId",
+                "revision",
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "in": "header",
+          "name": "Idempotency-Key",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    }
+  },
+  "coworkEventsSubscriptionSave": {
+    "post": {
+      "operationId": "coworkEventsSubscriptionSave",
+      "tags": [
+        "cowork"
+      ],
+      "summary": "Cowork durable events: subscription-save",
+      "security": [
+        {
+          "sessionCookie": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Cowork event result",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/CoworkEventSubscription"
+                  }
+                },
+                "required": [
+                  "code",
+                  "info",
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid request"
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "Workspace access denied"
+        },
+        "404": {
+          "description": "Not found"
+        },
+        "409": {
+          "description": "Conflict"
+        },
+        "503": {
+          "description": "Unavailable"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "workspaceId": {
+                  "type": "string"
+                },
+                "subscription": {
+                  "$ref": "#/components/schemas/CoworkEventSubscription"
+                },
+                "expectedGeneration": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "workspaceId",
+                "subscription",
+                "expectedGeneration"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "coworkEventsSubscriptionList": {
+    "get": {
+      "operationId": "coworkEventsSubscriptionList",
+      "tags": [
+        "cowork"
+      ],
+      "summary": "Cowork durable events: subscription-list",
+      "security": [
+        {
+          "sessionCookie": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Cowork event result",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/CoworkEventSubscription"
+                    }
+                  }
+                },
+                "required": [
+                  "code",
+                  "info",
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid request"
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "Workspace access denied"
+        },
+        "404": {
+          "description": "Not found"
+        },
+        "409": {
+          "description": "Conflict"
+        },
+        "503": {
+          "description": "Unavailable"
+        }
+      },
+      "parameters": [
+        {
+          "in": "query",
+          "name": "workspaceId",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    }
+  },
+  "coworkEventsEventList": {
+    "get": {
+      "operationId": "coworkEventsEventList",
+      "tags": [
+        "cowork"
+      ],
+      "summary": "Cowork durable events: event-list",
+      "security": [
+        {
+          "sessionCookie": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Cowork event result",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/CoworkEvent"
+                    }
+                  }
+                },
+                "required": [
+                  "code",
+                  "info",
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid request"
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "Workspace access denied"
+        },
+        "404": {
+          "description": "Not found"
+        },
+        "409": {
+          "description": "Conflict"
+        },
+        "503": {
+          "description": "Unavailable"
+        }
+      },
+      "parameters": [
+        {
+          "in": "query",
+          "name": "workspaceId",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    }
+  },
+  "coworkEventsEventGet": {
+    "get": {
+      "operationId": "coworkEventsEventGet",
+      "tags": [
+        "cowork"
+      ],
+      "summary": "Cowork durable events: event-get",
+      "security": [
+        {
+          "sessionCookie": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Cowork event result",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/CoworkEventReceipt"
+                  }
+                },
+                "required": [
+                  "code",
+                  "info",
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid request"
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "Workspace access denied"
+        },
+        "404": {
+          "description": "Not found"
+        },
+        "409": {
+          "description": "Conflict"
+        },
+        "503": {
+          "description": "Unavailable"
+        }
+      },
+      "parameters": [
+        {
+          "in": "query",
+          "name": "workspaceId",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "source",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "eventId",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    }
+  },
+  "coworkEventsDeliveryList": {
+    "get": {
+      "operationId": "coworkEventsDeliveryList",
+      "tags": [
+        "cowork"
+      ],
+      "summary": "Cowork durable events: delivery-list",
+      "security": [
+        {
+          "sessionCookie": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Cowork event result",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/CoworkEventDelivery"
+                    }
+                  }
+                },
+                "required": [
+                  "code",
+                  "info",
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid request"
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "Workspace access denied"
+        },
+        "404": {
+          "description": "Not found"
+        },
+        "409": {
+          "description": "Conflict"
+        },
+        "503": {
+          "description": "Unavailable"
+        }
+      },
+      "parameters": [
+        {
+          "in": "query",
+          "name": "workspaceId",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    }
+  },
+  "coworkEventsDeliveryRetry": {
+    "post": {
+      "operationId": "coworkEventsDeliveryRetry",
+      "tags": [
+        "cowork"
+      ],
+      "summary": "Cowork durable events: delivery-retry",
+      "security": [
+        {
+          "sessionCookie": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Cowork event result",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "type": "object",
+                    "properties": {
+                      "accepted": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "accepted"
+                    ]
+                  }
+                },
+                "required": [
+                  "code",
+                  "info",
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid request"
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "Workspace access denied"
+        },
+        "404": {
+          "description": "Not found"
+        },
+        "409": {
+          "description": "Conflict"
+        },
+        "503": {
+          "description": "Unavailable"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "workspaceId": {
+                  "type": "string"
+                },
+                "deliveryId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "workspaceId",
+                "deliveryId"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

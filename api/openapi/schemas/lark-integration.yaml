@@ -1,0 +1,151 @@
+CreateRootInput:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, connectionId, provider, projectId, externalRootId, pollIntervalSeconds]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    connectionId: {type: string, minLength: 1, maxLength: 128}
+    provider: {type: string, enum: [lark, feishu]}
+    projectId: {type: string, minLength: 1, maxLength: 128}
+    externalRootId: {type: string, minLength: 1, maxLength: 512}
+    pollIntervalSeconds: {type: integer, format: int64, minimum: 60, maximum: 86400}
+RootTargetInput:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, rootId]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    rootId: {type: string, minLength: 1, maxLength: 128}
+SetPausedInput:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, rootId, paused, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    rootId: {type: string, minLength: 1, maxLength: 128}
+    paused: {type: boolean}
+    expectedRevision: {type: integer, format: int64, minimum: 1}
+SaveChatBindingInput:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, externalChatId]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    externalChatId: {type: string, minLength: 1, maxLength: 256}
+    chatType:
+      type: string
+      enum: [direct, group]
+      default: direct
+      description: >-
+        direct binds the caller's user to a private chat; group makes a group chat a flow result
+        destination of the Workspace.
+    agentBotId:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Required for direct bindings. A group body must not carry it.
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+      description: >-
+        Optimistic concurrency guard. 0 creates the binding and conflicts (409) when the chat is
+        already bound; a positive value replaces exactly that revision. When omitted the server
+        guards on the revision it reads itself, so two concurrent saves still cannot lose one
+        another - send it to also catch a stale client view.
+DeleteChatBindingInput:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, externalChatId]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    externalChatId: {type: string, minLength: 1, maxLength: 256}
+SourceRoot:
+  type: object
+  required: [id, connectionId, provider, workspaceId, projectId, externalRootId, pollInterval, paused, status, revision]
+  properties:
+    id: {type: string}
+    connectionId: {type: string}
+    provider: {type: string}
+    workspaceId: {type: string}
+    projectId: {type: string}
+    externalRootId: {type: string}
+    pollInterval: {type: integer, format: int64}
+    paused: {type: boolean}
+    status: {type: string, enum: [active, authorization_failed]}
+    revision: {type: integer, format: int64}
+    lastSyncAt: {type: string, format: date-time}
+    lastSuccessAt: {type: string, format: date-time}
+    lastError: {type: string}
+SyncRun: {type: object, additionalProperties: true}
+ChatBinding:
+  type: object
+  required: [provider, tenantId, externalChatId, chatType, userId, workspaceId, agentBotId, enabled, revision, createdAt, updatedAt]
+  properties:
+    provider: {type: string}
+    tenantId: {type: string}
+    externalChatId: {type: string}
+    chatType: {type: string, enum: [direct, group]}
+    userId:
+      type: string
+      description: Linked user of a direct binding. Empty for group bindings.
+    workspaceId: {type: string}
+    agentBotId: {type: string}
+    enabled: {type: boolean}
+    revision: {type: integer, format: int64}
+    updatedBy: {type: string}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+LarkEnvelopeBase:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {}
+RootListEnvelope:
+  allOf:
+    - {$ref: '#/LarkEnvelopeBase'}
+    - type: object
+      required: [data]
+      properties: {data: {type: array, items: {$ref: '#/SourceRoot'}}}
+RootEnvelope:
+  allOf:
+    - {$ref: '#/LarkEnvelopeBase'}
+    - type: object
+      required: [data]
+      properties: {data: {$ref: '#/SourceRoot'}}
+RunEnvelope:
+  allOf:
+    - {$ref: '#/LarkEnvelopeBase'}
+    - type: object
+      required: [data]
+      properties: {data: {$ref: '#/SyncRun'}}
+ChatBindingEnvelope:
+  allOf:
+    - {$ref: '#/LarkEnvelopeBase'}
+    - type: object
+      required: [data]
+      properties: {data: {$ref: '#/ChatBinding'}}
+ChatBindingListEnvelope:
+  allOf:
+    - {$ref: '#/LarkEnvelopeBase'}
+    - type: object
+      required: [data]
+      properties: {data: {type: array, items: {$ref: '#/ChatBinding'}}}
+DeliveryTargetOption:
+  type: object
+  additionalProperties: false
+  required: [kind, label]
+  properties:
+    kind: {type: string, enum: [group, direct, user, platformDirect]}
+    label: {type: string}
+    externalChatId: {type: string}
+    externalUserId: {type: string}
+    platformBotId: {type: string}
+DeliveryTargetListEnvelope:
+  allOf:
+    - {$ref: '#/LarkEnvelopeBase'}
+    - type: object
+      required: [data]
+      properties: {data: {type: array, items: {$ref: '#/DeliveryTargetOption'}}}

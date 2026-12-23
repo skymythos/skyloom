@@ -1,0 +1,30 @@
+name: Bug Report
+description: Report a reproducible bug in SkyMythos Community Edition
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem Summary
+      description: Concise description of what failed and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Minimal commands, API calls, or UI actions to reproduce the issue.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / Commit & Deployment Mode
+      placeholder: e.g. main @ commit SHA, Docker / Helm / macOS local
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs or Screenshots
+      description: Redact any API keys, tokens, or internal domain names before pasting.

@@ -1,0 +1,18 @@
+get:
+  tags: [auth]
+  operationId: authMeGet
+  security:
+    - sessionCookie: []
+  responses:
+    '200':
+      description: Authenticated principal.
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/AuthMeEnvelope
+    '401':
+      description: Authentication is required.
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/ErrorEnvelope

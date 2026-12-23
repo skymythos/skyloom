@@ -1,0 +1,788 @@
+list:
+  get:
+    tags:
+    - group-chat
+    operationId: groupChatsList
+    summary: 列出本人当前可读群，不依赖 Sandbox 在线。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/group-chat.yaml#/GroupChatListEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: page
+      in: query
+      required: false
+      schema: &id001
+        type: integer
+        minimum: 0
+    - name: size
+      in: query
+      required: false
+      schema: *id001
+    - name: q
+      in: query
+      required: false
+      description: 按群名称搜索本人可读群，筛选后分页。
+      schema:
+        type: string
+        maxLength: 200
+get:
+  get:
+    tags:
+    - group-chat
+    operationId: groupChatGet
+    summary: 读取群身份和本人授权视图。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/group-chat.yaml#/GroupChatEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - &id002
+      name: groupChatId
+      in: query
+      required: true
+      schema: &id003
+        type: string
+        minLength: 1
+        maxLength: 256
+    - name: topicId
+      in: query
+      required: false
+      schema: *id003
+messages:
+  get:
+    tags:
+    - group-chat
+    operationId: groupChatMessages
+    summary: 分页补齐同一日志代次至确定水位。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/group-chat.yaml#/GroupChatPageEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - *id002
+    - &id004
+      name: topicId
+      in: query
+      required: true
+      schema: *id003
+    - &id005
+      name: generation
+      in: query
+      required: false
+      schema: *id003
+    - &id006
+      name: afterSeq
+      in: query
+      required: false
+      schema: *id001
+    - &id007
+      name: limit
+      in: query
+      required: false
+      schema: *id001
+    - &id008
+      name: cutoffSeq
+      in: query
+      required: false
+      schema: *id001
+context:
+  get:
+    tags:
+    - group-chat
+    operationId: groupChatContext
+    summary: 获取共享讨论快照，不表示 Runner 已同步。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/group-chat.yaml#/GroupChatSnapshotEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - *id002
+    - *id004
+    - *id005
+    - *id006
+    - *id007
+    - *id008
+revision:
+  get:
+    tags:
+    - group-chat
+    operationId: groupChatMessageRevision
+    summary: 按当前权限读取精确消息修订原文。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/group-chat.yaml#/GroupChatEventEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - *id002
+    - name: topicId
+      in: query
+      required: true
+      schema: *id003
+    - name: messageId
+      in: query
+      required: true
+      schema: *id003
+    - name: revision
+      in: query
+      required: true
+      schema: *id001
+create:
+  post:
+    tags:
+    - group-chat
+    operationId: groupChatCreate
+    description: Web 群会话当前仅供只读投影；该兼容命令固定返回 403（groupchat.web_read_only）。IM 内部同步与执行不受影响。
+    summary: 兼容群命令（Web 当前只读，返回 403）。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/group-chat.yaml#/GroupChatEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema: *id003
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/group-chat.yaml#/GroupChatCreateRequest
+member:
+  post:
+    tags:
+    - group-chat
+    operationId: groupChatSetMember
+    description: Web 群会话当前仅供只读投影；该兼容命令固定返回 403（groupchat.web_read_only）。IM 内部同步与执行不受影响。
+    summary: 兼容群命令（Web 当前只读，返回 403）。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/group-chat.yaml#/GroupChatEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema: *id003
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/group-chat.yaml#/GroupChatMemberRequest
+send:
+  post:
+    tags:
+    - group-chat
+    operationId: groupChatSend
+    description: Web 群会话当前仅供只读投影；该兼容命令固定返回 403（groupchat.web_read_only）。IM 内部同步与执行不受影响。
+    summary: 兼容群命令（Web 当前只读，返回 403）。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/group-chat.yaml#/GroupChatSendResultEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema: *id003
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/group-chat.yaml#/GroupChatSendRequest
+revise:
+  post:
+    tags:
+    - group-chat
+    operationId: groupChatRevise
+    description: Web 群会话当前仅供只读投影；该兼容命令固定返回 403（groupchat.web_read_only）。IM 内部同步与执行不受影响。
+    summary: 兼容群命令（Web 当前只读，返回 403）。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/group-chat.yaml#/GroupChatSendResultEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema: *id003
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/group-chat.yaml#/GroupChatReviseRequest
+execute:
+  post:
+    tags:
+    - group-chat
+    operationId: groupChatExecute
+    description: Web 群会话当前仅供只读投影；该兼容命令固定返回 403（groupchat.web_read_only）。IM 内部同步与执行不受影响。
+    summary: 兼容群命令（Web 当前只读，返回 403）。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/group-chat.yaml#/GroupChatExecuteResultEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema: *id003
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/group-chat.yaml#/GroupChatExecuteRequest
+
+events:
+  get:
+    tags: [group-chat]
+    operationId: groupChatEvents
+    summary: 推送本人受权群话题水位提示；正文从消息日志补齐。
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: groupChatId
+      in: query
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 256}
+    - name: topicId
+      in: query
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 256}
+    responses:
+      '200':
+        description: SSE 水位通知；重连初始通知触发重新校验，通知不是 Runner ACK。
+        content:
+          text/event-stream:
+            schema: {type: string}
+      default:
+        description: 受权或依赖失败。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+
+sandbox:
+  get:
+    tags: [group-chat]
+    operationId: groupChatSandbox
+    summary: 读取本人可见的群 Sandbox 管理概览、记忆、成员和公开工作关联。
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: groupChatId
+      in: query
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 256}
+    responses:
+      '200':
+        description: 当前群成员权限及历史范围内的只读投影。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/group-chat.yaml#/GroupSandboxEnvelope
+      default:
+        description: 权限或依赖错误，不返回旧授权内容。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+
+groupSettings:
+  patch:
+    tags: [group-chat]
+    operationId: groupChatSettingsUpdate
+    summary: 更新群绑定工作区与共享沙箱开关。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: groupChatId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/group-chat.yaml#/GroupChatSettingsPatchRequest}
+    responses:
+      '200':
+        description: 更新后的群配置。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/group-chat.yaml#/GroupChatEnvelope}
+      default:
+        description: 权限或参数错误。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}
+
+groupAgents:
+  get:
+    tags: [group-chat]
+    operationId: groupChatAgentsList
+    summary: 列出群驻留智能体（含 Managed Agent 与平台级 Bot）。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: groupChatId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+    responses:
+      '200':
+        description: 群驻留智能体列表。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/group-chat.yaml#/GroupResidentAgentListEnvelope}
+      default:
+        description: 权限或参数错误。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}
+  post:
+    tags: [group-chat]
+    operationId: groupChatAgentsUpsert
+    summary: 登记或更新群驻留智能体配置。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: groupChatId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/group-chat.yaml#/GroupResidentAgentUpsertRequest}
+    responses:
+      '200':
+        description: 已保存的驻留智能体。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/group-chat.yaml#/GroupResidentAgentEnvelope}
+      default:
+        description: 权限或参数错误。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}
+
+groupAgentItem:
+  delete:
+    tags: [group-chat]
+    operationId: groupChatAgentsRevoke
+    summary: 软解绑群驻留智能体并暂停其关联群定时任务。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: groupChatId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+      - name: agentKind
+        in: path
+        required: true
+        schema: {type: string, enum: [managed_agent, platform_bot]}
+      - name: agentId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+      - name: workspaceId
+        in: query
+        required: false
+        schema: {type: string, maxLength: 256}
+    responses:
+      '200':
+        description: 已软解绑。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/group-chat.yaml#/GroupResidentAgentRevokeEnvelope}
+      default:
+        description: 权限或参数错误。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}
+
+groupSchedules:
+  get:
+    tags: [group-chat]
+    operationId: groupChatSchedulesList
+    summary: 列出本群配置的定时任务。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: groupChatId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+    responses:
+      '200':
+        description: 群定时任务列表。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/group-chat.yaml#/GroupScheduleListEnvelope}
+      default:
+        description: 权限或参数错误。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}
+  post:
+    tags: [group-chat]
+    operationId: groupChatSchedulesCreate
+    summary: 创建群定时任务。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: groupChatId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/group-chat.yaml#/GroupScheduleUpsertRequest}
+    responses:
+      '201':
+        description: 已创建的群定时任务。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/group-chat.yaml#/GroupScheduleEnvelope}
+      default:
+        description: 权限、凭据或参数错误。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}
+
+groupScheduleItem:
+  patch:
+    tags: [group-chat]
+    operationId: groupChatSchedulesUpdate
+    summary: 更新或启停群定时任务。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: groupChatId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+      - name: scheduleId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/group-chat.yaml#/GroupScheduleUpsertRequest}
+    responses:
+      '200':
+        description: 更新后的群定时任务。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/group-chat.yaml#/GroupScheduleEnvelope}
+      default:
+        description: 权限或冲突错误。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}
+  delete:
+    tags: [group-chat]
+    operationId: groupChatSchedulesDelete
+    summary: 删除群定时任务。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: groupChatId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+      - name: scheduleId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+    responses:
+      '200':
+        description: 已删除。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/group-chat.yaml#/GroupScheduleDeleteEnvelope}
+      default:
+        description: 权限或不存在错误。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}
+
+groupScheduleTrigger:
+  post:
+    tags: [group-chat]
+    operationId: groupChatSchedulesTrigger
+    summary: 立即试运行一次群定时任务。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: groupChatId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+      - name: scheduleId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+    responses:
+      '200':
+        description: 本次试运行结果。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/group-chat.yaml#/GroupScheduleRunEnvelope}
+      default:
+        description: 权限或执行错误。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}
+
+groupScheduleRuns:
+  get:
+    tags: [group-chat]
+    operationId: groupChatScheduleRunsList
+    summary: 查询群定时任务最近执行记录。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: groupChatId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+      - name: scheduleId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 200}
+    responses:
+      '200':
+        description: 执行历史记录列表。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/group-chat.yaml#/GroupScheduleRunListEnvelope}
+      default:
+        description: 权限或参数错误。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}
+
+groupScheduleProposalDecide:
+  post:
+    tags: [group-chat]
+    operationId: groupChatScheduleProposalsDecide
+    summary: 确认或拒绝群定时任务变更提案。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: groupChatId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+      - name: proposalId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/group-chat.yaml#/GroupScheduleProposalDecideRequest}
+    responses:
+      '200':
+        description: 提案处理结果。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/group-chat.yaml#/GroupScheduleProposalDecideEnvelope}
+      default:
+        description: 权限或状态冲突错误。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}
+
+groupDelegations:
+  get:
+    tags: [group-chat]
+    operationId: groupChatDelegationsList
+    summary: 查询群内多智能体协作委派追踪记录。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: groupChatId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 200}
+    responses:
+      '200':
+        description: 群协作委派列表。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/group-chat.yaml#/GroupDelegationListEnvelope}
+      default:
+        description: 权限或参数错误。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}
+
+groupPolicy:
+  get:
+    tags: [group-chat]
+    operationId: groupChatPolicyGet
+    summary: 读取群聊消息处理、权限、成本归属与子限额策略。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: groupChatId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+    responses:
+      '200':
+        description: 群聊消息处理策略。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/group-chat.yaml#/GroupMessagePolicyEnvelope}
+      default:
+        description: 权限或参数错误。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}
+  put:
+    tags: [group-chat]
+    operationId: groupChatPolicyUpdate
+    summary: 更新群聊消息处理、权限、成本归属与子限额策略。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: groupChatId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/group-chat.yaml#/GroupMessagePolicyUpsertRequest}
+    responses:
+      '200':
+        description: 更新后的群聊消息处理策略。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/group-chat.yaml#/GroupMessagePolicyEnvelope}
+      default:
+        description: 权限、冲突或参数错误。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}

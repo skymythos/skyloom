@@ -1,0 +1,223 @@
+get:
+  get:
+    tags:
+    - employee-learning
+    operationId: employeeFormationGet
+    summary: 读取或继续同一员工形成操作，局部产物不重建。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee-learning.yaml#/EmployeeFormationEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: employeeId
+      in: query
+      required: true
+      schema: &id001
+        type: string
+        minLength: 1
+        maxLength: 256
+    - name: operationId
+      in: query
+      required: true
+      schema: *id001
+evidence:
+  get:
+    tags:
+    - employee-learning
+    operationId: employeeLearningEvidence
+    summary: 读取或继续同一员工形成操作，局部产物不重建。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee-learning.yaml#/EmployeeLearningEvidenceEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: employeeId
+      in: query
+      required: true
+      schema: *id001
+form:
+  post:
+    tags:
+    - employee-learning
+    operationId: employeeForm
+    summary: 读取或继续同一员工形成操作，局部产物不重建。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee-learning.yaml#/EmployeeFormationEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema: *id001
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee-learning.yaml#/EmployeeFormationRequest
+retry:
+  post:
+    tags:
+    - employee-learning
+    operationId: employeeFormationRetry
+    summary: 读取或继续同一员工形成操作，局部产物不重建。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee-learning.yaml#/EmployeeFormationEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema: *id001
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee-learning.yaml#/EmployeeFormationRetryRequest
+
+confirm:
+  post:
+    tags:
+    - employee-learning
+    operationId: employeeFormationConfirm
+    summary: 确认已分析方案并重新排队创建员工。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee-learning.yaml#/EmployeeFormationEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema: *id001
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee-learning.yaml#/EmployeeFormationRetryRequest
+
+sources:
+  get:
+    tags: [employee-learning]
+    operationId: employeeFormationSources
+    summary: 分页浏览当前授权的已保存经验。
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: workspaceId
+      in: query
+      required: true
+      schema: *id001
+    - name: page
+      in: query
+      schema: {type: integer, minimum: 1, default: 1}
+    - name: size
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+    responses:
+      '200':
+        description: 当前授权的分页结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee-learning.yaml#/FormationSourcePageEnvelope
+      default:
+        description: 固定错误码。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+
+list:
+  get:
+    tags: [employee-learning]
+    operationId: employeeFormationList
+    summary: 分页恢复当前 Workspace 的员工创建记录。
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: workspaceId
+      in: query
+      required: true
+      schema: *id001
+    - name: page
+      in: query
+      schema: {type: integer, minimum: 1, default: 1}
+    - name: size
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+    - name: employeeId
+      in: query
+      schema: *id001
+    responses:
+      '200':
+        description: 当前授权的分页结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee-learning.yaml#/EmployeeFormationPageEnvelope
+      default:
+        description: 固定错误码。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope

@@ -1,0 +1,74 @@
+status:
+  get:
+    tags: [skybot-personal-model-keys]
+    operationId: skybotPersonalModelKeyStatus
+    summary: 查询当前用户的 SkyBot 官方 API Key 状态。
+    description: 仅限真人同源浏览器会话。返回固定厂商列表及凭据状态。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: 本人的官方 API Key 状态列表。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-personal-model-keys.yaml#/SkybotPersonalModelKeyStatusEnvelope}
+      default:
+        $ref: '#/components/responses/PersonalModelKeyError'
+set:
+  post:
+    tags: [skybot-personal-model-keys]
+    operationId: skybotPersonalModelKeySet
+    summary: 保存或轮换当前用户的 SkyBot 官方 API Key。
+    description: 仅限真人浏览器会话，请求必须携带同源 Origin 和 Idempotency-Key。首次保存使用 expectedRevision 0，轮换使用当前版本。密钥只写入，不回显，也不发起厂商验证请求。
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '#/components/parameters/PersonalModelKeyIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-personal-model-keys.yaml#/SkybotPersonalModelKeySetRequest}
+    responses:
+      '200':
+        $ref: '#/components/responses/PersonalModelKeyChanged'
+      default:
+        $ref: '#/components/responses/PersonalModelKeyError'
+delete:
+  post:
+    tags: [skybot-personal-model-keys]
+    operationId: skybotPersonalModelKeyDelete
+    summary: 撤销当前用户的 SkyBot 官方 API Key。
+    description: 仅限真人浏览器会话，请求必须携带同源 Origin 和 Idempotency-Key。撤销使此前冻结的凭据版本一并失效。
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '#/components/parameters/PersonalModelKeyIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-personal-model-keys.yaml#/SkybotPersonalModelKeyDeleteRequest}
+    responses:
+      '200':
+        $ref: '#/components/responses/PersonalModelKeyChanged'
+      default:
+        $ref: '#/components/responses/PersonalModelKeyError'
+components:
+  parameters:
+    PersonalModelKeyIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 128}
+  responses:
+    PersonalModelKeyChanged:
+      description: 更新后的本人凭据状态。
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-personal-model-keys.yaml#/SkybotPersonalModelKeyChangedEnvelope}
+    PersonalModelKeyError:
+      description: 请求失败。
+      content:
+        application/json:
+          schema: {$ref: ../schemas/error-envelope.yaml}

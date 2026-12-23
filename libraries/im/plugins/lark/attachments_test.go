@@ -1,0 +1,78 @@
+package lark
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	gc "github.com/SkyMythos-ai/fusion-harness/contracts/groupcontext"
+	oapi "github.com/larksuite/oapi-sdk-go/v3"
+	channeltypes "github.com/larksuite/oapi-sdk-go/v3/channel/types"
+)
+
+func TestAttachmentsKeepOriginalMessageResourceAndRejectUnsafeKeys(t *testing.T) {
+	m := &channeltypes.NormalizedMessage{MessageID: "om-file", ChatID: "oc-chat", ChatType: "group", EventID: "event", UserID: "unbound", RawContentType: "file", Content: `{"file_key":"file-x","file_name":"report.docx"}`}
+	e, err := normalizeSDKMessage("lark", "tenant", m)
+	if err != nil || len(e.Attachments) != 1 || !e.UnsupportedContent || e.Attachments[0].Name != "report.docx" || e.Attachments[0].MessageID != "om-file" {
+		t.Fatalf("%+v %v", e, err)
+	}
+	m.Resources = []channeltypes.Resource{{Type: "image", FileKey: "img-x"}, {Type: "image", FileKey: "img-x"}, {Type: "file", FileKey: "../escape"}, {Type: "audio", FileKey: "audio"}}
+	if a := normalizedAttachments("lark", "tenant", m); len(a) != 1 || a[0].Kind != "image" {
+		t.Fatalf("%+v", a)
+	}
+	m.RawContentType = "post"
+	e, err = normalizeSDKMessage("lark", "tenant", m)
+	if err != nil || len(e.Attachments) != 1 || e.UnsupportedContent {
+		t.Fatalf("%+v %v", e, err)
+	}
+	if _, err = DownloadMessageResource(t.Context(), SDKConfig{AppID: "app", AppSecret: "secret", Domain: "https://evil.invalid"}, e.Attachments[0]); err == nil {
+		t.Fatal("arbitrary domain")
+	}
+}
+
+func TestMessageResourceDownloadUsesMessageEndpointAndLimitsBeforeSDKBuffer(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+		want   error
+	}{{"ok", 200, "document-bytes", nil}, {"denied", 403, `{"code":234003,"msg":"file not in message"}`, ErrResourceAccess}, {"oversize", 200, strings.Repeat("x", resourceLimit+5), ErrResourceLimit}} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.Contains(r.URL.Path, "tenant_access_token") {
+					_, _ = io.WriteString(w, `{"code":0,"tenant_access_token":"tenant-token","expire":7200}`)
+					return
+				}
+				if r.URL.Path != "/open-apis/im/v1/messages/om-original/resources/file-x" || r.URL.Query().Get("type") != "file" || r.Header.Get("Authorization") != "Bearer tenant-token" {
+					t.Errorf("wrong resource route: %s", r.URL)
+				}
+				if tc.status != 200 {
+					w.Header().Set("Content-Type", "application/json")
+				}
+				w.WriteHeader(tc.status)
+				_, _ = io.WriteString(w, tc.body)
+			}))
+			defer server.Close()
+			client := oapi.NewClient("app-"+tc.name, "secret", oapi.WithOpenBaseUrl(server.URL), oapi.WithHttpClient(&http.Client{Transport: resourceTransport{}}))
+			body, err := downloadMessageResource(t.Context(), client, gc.Attachment{MessageID: "om-original", ResourceKey: "file-x", Kind: "file"})
+			if !errors.Is(err, tc.want) || tc.want == nil && string(body) != tc.body {
+				t.Fatalf("len=%d err=%v", len(body), err)
+			}
+		})
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprint(w, "data") }))
+	server.Close()
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, server.URL, nil)
+	resp, err := (resourceTransport{}).RoundTrip(req)
+	if resp != nil {
+		defer func() { _ = resp.Body.Close() }()
+	}
+	if err == nil {
+		t.Fatal("closed endpoint succeeded")
+	}
+}

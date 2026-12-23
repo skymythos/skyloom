@@ -1,0 +1,32 @@
+{
+  "id": "managed-session-lifecycle",
+  "sync_commit": "d24482d6e21d78824d21f9bfc96b1ff5dd048ce8",
+  "specs": [
+    {
+      "engine": "tlc",
+      "spec": "ManagedSessionLifecycle.tla",
+      "config": "ManagedSessionLifecycle.cfg",
+      "mutants_dir": "mutants"
+    }
+  ],
+  "covered_paths": [
+    "components/control-plane/internal/agents/autopilot/session_admission.go",
+    "components/control-plane/internal/execution/managed/git_governor.go",
+    "components/control-plane/internal/execution/managed/memory_store_session.go",
+    "components/control-plane/internal/execution/managed/orchestrator_session.go",
+    "components/control-plane/internal/execution/managed/postgres_store_session.go",
+    "components/control-plane/internal/execution/managed/store.go",
+    "components/control-plane/internal/execution/managed/workspace_sync.go",
+    "components/control-plane/internal/execution/managed/workspacegit/baseline.go"
+  ],
+  "covered_sha256": {
+    "components/control-plane/internal/agents/autopilot/session_admission.go": "d2e688d34274c06cb12a250619d78839837cb46b3e5f42e2ee67313c17185d95",
+    "components/control-plane/internal/execution/managed/git_governor.go": "41107fbfb876cfe3d0d8cee847119be542924b87eea31da3c18786de826610bf",
+    "components/control-plane/internal/execution/managed/memory_store_session.go": "cd726077235f63fc9fd0edd58c8c34d773aa28777b41fe9717bb0991a15a9967",
+    "components/control-plane/internal/execution/managed/orchestrator_session.go": "9b560a9cbffcf70343e2828f169eee866fd3a2e6b509c6c84916847c7ef906c9",
+    "components/control-plane/internal/execution/managed/postgres_store_session.go": "97128621cff9ae13eee3543eb8ef3bb1c0eb1108d4890402d79c2c9a44051951",
+    "components/control-plane/internal/execution/managed/store.go": "f1932df864f51f4e6f3dd049861b3920fee6fc2c7d6c5e52a86b927c9633e937",
+    "components/control-plane/internal/execution/managed/workspace_sync.go": "4ff017ddf11c03aa927ca4fdd49d250328cd20af832a72c94d470b12bf96e10c",
+    "components/control-plane/internal/execution/managed/workspacegit/baseline.go": "8b346d7e27319027dcec37fb94951cb139b804e4c8e80d74afd4e8764b95deeb"
+  }
+}

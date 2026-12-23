@@ -1,0 +1,113 @@
+gitOAuthConfig:
+  get:
+    tags: [platform-config]
+    operationId: gitOAuthConfig
+    description: 管理员读取 Git OAuth 应用配置及部署回调地址，不返回 client secret。
+    security:
+      - sessionCookie: []
+    parameters:
+      - name: connectorId
+        in: query
+        required: true
+        schema: {type: string, minLength: 1}
+    responses:
+      '200':
+        description: 已保存配置；尚未配置时 revision 为 0。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/git-oauth.yaml#/GitOAuthConfigEnvelope
+      default:
+        $ref: ../paths/platform-config.yaml#/components/responses/PlatformConfigErrorResponse
+gitOAuthConfigSave:
+  post:
+    tags: [platform-config]
+    operationId: gitOAuthConfigSave
+    description: 管理员保存 Git OAuth 应用；省略 clientSecret 保留已保存密钥。
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: ../paths/platform-config.yaml#/components/parameters/PlatformConfigIdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/git-oauth.yaml#/GitOAuthConfigSaveRequest
+    responses:
+      '200':
+        description: 已保存的安全配置投影。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/git-oauth.yaml#/GitOAuthConfigEnvelope
+      default:
+        $ref: ../paths/platform-config.yaml#/components/responses/PlatformConfigErrorResponse
+gitOAuthBegin:
+  post:
+    tags: [platform-config]
+    operationId: gitOAuthBegin
+    description: 为当前用户发起 GitHub 或 GitLab 授权，回调须保持同一登录身份。
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: ../paths/platform-config.yaml#/components/parameters/PlatformConfigIdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/git-oauth.yaml#/GitOAuthBeginRequest
+    responses:
+      '200':
+        description: 浏览器打开的授权地址及一次性事务过期时间。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/git-oauth.yaml#/GitOAuthBeginEnvelope
+      default:
+        $ref: ../paths/platform-config.yaml#/components/responses/PlatformConfigErrorResponse
+gitOAuthCallback:
+  get:
+    tags: [platform-config]
+    operationId: gitOAuthCallback
+    description: 首次回调建立同源文档；complete=1 时校验原登录用户和一次性 state 后交换授权码。
+    security: []
+    parameters:
+      - name: state
+        in: query
+        required: true
+        schema: {type: string, minLength: 1}
+      - name: code
+        in: query
+        schema: {type: string}
+      - name: iss
+        in: query
+        description: 授权服务器标识；提供时必须精确匹配一次性 state 绑定的 Git Connector，省略时兼容旧供应商。
+        schema: {type: string, minLength: 1}
+      - name: error
+        in: query
+        schema: {type: string}
+      - name: error_description
+        in: query
+        schema: {type: string}
+      - name: error_uri
+        in: query
+        schema: {type: string}
+      - name: complete
+        in: query
+        description: 同源文档发起的完成请求，必须携带原用户登录会话。
+        schema: {type: string, enum: ['1']}
+    responses:
+      '200':
+        description: 同源回跳文档，使浏览器后续请求携带 Strict 登录 cookie。
+        content:
+          text/html:
+            schema: {type: string}
+      '302':
+        description: 回到原授权页面，gitAuthorization 表示本次授权结果。
+        headers:
+          Location:
+            schema: {type: string}
+      default:
+        $ref: ../paths/platform-config.yaml#/components/responses/PlatformConfigErrorResponse

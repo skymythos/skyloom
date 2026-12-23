@@ -1,0 +1,63 @@
+OverviewEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/WorkOverview'}
+WorkOverview:
+  type: object
+  required: [items, counts, total, succeeded, failed, successRate, acceptedDeliveries, humanIntervention, asOf, from, to, coverage]
+  properties:
+    items:
+      type: array
+      maxItems: 100
+      items: {$ref: '#/WorkOverviewItem'}
+    buckets:
+      type: array
+      description: Consecutive 24-hour creation cohorts from query.from, zero-filled and independent of pagination.
+      items: {$ref: '#/WorkOverviewBucket'}
+    counts:
+      type: object
+      additionalProperties: {type: integer, minimum: 0}
+    total: {type: integer, minimum: 0}
+    succeeded: {type: integer, minimum: 0}
+    failed: {type: integer, minimum: 0}
+    successRate:
+      type: [number, 'null']
+      minimum: 0
+      maximum: 1
+      description: completed 除以 completed 加 failed；无分母为 null。取消、进行中、暂停、未知不计入分母。
+    acceptedDeliveries:
+      type: [integer, 'null']
+      minimum: 0
+      description: 无完整权威验收交付事实，当前为 null，不从运行或 PR 推算。
+    humanIntervention:
+      type: [integer, 'null']
+      minimum: 0
+      description: 缺少覆盖完整同一 cohort 的人机协调投影，当前为 null；InBox 按各来源资格处理。
+    asOf: {type: string, format: date-time}
+    from: {type: string, format: date-time}
+    to: {type: string, format: date-time}
+    coverage: {type: string, enum: [task_only]}
+WorkOverviewItem:
+  type: object
+  required: [source, id, title, status, createdAt, projectId, task]
+  properties:
+    source: {type: string, enum: [task]}
+    id: {type: string}
+    title: {type: string}
+    status: {type: string}
+    createdAt: {type: string, format: date-time}
+    projectId: {type: string, description: 未记录时为空，不把会话 workspace ID 当作项目。}
+    task: {$ref: ./task-runtime.yaml#/TaskSnapshotEnvelope/properties/data}
+
+WorkOverviewBucket:
+  type: object
+  required: [from, to, total, succeeded, failed]
+  properties:
+    from: {type: string, format: date-time}
+    to: {type: string, format: date-time}
+    total: {type: integer, minimum: 0}
+    succeeded: {type: integer, minimum: 0}
+    failed: {type: integer, minimum: 0}

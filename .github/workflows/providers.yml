@@ -1,0 +1,122 @@
+name: providers
+
+# 自动测试暂时停用；保留手动执行和本地门禁。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同一分支再 push 时，取消上一次运行。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  billing:
+    uses: ./.github/workflows/billing-gate.yml
+    secrets:
+      billing_token: ${{ secrets.ACTIONS_BILLING_TOKEN }}
+
+  # 计算哪些 provider 受本次改动影响。只改 Makefile、脚本或工具版本时，不运行 provider 测试。
+  changes:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      providers: ${{ steps.select.outputs.providers }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: select
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          all='["agent-sandbox"]'
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "providers=$all" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$BASE" HEAD)
+          if echo "$changed" | grep -qE '^(contracts/|go\.work|\.dockerignore$|\.github/workflows/providers\.yml$)'; then
+            echo "providers=$all" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          selected=()
+          for provider in agent-sandbox; do
+            if echo "$changed" | grep -q "^components/sandbox/$provider/"; then
+              selected+=("$provider")
+            elif [ "$provider" = agent-sandbox ] && echo "$changed" | grep -q '^libraries/'; then
+              selected+=("$provider")
+            fi
+          done
+          printf 'providers=%s\n' "$(printf '%s\n' "${selected[@]}" | python3 -c 'import json,sys; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')" >> "$GITHUB_OUTPUT"
+
+  # 全仓库检查只运行一次，不按 provider 重复。
+  repo-checks:
+    needs: billing
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.billing.outputs.proceed != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GOWORK: 'off'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          # 使用 go.work 的 toolchain 版本，与本地、git hook 和 Dockerfile 的 Go 一致。
+          go-version-file: go.work
+          cache-dependency-path: contracts/go.sum
+      - name: 缓存 proto 工具
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/bin
+          # 生成代码的格式取决于编译插件的 Go 版本，所以 go.work 变化时重新编译工具。
+          key: proto-tools-${{ runner.os }}-${{ hashFiles('go.work', 'tools/*.version') }}
+      - name: 检查实际 Provider 合同与生成一致性
+        run: |
+          make proto-tools
+          make proto-check
+      - name: 检查同仓依赖边界
+        run: |
+          python3 scripts/check-fusion-naming.py
+          python3 scripts/check-provider-boundaries.py
+          python3 scripts/check-provider-boundaries_test.py
+
+  verify:
+    needs: [changes, billing]
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.billing.outputs.proceed != 'false' && needs.changes.outputs.providers != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: ${{ fromJSON(needs.changes.outputs.providers) }}
+    env:
+      GOWORK: 'off'
+    defaults:
+      run:
+        working-directory: components/sandbox/${{ matrix.provider }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          # 使用 go.work 的 toolchain 版本，与本地、git hook 和 Dockerfile 的 Go 一致。
+          go-version-file: go.work
+          cache-dependency-path: |
+            components/sandbox/${{ matrix.provider }}/go.sum
+            contracts/go.sum
+      - run: go mod download
+      - run: go mod verify
+      - name: 检查 Go 格式
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "这些文件没有用 gofmt 格式化：" >&2
+            echo "$unformatted" >&2
+            exit 1
+          fi
+      # go vet 编译全部包；-race 测试已经包含普通测试，所以不再单独运行 go test 和 go build。
+      - run: go vet -mod=readonly ./...
+      - run: go test -mod=readonly -race ./...

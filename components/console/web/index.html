@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0a0d0c" />
+    <script>
+      (() => {
+        const readPreference = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+        document.documentElement.lang = readPreference("fusion-language") === "en" ? "en" : "zh-CN";
+        const stored = readPreference("fusion-theme");
+        const preference = stored === "light" || stored === "dark" || stored === "system" ? stored : "system";
+        let systemTheme = "light";
+        try { systemTheme = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; } catch { /* 系统偏好不可读取时仍完成首屏初始化。 */ }
+        const resolvedTheme = preference === "system" ? systemTheme : preference;
+        document.documentElement.dataset.theme = resolvedTheme;
+        document.documentElement.dataset.themePreference = preference;
+        // TDesign 读根节点的 theme-mode 属性；与 data-theme 在首屏绘制前一起写入，避免先按浅色渲染再跳动。
+        document.documentElement.setAttribute("theme-mode", resolvedTheme);
+        document.documentElement.style.colorScheme = resolvedTheme;
+      })();
+    </script>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>SkyMythos</title>
+  </head>
+  <body class="m-0 min-w-0 bg-background font-ui text-foreground selection:bg-console-action-fill selection:text-accent-foreground dark:selection:bg-console-action dark:selection:text-background">
+    <div id="root"></div>
+    <!-- __FUSION_RUNTIME_CONFIG__ -->
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

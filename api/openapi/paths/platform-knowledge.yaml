@@ -1,0 +1,396 @@
+platformKnowledgeOverview:
+  get:
+    tags:
+      - platform-knowledge
+    operationId: platformKnowledgeOverview
+    security:
+      - sessionCookie: []
+    description: 仅活跃的平台管理员可访问；Operations、Workspace管理员和普通成员均不获全平台访问。
+    responses:
+      "200":
+        description: 平台管理员专用读取或保存结果；原文大小不含附件、历史版本和索引。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/platform-knowledge.yaml#/PlatformKnowledgeOverviewEnvelope
+      "400":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "401":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "403":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "404":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "409":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "422":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "500":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "502":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "503":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+platformKnowledgeBases:
+  get:
+    tags:
+      - platform-knowledge
+    operationId: platformKnowledgeBases
+    security:
+      - sessionCookie: []
+    description: 仅活跃的平台管理员可访问；Operations、Workspace管理员和普通成员均不获全平台访问。
+    responses:
+      "200":
+        description: 平台管理员专用读取或保存结果；原文大小不含附件、历史版本和索引。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/platform-knowledge.yaml#/PlatformKnowledgeBaseSummaryListEnvelope
+      "400":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "401":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "403":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "404":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "409":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "422":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "500":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "502":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "503":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+    parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 1000
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+            - updated
+            - name
+            - bytes
+            - articles
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: workspaceId
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+      - name: scope
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+            - self
+            - workspace
+            - public
+platformKnowledgeBase:
+  get:
+    tags:
+      - platform-knowledge
+    operationId: platformKnowledgeBase
+    security:
+      - sessionCookie: []
+    description: 仅活跃的平台管理员可访问；Operations、Workspace管理员和普通成员均不获全平台访问。
+    responses:
+      "200":
+        description: 平台管理员专用读取或保存结果；原文大小不含附件、历史版本和索引。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/platform-knowledge.yaml#/PlatformKnowledgeBaseSummaryEnvelope
+      "400":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "401":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "403":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "404":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "409":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "422":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "500":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "502":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "503":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+    parameters:
+      - name: knowledgeBaseId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+platformKnowledgeArticles:
+  get:
+    tags:
+      - platform-knowledge
+    operationId: platformKnowledgeArticles
+    security:
+      - sessionCookie: []
+    description: 仅活跃的平台管理员可访问；Operations、Workspace管理员和普通成员均不获全平台访问。
+    responses:
+      "200":
+        description: 平台管理员专用读取或保存结果；原文大小不含附件、历史版本和索引。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/platform-knowledge.yaml#/PlatformKnowledgeArticleListEnvelope
+      "400":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "401":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "403":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "404":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "409":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "422":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "500":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "502":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "503":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+    parameters:
+      - name: knowledgeBaseId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 1000
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+            - updated
+            - name
+            - bytes
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+platformKnowledgeArticle:
+  get:
+    tags:
+      - platform-knowledge
+    operationId: platformKnowledgeArticle
+    security:
+      - sessionCookie: []
+    description: 仅活跃的平台管理员可访问；Operations、Workspace管理员和普通成员均不获全平台访问。
+    responses:
+      "200":
+        description: 平台管理员专用读取或保存结果；原文大小不含附件、历史版本和索引。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/platform-knowledge.yaml#/PlatformKnowledgeArticleDetailEnvelope
+      "400":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "401":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "403":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "404":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "409":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "422":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "500":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "502":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "503":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+    parameters:
+      - name: knowledgeBaseId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - name: documentId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+platformKnowledgeArticleContent:
+  get:
+    tags:
+      - platform-knowledge
+    operationId: platformKnowledgeArticleContent
+    security:
+      - sessionCookie: []
+    description: 仅活跃的平台管理员可访问；Operations、Workspace管理员和普通成员均不获全平台访问。
+    responses:
+      "200":
+        description: 平台管理员专用读取或保存结果；原文大小不含附件、历史版本和索引。
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      "400":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "401":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "403":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "404":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "409":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "422":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "500":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "502":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "503":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+    parameters:
+      - name: knowledgeBaseId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - name: documentId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+platformKnowledgeEmbedding:
+  get:
+    tags:
+      - platform-knowledge
+    operationId: platformKnowledgeEmbedding
+    security:
+      - sessionCookie: []
+    description: 仅活跃的平台管理员可访问；Operations、Workspace管理员和普通成员均不获全平台访问。
+    responses:
+      "200":
+        description: 平台管理员专用读取或保存结果；原文大小不含附件、历史版本和索引。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/platform-knowledge.yaml#/PlatformEmbeddingServiceEnvelope
+      "400":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "401":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "403":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "404":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "409":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "422":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "500":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "502":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "503":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+platformKnowledgeEmbeddingSave:
+  post:
+    tags:
+      - platform-knowledge
+    operationId: platformKnowledgeEmbeddingSave
+    security:
+      - sessionCookie: []
+    description: 仅活跃的平台管理员可访问；Operations、Workspace管理员和普通成员均不获全平台访问。
+    responses:
+      "200":
+        description: 平台管理员专用读取或保存结果；原文大小不含附件、历史版本和索引。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/platform-knowledge.yaml#/PlatformEmbeddingServiceEnvelope
+      "400":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "401":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "403":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "404":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "409":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "422":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "500":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "502":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+      "503":
+        $ref: "#/components/responses/PlatformKnowledgeFailure"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-knowledge.yaml#/SavePlatformEmbeddingServiceInput
+components:
+  responses:
+    PlatformKnowledgeFailure:
+      description: 明确的鉴权、验证或依赖错误；失败不返回假统计或假成功。
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/error-envelope.yaml

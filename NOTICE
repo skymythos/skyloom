@@ -1,0 +1,39 @@
+SkyMythos
+Copyright 2026 SkyMythos
+
+This product is licensed under the SkyMythos Source-Available License
+(Apache License 2.0 with Additional Commercial Terms). See the LICENSE file
+in the root directory for full terms.
+
+===============================================================================
+Third-Party Open Source Components & Attribution Notices
+===============================================================================
+
+This repository incorporates or adapts third-party open-source software under
+their respective permissive licenses:
+
+1. Agent Client Protocol Go SDK (`third_party/acp-go-sdk/`)
+   Licensed under the Apache License, Version 2.0.
+   See `third_party/acp-go-sdk/LICENSE`.
+
+2. CloudWeGo Eino Claude Model Adapter (`components/control-plane/third_party/eino-claude/`)
+   Copyright CloudWeGo Authors / ByteDance.
+   Licensed under the Apache License, Version 2.0.
+   See `components/control-plane/third_party/eino-claude/LICENSE`.
+
+3. Official Lark System Skills (`libraries/harness/systemskills/official-lark/`)
+   Copyright (c) 2026 Lark Technologies Pte. Ltd.
+   Licensed under the MIT License.
+   See `libraries/harness/systemskills/official-lark/v1.0.98/LICENSE`.
+
+4. Console Web UI Fonts and Icon Assets (`components/console/web/src/assets/`)
+   - JetBrains Mono Font (`src/assets/fonts/JetBrainsMono-LICENSE.txt`): SIL Open Font License 1.1.
+   - Connector Icons (`src/assets/connectors/LICENSE-svgl`): Copyright (c) 2022 Pablo Hdez, MIT License.
+   - File Icons (`src/assets/file-icons/LICENSE`): Copyright (c) 2025 Material Extensions, MIT License.
+   - Model Brand Icons (`src/assets/model-icons/LICENSE`): Copyright (c) 2023 LobeHub, MIT License.
+
+5. Bundled Agent Runtime Container Dependencies
+   Notices for permissive CLI harnesses (`Pi`, `Codex`, `DeepSeek Harness`) and
+   dynamically linked native libraries (`sharp-libvips` under LGPL-3.0-or-later)
+   bundled into the `fusion-runtime` container image are documented in
+   `libraries/harness/agentruntime/npm/THIRD_PARTY_NOTICES.md`.

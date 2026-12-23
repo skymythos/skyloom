@@ -1,0 +1,14 @@
+# Default code-search exclusions for rg / fd / ag (Git does not read this file).
+# Use --no-ignore when inspecting generated artifacts or verification logs.
+/api/openapi/bundle/
+/components/console/web/src/api/generated/
+**/*.gen.go
+**/*.pb.go
+**/catalog.gen.json
+**/operation-map.ts
+/docs/verification/
+/context-kg/_meta/log.md
+/.agents/skills/*/evals/results/
+/.worktree/
+/.fusion/
+/output/

@@ -1,0 +1,7 @@
+# 与 environments/local.yaml、minikube.yaml 或 kubernetes.yaml 叠加；真实镜像、ID、模型和凭据另填。
+lightrag:
+  enabled: true
+  embedding:
+    useBuiltin: true
+embedding:
+  enabled: true

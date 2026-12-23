@@ -1,0 +1,330 @@
+{
+  "runTools": {
+    "get": {
+      "tags": [
+        "cowork"
+      ],
+      "security": [
+        {
+          "sessionCookie": []
+        }
+      ],
+      "operationId": "coworkRunTools",
+      "summary": "Read paged tool metadata without input/output bodies",
+      "parameters": [
+        {
+          "name": "workspaceId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "runId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "nodeId",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "attemptId",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "after",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Tool trace result",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "info",
+                  "data"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/AutomationToolCallPage"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid request"
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "Content or workspace access denied"
+        },
+        "404": {
+          "description": "Run or call not found"
+        },
+        "503": {
+          "description": "Storage unavailable"
+        }
+      }
+    }
+  },
+  "runToolContent": {
+    "post": {
+      "tags": [
+        "cowork"
+      ],
+      "security": [
+        {
+          "sessionCookie": []
+        }
+      ],
+      "operationId": "coworkRunToolContent",
+      "summary": "Explicit, authorized and audited tool content read",
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "workspaceId",
+                "runId",
+                "callId",
+                "reveal"
+              ],
+              "properties": {
+                "workspaceId": {
+                  "type": "string"
+                },
+                "runId": {
+                  "type": "string"
+                },
+                "callId": {
+                  "type": "string",
+                  "minLength": 64,
+                  "maxLength": 64
+                },
+                "reveal": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "Tool trace result",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "info",
+                  "data"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/AutomationToolCall"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid request"
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "Content or workspace access denied"
+        },
+        "404": {
+          "description": "Run or call not found"
+        },
+        "503": {
+          "description": "Storage unavailable"
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AutomationToolContent": {
+        "type": "object",
+        "required": [
+          "text",
+          "truncated"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AutomationToolCall": {
+        "type": "object",
+        "required": [
+          "id",
+          "nodeId",
+          "attemptId",
+          "sessionId",
+          "toolCallId",
+          "name",
+          "kind",
+          "status",
+          "attempt",
+          "generation",
+          "runtimeGeneration",
+          "sequence",
+          "updatedAt",
+          "observedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "nodeId": {
+            "type": "string"
+          },
+          "attemptId": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "toolCallId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "attempt": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "generation": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "runtimeGeneration": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "input": {
+            "$ref": "#/components/schemas/AutomationToolContent"
+          },
+          "output": {
+            "$ref": "#/components/schemas/AutomationToolContent"
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AutomationToolCallPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "availability",
+          "contentAllowed"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationToolCall"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          },
+          "availability": {
+            "type": "string",
+            "enum": [
+              "available",
+              "partial",
+              "unavailable"
+            ]
+          },
+          "contentAllowed": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

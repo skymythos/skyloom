@@ -1,0 +1,11 @@
+get:
+  tags: [system]
+  operationId: systemHealthGet
+  security: []
+  responses:
+    '200':
+      description: Control Plane is healthy.
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/HealthEnvelope

@@ -1,0 +1,69 @@
+{
+  "ok": true,
+  "file": "WorkspacePathAndTenantIsolation.lean",
+  "primary": {
+    "ok": true,
+    "exit_code": 0,
+    "theorems": [
+      "workspace_keys_disjoint_across_tenants",
+      "no_cross_tenant_cas_dedup",
+      "presigned_grant_never_lists_bucket",
+      "dotdot_traversal_always_rejected",
+      "empty_segment_always_rejected",
+      "ssh_dir_excluded_from_rollback_snapshot",
+      "subscriptions_dir_excluded_from_rollback_snapshot"
+    ],
+    "axioms": {
+      "workspace_keys_disjoint_across_tenants": [
+        "propext"
+      ],
+      "no_cross_tenant_cas_dedup": [
+        "propext"
+      ],
+      "presigned_grant_never_lists_bucket": [
+        "propext"
+      ],
+      "dotdot_traversal_always_rejected": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "empty_segment_always_rejected": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "ssh_dir_excluded_from_rollback_snapshot": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "subscriptions_dir_excluded_from_rollback_snapshot": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "forbidden_axioms": [],
+    "errors": [],
+    "reason": ""
+  },
+  "mutants": [
+    {
+      "name": "allow_dotdot_segment",
+      "caught": true,
+      "reason": "dotdot_traversal_always_rejected:sorryAx",
+      "forbidden_axioms": [
+        "dotdot_traversal_always_rejected:sorryAx"
+      ]
+    },
+    {
+      "name": "global_cas_dedup",
+      "caught": true,
+      "reason": "no_cross_tenant_cas_dedup:sorryAx",
+      "forbidden_axioms": [
+        "no_cross_tenant_cas_dedup:sorryAx"
+      ]
+    }
+  ]
+}

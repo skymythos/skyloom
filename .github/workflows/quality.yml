@@ -1,0 +1,269 @@
+name: quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同一分支再 push 时，取消上一次运行。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # PR 与 base 比较。push 用 before，只检查这次推送改过的模块。
+  # before 不是有效提交时，changed-go-modules.sh 退回全部模块。
+  BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+
+jobs:
+  billing:
+    uses: ./.github/workflows/billing-gate.yml
+    secrets:
+      billing_token: ${{ secrets.ACTIONS_BILLING_TOKEN }}
+
+  # 计算受改动影响的 Go 模块，并检查新文件的长度。
+  # 草稿不占用 runner。标为可评审后由 ready_for_review 再跑。
+  changes:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      modules: ${{ steps.select.outputs.modules }}
+      heavy: ${{ steps.select.outputs.heavy }}
+      light: ${{ steps.select.outputs.light }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - id: select
+        run: |
+          modules=$(scripts/quality/changed-go-modules.sh "$BASE")
+          {
+            echo "modules=$modules"
+            scripts/quality/group-go-modules.sh "$modules"
+          } >> "$GITHUB_OUTPUT"
+      - name: 新文件的长度
+        if: github.event_name == 'pull_request'
+        run: scripts/quality/new-file-length.sh "$BASE"
+
+  # 重模块各自一个 job。轻模块由 light 任务顺序跑。lint 只报告 PR 改动的行。
+  go:
+    needs: [changes, billing]
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.billing.outputs.proceed != 'false' && needs.changes.outputs.heavy != '[]'
+    name: go (${{ matrix.module }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.changes.outputs.heavy) }}
+    # 需要 Postgres 的测试（pgtest）在没有测试库时跳过，覆盖率会偏低，所以 CI 提供测试库。
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      FUSION_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          # 使用 go.work 的 toolchain 版本，与本地和 Dockerfile 的 Go 一致。
+          go-version-file: go.work
+          # 每个模块使用自己的缓存键，matrix 的 job 不互相覆盖。
+          cache-dependency-path: ${{ matrix.module }}/go.sum
+      - id: versions
+        run: |
+          echo "golangci=$(cat tools/golangci-lint.version)" >> "$GITHUB_OUTPUT"
+          echo "govulncheck=$(cat tools/govulncheck.version)" >> "$GITHUB_OUTPUT"
+      - id: lint
+        name: lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: ${{ steps.versions.outputs.golangci }}
+          working-directory: ${{ matrix.module }}
+          args: ${{ env.BASE && format('--new-from-merge-base={0}', env.BASE) || '' }}
+      - name: go.mod 整理
+        if: ${{ !cancelled() && steps.lint.outcome == 'success' }}
+        working-directory: ${{ matrix.module }}
+        run: go mod tidy -diff
+      - id: test
+        name: 测试
+        if: ${{ !cancelled() && steps.lint.outcome == 'success' }}
+        working-directory: ${{ matrix.module }}
+        run: go test -coverpkg=./...,github.com/SkyMythos-ai/fusion-harness/libraries/harness/agentruntime -coverprofile="$RUNNER_TEMP/cover.out" ./...
+      - id: cov
+        name: 整理覆盖率路径
+        if: ${{ !cancelled() && steps.lint.outcome == 'success' && steps.test.outcome == 'success' }}
+        run: |
+          sed -i 's|^github\.com/SkyMythos-ai/fusion-harness/||' "$RUNNER_TEMP/cover.out"
+          case "${{ matrix.module }}" in
+            components/sandbox/agent-sandbox) flag=sandbox ;;
+            components/*) flag="${{ matrix.module }}" ; flag="${flag#components/}" ;;
+            *) flag="${{ matrix.module }}" ;;
+          esac
+          echo "flag=$flag" >> "$GITHUB_OUTPUT"
+      - name: 上传覆盖率到 Codecov
+        if: ${{ !cancelled() && steps.lint.outcome == 'success' && steps.test.outcome == 'success' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v6.0.2
+        with:
+          files: ${{ runner.temp }}/cover.out
+          flags: ${{ steps.cov.outputs.flag }}
+          name: go-${{ steps.cov.outputs.flag }}
+          disable_search: true
+          use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+      - name: 漏洞检查
+        if: ${{ !cancelled() && steps.lint.outcome == 'success' }}
+        working-directory: ${{ matrix.module }}
+        run: go run "golang.org/x/vuln/cmd/govulncheck@${{ steps.versions.outputs.govulncheck }}" ./...
+
+  # helpers、contracts、sandbox 与 sandbox-gateway 共用一个任务，少付启动和取整。
+  light:
+    needs: [changes, billing]
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.billing.outputs.proceed != 'false' && needs.changes.outputs.light != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      FUSION_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
+      LIGHT_MODULES: ${{ needs.changes.outputs.light }}
+      CI_EVENT: ${{ github.event_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache-dependency-path: |
+            components/helpers/go.sum
+            components/sandbox-gateway/go.sum
+            components/sandbox/agent-sandbox/go.sum
+            contracts/go.sum
+      - name: 安装 golangci-lint
+        run: GOTOOLCHAIN=local GOWORK=off go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(tr -d '[:space:]' < tools/golangci-lint.version)"
+      - id: light
+        name: 检查轻模块
+        run: scripts/quality/check-light-modules.sh "$BASE" "$RUNNER_TEMP/coverage-light"
+      - id: prep
+        name: 整理轻模块覆盖率
+        if: ${{ !cancelled() && steps.light.outcome == 'success' }}
+        run: |
+          for pair in \
+            "contracts:contracts" \
+            "components-helpers:helpers" \
+            "components-lark-mcp:lark_mcp" \
+            "components-mcp-gateway:mcp_gateway" \
+            "components-sandbox-gateway:sandbox_gateway" \
+            "components-sandbox-agent-sandbox:sandbox"
+          do
+            slug="${pair%%:*}"
+            key="${pair##*:}"
+            file="$RUNNER_TEMP/coverage-light/$slug/cover.out"
+            if [ -s "$file" ]; then
+              sed -i 's|^github\.com/SkyMythos-ai/fusion-harness/||' "$file"
+              echo "${key}=true" >> "$GITHUB_OUTPUT"
+            fi
+          done
+      - name: 上传 contracts 覆盖率到 Codecov
+        if: ${{ !cancelled() && steps.light.outcome == 'success' && steps.prep.outputs.contracts == 'true' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v6.0.2
+        with:
+          files: ${{ runner.temp }}/coverage-light/contracts/cover.out
+          flags: contracts
+          name: go-contracts
+          disable_search: true
+          use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+      - name: 上传 helpers 覆盖率到 Codecov
+        if: ${{ !cancelled() && steps.light.outcome == 'success' && steps.prep.outputs.helpers == 'true' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v6.0.2
+        with:
+          files: ${{ runner.temp }}/coverage-light/components-helpers/cover.out
+          flags: helpers
+          name: go-helpers
+          disable_search: true
+          use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+      - name: 上传 lark-mcp 覆盖率到 Codecov
+        if: ${{ !cancelled() && steps.light.outcome == 'success' && steps.prep.outputs.lark_mcp == 'true' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v6.0.2
+        with:
+          files: ${{ runner.temp }}/coverage-light/components-lark-mcp/cover.out
+          flags: lark-mcp
+          name: go-lark-mcp
+          disable_search: true
+          use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+      - name: 上传 mcp-gateway 覆盖率到 Codecov
+        if: ${{ !cancelled() && steps.light.outcome == 'success' && steps.prep.outputs.mcp_gateway == 'true' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v6.0.2
+        with:
+          files: ${{ runner.temp }}/coverage-light/components-mcp-gateway/cover.out
+          flags: mcp-gateway
+          name: go-mcp-gateway
+          disable_search: true
+          use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+      - name: 上传 sandbox-gateway 覆盖率到 Codecov
+        if: ${{ !cancelled() && steps.light.outcome == 'success' && steps.prep.outputs.sandbox_gateway == 'true' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v6.0.2
+        with:
+          files: ${{ runner.temp }}/coverage-light/components-sandbox-gateway/cover.out
+          flags: sandbox-gateway
+          name: go-sandbox-gateway
+          disable_search: true
+          use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+      - name: 上传 sandbox 覆盖率到 Codecov
+        if: ${{ !cancelled() && steps.light.outcome == 'success' && steps.prep.outputs.sandbox == 'true' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v6.0.2
+        with:
+          files: ${{ runner.temp }}/coverage-light/components-sandbox-agent-sandbox/cover.out
+          flags: sandbox
+          name: go-sandbox
+          disable_search: true
+          use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false

@@ -1,0 +1,47 @@
+BrowserPreviewStatus:
+  type: object
+  additionalProperties: false
+  required: [state, revision, generation, installed, downloadedBytes, totalBytes, updatedAt]
+  properties:
+    state: {type: string, enum: [stopped, downloading, starting, running, stopping, failed]}
+    generation: {type: integer, format: int64, minimum: 1}
+    revision: {type: integer, format: int64, minimum: 1}
+    installed: {type: boolean}
+    downloadedBytes: {type: integer, format: int64, minimum: 0}
+    totalBytes: {type: integer, format: int64, minimum: 0}
+    sessionId: {type: string}
+    agentSupported: {type: boolean, description: 运行中的浏览器是否支持 Skybot 控制。}
+    resizeSupported: {type: boolean, description: 运行中的浏览器是否支持随容器动态调整远端分辨率。}
+    agentControl: {type: boolean, description: Skybot 控制是否已开启。}
+    agentViewOnly: {type: boolean, description: 人工输入尚未确认恢复，需要接管浏览器。}
+    agentWorkspaceId: {type: string, description: 当前控制关联的工作区。}
+    agentConversationId: {type: string, description: 当前控制关联的会话。}
+    errorCode: {type: string}
+    updatedAt: {type: string, format: date-time}
+    viewUrl:
+      type: string
+      description: 仅 running 时提供本人当前环境和会话的同源画面地址，不包含 CDP 或内部凭据。
+BrowserPreviewCommand:
+  type: object
+  additionalProperties: false
+  required: [action, operationId, expectedRevision, generation]
+  properties:
+    generation: {type: integer, format: int64, minimum: 1, description: 当前本人 Sandbox 的运行代次，防止旧页面操作重建后的实例。}
+    action: {type: string, enum: [start, stop, heartbeat, navigate, text, file, agent-enable, agent-disable]}
+    operationId: {type: string, minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$'}
+    expectedRevision: {type: integer, format: int64, minimum: 1}
+    sessionId: {type: string, description: 操作运行中的浏览器时必须绑定当前会话。}
+    url: {type: string, maxLength: 8192, description: navigate 使用的 HTTP 或 HTTPS 地址。}
+    text: {type: string, maxLength: 16384, description: text 操作插入远端当前网页输入位置的文字；非空且 UTF-8 编码最多 16384 字节。}
+    workspaceId: {type: string}
+    conversationId: {type: string}
+    scope: {type: string, enum: [project, repositories, inputs, artifacts]}
+    path: {type: string, maxLength: 4096, description: file 操作使用会话文件范围内的相对路径。}
+BrowserPreviewEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/BrowserPreviewStatus'}

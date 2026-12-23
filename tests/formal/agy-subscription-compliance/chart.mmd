@@ -1,0 +1,78 @@
+---
+title: AGYSubscriptionCompliance
+---
+stateDiagram-v2
+    state "topology = 'private' | turn_runtime = 'none' | login_state = 'connected' | owner_active = TRUE | logout_req = FALSE | la" as S0
+    state "topology = 'private' | turn_runtime = 'none' | login_state = 'signed_out' | owner_active = TRUE | logout_req = FALSE | l" as S1
+    state "topology = 'saas' | turn_runtime = 'none' | login_state = 'signed_out' | owner_active = FALSE | logout_req = FALSE | las" as S2
+    state "topology = 'private' | turn_runtime = 'none' | login_state = 'signed_out' | owner_active = TRUE | logout_req = FALSE | l" as S3
+    state "topology = 'private' | turn_runtime = 'none' | login_state = 'pending' | owner_active = TRUE | logout_req = FALSE | last" as S4
+    state "topology = 'private' | turn_runtime = 'none' | login_state = 'connected' | owner_active = TRUE | logout_req = TRUE | las" as S5
+    state "topology = 'private' | turn_runtime = 'none' | login_state = 'signed_out' | owner_active = TRUE | logout_req = FALSE | l" as S6
+    state "topology = 'private' | turn_runtime = 'none' | login_state = 'connected' | owner_active = TRUE | logout_req = TRUE | las" as S7
+    state "topology = 'private' | turn_runtime = 'none' | login_state = 'pending' | owner_active = TRUE | logout_req = FALSE | last" as S8
+    state "topology = 'private' | turn_runtime = 'none' | login_state = 'connected' | owner_active = TRUE | logout_req = FALSE | la" as S9
+    state "topology = 'private' | turn_runtime = 'agy' | login_state = 'connected' | owner_active = TRUE | logout_req = FALSE | las" as S10
+    state "topology = 'private' | turn_runtime = 'none' | login_state = 'signed_out' | owner_active = FALSE | logout_req = FALSE | " as S11
+    state "topology = 'private' | turn_runtime = 'none' | login_state = 'connected' | owner_active = FALSE | logout_req = FALSE | l" as S12
+    state "topology = 'private' | turn_runtime = 'agy' | login_state = 'connected' | owner_active = TRUE | logout_req = FALSE | las" as S13
+    state "topology = 'private' | turn_runtime = 'none' | login_state = 'signed_out' | owner_active = FALSE | logout_req = FALSE | " as S14
+    state "topology = 'private' | turn_runtime = 'none' | login_state = 'connected' | owner_active = FALSE | logout_req = TRUE | la" as S15
+    state "topology = 'private' | turn_runtime = 'agy' | login_state = 'connected' | owner_active = TRUE | logout_req = TRUE | last" as S16
+    state "topology = 'private' | turn_runtime = 'none' | login_state = 'connected' | owner_active = FALSE | logout_req = FALSE | l" as S17
+    state "topology = 'private' | turn_runtime = 'none' | login_state = 'connected' | owner_active = FALSE | logout_req = TRUE | la" as S18
+    state "topology = 'saas' | turn_runtime = 'none' | login_state = 'signed_out' | owner_active = TRUE | logout_req = FALSE | last" as S19
+    state "topology = 'private' | turn_runtime = 'none' | login_state = 'signed_out' | owner_active = FALSE | logout_req = FALSE | " as S20
+    state "topology = 'private' | turn_runtime = 'agy' | login_state = 'connected' | owner_active = TRUE | logout_req = TRUE | last" as S21
+    S19 --> S2 : RevokeOwner
+    S19 --> S19 : Idle
+    S6 --> S4 : StartLogin
+    S6 --> S14 : RevokeOwner
+    S6 --> S6 : Idle
+    S2 --> S2 : Idle
+    S4 --> S9 : CompleteLogin
+    S4 --> S6 : CancelLogin
+    S4 --> S4 : Idle
+    S14 --> S14 : Idle
+    S9 --> S10 : StartTurn
+    S9 --> S7 : RequestLogout
+    S9 --> S12 : RevokeOwner
+    S9 --> S9 : Idle
+    S10 --> S9 : FinishTurn
+    S10 --> S21 : RequestLogout
+    S10 --> S10 : Idle
+    S7 --> S3 : ExecuteLogout
+    S7 --> S18 : RevokeOwner
+    S7 --> S7 : Idle
+    S12 --> S18 : RequestLogout
+    S12 --> S12 : Idle
+    S21 --> S7 : FinishTurn
+    S21 --> S21 : Idle
+    S3 --> S8 : StartLogin
+    S3 --> S11 : RevokeOwner
+    S3 --> S3 : Idle
+    S18 --> S11 : ExecuteLogout
+    S18 --> S18 : Idle
+    S8 --> S0 : CompleteLogin
+    S8 --> S3 : CancelLogin
+    S8 --> S8 : Idle
+    S11 --> S11 : Idle
+    S0 --> S13 : StartTurn
+    S0 --> S5 : RequestLogout
+    S0 --> S17 : RevokeOwner
+    S0 --> S0 : Idle
+    S13 --> S0 : FinishTurn
+    S13 --> S16 : RequestLogout
+    S13 --> S13 : Idle
+    S5 --> S1 : ExecuteLogout
+    S5 --> S15 : RevokeOwner
+    S5 --> S5 : Idle
+    S17 --> S15 : RequestLogout
+    S17 --> S17 : Idle
+    S16 --> S5 : FinishTurn
+    S16 --> S16 : Idle
+    S1 --> S20 : RevokeOwner
+    S1 --> S1 : Idle
+    S15 --> S20 : ExecuteLogout
+    S15 --> S15 : Idle
+    S20 --> S20 : Idle

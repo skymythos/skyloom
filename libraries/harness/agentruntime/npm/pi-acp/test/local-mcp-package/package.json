@@ -1,0 +1,1 @@
+{"name":"@fusion-test/local-mcp-fixture","version":"1.0.0","type":"module","bin":{"fusion-test-local-mcp":"server.mjs"},"files":["server.mjs"]}

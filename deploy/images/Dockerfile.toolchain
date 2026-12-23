@@ -1,0 +1,194 @@
+# syntax=docker/dockerfile:1.19
+
+# 工具链层很少重建。本文件不读取构建上下文：COPY 只能带 --from=，ADD 只能是带
+# --checksum= 的 URL。所以镜像标签 tc-<摘要> 只由本文件内容和平台决定；改工具链只能改这里。
+
+FROM python:3.13-bookworm AS python-runtime
+
+FROM eclipse-temurin:17-jdk-jammy AS java17-runtime
+
+FROM eclipse-temurin:21-jdk-jammy AS java21-runtime
+
+FROM eclipse-temurin:25-jdk-jammy AS java25-runtime
+
+# 从 Apache 归档下载，避免 Maven 基础镜像层下载阻塞，并固定完整内容摘要。
+FROM python-runtime AS maven-runtime
+ARG MAVEN_VERSION=3.9.11
+ARG MAVEN_SHA512=bcfe4fe305c962ace56ac7b5fc7a08b87d5abd8b7e89027ab251069faebee516b0ded8961445d6d91ec1985dfe30f8153268843c89aa392733d1a3ec956c9978
+# 每次重新启动 curl 才会按现有文件长度续传，避免内置 retry 丢弃部分下载。
+RUN for attempt in 1 2 3 4; do \
+        curl --fail --location --connect-timeout 30 --max-time 300 --continue-at - --output /tmp/apache-maven.tar.gz "https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz" && break; \
+    done \
+    && printf '%s  %s\n' "$MAVEN_SHA512" /tmp/apache-maven.tar.gz | sha512sum --check --strict \
+    && mkdir -p /usr/share/maven \
+    && tar --extract --gzip --file /tmp/apache-maven.tar.gz --strip-components=1 --directory /usr/share/maven \
+    && rm /tmp/apache-maven.tar.gz \
+    && test -x /usr/share/maven/bin/mvn
+
+FROM python-runtime AS gh-runtime
+ARG TARGETARCH
+ARG GH_VERSION=2.106.1
+ARG GH_SHA256_AMD64=1bbab1a7006c882dcfb729ea48dd592958b0a681b38da26692018f941955266d
+ARG GH_SHA256_ARM64=b661012cb007e5bb27ddc95946c1a4280d266f93af0c99cae7623b7480b72024
+RUN case "$TARGETARCH" in \
+        amd64) sha256="$GH_SHA256_AMD64" ;; \
+        arm64) sha256="$GH_SHA256_ARM64" ;; \
+        *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+    && for attempt in 1 2 3 4; do \
+        curl --fail --location --connect-timeout 30 --max-time 300 --continue-at - --output /tmp/gh.tar.gz "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${TARGETARCH}.tar.gz" && break; \
+    done \
+    && printf '%s  %s\n' "$sha256" /tmp/gh.tar.gz | sha256sum --check --strict \
+    && mkdir -p /tmp/gh \
+    && tar --extract --gzip --file /tmp/gh.tar.gz --directory /tmp/gh \
+    && install -m 0755 "/tmp/gh/gh_${GH_VERSION}_linux_${TARGETARCH}/bin/gh" /usr/local/bin/gh \
+    && rm -rf /tmp/gh /tmp/gh.tar.gz \
+    && /usr/local/bin/gh --version
+
+FROM python-runtime AS glab-runtime
+ARG TARGETARCH
+ARG GLAB_VERSION=1.135.0
+ARG GLAB_SHA256_AMD64=45d86ac243d76370c5c9e0bcd7766e4fe3096b842a871acf0736d94c8a9a6536
+ARG GLAB_SHA256_ARM64=00420e2354523f5e587e45ee3b396a545d4cca3ab9f1c04b35b2ef5117c271e9
+RUN case "$TARGETARCH" in \
+        amd64) sha256="$GLAB_SHA256_AMD64" ;; \
+        arm64) sha256="$GLAB_SHA256_ARM64" ;; \
+        *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+    && for attempt in 1 2 3 4; do \
+        curl --fail --location --connect-timeout 30 --max-time 300 --continue-at - --output /tmp/glab.tar.gz "https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VERSION}/downloads/glab_${GLAB_VERSION}_linux_${TARGETARCH}.tar.gz" && break; \
+    done \
+    && printf '%s  %s\n' "$sha256" /tmp/glab.tar.gz | sha256sum --check --strict \
+    && mkdir -p /tmp/glab \
+    && tar --extract --gzip --file /tmp/glab.tar.gz --directory /tmp/glab \
+    && install -m 0755 /tmp/glab/bin/glab /usr/local/bin/glab \
+    && rm -rf /tmp/glab /tmp/glab.tar.gz \
+    && /usr/local/bin/glab --version
+
+FROM gradle:9.0.0-jdk21 AS gradle-runtime
+
+FROM rust:1.89-bookworm AS rust-runtime
+
+FROM ghcr.io/coder/code-server:4.121.0@sha256:ea5f42d99998e2ba44297eca9b8a38a101e718ef54caaa41d649f6c6f1c8c71e AS code-server-runtime
+
+# 只取 Go 工具链本身，不放任何源码。
+FROM golang:1.27.5-bookworm AS go-runtime
+
+FROM node:24-bookworm AS toolchain
+ARG npm_config_registry=https://registry.npmjs.org
+ARG FUSION_PIP_INDEX_URL=
+ARG TARGETARCH
+ARG FUSION_TOOLCHAIN_TAG
+# 标签由 build-release.sh 按本文件摘要计算；缺少标签的工具链不能被上层镜像固定引用。
+RUN case "$FUSION_TOOLCHAIN_TAG" in tc-*) ;; *) echo "FUSION_TOOLCHAIN_TAG must match tc-*: '$FUSION_TOOLCHAIN_TAG'" >&2; exit 1 ;; esac
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends jq ripgrep unzip zip openssh-client libcap2 poppler-utils qpdf pandoc tesseract-ocr tesseract-ocr-chi-sim libreoffice-nogui fonts-wqy-zenhei fonts-liberation fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 fusion \
+    && useradd --uid 10001 --gid 10001 --create-home --home-dir /home/fusion --shell /bin/sh fusion
+RUN npm install --global --fetch-retries=5 --fetch-timeout=60000 @colbymchenry/codegraph@1.5.0 pnpm@9.15.9 docx@9.16.2 pptxgenjs@4.0.1 \
+    && npm cache clean --force \
+    && rm -rf /root/.npm
+COPY --from=python-runtime /usr/local/bin/python3.13 /usr/local/bin/python3.13
+COPY --from=python-runtime /usr/local/bin/python3 /usr/local/bin/python3
+COPY --from=python-runtime /usr/local/lib/libpython3.13.so.1.0 /usr/local/lib/libpython3.13.so.1.0
+COPY --from=python-runtime /usr/local/lib/python3.13 /usr/local/lib/python3.13
+COPY --from=python-runtime /usr/local/bin/pip /usr/local/bin/pip
+COPY --from=python-runtime /usr/local/bin/pip3 /usr/local/bin/pip3
+COPY --from=python-runtime /usr/local/bin/pip3.13 /usr/local/bin/pip3.13
+COPY --from=java17-runtime /opt/java/openjdk /opt/java/jdk-17
+COPY --from=java21-runtime /opt/java/openjdk /opt/java/jdk-21
+COPY --from=java25-runtime /opt/java/openjdk /opt/java/jdk-25
+COPY --from=maven-runtime /usr/share/maven /opt/maven
+COPY --from=gradle-runtime /opt/gradle /opt/gradle
+COPY --from=rust-runtime /usr/local/cargo /usr/local/cargo
+COPY --from=rust-runtime /usr/local/rustup /usr/local/rustup
+COPY --from=code-server-runtime /usr/bin/code-server /usr/bin/code-server
+COPY --from=code-server-runtime /usr/lib/code-server /usr/lib/code-server
+COPY --from=go-runtime /usr/local/go /usr/local/go
+COPY --from=gh-runtime /usr/local/bin/gh /usr/local/bin/gh
+COPY --from=glab-runtime /usr/local/bin/glab /usr/local/bin/glab
+ENV PATH="/opt/java/jdk-21/bin:/opt/maven/bin:/opt/gradle/bin:/usr/local/cargo/bin:/usr/local/go/bin:${PATH}" \
+    JAVA_HOME="/opt/java/jdk-21" \
+    MAVEN_HOME="/opt/maven" \
+    GRADLE_HOME="/opt/gradle" \
+    CARGO_HOME="/home/fusion/.cargo" \
+    RUSTUP_HOME="/usr/local/rustup" \
+    GOPATH="/home/fusion/go" \
+    GOMODCACHE="/home/fusion/go/pkg/mod" \
+    GOTOOLCHAIN="local" \
+    GOPROXY="https://proxy.golang.org,direct" \
+    CARGO_REGISTRIES_CRATES_IO_PROTOCOL="sparse" \
+    PIP_INDEX_URL="https://pypi.org/simple" \
+    NPM_CONFIG_REGISTRY="https://registry.npmjs.org" \
+    NODE_PATH="/usr/local/lib/node_modules"
+RUN pip3 install --no-cache-dir ${FUSION_PIP_INDEX_URL:+--index-url "$FUSION_PIP_INDEX_URL"} \
+      pypdf pdfplumber reportlab pypdfium2 pdf2image pytesseract python-pptx openpyxl pandas markitdown lxml defusedxml Pillow \
+    && python3 -c "import pypdf, pdfplumber, reportlab, pypdfium2, pdf2image, pytesseract, pptx, openpyxl, pandas, markitdown, lxml.etree, defusedxml, PIL"
+RUN ln -s /opt/java/jdk-17/bin/java /usr/local/bin/java17 \
+    && ln -s /opt/java/jdk-17/bin/javac /usr/local/bin/javac17 \
+    && ln -s /opt/java/jdk-21/bin/java /usr/local/bin/java21 \
+    && ln -s /opt/java/jdk-21/bin/javac /usr/local/bin/javac21 \
+    && ln -s /opt/java/jdk-25/bin/java /usr/local/bin/java25 \
+    && ln -s /opt/java/jdk-25/bin/javac /usr/local/bin/javac25 \
+    && java17 -version \
+    && java21 -version \
+    && java25 -version \
+    && test "$(command -v java)" = /opt/java/jdk-21/bin/java \
+    && mvn --version \
+    && gradle --version \
+    && go version \
+    && rustc --version \
+    && cargo --version \
+    && python3 --version \
+    && pip3 --version \
+    && node --version \
+    && npm --version \
+    && pnpm --version \
+    && test "$(codegraph --version)" = "1.5.0" \
+    && gh --version \
+    && glab --version \
+    && code-server --version \
+    && mkdir -p /opt/fusion/code-server/extensions \
+    && rm -rf /root/.config/code-server \
+    && mkdir -p /etc/fusion \
+    && java17_version=$(java17 -version 2>&1 | awk -F'"' '/version/ {print $2; exit}') \
+    && java21_version=$(java21 -version 2>&1 | awk -F'"' '/version/ {print $2; exit}') \
+    && java25_version=$(java25 -version 2>&1 | awk -F'"' '/version/ {print $2; exit}') \
+    && maven_version=$(mvn --version | awk 'NR == 1 {print $3}') \
+    && gradle_version=$(gradle --version | awk '/^Gradle / {print $2; exit}') \
+    && go_version=$(go version | awk '{sub(/^go/, "", $3); print $3}') \
+    && rust_version=$(rustc --version | awk '{print $2}') \
+    && python_version=$(python3 --version | awk '{print $2}') \
+    && node_version=$(node --version | sed 's/^v//') \
+    && npm_version=$(npm --version) \
+    && pnpm_version=$(pnpm --version) \
+    && gh_version=$(gh --version | sed -nE 's/.*([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | head -n 1) \
+    && glab_version=$(glab --version | sed -nE 's/.*([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | head -n 1) \
+    && printf '{"schemaVersion":"fusion.io/toolchains/v1alpha1","java":"%s","javaVersions":{"17":"%s","21":"%s","25":"%s"},"javaHomes":{"17":"/opt/java/jdk-17","21":"/opt/java/jdk-21","25":"/opt/java/jdk-25"},"maven":"%s","gradle":"%s","go":"%s","rust":"%s","python":"%s","nodejs":"%s","npm":"%s","pnpm":"%s","gh":"%s","glab":"%s","sources":{"maven":"https://repo.maven.apache.org/maven2","gradle":"https://services.gradle.org","go":"https://proxy.golang.org","rust":"https://crates.io","python":"https://pypi.org/simple","nodejs":"https://registry.npmjs.org"}}\n' "$java21_version" "$java17_version" "$java21_version" "$java25_version" "$maven_version" "$gradle_version" "$go_version" "$rust_version" "$python_version" "$node_version" "$npm_version" "$pnpm_version" "$gh_version" "$glab_version" > /etc/fusion/toolchains.json \
+    && mkdir -p /var/lib/fusion /var/lib/fusion-ide /var/run/fusion-agent /home/fusion/.cargo /home/fusion/.cache /home/fusion/.gradle /home/fusion/.m2 /app \
+    && chown -R fusion:fusion /var/lib/fusion /var/lib/fusion-ide /var/run/fusion-agent /opt/fusion/code-server/extensions /home/fusion/.cargo /home/fusion/.cache /home/fusion/.gradle /home/fusion/.m2
+WORKDIR /app
+LABEL io.fusion.naming-version="1" \
+      io.fusion.runtime-content-version="3" \
+      io.fusion.image-role="toolchain" \
+      io.fusion.toolchain-tag="${FUSION_TOOLCHAIN_TAG}"
+USER 10001:10001
+# 以实际运行用户验证 CodeGraph、gh、glab 与文档工具链的默认 PATH 与可执行性。
+RUN test "$(which codegraph)" = /usr/local/bin/codegraph \
+    && test "$(codegraph --version)" = "1.5.0" \
+    && test "$(command -v java)" = /opt/java/jdk-21/bin/java \
+    && test "$(which gh)" = /usr/local/bin/gh \
+    && test "$(which glab)" = /usr/local/bin/glab \
+    && gh --version \
+    && glab --version \
+    && pdftotext -v \
+    && pdftoppm -v \
+    && qpdf --version \
+    && pandoc --version \
+    && soffice --version \
+    && tesseract --version \
+    && zip -v >/dev/null \
+    && python3 -c "import pypdf, pdfplumber, reportlab, pypdfium2, pdf2image, pytesseract, pptx, openpyxl, pandas, markitdown, lxml.etree, defusedxml, PIL" \
+    && (cd /tmp && node -e "require('docx'); require('pptxgenjs')")
+CMD ["bash"]

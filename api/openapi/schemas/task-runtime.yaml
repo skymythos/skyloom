@@ -1,0 +1,2106 @@
+TaskRuntimeEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {type: object, additionalProperties: true}
+TaskSnapshotEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data:
+      type: object
+      additionalProperties: true
+      properties:
+        personalSubscription: {$ref: '#/TaskPersonalSubscription'}
+        memoryContribution: {$ref: '#/TaskMemoryContributionStatus'}
+        questions: {type: array, items: {$ref: '#/TaskUserQuestion'}}
+TaskPersonalSubscription:
+  type: object
+  additionalProperties: false
+  required: [runtimeId, model, prompt]
+  properties:
+    runtimeId: {type: string, enum: [pi, codex, claude, qwen, deepseek]}
+    model: {type: string}
+    prompt: {type: string}
+    result: {type: string}
+    error: {type: string}
+TaskMemoryContributionStatus:
+  type: object
+  additionalProperties: false
+  required: [status, attempts, disabled, updatedAt]
+  properties:
+    status: {type: string, enum: [pending, processing, captured, failed]}
+    attempts: {type: integer, minimum: 0}
+    error: {type: string}
+    disabled: {type: boolean}
+    results: {type: array, items: {$ref: '#/TaskMemoryContributionResult'}}
+    updatedAt: {type: string, format: date-time}
+TaskMemoryContributionResult:
+  type: object
+  additionalProperties: false
+  required: [id, title, revision, state, scope]
+  properties:
+    id: {type: string}
+    title: {type: string}
+    revision: {type: integer, minimum: 0}
+    state: {type: string}
+    scope: {type: string, enum: [personal, project]}
+    projectId: {type: string}
+TaskLearningRetryEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {type: object, additionalProperties: false, required: [retried], properties: {retried: {type: boolean}}}
+TaskConversationArchiveEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/TaskConversationArchiveView'}
+TaskConversationArchiveView:
+  type: object
+  additionalProperties: false
+  required: [status]
+  properties:
+    status: {type: string, enum: [unavailable, not_started, pending, failed, ready]}
+    snapshotId: {type: string}
+    sha256: {type: string}
+    document: {$ref: '#/TaskConversationArchive'}
+TaskConversationArchive:
+  type: object
+  additionalProperties: false
+  required: [version, taskId, workspaceId, executionGeneration, exportedAt, throughSequence, complete, messages]
+  properties:
+    version: {type: integer, const: 1}
+    taskId: {type: string}
+    workspaceId: {type: string}
+    executionGeneration: {type: integer, minimum: 1}
+    exportedAt: {type: string, format: date-time}
+    throughSequence: {type: integer, minimum: 0}
+    complete: {type: boolean}
+    messages: {type: array, items: {$ref: '#/TaskArchivedMessage'}}
+TaskArchivedMessage:
+  type: object
+  additionalProperties: false
+  required: [id, sequence, role, executionGeneration, text, at]
+  properties:
+    id: {type: string}
+    sequence: {type: integer, minimum: 0}
+    role: {type: string}
+    workNodeId: {type: string}
+    sessionId: {type: string}
+    attempt: {type: integer, minimum: 1}
+    executionGeneration: {type: integer, minimum: 1}
+    text: {type: string}
+    content: {$ref: './chat-message-content.yaml#/ChatMessageContent'}
+    contentRevision: {type: integer, format: int64, minimum: 0, description: 正文快照的写入版本。}
+    at: {type: string, format: date-time}
+TaskRuntimeListEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data, total]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {type: array, items: {type: object, additionalProperties: true}}
+    total: {type: integer, minimum: 0}
+TaskRefRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+TaskControlRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    reason: {type: string}
+TaskConnectorSelection:
+  type: object
+  additionalProperties: false
+  required: [capabilityId, slot, connectorId]
+  properties:
+    capabilityId: {type: string, minLength: 1, maxLength: 256}
+    slot: {type: string, minLength: 1, maxLength: 256}
+    connectorId: {type: string, minLength: 1, maxLength: 256}
+CreateTaskRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, title, modelRef]
+  if:
+    required: [modelSource]
+    properties:
+      modelSource: {const: subscription}
+  then:
+    required: [runtimeId, requirementText]
+    properties: {runtimeId: {}, requirementText: {}}
+  else:
+    required: [flowId, flowVersion, repository, baseBranch, documents, workItems]
+    properties:
+      flowId: {}
+      flowVersion: {}
+      repository: {}
+      baseBranch: {}
+      documents: {}
+      workItems: {}
+      modelRef:
+        required: [gatewayId]
+        properties:
+          gatewayId: {type: string}
+  properties:
+    larkConnectionId: {type: string, maxLength: 256}
+    connectorSelections: {type: array, maxItems: 64, items: {$ref: '#/TaskConnectorSelection'}}
+    artifactConfiguration: {$ref: './artifact-runtime.yaml#/ArtifactRuntimeSelection'}
+    executionTarget: {$ref: '#/TaskExecutionTarget'}
+    workspaceId: {type: string, minLength: 1}
+    projectId: {type: string}
+    title: {type: string, minLength: 1}
+    modelSource:
+      type: string
+      enum: [maas, subscription]
+      description: SkyBot Task creation only. Subscription runs one text task on the caller's paired personal Runner.
+    runtimeId: {type: string, enum: [pi, codex, claude, qwen, deepseek]}
+    requirementText: {type: string, minLength: 1, maxLength: 65536}
+    flowId: {type: string, minLength: 1}
+    flowVersion: {type: string, minLength: 1}
+    gitConnectorId: {type: string}
+    repository: {type: string, minLength: 1}
+    baseBranch: {type: string, minLength: 1}
+    flowInputs: {type: object, additionalProperties: {type: string}}
+    modelRef:
+      type: object
+      additionalProperties: false
+      required: [model]
+      properties: {gatewayId: {type: string}, model: {type: string}}
+    documents:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [kind, title, source, version]
+        properties:
+          kind: {type: string}
+          role: {type: string}
+          title: {type: string}
+          source: {type: string}
+          uri: {type: string}
+          version: {type: string}
+          content: {type: string}
+    workItems:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [provider, key, title, uri, status]
+        properties:
+          provider: {type: string}
+          key: {type: string}
+          title: {type: string}
+          uri: {type: string}
+          status: {type: string}
+    knowledgeBaseIds: {type: array, items: {type: string}}
+    runtimeClass: {type: string}
+    runtimeSize: {type: string}
+    workloadId: {type: string}
+TaskExecutionTarget:
+  description: Only sandbox_pool is accepted on create. Omitted means sandbox_pool. local_machine is retained for historical task records and cannot execute.
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [sandbox_pool]}
+    - type: object
+      deprecated: true
+      additionalProperties: false
+      required: [kind, machineId]
+      properties:
+        kind: {type: string, enum: [local_machine]}
+        machineId: {type: string, minLength: 1}
+RestoreTaskRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId, snapshotId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    snapshotId: {type: string, minLength: 1}
+TaskWorkspaceScope:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId, workNodeId, attempt, executionGeneration, runtimeGeneration, sessionId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    workNodeId: {type: string, minLength: 1}
+    attempt: {type: integer, minimum: 1}
+    executionGeneration: {type: integer, minimum: 1}
+    runtimeGeneration: {type: integer, minimum: 1}
+    sessionId: {type: string}
+TaskWorkspaceRequest:
+  type: object
+  additionalProperties: false
+  required: [target, area, operation, payload]
+  properties:
+    target: {$ref: '#/TaskWorkspaceScope'}
+    area: {type: string, enum: [inputs, code, artifacts]}
+    operation: {type: string, enum: [resolve, list, read, control, acquire, renew, release, edit, status, reconcile, changes, diff, close_ide]}
+    payload: {type: object, additionalProperties: true}
+TaskWorkspaceResult:
+  type: object
+  additionalProperties: false
+  required: [target, area, payload]
+  properties:
+    target: {$ref: '#/TaskWorkspaceScope'}
+    area: {type: string, enum: [inputs, code, artifacts]}
+    payload: {type: object, additionalProperties: true}
+TaskWorkspaceEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {$ref: '#/TaskWorkspaceResult'}
+WorknodeRefRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId, workNodeId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    workNodeId: {type: string, minLength: 1}
+ResumeWorknodeRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId, workNodeId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    workNodeId: {type: string, minLength: 1}
+    expectedExecutionGeneration: {type: integer, minimum: 1}
+    expectedAttempt: {type: integer, minimum: 1}
+    expectedSessionId: {type: string}
+    expectedRuntimeGeneration: {type: integer, minimum: 1}
+    text: {type: string, maxLength: 65536}
+    markdown: {type: string, maxLength: 262144}
+    filename: {type: string}
+    confirmSideEffects: {type: boolean}
+ApprovalDecisionRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId, approvalId, expectedExecutionGeneration, decision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    approvalId: {type: string, minLength: 1}
+    expectedExecutionGeneration: {type: integer, minimum: 1}
+    decision: {type: string, enum: [approve, request_changes, reject]}
+    reason: {type: string}
+SessionMessageRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId, workNodeId, message]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    workNodeId: {type: string, minLength: 1}
+    expectedAttempt: {type: integer, minimum: 1}
+    expectedExecutionGeneration: {type: integer, minimum: 1}
+    expectedRuntimeGeneration: {type: integer, minimum: 1}
+    message: {type: string, minLength: 1, maxLength: 4000}
+    sessionId: {type: string, description: 切换模型时必须绑定当前 ACP Session}
+    modelRef:
+      type: object
+      additionalProperties: false
+      required: [gatewayId, model]
+      properties:
+        gatewayId: {type: string, minLength: 1}
+        model: {type: string, minLength: 1}
+ObservabilityTaskRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    reveal: {type: boolean}
+    workNodeId: {type: string}
+    attempt: {type: integer, minimum: 0}
+    limit: {type: integer, minimum: 1, maximum: 200}
+    offset: {type: integer, minimum: 0}
+ObservabilityPurgeRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, runId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    runId: {type: string, minLength: 1}
+ThinkingSelection:
+  type: object
+  additionalProperties: false
+  required: [configId, value]
+  properties:
+    configId: {type: string, minLength: 1, maxLength: 128}
+    value: {type: string, minLength: 1, maxLength: 128}
+    default: {type: boolean}
+ChatConfigurationRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId]
+  description: With snapshot true, discover and cache every compatible runtime/model configuration. Switch options using this snapshot; refresh true forces rediscovery. Legacy scoped discovery remains available without snapshot.
+  properties:
+    snapshot: {type: boolean, default: false}
+    refresh: {type: boolean, default: false, description: Requires snapshot. A failed refresh preserves the last successful snapshot.}
+    purpose:
+      type: string
+      enum: [personal_skybot]
+      description: Include configured official API Key models available to the current user for personal SkyBot in this workspace.
+    projectId: {type: string}
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string}
+    runtimeId: {type: string, minLength: 1}
+    modelRef:
+      type: object
+      additionalProperties: false
+      required: [gatewayId, model]
+      properties:
+        gatewayId: {type: string, minLength: 1}
+        model: {type: string, minLength: 1}
+ChatConfiguration:
+  type: object
+  additionalProperties: false
+  required: [availableModels, runtimes]
+  properties:
+    availableModels: {$ref: '#/ChatAvailableModels'}
+    runtimes:
+      type: array
+      items: {$ref: '#/ChatRuntimeOption'}
+    runtimeConfigurations:
+      type: array
+      description: Present for snapshot discovery. One entry per runtime, with every compatible model and its native discovery result.
+      items: {$ref: '#/ChatRuntimeConfiguration'}
+    executionPreferences: {$ref: '#/ChatExecutionPreferences'}
+    workModes:
+      type: array
+      description: Present only when native configuration was requested.
+      items: {$ref: '#/ChatWorkModeOption'}
+    currentWorkMode: {type: string, description: Present only when native configuration was requested.}
+    thinking:
+      type: object
+      additionalProperties: false
+      required: [configId, name, defaultValue, currentValue, options]
+      properties:
+        configId: {type: string}
+        name: {type: string}
+        defaultValue: {type: string}
+        currentValue: {type: string}
+        options:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [value, name]
+            properties:
+              value: {type: string}
+              name: {type: string}
+              description: {type: string}
+ChatRuntimeConfiguration:
+  type: object
+  additionalProperties: false
+  required: [runtimeId, availableModels, configurations]
+  properties:
+    runtimeId: {type: string}
+    availableModels: {$ref: '#/ChatAvailableModels'}
+    configurations:
+      type: array
+      items: {$ref: '#/ChatModelConfiguration'}
+ChatModelConfiguration:
+  type: object
+  additionalProperties: false
+  description: A successful discovery has configuration, including an absent thinking field when unsupported. A failed discovery has errorCode and no configuration. Local CLI discovery omits modelRef.
+  required: []
+  properties:
+    modelRef:
+      type: object
+      additionalProperties: false
+      required: [gatewayId, model]
+      properties:
+        gatewayId: {type: string}
+        model: {type: string}
+    configuration: {$ref: '#/ChatNativeConfiguration'}
+    errorCode: {type: string, enum: [unavailable]}
+ChatNativeConfiguration:
+  type: object
+  additionalProperties: false
+  required: [workModes, currentWorkMode]
+  properties:
+    workModes:
+      type: array
+      items: {$ref: '#/ChatWorkModeOption'}
+    currentWorkMode: {type: string}
+    thinking: {$ref: '#/ChatConfiguration/properties/thinking'}
+ChatWorkModeOption:
+  type: object
+  additionalProperties: false
+  required: [id, name]
+  properties:
+    id: {type: string}
+    name: {type: string}
+ChatRuntimeOption:
+  type: object
+  additionalProperties: false
+  required: [runtimeId, displayName, adapterPackage, adapterVersion, acpProtocolVersion, agentName, agentVersion, modelProtocols, workModes, requiresTokenCapacities]
+  properties:
+    runtimeId: {type: string}
+    displayName: {type: string}
+    adapterPackage: {type: string}
+    adapterVersion: {type: string}
+    acpProtocolVersion: {type: integer, minimum: 1}
+    agentName: {type: string}
+    agentVersion: {type: string}
+    modelProtocols:
+      type: array
+      items: {type: string, enum: [openai-responses, anthropic-messages, openai-chat-completions]}
+    workModes:
+      type: array
+      items: {$ref: '#/ChatWorkModeOption'}
+    requiresTokenCapacities: {type: boolean}
+ChatConfigurationEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {$ref: '#/ChatConfiguration'}
+ChatMainInputSendRequest:
+  type: object
+  allOf:
+    - $ref: '#/ChatSendRequest'
+  required: [conversationId]
+  properties:
+    conversationId: {type: string, minLength: 1}
+ChatMainInputReceipt:
+  type: object
+  additionalProperties: false
+  required: [id, messageId, turnId, state, createdAt, updatedAt]
+  properties:
+    id: {type: string}
+    messageId: {type: string}
+    turnId: {type: string}
+    state: {type: string, enum: [received, accepted, delivered, unknown, cancelled, failed], description: "accepted is transport acknowledgement; delivered means the input entered model context, not that its requested work completed."}
+    failureCode: {type: string}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+ChatSendRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, text]
+  if:
+    required: [modelSource]
+    properties:
+      modelSource: {const: subscription}
+  then:
+    required: [modelRef]
+    properties: {modelRef: {}}
+  else:
+    properties:
+      modelRef:
+        required: [gatewayId]
+        properties:
+          gatewayId: {type: string, minLength: 1}
+  properties:
+    projectRole: {type: string, enum: [main, discussion]}
+    employeeId: {type: string, minLength: 1, maxLength: 200}
+    projectId: {type: string, minLength: 1, maxLength: 200}
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string}
+    referencedMessageId: {type: string, minLength: 1, maxLength: 200}
+    retryTurnId: {type: string, minLength: 1, maxLength: 200}
+    runtimeId: {type: string, minLength: 1}
+    modelSource:
+      type: string
+      enum: [maas, subscription]
+      description: Explicit model source for private SkyBot Chat. Subscription selects a model from the paired personal Runner.
+    mcpSelection: {$ref: "#/ChatMCPSelection"}
+    thinking: {$ref: "#/ThinkingSelection"}
+    text:
+      type: string
+      minLength: 1
+      maxLength: 4194304
+      description: Normal chat text is limited to 32 KiB. Assistant authoring messages that freeze an allowed draft use the 4 MiB ceiling; the server rejects larger text and never truncates it.
+    skillReferences:
+      type: array
+      maxItems: 8
+      items:
+        type: object
+        additionalProperties: false
+        required: [capabilityId, releaseVersion]
+        properties:
+          capabilityId: {type: string, minLength: 1}
+          releaseVersion: {type: string, minLength: 1}
+    profileId: {type: string}
+    actionMode: {type: string, enum: [confirm_each, smart_approval, automatic]}
+    workMode: {type: string, enum: [default, plan]}
+    conversationType: {type: string, enum: [assistant_chat, agent_session]}
+    assistantFeature:
+      type: string
+      enum: [agentbot, workflow, cowork, knowledge, marketplace, workspace, settings]
+      description: Stable product-area tag accepted only for assistant_chat; persisted for history filtering and included in idempotency identity.
+    agentBotId: {type: string, minLength: 1}
+    modelRef:
+      type: object
+      additionalProperties: false
+      required: [model]
+      properties:
+        gatewayId: {type: string, minLength: 1}
+        model: {type: string, minLength: 1}
+    questionResponse:
+      type: object
+      additionalProperties: false
+      required: [turnId, questionId, action]
+      properties:
+        turnId: {type: string, minLength: 1, maxLength: 200}
+        questionId: {type: string, minLength: 1, maxLength: 200}
+        action: {type: string, enum: [accept, decline, cancel]}
+        answer: {type: string, maxLength: 32768}
+    designSession:
+      type: object
+      additionalProperties: false
+      required: [assetKind, assetName, baseRevision]
+      properties:
+        id: {type: string}
+        assetKind: {type: string, enum: [flow, worknode]}
+        assetName: {type: string, minLength: 1}
+        baseRevision: {type: integer, minimum: 0}
+ChatAvailableModels:
+  type: object
+  additionalProperties: false
+  required: [models]
+  properties:
+    models:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [modelRef, displayName]
+        properties:
+          modelRef:
+            type: object
+            additionalProperties: false
+            required: [gatewayId, model]
+            properties:
+              gatewayId: {type: string, minLength: 1}
+              model: {type: string, minLength: 1}
+          modelId: {type: string, description: 原生模型标识}
+          iconBrand: {$ref: './platform-config.yaml#/ModelIconBrand'}
+          displayName: {type: string, minLength: 1}
+    defaultModelRef:
+      type: object
+      additionalProperties: false
+      required: [gatewayId, model]
+      properties:
+        gatewayId: {type: string, minLength: 1}
+        model: {type: string, minLength: 1}
+ChatAvailableModelsEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {$ref: '#/ChatAvailableModels'}
+ChatConversationRenameRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, title]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    title: {type: string, minLength: 1, maxLength: 120}
+ChatConversationPrepareRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId]
+  properties:
+    projectRole: {type: string, enum: [main, discussion]}
+    repositories: {type: array, maxItems: 20, items: {$ref: '#/ChatRepositoryBinding'}}
+    localDirectories: {type: array, maxItems: 20, items: {$ref: '#/ChatLocalDirectoryBinding'}}
+    projectId: {type: string, minLength: 1, maxLength: 200}
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    runtimeId: {type: string, minLength: 1, default: pi}
+    actionMode: {type: string, enum: [confirm_each, smart_approval, automatic]}
+ChatConversationPreparation:
+  type: object
+  additionalProperties: false
+  required: [state, resources]
+  properties:
+    state: {type: string, enum: [preparing, ready, failed]}
+    resources: {type: array, items: {$ref: '#/ChatConversationPreparationResource'}}
+ChatConversationPreparationResource:
+  type: object
+  additionalProperties: false
+  required: [id, kind, name, state]
+  properties:
+    id: {type: string}
+    kind: {type: string, enum: [environment, workspace, repository]}
+    name: {type: string}
+    state: {type: string, enum: [pending, running, ready, failed]}
+    path: {type: string}
+    errorCode: {type: string}
+    job: {$ref: '#/ChatSessionRepositoryCloneJob'}
+    progress: {$ref: '#/ChatRepositoryCloneProgress'}
+ChatConversationPreparationEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {$ref: '#/ChatConversationPreparation'}
+ChatConversationArchiveRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, archived]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    archived: {type: boolean}
+ChatConversationDeleteRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+ChatProposalDecisionRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, proposalId, decision, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    proposalId: {type: string, minLength: 1}
+    decision: {type: string, enum: [approve, reject]}
+    expectedRevision: {type: integer, minimum: 0}
+ChatActionFormRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, proposalId, expectedRevision, result]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    proposalId: {type: string, minLength: 1}
+    expectedRevision: {type: integer, minimum: 0}
+    result:
+      type: object
+      additionalProperties: false
+      required: [resourceKind, resourceId]
+      properties:
+        resourceKind: {type: string, minLength: 1}
+        resourceId: {type: string, minLength: 1}
+        link: {type: string}
+ChatTurnCancelRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, turnId, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    turnId: {type: string, minLength: 1}
+    expectedRevision: {type: integer, minimum: 0}
+ChatExecutionPreferences:
+  type: object
+  additionalProperties: false
+  required: [revision]
+  properties:
+    defaultRuntimeId: {type: string}
+    defaultModelRef:
+      type: object
+      additionalProperties: false
+      required: [gatewayId, model]
+      properties:
+        gatewayId: {type: string}
+        model: {type: string}
+    runtimeModels:
+      type: object
+      additionalProperties:
+        type: object
+        additionalProperties: false
+        required: [gatewayId, model]
+        properties:
+          gatewayId: {type: string}
+          model: {type: string}
+    revision: {type: integer, minimum: 0}
+ChatExecutionPreferencesEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {$ref: '#/ChatExecutionPreferences'}
+ChatExecutionPreferencesUpdateRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    defaultRuntimeId: {type: string, minLength: 1, maxLength: 64}
+    clearDefaultRuntime: {type: boolean}
+    runtimeId: {type: string, minLength: 1, maxLength: 64}
+    clearRuntimeModel: {type: boolean}
+    modelRef:
+      type: object
+      additionalProperties: false
+      required: [gatewayId, model]
+      properties:
+        gatewayId: {type: string, minLength: 1, maxLength: 256}
+        model: {type: string, minLength: 1, maxLength: 256}
+ChatActionModeUpdateRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, scope, mode, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    scope: {type: string, enum: [user_default, conversation, workspace_maximum]}
+    mode: {type: string, enum: [confirm_each, smart_approval, automatic]}
+    expectedRevision: {type: integer, minimum: 0}
+ChatSessionRepositoryCloneStartRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, url, requestId]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    conversationId: {type: string, minLength: 1, maxLength: 128}
+    url: {type: string, minLength: 1, maxLength: 4096}
+    branch: {type: string, maxLength: 512}
+    directory: {type: string, maxLength: 150, pattern: '^(?:|(?:repo-[0-9a-f]{16}/)?(?!\.{1,2}$|\.git$|\.fusion$)[A-Za-z0-9._-]{1,128})$'}
+    requestId: {type: string, minLength: 1, maxLength: 128}
+    connectorId: {type: string, maxLength: 128}
+ChatProjectRepositoryCloneStartRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, projectId, url, requestId]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    projectId: {type: string, minLength: 1, maxLength: 128}
+    url: {type: string, minLength: 1, maxLength: 4096}
+    branch: {type: string, maxLength: 512}
+    directory: {type: string, maxLength: 150, pattern: '^(?:|(?:repo-[0-9a-f]{16}/)?(?!\.{1,2}$|\.git$|\.fusion$)[A-Za-z0-9._-]{1,128})$'}
+    requestId: {type: string, minLength: 1, maxLength: 128}
+    connectorId: {type: string, maxLength: 128}
+ChatProjectRepositoryCloneRetryInput:
+  type: object
+  description: 项目克隆的可编辑原输入；不包含授权凭据，修改后以新 requestId 提交新尝试。
+  additionalProperties: false
+  required: [url, directory]
+  properties:
+    url: {type: string, minLength: 1, maxLength: 4096}
+    directory: {type: string, minLength: 1, maxLength: 150, pattern: '^(?:repo-[0-9a-f]{16}/)?(?!\.{1,2}$|\.git$|\.fusion$)[A-Za-z0-9._-]{1,128}$'}
+    branch: {type: string, maxLength: 255}
+    connectorId: {type: string, maxLength: 128}
+ChatSessionRepositoryCloneJob:
+  type: object
+  additionalProperties: false
+  required: [id, path, state, createdAt, updatedAt]
+  properties:
+    id: {type: string}
+    path: {type: string, pattern: '^repositories/(?:[^/]+|repo-[0-9a-f]{16}/(?!\.{1,2}$|\.git$|\.fusion$)[A-Za-z0-9._-]{1,128})$'}
+    state: {type: string, enum: [queued, running, succeeded, failed, interrupted]}
+    errorCode: {type: string}
+    retryInput: {$ref: '#/ChatProjectRepositoryCloneRetryInput'}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+ChatSessionRepositoryCloneStartEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {$ref: '#/ChatSessionRepositoryCloneJob'}
+ChatSessionRepositoryCloneListEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data:
+      type: object
+      additionalProperties: false
+      required: [jobs]
+      properties:
+        jobs: {type: array, items: {$ref: '#/ChatSessionRepositoryCloneJob'}}
+ChatSessionRepositoryCloneRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, url]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    conversationId: {type: string, minLength: 1, maxLength: 128}
+    url: {type: string, minLength: 1, maxLength: 4096}
+    branch: {type: string, maxLength: 512}
+    directory: {type: string, maxLength: 150, pattern: '^(?:|(?:repo-[0-9a-f]{16}/)?(?!\.{1,2}$|\.git$|\.fusion$)[A-Za-z0-9._-]{1,128})$'}
+    connectorId: {type: string, maxLength: 128}
+ChatSessionRepositoryCloneEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data:
+      type: object
+      additionalProperties: false
+      required: [path]
+      properties:
+        path: {type: string, pattern: '^repositories/(?:[^/]+|repo-[0-9a-f]{16}/(?!\.{1,2}$|\.git$|\.fusion$)[A-Za-z0-9._-]{1,128})$'}
+ChatSessionRepository:
+  type: object
+  additionalProperties: false
+  required: [path, name, branch, head]
+  properties:
+    path: {$ref: '#/ConversationRepositoryPath'}
+    name: {type: string}
+    branch: {type: string}
+    head: {type: string, description: Empty when the repository has no commit.}
+ChatRepositoryCloneProgress:
+  type: object
+  additionalProperties: false
+  required: [id, path, stage]
+  description: Git-reported progress for one active clone attempt. Percent applies to the current stage, not the overall clone.
+  properties:
+    id: {type: string}
+    path: {type: string, pattern: '^repositories/(?:[^/]+|repo-[0-9a-f]{16}/(?!\.{1,2}$|\.git$|\.fusion$)[A-Za-z0-9._-]{1,128})$'}
+    stage: {type: string, enum: [connecting, enumerating, counting, compressing, receiving, resolving, checkout]}
+    percent: {type: integer, minimum: 0, maximum: 100}
+    lines: {type: array, maxItems: 16, items: {$ref: '#/ChatRepositoryCloneProgressLine'}}
+ChatRepositoryCloneProgressLine:
+  type: object
+  additionalProperties: false
+  required: [stage, text, updatedAt]
+  description: One sanitized canonical Git progress line kept in stage order for terminal-like display.
+  properties:
+    stage: {type: string, enum: [connecting, enumerating, counting, compressing, receiving, resolving, checkout]}
+    text: {type: string, minLength: 1, maxLength: 256}
+    percent: {type: integer, minimum: 0, maximum: 100}
+    done: {type: boolean}
+    updatedAt: {type: string, format: date-time}
+ChatSessionRepositoryFileChange:
+  type: object
+  additionalProperties: false
+  required: [path, status]
+  properties:
+    path: {type: string}
+    oldPath: {type: string}
+    status: {type: string, enum: [added, modified, deleted, renamed, untracked, conflicted, typechanged]}
+ChatSessionRepositoriesListEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data:
+      type: object
+      additionalProperties: false
+      required: [repositories, truncated]
+      properties:
+        repositories: {type: array, items: {$ref: '#/ChatSessionRepository'}}
+        detachedRepositories: {type: array, items: {type: string}, uniqueItems: true}
+        cloneProgress: {type: array, maxItems: 128, items: {$ref: '#/ChatRepositoryCloneProgress'}}
+        truncated: {type: boolean}
+ChatSessionRepositoryChangesEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data:
+      type: object
+      additionalProperties: false
+      required: [repository, files, truncated]
+      properties:
+        repository: {$ref: '#/ChatSessionRepository'}
+        files: {type: array, items: {$ref: '#/ChatSessionRepositoryFileChange'}}
+        truncated: {type: boolean}
+ChatSessionRepositoryDiffEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data:
+      type: object
+      additionalProperties: false
+      required: [path, status, original, modified, binary, truncated]
+      properties:
+        path: {type: string}
+        oldPath: {type: string}
+        status: {type: string, enum: [added, modified, deleted, renamed, untracked, conflicted, typechanged]}
+        original: {type: string}
+        modified: {type: string}
+        binary: {type: boolean}
+        truncated: {type: boolean}
+ConversationRepositoryPath:
+  type: string
+  minLength: 1
+  maxLength: 4096
+  description: Relative path below the Conversation workspace repositories root. It must not be absolute or traverse outside that root.
+RoleAgentRecommendRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, reason]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    assetId: {type: string, minLength: 1}
+    temporaryAgent:
+      type: object
+      additionalProperties: false
+      required: [displayName, instructions]
+      properties:
+        displayName: {type: string, minLength: 1, maxLength: 160}
+        instructions: {type: string, minLength: 1, maxLength: 16000}
+    releaseVersion: {type: string, maxLength: 64}
+    reason: {type: string, minLength: 1, maxLength: 2000}
+RoleAgentDecisionRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, recommendationId, decision, expectedRevision]
+  properties:
+    executionBinding:
+      type: object
+      additionalProperties: false
+      required: [runtimeId, gatewayId, model]
+      properties:
+        runtimeId: {type: string, minLength: 1}
+        gatewayId: {type: string, minLength: 1}
+        model: {type: string, minLength: 1}
+    artifactConfiguration: {$ref: './artifact-runtime.yaml#/ArtifactRuntimeSelection'}
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    recommendationId: {type: string, minLength: 1}
+    decision: {type: string, enum: [confirmed, dismissed]}
+    expectedRevision: {type: integer, minimum: 1}
+RoleAgentDispatchRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, instruction]
+  oneOf:
+    - required: [employeeId]
+      not: {anyOf: [{required: [agentAssetId], properties: {agentAssetId: {}}}, {required: [releaseVersion], properties: {releaseVersion: {}}}]}
+    - required: [agentAssetId, releaseVersion]
+      not: {required: [employeeId], properties: {employeeId: {}}}
+  properties:
+    employeeId: {type: string, minLength: 1, maxLength: 128, description: 本人员工 ID，服务端解析当前员工执行身份。}
+    workIntent: {type: string, enum: [assignment, discussion, change]}
+    expectedRequirementRevision: {type: integer, minimum: 1}
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    conversationId: {type: string, minLength: 1, maxLength: 128}
+    agentAssetId: {type: string, minLength: 1, maxLength: 128}
+    releaseVersion: {type: string, minLength: 1, maxLength: 64}
+    sessionId: {type: string, minLength: 1, maxLength: 128, description: 追问时携带已选成员会话，必须与主体、当前对话及固定身份版本匹配。}
+    instruction: {type: string, minLength: 1, maxLength: 16000}
+    actionMode: {type: string, enum: [confirm_each, smart_approval, automatic]}
+ChatMessageAgentRef:
+  type: object
+  additionalProperties: false
+  required: [kind, agentAssetId, sessionId, displayName]
+  properties:
+    kind: {type: string, enum: [role_agent]}
+    agentAssetId: {type: string}
+    sessionId: {type: string}
+    displayName: {type: string, description: 由服务端固定的历史展示名称，不用于身份寻址。}
+ChatMessageReference:
+  type: object
+  additionalProperties: false
+  required: [conversationId, messageId, role, text, truncated]
+  properties:
+    conversationId: {type: string}
+    messageId: {type: string}
+    role: {type: string}
+    text: {type: string}
+    createdAt: {type: string, format: date-time}
+    truncated: {type: boolean}
+RoleAgentDispatchMessage:
+  type: object
+  additionalProperties: true
+  required: [id, conversationId, role, text, createdAt]
+  properties:
+    messageReference: {$ref: '#/ChatMessageReference'}
+    mainInput: {$ref: '#/ChatMainInputReceipt'}
+    inputId: {type: string, description: 对应已消费的主会话输入身份。}
+    nativeSequence: {type: integer, format: int64, minimum: 0, description: 该助手持久片段已覆盖的原生事件序号。}
+    id: {type: string}
+    ordinal: {type: integer, format: int64, minimum: 0, description: 会话内消息的单调排序序号。}
+    conversationId: {type: string}
+    turnId: {type: string}
+    role: {type: string, enum: [user, assistant, system]}
+    text: {type: string}
+    content: {$ref: './chat-message-content.yaml#/ChatMessageContent'}
+    contentRevision: {type: integer, format: int64, minimum: 0, description: 正文快照的写入版本。}
+    action: {type: string}
+    createdAt: {type: string, format: date-time}
+    sender: {$ref: '#/ChatMessageAgentRef'}
+    recipient: {$ref: '#/ChatMessageAgentRef'}
+RoleAgentDispatchEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data:
+      type: object
+      additionalProperties: false
+      required: [session, invocation, acceptance]
+      properties:
+        session: {type: object, additionalProperties: true}
+        invocation:
+          type: object
+          additionalProperties: false
+          required: [invocationId, sessionId, status, text]
+          properties:
+            invocationId: {type: string}
+            sessionId: {type: string}
+            status: {type: string, enum: [ready, input_required, working, failed, left]}
+            text: {type: string}
+            executionId: {type: string}
+            remoteContextId: {type: string}
+            remoteTaskId: {type: string}
+        acceptance:
+          type: object
+          additionalProperties: false
+          required: [message, turn, events]
+          properties:
+            message: {$ref: '#/RoleAgentDispatchMessage'}
+            turn: {type: object, additionalProperties: true}
+            events: {type: array, items: {type: object, additionalProperties: true}}
+RoleAgentLeaveRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, sessionId, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    sessionId: {type: string, minLength: 1}
+    expectedRevision: {type: integer, minimum: 1}
+RoleAgentCredentialSaveRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, agentAssetId, scheme, kind, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    agentAssetId: {type: string, minLength: 1}
+    scheme: {type: string, minLength: 1, maxLength: 128}
+    kind: {type: string, enum: [bearer, api_key]}
+    headerName: {type: string, maxLength: 128}
+    secret: {type: string, minLength: 1, maxLength: 65536}
+    expectedRevision: {type: integer, minimum: 0}
+RoleAgentCredentialDeleteRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, agentAssetId, scheme, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    agentAssetId: {type: string, minLength: 1}
+    scheme: {type: string, minLength: 1, maxLength: 128}
+    expectedRevision: {type: integer, minimum: 1}
+AgentIDERequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId, runtimeGeneration, workNodeId, attempt]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    runtimeGeneration: {type: integer, minimum: 1}
+    workNodeId: {type: string, minLength: 1}
+    attempt: {type: integer, minimum: 1}
+    takeover: {type: boolean}
+    intent: {type: string, enum: [stop, followup, intervene]}
+    message: {type: string, maxLength: 4000}
+
+ChatSessionFileEditRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, scope, action, path, clientId, requestId, generation, sourceFence]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    scope: {type: string, enum: [project, inputs, repositories, artifacts]}
+    action: {type: string, enum: [write, create, upload, mkdir, rename, delete]}
+    path: {type: string, minLength: 1}
+    destination: {type: string}
+    revision: {type: string}
+    contentBase64: {type: string, maxLength: 11184812}
+    clientId: {type: string, minLength: 1}
+    requestId: {type: string, minLength: 1}
+    grantId: {type: string, description: Legacy compatibility field; ordinary IDE editing does not require a grant}
+    fence: {type: integer, minimum: 0, description: Legacy compatibility field; ordinary IDE editing does not require a fence}
+    generation: {type: integer, minimum: 1}
+    sourceFence: {type: string, minLength: 1}
+
+ChatSessionFileEditControlRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, clientId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    clientId: {type: string, minLength: 1}
+    grantId: {type: string}
+    fence: {type: integer, minimum: 0}
+
+ChatSessionFileEditControl:
+  type: object
+  additionalProperties: false
+  required: [resourceId, generation, sourceFence, state, fence]
+  properties:
+    resourceId: {type: string}
+    generation: {type: integer, minimum: 1}
+    sourceFence: {type: string}
+    state: {type: string}
+    holderId: {type: string}
+    clientId: {type: string}
+    grantId: {type: string}
+    fence: {type: integer, minimum: 0}
+    expiresAt: {type: string, format: date-time}
+    reason: {type: string}
+    pendingRequestId: {type: string}
+
+ChatSessionFileEditStatusRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, clientId, scope, requestId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    clientId: {type: string, minLength: 1}
+    scope: {type: string, enum: [project, inputs, repositories, artifacts]}
+    requestId: {type: string, minLength: 1}
+
+ChatSessionFileEditReconcileRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, clientId, scope, requestId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    clientId: {type: string, minLength: 1}
+    scope: {type: string, enum: [project, inputs, repositories, artifacts]}
+    requestId: {type: string, minLength: 1}
+    resolution: {type: string, enum: [adopt_current]}
+    resourceId: {type: string}
+    sourceFence: {type: string}
+    generation: {type: integer, minimum: 1}
+
+ChatSessionFileEditResult:
+  type: object
+  additionalProperties: false
+  required: [requestId, resourceId, phase, path, updatedAt]
+  properties:
+    requestId: {type: string}
+    resourceId: {type: string}
+    phase: {type: string, enum: [reserved, applying, applied, completed, unknown, rejected]}
+    path: {type: string}
+    revision: {type: string}
+    code: {type: string}
+    reconciliation: {type: string}
+    updatedAt: {type: string, format: date-time}
+
+ChatSessionFileEditControlEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {$ref: '#/ChatSessionFileEditControl'}
+
+ChatSessionFileEditResultEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {$ref: '#/ChatSessionFileEditResult'}
+
+ChatContextCleanRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+ChatConversationForkRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, messageId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    messageId: {type: string, minLength: 1}
+    excludeTarget: {type: boolean}
+ChatConversationImportMessage:
+  type: object
+  additionalProperties: false
+  required: [role, text]
+  properties:
+    role: {type: string, enum: [user, assistant]}
+    text: {type: string, minLength: 1}
+    createdAt: {type: string}
+ChatConversationImportRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, messages]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    title: {type: string}
+    source: {type: string, enum: [codex, claude]}
+    externalSessionId: {type: string}
+    projectId: {type: string}
+    runtimeId: {type: string}
+    messages:
+      type: array
+      minItems: 1
+      maxItems: 200
+      items: {$ref: '#/ChatConversationImportMessage'}
+ChatSidecarSendRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, parentConversationId, parentMessageId, text]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    parentConversationId: {type: string, minLength: 1}
+    parentMessageId: {type: string, minLength: 1}
+    messages:
+      type: array
+      maxItems: 100
+      items:
+        type: object
+        additionalProperties: false
+        required: [role, text]
+        description: >-
+          content 为 null 或缺失时使用 text；非 null 时正文以 content 为准，空数组表示清空。
+          用户有效文本去除空白后须非空；助手有 content 且有效文本为空时允许并从模型历史跳过。
+          服务端另按 UTF-8 字节校验单条最多 32 KiB、全部历史最多 256 KiB。
+        properties:
+          role: {type: string, enum: [user, assistant]}
+          text: {type: string}
+          content:
+            anyOf:
+              - {$ref: './chat-message-content.yaml#/ChatMessageContent'}
+              - {type: 'null'}
+          contentRevision: {type: integer, format: int64, minimum: 0}
+        if:
+          properties: {role: {const: user}}
+        then:
+          anyOf:
+            - properties: {text: {minLength: 1}, content: {type: 'null'}}
+            - required: [content]
+              properties:
+                content:
+                  type: array
+                  contains:
+                    type: object
+                    required: [type, text]
+                    properties: {type: {const: text}, text: {type: string, minLength: 1}}
+        else:
+          anyOf:
+            - properties: {text: {minLength: 1}}
+            - required: [content]
+              properties: {content: {type: array}}
+    text: {type: string, minLength: 1, maxLength: 32768}
+    modelRef:
+      type: object
+      additionalProperties: false
+      required: [gatewayId, model]
+      properties:
+        gatewayId: {type: string, minLength: 1}
+        model: {type: string, minLength: 1}
+ChatComposerPredictionRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, turnId, revision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    turnId: {type: string, minLength: 1}
+    revision: {type: integer, format: int64, minimum: 1}
+ChatComposerPredictionResultEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: object
+      required: [turnId, revision, text, usage]
+      properties:
+        turnId: {type: string}
+        revision: {type: integer, format: int64, minimum: 1}
+        text: {type: string, maxLength: 200, description: 仅为可编辑草稿，接受预测不会自动发送。}
+        usage: {type: object, additionalProperties: true, description: 本次请求实际模型用量，缓存命中时为零。}
+ChatSessionPermissionRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, turnId, requestId, optionId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    turnId: {type: string, minLength: 1}
+    requestId: {type: string, minLength: 1}
+    optionId: {type: string, minLength: 1}
+ChatQuestionRespondRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, questionId, action, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    questionId: {type: string, minLength: 1}
+    action: {type: string, enum: [accept, decline, cancel]}
+    answers: {type: object, additionalProperties: true}
+    expectedRevision: {type: integer, minimum: 1}
+ChatUserQuestion:
+  type: object
+  additionalProperties: false
+  required: [id, userId, workspaceId, conversationId, turnId, message, schema, state, waitState, deliveryState, revision, createdAt, expiresAt]
+  properties:
+    parentTurnId: {type: string}
+    waitOwnerInstance: {type: string}
+    waitHeartbeatAt: {type: string, format: date-time}
+    answeredByUserId: {type: string}
+    id: {type: string, minLength: 1}
+    userId: {type: string, minLength: 1}
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    turnId: {type: string, minLength: 1}
+    memberId: {type: string, minLength: 1}
+    message: {type: string, minLength: 1, maxLength: 8000}
+    schema: {type: object, additionalProperties: true}
+    state: {type: string, enum: [pending, answered, declined, cancelled, timed_out]}
+    waitState: {type: string, enum: [waiting, returned, interrupted]}
+    waitReason: {type: string}
+    deliveryState: {type: string, enum: [pending, accepted, uncertain]}
+    deliveryTurnId: {type: string}
+    answers: {type: object, additionalProperties: true}
+    revision: {type: integer, minimum: 1}
+    createdAt: {type: string, format: date-time}
+    expiresAt: {type: string, format: date-time}
+    answeredAt: {type: string, format: date-time}
+    deliveredAt: {type: string, format: date-time}
+ChatQuestionEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {$ref: '#/ChatUserQuestion'}
+ChatQuestionListEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {type: array, items: {$ref: '#/ChatUserQuestion'}}
+ChatQuestionDeliverRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, questionId, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    questionId: {type: string, minLength: 1}
+    expectedRevision: {type: integer, minimum: 1}
+ChatQueueMessageRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, turnId, text, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    turnId: {type: string, minLength: 1}
+    text:
+      type: string
+      minLength: 1
+      maxLength: 4194304
+      description: Queued assistant authoring messages that freeze an allowed draft use the 4 MiB ceiling; normal chat text remains limited to 32 KiB. The server rejects larger text and never truncates it.
+    expectedRevision: {type: integer, minimum: 1}
+
+ChatProjectRepositoryAssociationRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, projectId, repositoryPath, associated, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    projectId: {type: string, minLength: 1, maxLength: 200}
+    repositoryPath: {$ref: '#/ConversationRepositoryPath'}
+    associated: {type: boolean}
+    expectedRevision: {type: integer, minimum: 1}
+
+ChatProjectSnapshot:
+  type: object
+  required: [id, userId, workspaceId, name, rootPath, revision, archived, createdAt, updatedAt]
+  properties:
+    repositories: {type: array, maxItems: 20, items: {$ref: '#/ChatRepositoryBinding'}}
+    localDirectories: {type: array, maxItems: 20, items: {$ref: '#/ChatLocalDirectoryBinding'}}
+    id: {type: string}
+    userId: {type: string}
+    workspaceId: {type: string}
+    name: {type: string}
+    rootPath: {type: string}
+    kind: {type: string, enum: [project, repository]}
+    mainConversationId: {type: string}
+    detachedRepositories: {type: array, items: {type: string}, uniqueItems: true}
+    instructions: {type: string}
+    revision: {type: integer, minimum: 1}
+    purgeState: {type: string, enum: [purging, failed]}
+    purgeError: {type: string}
+    archived: {type: boolean}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+
+ChatProjectMemorySnapshot:
+  type: object
+  required: [id, projectId, title, content, revision, disabled, createdAt, updatedAt]
+  properties:
+    id: {type: string}
+    projectId: {type: string}
+    title: {type: string}
+    content: {type: string}
+    sourceConversationId: {type: string}
+    sourceTurnId: {type: string}
+    sourceStatus: {type: string, enum: [manual, available, unavailable]}
+    revision: {type: integer, minimum: 1}
+    disabled: {type: boolean}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+
+ChatProjectThread:
+  type: object
+  required: [id, workspaceId, projectId, parentConversationId, name, title, objective, context, repositories, state, revision, activeTurnCount, createdAt, updatedAt]
+  properties:
+    source: {type: string, enum: [user, agent], readOnly: true}
+    kind: {type: string, enum: [discussion, execution], readOnly: true}
+    workItemId: {type: string, readOnly: true}
+    requirementsRevision: {type: integer, minimum: 0, readOnly: true}
+    executionGeneration: {type: integer, minimum: 0, readOnly: true}
+    operationRevision: {type: integer, minimum: 0, readOnly: true}
+    acceptanceCriteria: {type: array, items: {type: string}, readOnly: true}
+    archived: {type: boolean, readOnly: true}
+    overview: {$ref: './project-thread-workbench.yaml#/ThreadOverview'}
+    id: {type: string}
+    workspaceId: {type: string}
+    projectId: {type: string}
+    parentConversationId: {type: string}
+    name: {type: string}
+    title: {type: string}
+    objective: {type: string}
+    runtimeId: {type: string, minLength: 1, readOnly: true}
+    modelRef:
+      type: object
+      additionalProperties: false
+      required: [gatewayId, model]
+      properties: {gatewayId: {type: string, minLength: 1}, model: {type: string, minLength: 1}}
+    sourceTurnId: {type: string, readOnly: true}
+    context:
+      type: object
+      required: [project, memories]
+      properties:
+        project: {$ref: '#/ChatProjectSnapshot'}
+        memories: {type: array, items: {$ref: '#/ChatProjectMemorySnapshot'}}
+    repositories:
+      type: array
+      items:
+        type: object
+        required: [path, name]
+        properties:
+          path: {type: string}
+          name: {type: string}
+          remoteUrl: {type: string, readOnly: true}
+          branch: {type: string, readOnly: true}
+          baseBranch: {type: string, readOnly: true}
+          head: {type: string}
+          baseHead: {type: string}
+          diffDigest: {type: string}
+          contentDigest: {type: string}
+          worktreePath: {type: string}
+    upstreamDeliveries: {type: array, items: {$ref: './project-thread-workbench.yaml#/ThreadUpstreamDelivery'}, readOnly: true}
+    rootPath: {type: string}
+    state: {type: string, enum: [preparing, active, cleaning, cleaned, failed]}
+    reviewStatus: {type: string, enum: [pending, accepted, rejected]}
+    reviewNote: {type: string}
+    revision: {type: integer, minimum: 1}
+    activeTurnCount: {type: integer, minimum: 0, readOnly: true}
+    lastTurnStatus: {type: string, enum: [queued, running, succeeded, failed, canceled], readOnly: true}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+
+ChatProjectThreadEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {$ref: '#/ChatProjectThread'}
+
+ChatProjectThreadListEnvelope:
+  type: object
+  required: [code, info, data, total]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {type: array, items: {$ref: '#/ChatProjectThread'}}
+    total: {type: integer, minimum: 0}
+
+ChatProjectMainBindRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, projectId, conversationId]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    projectId: {type: string, minLength: 1, maxLength: 200}
+    conversationId: {type: string, minLength: 1, maxLength: 200}
+
+ChatProjectThreadCreateRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, projectId, parentConversationId, title, objective, repositories]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    projectId: {type: string, minLength: 1, maxLength: 200}
+    parentConversationId: {type: string, minLength: 1, maxLength: 200}
+    title: {type: string, minLength: 1, maxLength: 160}
+    objective: {type: string, minLength: 1, maxLength: 32768}
+    runtimeId: {type: string, minLength: 1, default: pi}
+    modelRef:
+      type: object
+      additionalProperties: false
+      required: [gatewayId, model]
+      properties: {gatewayId: {type: string, minLength: 1}, model: {type: string, minLength: 1}}
+    repositories: {type: array, maxItems: 20, uniqueItems: true, items: {type: string, minLength: 1, maxLength: 4096}}
+
+ChatProjectThreadReviewRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, projectId, conversationId, status, expectedRevision]
+  properties:
+    deliveryId: {type: string, minLength: 1}
+    deliveryDigest: {type: string, minLength: 1}
+    requirementsRevision: {type: integer, minimum: 0}
+    executionGeneration: {type: integer, minimum: 0}
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    projectId: {type: string, minLength: 1, maxLength: 200}
+    conversationId: {type: string, minLength: 1, maxLength: 200}
+    status: {type: string, enum: [accepted, rejected]}
+    note: {type: string, maxLength: 8000}
+    expectedRevision: {type: integer, minimum: 1}
+
+ChatProjectThreadCleanupRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, projectId, conversationId, discardChanges, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    projectId: {type: string, minLength: 1, maxLength: 200}
+    conversationId: {type: string, minLength: 1, maxLength: 200}
+    discardChanges: {type: boolean}
+    expectedRevision: {type: integer, minimum: 1}
+
+ChatProjectCreateRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, name]
+  properties:
+    repositories: {type: array, maxItems: 20, items: {$ref: '#/ChatRepositoryBinding'}}
+    localDirectories: {type: array, maxItems: 20, items: {$ref: '#/ChatLocalDirectoryBinding'}}
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    name: {type: string, minLength: 1, maxLength: 160}
+    kind: {type: string, enum: [project, repository], default: project}
+    rootPath: {type: string, maxLength: 0, deprecated: true, description: "目录由系统分配；兼容字段仅接受空字符串。"}
+    instructions: {type: string, maxLength: 16000}
+
+ChatProjectPurgeRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, projectId, confirmName, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    projectId: {type: string, minLength: 1, maxLength: 200}
+    confirmName: {type: string, minLength: 1, maxLength: 160}
+    expectedRevision: {type: integer, minimum: 1}
+
+ChatProjectPurgeEnvelope:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: object
+      additionalProperties: false
+      required: [projectId, purged]
+      properties:
+        projectId: {type: string}
+        purged: {type: boolean, enum: [true]}
+
+ChatProjectUpdateRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, projectId, name, instructions, archived, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    projectId: {type: string, minLength: 1, maxLength: 200}
+    name: {type: string, minLength: 1, maxLength: 160}
+    instructions: {type: string, maxLength: 16000}
+    archived: {type: boolean}
+    expectedRevision: {type: integer, minimum: 1}
+    localDirectories: {type: array, maxItems: 20, items: {$ref: '#/ChatLocalDirectoryBinding'}}
+
+ChatProjectMemoryUpsertRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, projectId, title, content, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    projectId: {type: string, minLength: 1, maxLength: 200}
+    id: {type: string, minLength: 1, maxLength: 200}
+    title: {type: string, minLength: 1, maxLength: 200}
+    content: {type: string, minLength: 1, maxLength: 8000}
+    disabled: {type: boolean}
+    expectedRevision: {type: integer, minimum: 0}
+
+ChatProjectMemoryDeleteRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, projectId, id, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    projectId: {type: string, minLength: 1, maxLength: 200}
+    id: {type: string, minLength: 1, maxLength: 200}
+    expectedRevision: {type: integer, minimum: 1}
+
+ChatProjectMemoryRestoreRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, projectId, id, revision, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 128}
+    projectId: {type: string, minLength: 1, maxLength: 200}
+    id: {type: string, minLength: 1, maxLength: 200}
+    revision: {type: integer, minimum: 1}
+    expectedRevision: {type: integer, minimum: 1}
+
+TaskUserQuestion:
+  type: object
+  additionalProperties: false
+  required: [id, workspaceId, taskScope, message, schema, state, waitState, deliveryState, revision, createdAt]
+  properties:
+    taskScope:
+      type: object
+      additionalProperties: false
+      required: [taskId, workNodeId, attempt, executionGeneration]
+      properties:
+        taskId: {type: string, minLength: 1}
+        workNodeId: {type: string, minLength: 1}
+        attempt: {type: integer, minimum: 1}
+        executionGeneration: {type: integer, minimum: 1}
+    parentTurnId: {type: string}
+    waitOwnerInstance: {type: string}
+    waitHeartbeatAt: {type: string, format: date-time}
+    id: {type: string, minLength: 1}
+    answeredByUserId: {type: string}
+    userId: {type: string}
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string}
+    turnId: {type: string}
+    memberId: {type: string, minLength: 1}
+    message: {type: string, minLength: 1, maxLength: 8000}
+    schema: {type: object, additionalProperties: true}
+    state: {type: string, enum: [pending, answered, declined, cancelled, timed_out]}
+    waitState: {type: string, enum: [waiting, returned, interrupted]}
+    waitReason: {type: string}
+    deliveryState: {type: string, enum: [pending, accepted, uncertain]}
+    deliveryTurnId: {type: string}
+    answers: {type: object, additionalProperties: true}
+    revision: {type: integer, minimum: 1}
+    createdAt: {type: string, format: date-time}
+    expiresAt: {type: string, format: date-time}
+    answeredAt: {type: string, format: date-time}
+    deliveredAt: {type: string, format: date-time}
+TaskQuestionEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {$ref: '#/TaskUserQuestion'}
+TaskQuestionListEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, enum: [ok]}
+    info: {type: string}
+    data: {type: array, items: {$ref: '#/TaskUserQuestion'}}
+TaskQuestionRespondRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId, workNodeId, attempt, expectedExecutionGeneration, questionId, action, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    workNodeId: {type: string, minLength: 1}
+    attempt: {type: integer, minimum: 1, maximum: 4294967295}
+    expectedExecutionGeneration: {type: integer, minimum: 1}
+    questionId: {type: string, minLength: 1}
+    action: {type: string, enum: [accept, decline, cancel]}
+    answers: {type: object, additionalProperties: true}
+    expectedRevision: {type: integer, minimum: 1}
+
+InstructionSnapshot:
+  type: object
+  required: [capturedAt, sources]
+  properties:
+    capturedAt: {type: string, format: date-time}
+    sources:
+      type: array
+      items:
+        type: object
+        required: [kind, id, name, version, content, enabled]
+        properties:
+          kind: {type: string, enum: [platform, system_skill, personal, project, project_memory, employee_identity, employee_experience, group_context, group_context_binding, group_employee_experience, employee_assignment]}
+          id: {type: string}
+          name: {type: string}
+          version: {type: string}
+          content: {type: string}
+          enabled: {type: boolean}
+          digest: {type: string}
+
+ChatConversationDetailEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: object
+      additionalProperties: true
+      properties:
+        history: {$ref: '#/ChatConversationHistoryMetadata'}
+        turns:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+            properties:
+              mainInputStop: {type: boolean}
+        messages:
+          type: array
+          items: {$ref: '#/RoleAgentDispatchMessage'}
+        runtimeUsage: {$ref: '#/ChatRuntimeUsage'}
+ChatMessageHistoryCursor:
+  type: object
+  additionalProperties: false
+  required: [ordinal, id]
+  properties:
+    ordinal: {type: integer, format: int64, minimum: 0}
+    id: {type: string, minLength: 1}
+ChatConversationHistoryMetadata:
+  type: object
+  additionalProperties: false
+  required: [version, snapshotCursor, hasOlderMessages, hasNewerMessages, pageMessageIds, eventsComplete]
+  properties:
+    version: {type: integer, enum: [1]}
+    snapshotCursor: {type: integer, format: int64, minimum: 0}
+    nextBefore: {$ref: '#/ChatMessageHistoryCursor'}
+    hasOlderMessages: {type: boolean}
+    hasNewerMessages: {type: boolean}
+    pageMessageIds: {type: array, items: {type: string}}
+    eventsComplete: {type: boolean}
+    nextEventCursor: {type: integer, format: int64, minimum: 0}
+    sourceEpoch: {type: string}
+ChatHistoryEvent:
+  type: object
+  additionalProperties: true
+  required: [cursor, type]
+  properties:
+    cursor: {type: integer, format: int64, minimum: 0}
+    turnId: {type: string}
+    sequence: {type: integer, format: int64, minimum: 0}
+    type: {type: string}
+    data: {}
+    occurredAt: {type: string, format: date-time}
+ChatConversationEventHistoryPage:
+  type: object
+  additionalProperties: false
+  required: [events, throughCursor, hasMore]
+  properties:
+    events: {type: array, items: {$ref: '#/ChatHistoryEvent'}}
+    throughCursor: {type: integer, format: int64, minimum: 0}
+    hasMore: {type: boolean}
+    nextCursor: {type: integer, format: int64, minimum: 0}
+ChatConversationEventHistoryEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/ChatConversationEventHistoryPage'}
+ChatRuntimeUsage:
+  type: object
+  additionalProperties: false
+  required: [skills, mcp, processes]
+  description: Cumulative actual execution usage within this conversation; advertised capabilities alone do not count.
+  properties:
+    employeeId: {type: string}
+    skills:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [id, name]
+        properties:
+          id: {type: string}
+          name: {type: string}
+          releaseVersion: {type: string}
+          lastUsedTurnId: {type: string}
+    mcp:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [id, name, callCount, activeCalls]
+        properties:
+          id: {type: string}
+          name: {type: string}
+          callCount: {type: integer, minimum: 0}
+          activeCalls: {type: integer, minimum: 0}
+          releaseVersion: {type: string}
+          lastStatus: {type: string, enum: [running, succeeded, failed, canceled, unknown]}
+          failedCalls: {type: integer, minimum: 0}
+          cancelledCalls: {type: integer, minimum: 0}
+    processes:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [id, name, state]
+        properties:
+          id: {type: string}
+          name: {type: string}
+          state: {type: string, enum: [running, ended]}
+
+ChatQueueControlRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, action, expectedQueueRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    conversationId: {type: string, minLength: 1}
+    action: {type: string, enum: [pause, resume, begin_edit, end_edit, insert]}
+    turnId: {type: string}
+    expectedRevision: {type: integer, minimum: 1}
+    expectedQueueRevision: {type: integer, minimum: 1}
+
+ChatMCPSelection:
+  type: object
+  additionalProperties: false
+  required: [environmentId, artifacts]
+  properties:
+    environmentId: {type: string, minLength: 1}
+    artifacts:
+      type: array
+      maxItems: 32
+      items:
+        type: object
+        additionalProperties: false
+        required: [kind, id, version, templateVersion]
+        properties:
+          kind: {type: string, enum: [mcp]}
+          id: {type: string, minLength: 1}
+          version: {type: string, minLength: 1}
+          templateVersion: {type: string, minLength: 1}
+
+ChatLocalDirectoryBinding:
+  type: object
+  additionalProperties: false
+  required: [path]
+  properties:
+    id: {type: string, maxLength: 512}
+    path: {type: string, minLength: 1, maxLength: 4096}
+    label: {type: string, maxLength: 512}
+    branch: {type: string, maxLength: 512}
+
+ChatRepositoryBinding:
+  type: object
+  additionalProperties: false
+  required: [connectorId, repositoryUrl]
+  properties:
+    connectorId: {type: string, minLength: 1, maxLength: 200}
+    repositoryUrl: {type: string, minLength: 1, maxLength: 4096}
+    provider: {type: string}
+    fullName: {type: string}
+    directoryName:
+      type: string
+      maxLength: 128
+      pattern: '^(?!\.{1,2}$|\.git$|\.fusion$)[A-Za-z0-9._-]{0,128}$'
+      description: 可选单叶目录别名；空值使用 Git basename 并保留大小写，显式默认名归一化为空。
+    directory:
+      type: string
+      readOnly: true
+      description: 系统生成的隔离仓库相对路径；客户端不能覆盖。
+
+ChatSidecarSendResultEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: object
+      required: [text, usage]
+      properties:
+        text: {type: string}
+        content: {$ref: './chat-message-content.yaml#/ChatMessageContent'}
+        contentRevision: {type: integer, format: int64, minimum: 0, description: 正文快照的写入版本。}
+        usage: {type: object, additionalProperties: true}
+        contextUsage: {type: object, additionalProperties: true}
+        uiArtifacts:
+          type: array
+          maxItems: 8
+          items: {$ref: './group-chat.yaml#/GenerativeUIArtifact'}
+
+ChatProjectMemoryPage:
+  type: object
+  additionalProperties: false
+  required:
+  - items
+  - nextCursor
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/ChatProjectMemory'
+    nextCursor:
+      type: string
+
+ChatProjectMemoryPageEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+      const: ok
+    info:
+      type: string
+    data:
+      $ref: '#/ChatProjectMemoryPage'
+
+ChatProjectMemory:
+  type: object
+  additionalProperties: false
+  required:
+  - id
+  - projectId
+  - title
+  - content
+  - sourceConversationId
+  - sourceTurnId
+  - sourceStatus
+  - revision
+  - disabled
+  - createdAt
+  - updatedAt
+  properties:
+    sourceKind: {type: string}
+    sourceUri: {type: string}
+    id:
+      type: string
+    projectId:
+      type: string
+    title:
+      type: string
+    content:
+      type: string
+    sourceConversationId:
+      type: string
+    sourceTurnId:
+      type: string
+    sourceStatus:
+      type: string
+      enum: [manual, available, unavailable]
+    revision:
+      type: integer
+      minimum: 0
+    disabled:
+      type: boolean
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    deletedAt:
+      type: string
+      format: date-time
+
+ChatProjectMemoryHistoryEntry:
+  type: object
+  additionalProperties: false
+  required: [id, revision, title, content, event, updatedAt]
+  properties:
+    id: {type: string}
+    revision: {type: integer, minimum: 1}
+    title: {type: string}
+    content: {type: string}
+    event: {type: string}
+    updatedAt: {type: string, format: date-time}
+
+ChatProjectMemoryHistoryPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/ChatProjectMemoryHistoryEntry'
+    nextCursor:
+      type: string
+
+ChatProjectMemoryHistoryPageEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/ChatProjectMemoryHistoryPage'}

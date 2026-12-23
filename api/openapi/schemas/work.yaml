@@ -1,0 +1,101 @@
+WorkReport:
+  type: object
+  additionalProperties: false
+  required: [id, rootId, version, requirementRevision, title, summary, digest, state, createdAt]
+  properties:
+    id: {type: string}
+    rootId: {type: string}
+    version: {type: integer, format: int64, minimum: 1}
+    requirementRevision: {type: integer, format: int64, minimum: 1}
+    title: {type: string}
+    summary: {type: string}
+    digest: {type: string}
+    state: {type: string, enum: [generated, creating_unknown, document_created, queued]}
+    documentId: {type: string}
+    url: {type: string, format: uri}
+    deliveryState: {type: string, enum: [pending, unknown, delivered, failed]}
+    failureCode: {type: string, enum: [report.group_read_permission_unverified, report.mcp_capabilities_unavailable, report.connection_unavailable, report.publish_pending, report.document_payload_too_large]}
+    createdAt: {type: string, format: date-time}
+    materials: {$ref: '#/WorkMaterials'}
+Work:
+  type: object
+  additionalProperties: false
+  required: [id, title, conversationId, state, requirementRevision, updatedAt]
+  properties:
+    id: {type: string}
+    title: {type: string}
+    conversationId: {type: string}
+    state: {type: string, enum: [active, paused, cancelling, completed, failed, cancelled, expired]}
+    phase: {type: string, enum: [collecting, processing, waiting_input, ready, submitted]}
+    groupName: {type: string}
+    requirementRevision: {type: integer, format: int64, minimum: 1}
+    updatedAt: {type: string, format: date-time}
+    report: {$ref: '#/WorkReport'}
+    materials: {$ref: '#/WorkMaterials'}
+WorkMaterialSource:
+  type: object
+  additionalProperties: false
+  required: [id, name, messageId, state, sectionCount]
+  properties:
+    id: {type: string}
+    name: {type: string}
+    messageId: {type: string}
+    state: {type: string, enum: [pending, downloading, parsing, ready, partial, failed, expired]}
+    sourceUrl: {type: string, format: uri}
+    digest: {type: string}
+    failureCode: {type: string}
+    sectionCount: {type: integer, minimum: 0}
+    locations:
+      type: array
+      maxItems: 64
+      items: {type: string}
+WorkMaterials:
+  type: object
+  additionalProperties: false
+  required: [inputId, digest, total, ready, partial, failed, sources]
+  properties:
+    revision: {type: integer, format: int64, minimum: 1}
+    state: {type: string, enum: [processing, waiting_input, ready, expired]}
+    acceptedPartial: {type: boolean}
+    inputId: {type: string}
+    digest: {type: string}
+    total: {type: integer, minimum: 0}
+    ready: {type: integer, minimum: 0}
+    partial: {type: integer, minimum: 0}
+    failed: {type: integer, minimum: 0}
+    sources:
+      type: array
+      maxItems: 20
+      items: {$ref: '#/WorkMaterialSource'}
+WorkListEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data, total]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    total: {type: integer, minimum: 0}
+    data:
+      type: array
+      maxItems: 100
+      items: {$ref: '#/Work'}
+
+WorkMaterialDecision:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, workId, commandId, inputId, expectedRevision, action]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    workId: {type: string, minLength: 1}
+    commandId: {type: string, minLength: 1, maxLength: 200}
+    inputId: {type: string, minLength: 1}
+    expectedRevision: {type: integer, format: int64, minimum: 1}
+    action: {type: string, enum: [accept_partial, retry]}
+WorkEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/Work'}

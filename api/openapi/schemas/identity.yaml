@@ -1,0 +1,163 @@
+AuthMeEnvelope: { $ref: '#/$defs/EnvelopeAuthMe' }
+AccountProfileEnvelope: { $ref: '#/$defs/EnvelopeAccountProfile' }
+PersonalInstructionsEnvelope: { $ref: '#/$defs/EnvelopePersonalInstructions' }
+PersonalInstructionsHistoryEnvelope: { $ref: '#/$defs/EnvelopePersonalInstructionsHistory' }
+OrganizationEnvelope: { $ref: '#/$defs/EnvelopeOrganization' }
+OrganizationListEnvelope: { $ref: '#/$defs/EnvelopeOrganizationList' }
+WorkspaceEnvelope: { $ref: '#/$defs/EnvelopeWorkspace' }
+WorkspaceListEnvelope: { $ref: '#/$defs/EnvelopeWorkspaceList' }
+PlatformUserListEnvelope: { $ref: '#/$defs/EnvelopePlatformUserList' }
+PlatformAccountCreationResultEnvelope: { $ref: '#/$defs/EnvelopePlatformAccountCreationResult' }
+WorkspaceCandidatesEnvelope: { $ref: '#/$defs/EnvelopeWorkspaceCandidates' }
+WorkspaceMemberDirectoryEnvelope: { $ref: '#/$defs/EnvelopeWorkspaceMemberDirectory' }
+WorkspaceMemberEnvelope: { $ref: '#/$defs/EnvelopeWorkspaceMember' }
+PlatformTelemetryEnvelope: { $ref: '#/$defs/EnvelopePlatformTelemetry' }
+RequirementSourceListEnvelope: { $ref: '#/$defs/EnvelopeRequirementSourceList' }
+UpdatedEnvelope: { $ref: '#/$defs/EnvelopeUpdated' }
+ErrorEnvelope: { $ref: '#/$defs/ErrorEnvelope' }
+SaveAccountProfileInput: { $ref: '#/$defs/SaveAccountProfileInput' }
+SavePersonalInstructionsInput: { $ref: '#/$defs/SavePersonalInstructionsInput' }
+CreateOrganizationInput: { $ref: '#/$defs/CreateOrganizationInput' }
+OrganizationRevisionTarget: { $ref: '#/$defs/OrganizationRevisionTarget' }
+CreateWorkspaceInput: { $ref: '#/$defs/CreateWorkspaceInput' }
+WorkspaceRevisionTarget: { $ref: '#/$defs/WorkspaceRevisionTarget' }
+SetPlatformRoleInput: { $ref: '#/$defs/SetPlatformRoleInput' }
+CreatePlatformAccountInput: { $ref: '#/$defs/CreatePlatformAccountInput' }
+DeleteUserInput: { $ref: '#/$defs/DeleteUserInput' }
+SetUserStatusInput: { $ref: '#/$defs/SetUserStatusInput' }
+WorkspaceAccessInviteInput: { $ref: '#/$defs/WorkspaceAccessInviteInput' }
+WorkspaceAccessMemberCreateInput: { $ref: '#/$defs/WorkspaceAccessMemberCreateInput' }
+WorkspaceAccessMemberAddInput: { $ref: '#/$defs/WorkspaceAccessMemberAddInput' }
+WorkspaceAccessMemberUpdateInput: { $ref: '#/$defs/WorkspaceAccessMemberUpdateInput' }
+WorkspaceAccessMemberRemoveInput: { $ref: '#/$defs/WorkspaceAccessMemberRemoveInput' }
+WorkspaceAccessInvitationRevokeInput: { $ref: '#/$defs/WorkspaceAccessInvitationRevokeInput' }
+WorkspaceAccessEnvelope: { $ref: '#/$defs/EnvelopeWorkspaceAccess' }
+WorkspaceInvitationResultEnvelope: { $ref: '#/$defs/EnvelopeWorkspaceInvitationResult' }
+WorkspaceMemberCreationResultEnvelope: { $ref: '#/$defs/EnvelopeWorkspaceMemberCreationResult' }
+DeletedEnvelope: { $ref: '#/$defs/EnvelopeDeleted' }
+RevokedEnvelope: { $ref: '#/$defs/EnvelopeRevoked' }
+$defs:
+  EnvelopeBase:
+    type: object
+    additionalProperties: false
+    required: [code, info, data]
+    properties: { code: { type: string, const: ok }, info: { type: string }, data: {} }
+  ListEnvelopeBase:
+    type: object
+    additionalProperties: false
+    required: [code, info, data, total]
+    properties: { code: { type: string, const: ok }, info: { type: string }, data: { type: array }, total: { type: integer, minimum: 0 } }
+  ErrorEnvelope:
+    type: object
+    additionalProperties: false
+    required: [code, info, data]
+    properties: { code: { type: string, minLength: 1 }, info: { type: string }, data: { type: object, additionalProperties: true } }
+  AuthMe:
+    type: object
+    additionalProperties: false
+    required: [userId, displayName, isSystemAdmin, isAdmin, workspaceMemberships, organizations, organizationMemberships]
+    properties: { userId: { type: string }, email: { type: string }, displayName: { type: string }, status: { type: string }, isSystemAdmin: { type: boolean }, isAdmin: { type: boolean }, platformRole: { type: string, enum: [admin, operations, member] }, platformRoles: { type: array, items: { $ref: '#/$defs/AssignedRoleSummary' } }, platformPermissions: { type: array, items: { type: string } }, globalWorkspacePermissions: { type: array, items: { type: string } }, workspaceMemberships: { type: array, items: { $ref: '#/$defs/Membership' } }, organizations: { type: array, items: { $ref: '#/$defs/Organization' } }, organizationMemberships: { type: array, items: { $ref: '#/$defs/OrganizationMembership' } } }
+  AccountProfile:
+    type: object
+    additionalProperties: false
+    required: [userId, displayName, timezone, language, theme, taskNotifications, approvalNotifications, revision, userRevision, updatedAt]
+    properties: { userId: { type: string }, displayName: { type: string }, title: { type: string }, department: { type: string }, employeeId: { type: string }, manager: { type: string }, timezone: { type: string }, language: { type: string, enum: [zh-CN, en] }, theme: { type: string, enum: [light, dark, system] }, chatDetailMode: { type: string, enum: [default, verbose] }, taskNotifications: { type: boolean }, approvalNotifications: { type: boolean }, gitCloneTimeoutMinutes: { type: integer, minimum: 0, maximum: 1440 }, revision: { type: integer, minimum: 0 }, userRevision: { type: integer, minimum: 0 }, updatedAt: { type: string, format: date-time } }
+  PersonalInstructions:
+    type: object
+    additionalProperties: false
+    required: [userId, text, enabled, revision, updatedAt]
+    properties: { userId: { type: string }, text: { type: string, maxLength: 6000, description: 'Empty text is saved but not injected.' }, enabled: { type: boolean }, revision: { type: integer, minimum: 0 }, updatedAt: { type: string, format: date-time } }
+  PersonalInstructionsHistory:
+    type: object
+    additionalProperties: false
+    required: [items]
+    properties: { items: { type: array, maxItems: 50, items: { $ref: '#/$defs/PersonalInstructions' } } }
+  Organization:
+    type: object
+    additionalProperties: false
+    required: [id, slug, name, status, revision, createdAt, updatedAt]
+    properties: { id: { type: string }, slug: { type: string }, name: { type: string }, status: { type: string, enum: [active, archived] }, revision: { type: integer, minimum: 0 }, createdBy: { type: string }, createdAt: { type: string, format: date-time }, updatedAt: { type: string, format: date-time }, archivedAt: { type: string, format: date-time } }
+  OrganizationListItem:
+    allOf: [{ $ref: '#/$defs/Organization' }, { type: object, required: [memberCount, enterpriseProviders], properties: { memberCount: { type: integer, minimum: 0 }, enterpriseProviders: { type: array, items: { type: object } } } }]
+  Workspace:
+    type: object
+    additionalProperties: false
+    required: [id, organizationId, name, region, status, revision, public, createdAt, updatedAt]
+    properties: { id: { type: string }, organizationId: { type: string }, name: { type: string }, description: { type: string }, region: { type: string }, status: { type: string }, revision: { type: integer, minimum: 0 }, public: { type: boolean }, createdAt: { type: string, format: date-time }, updatedAt: { type: string, format: date-time }, archivedAt: { type: string, format: date-time } }
+  AssignedRoleSummary:
+    type: object
+    additionalProperties: false
+    required: [id, slug, displayName, isSystem]
+    properties: { id: { type: string }, slug: { type: string }, displayName: { type: string }, isSystem: { type: boolean } }
+  Membership:
+    type: object
+    additionalProperties: false
+    required: [userId, workspaceId, role, createdAt]
+    properties: { userId: { type: string }, workspaceId: { type: string }, workspaceName: { type: string }, workspacePublic: { type: boolean }, organizationId: { type: string }, role: { type: string, enum: [workspace_admin, workspace_member, workspace_viewer] }, roles: { type: array, items: { $ref: '#/$defs/AssignedRoleSummary' } }, permissions: { type: array, items: { type: string } }, createdAt: { type: string, format: date-time } }
+  OrganizationMembership:
+    type: object
+    additionalProperties: false
+    required: [organizationId, userId, role, createdAt]
+    properties: { organizationId: { type: string }, userId: { type: string }, role: { type: string, enum: [admin, operations, member] }, createdAt: { type: string, format: date-time } }
+  PlatformUser:
+    type: object
+    additionalProperties: false
+    required: [userId, email, displayName, status, kind, platformRole, workspaceMemberships]
+    properties: { userId: { type: string }, email: { type: string }, displayName: { type: string }, status: { type: string, enum: [active, suspended, deactivated] }, kind: { $ref: '#/$defs/UserKind' }, platformRole: { type: string, enum: [admin, operations, member] }, platformRoles: { type: array, items: { $ref: '#/$defs/AssignedRoleSummary' } }, platformRoleIds: { type: array, items: { type: string } }, workspaceMemberships: { type: array, items: { $ref: '#/$defs/Membership' } } }
+  RequirementSource:
+    type: object
+    additionalProperties: false
+    required: [id, builtIn]
+    properties: { id: { type: string, description: 'Available task requirement sources: built-in sources, deployment-enabled collaboration platforms, and enabled tracker Connector providers.', enum: [markdown, git-issue, lark, feishu, slack, linear, jira] }, builtIn: { type: boolean } }
+  PlatformTelemetry: { type: object, additionalProperties: false, required: [nodes, collectedAt], properties: { nodes: { type: array, items: { type: object } }, collectedAt: { type: string, format: date-time } } }
+  Updated: { type: object, additionalProperties: false, required: [updated], properties: { updated: { type: boolean, const: true } } }
+  AccountProfileInput: { type: object, additionalProperties: false, required: [displayName, timezone, language, theme, taskNotifications, approvalNotifications], properties: { displayName: { type: string }, title: { type: string }, department: { type: string }, employeeId: { type: string }, manager: { type: string }, timezone: { type: string }, language: { type: string, enum: [zh-CN, en] }, theme: { type: string, enum: [light, dark, system] }, chatDetailMode: { type: string, enum: [default, verbose] }, taskNotifications: { type: boolean }, approvalNotifications: { type: boolean }, gitCloneTimeoutMinutes: { type: integer, minimum: 0, maximum: 1440 } } }
+  SaveAccountProfileInput: { type: object, additionalProperties: false, required: [profile, expectedRevision, expectedUserRevision], properties: { profile: { $ref: '#/$defs/AccountProfileInput' }, expectedRevision: { type: integer, minimum: 0 }, expectedUserRevision: { type: integer, minimum: 0 } } }
+  SavePersonalInstructionsInput: { type: object, additionalProperties: false, required: [text, enabled, expectedRevision], properties: { text: { type: string, maxLength: 6000, description: 'Empty text is allowed.' }, enabled: { type: boolean }, expectedRevision: { type: integer, minimum: 0 } } }
+  CreateOrganizationInput: { type: object, additionalProperties: false, required: [slug, name], properties: { slug: { type: string }, name: { type: string }, firstAdminId: { type: string } } }
+  OrganizationRevisionTarget: { type: object, additionalProperties: false, required: [organizationId, expectedRevision], properties: { organizationId: { type: string }, expectedRevision: { type: integer, minimum: 1 } } }
+  CreateWorkspaceInput: { type: object, additionalProperties: false, required: [organizationId, name, region], properties: { organizationId: { type: string }, name: { type: string }, region: { type: string } } }
+  WorkspaceRevisionTarget: { type: object, additionalProperties: false, required: [workspaceId, expectedRevision], properties: { workspaceId: { type: string }, expectedRevision: { type: integer, minimum: 1 } } }
+  SetPlatformRoleInput: { type: object, additionalProperties: false, required: [userId, platformRole], properties: { userId: { type: string }, platformRole: { type: string, enum: [admin, operations, member] } } }
+  CreatePlatformAccountInput: { type: object, additionalProperties: false, required: [email, displayName, platformRole, initialPassword], properties: { email: { type: string, format: email }, displayName: { type: string, minLength: 1, maxLength: 128 }, platformRole: { type: string, enum: [admin, operations, member] }, initialPassword: { type: string, writeOnly: true, description: Base64url encoding of 32 cryptographically random bytes retained by the caller through uncertain responses. } } }
+  DeleteUserInput: { type: object, additionalProperties: false, required: [userId], properties: { userId: { type: string, minLength: 1 } } }
+  SetUserStatusInput: { type: object, additionalProperties: false, required: [userId, status], properties: { userId: { type: string }, status: { type: string, enum: [active, suspended, deactivated] } } }
+  WorkspaceRole: { type: string, enum: [workspace_admin, workspace_member, workspace_viewer] }
+  UserKind: { type: string, description: 'human is a login member; service is the read-only, non-login identity of the retired Agent Cowork assistant; member and platform-user commands refuse it.', enum: [human, service] }
+  WorkspaceMember: { type: object, additionalProperties: false, required: [userId, email, displayName, status, kind, role, joinedAt], properties: { userId: { type: string }, email: { type: string }, displayName: { type: string }, status: { type: string, enum: [active, suspended, deactivated] }, kind: { $ref: '#/$defs/UserKind' }, role: { $ref: '#/$defs/WorkspaceRole' }, roles: { type: array, items: { $ref: '#/$defs/AssignedRoleSummary' } }, roleIds: { type: array, items: { type: string } }, joinedAt: { type: string, format: date-time } } }
+  WorkspaceDirectoryMember: { type: object, additionalProperties: false, required: [userId, displayName, kind, status], description: Read-only view of an active Workspace member. It never carries email or role., properties: { userId: { type: string }, displayName: { type: string }, kind: { $ref: '#/$defs/UserKind' }, status: { type: string, enum: [active] } } }
+  WorkspaceCandidate: { type: object, additionalProperties: false, required: [userId, email, displayName, status], properties: { userId: { type: string }, email: { type: string }, displayName: { type: string }, status: { type: string, enum: [active, suspended, deactivated] } } }
+  PlatformAccountCreationResult: { type: object, additionalProperties: false, required: [user], properties: { user: { $ref: '#/$defs/PlatformUser' } } }
+  WorkspaceInvitation: { type: object, additionalProperties: true, required: [id, workspaceId, email, role, createdAt, expiresAt], properties: { id: { type: string }, workspaceId: { type: string }, email: { type: string }, role: { $ref: '#/$defs/WorkspaceRole' }, roles: { type: array, items: { $ref: '#/$defs/AssignedRoleSummary' } }, roleIds: { type: array, items: { type: string } }, createdAt: { type: string, format: date-time }, expiresAt: { type: string, format: date-time } } }
+  WorkspaceAccess: { type: object, additionalProperties: false, required: [members, invitations], properties: { members: { type: array, items: { $ref: '#/$defs/WorkspaceMember' } }, invitations: { type: array, items: { $ref: '#/$defs/WorkspaceInvitation' } } } }
+  WorkspaceInvitationResult: { type: object, additionalProperties: false, required: [invitation, token], properties: { invitation: { $ref: '#/$defs/WorkspaceInvitation' }, token: { type: string } } }
+  WorkspaceAccessInviteInput: { type: object, additionalProperties: false, required: [workspaceId, email, role], properties: { workspaceId: { type: string }, email: { type: string }, role: { $ref: '#/$defs/WorkspaceRole' }, roleIds: { type: array, items: { type: string } } } }
+  WorkspaceAccessMemberCreateInput: { type: object, additionalProperties: false, required: [workspaceId, email, displayName, role], properties: { workspaceId: { type: string, minLength: 1 }, email: { type: string, format: email, maxLength: 254 }, displayName: { type: string, minLength: 1, maxLength: 128 }, role: { $ref: '#/$defs/WorkspaceRole' } } }
+  WorkspaceAccessMemberAddInput: { type: object, additionalProperties: false, required: [workspaceId, userId, role], properties: { workspaceId: { type: string, minLength: 1 }, userId: { type: string, minLength: 1 }, role: { $ref: '#/$defs/WorkspaceRole' }, roleIds: { type: array, items: { type: string } } } }
+  WorkspaceMemberCreationResult: { type: object, additionalProperties: false, required: [member, initialPassword], properties: { member: { $ref: '#/$defs/WorkspaceMember' }, initialPassword: { type: string, minLength: 12, writeOnly: true, description: Returned once after account creation and never persisted as plaintext. } } }
+  WorkspaceAccessMemberUpdateInput: { type: object, additionalProperties: false, required: [workspaceId, userId, role], properties: { workspaceId: { type: string }, userId: { type: string }, role: { $ref: '#/$defs/WorkspaceRole' }, roleIds: { type: array, items: { type: string } } } }
+  WorkspaceAccessMemberRemoveInput: { type: object, additionalProperties: false, required: [workspaceId, userId], properties: { workspaceId: { type: string }, userId: { type: string } } }
+  WorkspaceAccessInvitationRevokeInput: { type: object, additionalProperties: false, required: [workspaceId, invitationId], properties: { workspaceId: { type: string }, invitationId: { type: string } } }
+  Deleted: { type: object, additionalProperties: false, required: [deleted], properties: { deleted: { type: boolean, const: true } } }
+  Revoked: { type: object, additionalProperties: false, required: [revoked], properties: { revoked: { type: boolean, const: true } } }
+  EnvelopeAuthMe: { allOf: [{ $ref: '#/$defs/EnvelopeBase' }, { properties: { data: { $ref: '#/$defs/AuthMe' } } }] }
+  EnvelopeAccountProfile: { allOf: [{ $ref: '#/$defs/EnvelopeBase' }, { properties: { data: { $ref: '#/$defs/AccountProfile' } } }] }
+  EnvelopePersonalInstructions: { allOf: [{ $ref: '#/$defs/EnvelopeBase' }, { properties: { data: { $ref: '#/$defs/PersonalInstructions' } } }] }
+  EnvelopePersonalInstructionsHistory: { allOf: [{ $ref: '#/$defs/EnvelopeBase' }, { properties: { data: { $ref: '#/$defs/PersonalInstructionsHistory' } } }] }
+  EnvelopeOrganization: { allOf: [{ $ref: '#/$defs/EnvelopeBase' }, { properties: { data: { $ref: '#/$defs/Organization' } } }] }
+  EnvelopeOrganizationList: { allOf: [{ $ref: '#/$defs/ListEnvelopeBase' }, { properties: { data: { type: array, items: { $ref: '#/$defs/OrganizationListItem' } } } }] }
+  EnvelopeWorkspace: { allOf: [{ $ref: '#/$defs/EnvelopeBase' }, { properties: { data: { $ref: '#/$defs/Workspace' } } }] }
+  EnvelopeWorkspaceList: { allOf: [{ $ref: '#/$defs/ListEnvelopeBase' }, { properties: { data: { type: array, items: { $ref: '#/$defs/Workspace' } } } }] }
+  EnvelopePlatformUserList: { allOf: [{ $ref: '#/$defs/ListEnvelopeBase' }, { properties: { data: { type: array, items: { $ref: '#/$defs/PlatformUser' } } } }] }
+  EnvelopePlatformAccountCreationResult: { allOf: [{ $ref: '#/$defs/EnvelopeBase' }, { properties: { data: { $ref: '#/$defs/PlatformAccountCreationResult' } } }] }
+  EnvelopeWorkspaceMemberDirectory: { allOf: [{ $ref: '#/$defs/EnvelopeBase' }, { properties: { data: { type: array, items: { $ref: '#/$defs/WorkspaceDirectoryMember' } } } }] }
+  EnvelopeWorkspaceCandidates: { allOf: [{ $ref: '#/$defs/EnvelopeBase' }, { properties: { data: { type: array, items: { $ref: '#/$defs/WorkspaceCandidate' } } } }] }
+  EnvelopeWorkspaceMember: { allOf: [{ $ref: '#/$defs/EnvelopeBase' }, { properties: { data: { $ref: '#/$defs/WorkspaceMember' } } }] }
+  EnvelopePlatformTelemetry: { allOf: [{ $ref: '#/$defs/EnvelopeBase' }, { properties: { data: { $ref: '#/$defs/PlatformTelemetry' } } }] }
+  EnvelopeRequirementSourceList: { allOf: [{ $ref: '#/$defs/ListEnvelopeBase' }, { properties: { data: { type: array, items: { $ref: '#/$defs/RequirementSource' } } } }] }
+  EnvelopeUpdated: { allOf: [{ $ref: '#/$defs/EnvelopeBase' }, { properties: { data: { $ref: '#/$defs/Updated' } } }] }
+  EnvelopeDeleted: { allOf: [{ $ref: '#/$defs/EnvelopeBase' }, { properties: { data: { $ref: '#/$defs/Deleted' } } }] }
+  EnvelopeRevoked: { allOf: [{ $ref: '#/$defs/EnvelopeBase' }, { properties: { data: { $ref: '#/$defs/Revoked' } } }] }
+  EnvelopeWorkspaceAccess: { allOf: [{ $ref: '#/$defs/EnvelopeBase' }, { properties: { data: { $ref: '#/$defs/WorkspaceAccess' } } }] }
+  EnvelopeWorkspaceInvitationResult: { allOf: [{ $ref: '#/$defs/EnvelopeBase' }, { properties: { data: { $ref: '#/$defs/WorkspaceInvitationResult' } } }] }
+  EnvelopeWorkspaceMemberCreationResult: { allOf: [{ $ref: '#/$defs/EnvelopeBase' }, { properties: { data: { $ref: '#/$defs/WorkspaceMemberCreationResult' } } }] }

@@ -1,0 +1,17 @@
+[
+  { "file": "src/lib/i18n/automation-traces.ts", "key": "automation.traces.clearFilters", "canonical": "feedback.filteredEmpty.clear" },
+  { "file": "src/lib/i18n/catalog-05.ts", "key": "catalog.connectorsPage.clearFilters", "canonical": "feedback.filteredEmpty.clear" },
+  { "file": "src/lib/i18n/catalog-16.ts", "key": "settings.workspaceMembersSettingsPage.clearFilters", "canonical": "feedback.filteredEmpty.clear" },
+  { "file": "src/lib/i18n/catalog-source.ts", "key": "common.loading", "canonical": "feedback.loading" },
+  { "file": "src/lib/i18n/catalog-source.ts", "key": "knowledge.graphClearFilters", "canonical": "feedback.filteredEmpty.clear" },
+  { "file": "src/lib/i18n/chat-11.ts", "key": "knowledge.knowledgeBasePage.clearFilters", "canonical": "feedback.filteredEmpty.clear" },
+  { "file": "src/lib/i18n/chat-12.ts", "key": "knowledge.knowledgePage.clearFilters", "canonical": "feedback.filteredEmpty.clear" },
+  { "file": "src/lib/i18n/chat-13.ts", "key": "skybot.settings.clearFilters", "canonical": "feedback.filteredEmpty.clear" },
+  { "file": "src/lib/i18n/fusion-agents-common.ts", "key": "agents.state.loading", "canonical": "feedback.loading" },
+  { "file": "src/lib/i18n/knowledge-admin.ts", "key": "knowledgeAdmin.clear", "canonical": "feedback.filteredEmpty.clear" },
+  { "file": "src/lib/i18n/knowledge-sync.ts", "key": "knowledgeSync.clear", "canonical": "feedback.filteredEmpty.clear" },
+  { "file": "src/lib/i18n/project-threads.ts", "key": "chat.threads.clearFilters", "canonical": "feedback.filteredEmpty.clear" },
+  { "file": "src/lib/i18n/settings-runtime.ts", "key": "settings.runtime.clearFilters", "canonical": "feedback.filteredEmpty.clear" },
+  { "file": "src/lib/i18n/work-overview.ts", "key": "workOverview.reset", "canonical": "feedback.filteredEmpty.clear" },
+  { "file": "src/lib/i18n/workflow-base.ts", "key": "task.taskListPage.clearFilters", "canonical": "feedback.filteredEmpty.clear" }
+]

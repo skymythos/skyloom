@@ -1,0 +1,100 @@
+import type { MessageCatalog } from "../i18n-types";
+
+export const resourceCreationUxMessages = {
+  "resourceCreation.stageOneTitleEmployee": { "zh-CN": "你想创建一位什么样的员工？", en: "What kind of employee would you like to create?" },
+  "resourceCreation.stageOneSubtitleEmployee": { "zh-CN": "描述职责边界、所需能力与协作规则，我会帮你生成可编辑的数字员工草稿", en: "Describe responsibilities, capabilities, and guardrails to generate a ready-to-edit employee draft." },
+  "resourceCreation.stageOneTitleManagedAgent": { "zh-CN": "你想创建一个什么样的 Managed Agent？", en: "What kind of Managed Agent would you like to create?" },
+  "resourceCreation.stageOneSubtitleManagedAgent": { "zh-CN": "描述职责边界、所需能力与对外服务方式，我会帮你生成可编辑的云端智能体草稿", en: "Describe responsibilities, capabilities, and service channels to generate a ready-to-edit managed agent draft." },
+  "resourceCreation.stageOneTitleSkill": { "zh-CN": "你想沉淀一项什么样的 Skill？", en: "What kind of Skill would you like to create?" },
+  "resourceCreation.stageOneSubtitleSkill": { "zh-CN": "描述适用场景、输入边界与执行步骤，我会帮你生成可编辑的 Skill 草稿", en: "Describe the use case, input boundaries, and steps to generate a ready-to-edit Skill draft." },
+  "resourceCreation.stageOneTitleFlow": { "zh-CN": "你想编排一条什么样的 Task Flow？", en: "What kind of Task Flow would you like to design?" },
+  "resourceCreation.stageOneSubtitleFlow": { "zh-CN": "描述阶段编排、执行节点与门禁要求，我会帮你生成可编辑的流程模板草稿", en: "Describe workflow stages, nodes, and gates to generate a ready-to-edit Task Flow draft." },
+  "resourceCreation.stageOneTitleWorknode": { "zh-CN": "你想创建一个什么样的 Task Node？", en: "What kind of Task Node would you like to create?" },
+  "resourceCreation.stageOneSubtitleWorknode": { "zh-CN": "描述节点职责、输入输出与执行指令，我会帮你生成可编辑的任务节点草稿", en: "Describe node responsibilities, inputs, and instructions to generate a ready-to-edit Task Node draft." },
+  "resourceCreation.standaloneHint": { "zh-CN": "描述你想创建的资源目标与关键要求，或切换上方“表单自己创建”手动填写配置。", en: "Describe what you want to create, or switch to the form tab above to configure it manually." },
+  "resourceCreation.importSkillMenu": { "zh-CN": "导入 / 同步", en: "Import / Sync" },
+  "resourceCreation.skipAndDraft": { "zh-CN": "跳过并先出初稿", en: "Skip and generate draft" },
+  "resourceCreation.selectApplicable": { "zh-CN": "选择适用项（可多选）", en: "Select applicable options" },
+  "resourceCreation.customSupplement": { "zh-CN": "补充说明", en: "Additional details" },
+  "resourceCreation.answerRequired": { "zh-CN": "请至少选择一项或填写补充说明。", en: "Select at least one option or enter additional details." },
+  "resourceCreation.answerSeparator": { "zh-CN": "；", en: "; " },
+  "resourceCreation.answerSupplementPrefix": { "zh-CN": "补充：", en: "Note: " },
+  "resourceCreation.suggestionEmployee1": {
+    "zh-CN": "帮我创建一个发布前巡检专员，只读检查工作区状态与配置风险并输出检查清单",
+    en: "Create a pre-release inspection employee that performs read-only checks and outputs a checklist",
+  },
+  "resourceCreation.suggestionEmployee2": {
+    "zh-CN": "创建一个线上排障助手，支持日志与指标排查并在外部写操作前请求人工确认",
+    en: "Create an incident triage employee that inspects logs and metrics and asks for human approval before writes",
+  },
+  "resourceCreation.suggestionEmployee3": {
+    "zh-CN": "创建一个代码变更评审专员，重点检查安全边界、测试覆盖和回归风险",
+    en: "Create a change-review employee focused on security boundaries, test coverage, and regression risk",
+  },
+  "resourceCreation.suggestionManagedAgent1": {
+    "zh-CN": "创建一个 7×24 线上值守运维助手，先分析告警与日志并在变更前请求人工审批",
+    en: "Create a 24/7 on-call triage Managed Agent that analyzes alerts and logs and asks for approval before changes",
+  },
+  "resourceCreation.suggestionManagedAgent2": {
+    "zh-CN": "创建一个通过 OpenAPI 对外提供多轮研发咨询的托管智能体，沉淀排查手册",
+    en: "Create an OpenAPI-enabled Managed Agent for multi-turn engineering support with troubleshooting guidance",
+  },
+  "resourceCreation.suggestionManagedAgent3": {
+    "zh-CN": "创建一个接入企业 IM 的发布巡检机器人，支持问答检索并开启共享洞察沉淀",
+    en: "Create an enterprise IM release-check Managed Agent with knowledge retrieval and shared insights enabled",
+  },
+  "resourceCreation.suggestionSkill1": {
+    "zh-CN": "帮我编写一个 API 变更核查 Skill，定义输入边界、检查步骤和固定报告格式",
+    en: "Author an API change verification Skill with clear input boundaries, checklist steps, and report format",
+  },
+  "resourceCreation.suggestionSkill2": {
+    "zh-CN": "沉淀一个故障复盘 Skill，引导收集时间线、根因证据与改进动作",
+    en: "Create an incident postmortem Skill that guides timeline collection, root-cause evidence, and action items",
+  },
+  "resourceCreation.suggestionSkill3": {
+    "zh-CN": "编写一个文档一致性检查 Skill，用于核对接口说明、错误码与示例是否一致",
+    en: "Author a documentation consistency Skill that verifies API specs, error codes, and examples",
+  },
+  "resourceCreation.suggestionFlow1": {
+    "zh-CN": "编排一条变更评审流程：先分析变更范围，再并行执行安全检查并汇总结论",
+    en: "Design a change-review Task Flow that analyzes scope, runs parallel checks, and summarizes results",
+  },
+  "resourceCreation.suggestionFlow2": {
+    "zh-CN": "设计一条发布前验收 Task Flow，在正式发布节点前加入人工确认门禁",
+    en: "Design a pre-release verification Task Flow with a human-approval gate before deployment",
+  },
+  "resourceCreation.suggestionFlow3": {
+    "zh-CN": "编排一条周报汇总流程，按任务来源聚合进度并输出结构化摘要",
+    en: "Design a weekly status summary Task Flow aggregating tasks into a structured digest",
+  },
+  "resourceCreation.suggestionWorknode1": {
+    "zh-CN": "创建一个只读风险评估 Task Node，接收变更摘要并输出结构化检查结果",
+    en: "Create a read-only risk assessment Task Node that outputs a structured review finding",
+  },
+  "resourceCreation.suggestionWorknode2": {
+    "zh-CN": "创建一个审批汇总 Task Node，在关键写入节点前整理上下文供人工确认",
+    en: "Create an approval summary Task Node that prepares context before a sensitive write step",
+  },
+  "resourceCreation.suggestionWorknode3": {
+    "zh-CN": "创建一个告警归因分析 Task Node，结合环境上下文给出排查优先级",
+    en: "Create an alert triage Task Node that prioritizes investigation steps from environment context",
+  },
+  "resourceCreation.linkedDraftsLabel": { "zh-CN": "联动草稿", en: "Linked drafts" },
+  "resourceCreation.primaryDraftTab": { "zh-CN": "主草稿 · {{kind}}", en: "Primary · {{kind}}" },
+  "resourceCreation.childDraftTab": { "zh-CN": "配套 {{kind}}", en: "Linked {{kind}}" },
+  "resourceCreation.conflictTitle": { "zh-CN": "检测到助手生成了新版候选，而你已手动修改当前草稿", en: "A new assistant candidate is ready, while you have manual edits in the current draft" },
+  "resourceCreation.conflictDescription": { "zh-CN": "请先决定采纳新候选还是保留你的手动修改，再继续确认创建。", en: "Choose whether to adopt the new candidate or keep your manual edits before confirming." },
+  "resourceCreation.compareDiff": { "zh-CN": "对比差异", en: "Compare changes" },
+  "resourceCreation.currentManualDraft": { "zh-CN": "当前草稿", en: "Current draft" },
+  "resourceCreation.newAssistantCandidate": { "zh-CN": "新版候选", en: "New candidate" },
+  "resourceCreation.adoptCandidate": { "zh-CN": "采纳新候选", en: "Adopt candidate" },
+  "resourceCreation.keepManual": { "zh-CN": "保留我的手动修改", en: "Keep manual edits" },
+  "resourceCreation.statusPending": { "zh-CN": "待确认草稿", en: "Draft pending confirmation" },
+  "resourceCreation.statusReceiptPending": { "zh-CN": "待校验回执", en: "Receipt verification pending" },
+  "resourceCreation.statusConfirmed": { "zh-CN": "已确认创建", en: "Created and confirmed" },
+  "resourceCreation.viewDraft": { "zh-CN": "查看草稿", en: "Review draft" },
+  "resourceCreation.openConfirmed": { "zh-CN": "查看已创建资源", en: "Open created resource" },
+  "resourceCreation.confirmCreateEmployee": { "zh-CN": "确认创建员工", en: "Confirm create employee" },
+  "resourceCreation.confirmCreateManagedAgent": { "zh-CN": "确认创建 Managed Agent", en: "Confirm create Managed Agent" },
+  "resourceCreation.summaryRegionLabel": { "zh-CN": "待确认草稿摘要", en: "Creation draft summaries" },
+} as const satisfies MessageCatalog;

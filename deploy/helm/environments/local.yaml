@@ -1,0 +1,38 @@
+# 本地 Kubernetes（OrbStack / Kind），先导入或发布两个独立镜像。
+environment: local
+publicURL: http://fusion.localhost
+sandbox:
+  runtimeClass: default
+  installationID: fusion-local
+  storageClass: local-path
+controlPlane:
+  workspaceSource:
+    localProvisioners: [rancher.io/local-path]
+    localStorageRoot: /var/lib/rancher/k3s/storage
+  # 保留本地受限 DNS 环境下的会话仓库克隆解析；可在安装点覆盖 extraArgs。
+  extraArgs: ["-git-clone-dns-over-https=https://1.1.1.1/dns-query"]
+gateway: {insecureCookie: true}
+networkPolicy: {localCompatibility: true}
+postgresql: {storageClass: local-path}
+observability:
+  greptimeDB:
+    persistence: {storageClass: local-path}
+  collector:
+    queuePersistence: {storageClass: local-path}
+ministack:
+  enabled: true
+  storage: {storageClass: local-path}
+
+# 本地完整交付包含 LightRAG；真实组织 ID、镜像和凭据由安装点提供。
+lightrag:
+  required: true
+  enabled: true
+  persistence: {storageClass: local-path, size: 5Gi}
+automation:
+  # 文件存到 Ministack 的知识库桶，对象键以 automation/ 开头。浏览器下载需要
+  # kubectl port-forward svc/fusion-ministack 14566:4566。
+  artifacts:
+    reuse: knowledge
+    publicEndpoint: http://localhost:14566
+embedding:
+  storage: {storageClass: local-path, size: 5Gi}

@@ -1,0 +1,401 @@
+# 一个 namespace 仅安装一个 Fusion 实例；资源名属于应用运行协议。
+environment: local
+# 较小 requests 用于调度超卖；初始化容器也保留至少 2 CPU / 4 GiB 的突发空间。
+initResources:
+  requests: {cpu: 10m, memory: 16Mi}
+  limits: {cpu: "2", memory: 4Gi}
+images:
+  controlPlane: fusion-control-plane:local
+  # 任务 Pod（Workflow、Agents、Cowork）与开发机共用的运行时镜像；所有环境都必须固定 @sha256 digest。
+  runtime: fusion-runtime:local
+  # 空值复用 runtime。只在开发机需要单独发布时填写。
+  developmentEnvironment: ""
+  # 空值复用 controlPlane；所有环境的最终物化镜像都必须固定 @sha256 digest。
+  capabilityMaterializer: ""
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+# Helm 安装、升级与回滚均同步受管目录；已有实例仍由用户确认升级。
+# 首次接管历史安装时自动读取旧 Deployment；若旧部署参数已更新但目录遗漏，显式提供真实旧摘要。
+runtimeCatalogSync:
+  previousImages:
+    runtime: ""
+    developmentEnvironment: ""
+publicURL: http://fusion.localhost
+# 仅用于无域名的短期云端 LoadBalancer IP 验收；云端默认保持 false 并要求 HTTPS。
+publicAccess:
+  allowInsecureLoadBalancerIP: false
+sandbox:
+  runtimeClass: default
+  installationID: fusion-local
+  storageClass: ""
+  # 是否经控制面同源公开 Sandbox Gateway；公网 TLS edge 必须显式关闭。
+  publicGateway: true
+  taskProvider:
+    type: e2b # Task Flow 与 Automations 统一使用标准 E2B 集群
+  developmentProvider:
+    type: agent-sandbox
+# Control-Plane 托管运行时（Agent-Out-of-Sandbox + 标准 E2B 沙箱集群）；Task Flow 与 Automations 强制使用。
+managedAgents:
+  e2b:
+    enabled: true
+    apiURL: ""
+    sandboxDomain: e2b.local
+    dataProxyAddr: ""
+    dataScheme: http
+    supportsPause: false
+    existingSecret: ""
+    secretKey: api-key
+    taskClusterID: e2b-task-pool
+    taskTemplateID: fusion-task-e2b
+    agentsClusterID: e2b-automation-pool
+    agentsTemplateID: fusion-automation-e2b
+    transcriptRetentionDays: 30
+    warmPools:
+      enabled: false
+      taskReplicas: 1
+      agentsReplicas: 1
+      image: ""
+      nodeSelector: {}
+      tolerations: []
+    networkPolicy:
+      allowExternalCIDRs:
+        - 0.0.0.0/0
+      blockedCIDRs:
+        - 169.254.169.254/32
+        - 169.254.170.2/32
+      allowedNamespaces: []
+edge:
+  # Caddy 自动 TLS edge；默认关闭，避免本地和既有云部署改变入口。
+  enabled: false
+  host: ""
+  image: ""
+  persistence: {existingClaim: "", storageClass: "", size: 20Gi}
+  acmeDirectory: https://acme-v02.api.letsencrypt.org/directory
+  email: ""
+  resources:
+    requests: {cpu: 25m, memory: 32Mi}
+    limits: {cpu: "2", memory: 4Gi}
+controlPlane:
+  replicas: 1
+  goMemLimit: "4096MiB"
+  preStopSleepSeconds: 5
+  # 原生编辑仅接受平台明确审核的存储来源与包含 source-init 的 digest 镜像。
+  # 默认均为空：保留普通 Agent 能力，不给来源未证明的工作区授予编辑权。
+  workspaceSource:
+    csiDrivers: []
+    localProvisioners: []
+    localStorageRoot: ""
+    runnerImages: []
+  # 部署时区（IANA 名称，如 Asia/Shanghai），写入管控面的 TZ。飞书 Bot 等面向人的时间按此展示。
+  timezone: UTC
+  # 控制面单进程容器资源预算（含内嵌原生记忆引擎）。
+  resources:
+    requests: {cpu: 350m, memory: 1280Mi}
+    limits: {cpu: "4", memory: 5Gi}
+  extraEnv: []
+  extraArgs: []
+  nodeSelector: {}
+  tolerations: []
+gateway:
+  # 数据面网关部署拓扑：split（生产推荐，入网/出网独立 Deployment L3 隔离）、
+  # unified（单机/小集群二合一）、sidecar（企业强隔离，每个沙箱 Pod 挂载 K8s >=1.29 Native Sidecar）。
+  topology: split
+  insecureCookie: true
+  goMemLimit: "3200MiB"
+  preStopSleepSeconds: 5
+  ingress:
+    enabled: false
+    image: fusion-gateway:local
+    replicas: 1
+    port: 8083
+    consoleHost: ""
+    existingSecret: ""
+    resources:
+      requests: {cpu: 20m, memory: 32Mi}
+      limits: {cpu: "2", memory: 4Gi}
+    nodeSelector: {}
+    tolerations: []
+  egress:
+    enabled: false
+    image: fusion-gateway:local
+    replicas: 1
+    port: 8090
+    existingSecret: ""
+    resources:
+      requests: {cpu: 20m, memory: 32Mi}
+      limits: {cpu: "2", memory: 4Gi}
+    nodeSelector: {}
+    tolerations: []
+  # managed IM 连接由 Gateway 持有；HTTP/runner relay 原端口保持不变。
+  # transport 仅通过集群内 Service 访问，Bearer 复用内部 resolver token。
+  imTransport:
+    enabled: true
+    port: 8085
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {cpu: "2", memory: 4Gi}
+# MCP 地址规则。默认允许 HTTP 和内网地址，没有内部 CA 的自建集群可以直接接入；设为 false 后只允许 HTTPS 公网地址。
+mcp:
+  allowPlaintext: true
+# 外部独立 MaaS（开源 lyra-gateway ai-gateway Chart）对接配置；
+# 使用 deploy/helm/deploy-local.sh --with-lyra 可一键桥接部署两个独立 Release。
+maas:
+  enabled: false
+  controlPlaneURL: ""
+  gatewayURL: ""
+  consoleURL: ""
+  # 留空使用 publicURL/oidc；必须与 MaaS integration 及 OIDC issuer 一致。
+  issuer: ""
+  existingSecret: ""
+  integrationTokenKey: integration-token
+  # 仅本地协议验收可使用 HTTP，云环境必须保持 false。
+  allowHTTP: false
+  networkPolicy:
+    # 同命名空间独立部署开源 ai-gateway（Lyra）时，默认按标准标签放行内置 PG / GreptimeDB / E2B 访问。
+    enabled: true
+    podLabels:
+      app.kubernetes.io/name: ai-gateway
+tlsTrust:
+  configMapName: ""
+  key: ca-bundle.crt
+  hostAliases: []
+oidcProvider:
+  enabled: false
+  issuer: ""
+  # Secret 的 clients-json 存静态注册的 OIDC clients；独立于 MaaS integration token。
+  existingSecret: ""
+  clientsKey: clients-json
+  allowInsecureHTTP: false
+mcpGateway:
+  enabled: false
+  image: fusion-mcp-gateway:local
+  replicas: 1
+  goMemLimit: "3200MiB"
+  # Secret 包含 management-token（>=32字符）与 encryption-key（32字节密钥的64位hex）。
+  existingSecret: ""
+  # 留空复用平台 PostgreSQL Secret 的 database-url；Gateway 使用独立加密表。
+  databaseExistingSecret: ""
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: "2", memory: 4Gi}
+  nodeSelector: {}
+  tolerations: []
+larkMcp:
+  enabled: true
+  image: ""
+  replicas: 1
+  goMemLimit: "3200MiB"
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: "2", memory: 4Gi}
+  nodeSelector: {}
+  tolerations: []
+
+networkPolicy:
+  localCompatibility: true
+pdb:
+  enabled: false
+  minAvailable: 1
+service:
+  name: fusion-http
+  type: ClusterIP
+  annotations: {}
+ingress:
+  enabled: false
+  className: ""
+  host: fusion.localhost
+  maxBodySize: "40m"
+  proxyReadTimeout: "3600"
+  proxySendTimeout: "3600"
+  annotations: {}
+  tls: []
+httpRoute:
+  enabled: false
+  hostnames: []
+  parentRefs: []
+  webhook:
+    enabled: false
+    hostnames: []
+    parentRefs: []
+  preview:
+    enabled: false
+    hostnames: []
+    parentRefs: []
+secrets:
+  # 优先引用已有 Secret；否则必须明确提供以下值。升级必须复用原值。
+  existingSecret: ""
+  encryptionExistingSecret: ""
+  encryptionKeyBase64: ""
+  namespaceAssertionKey: ""
+  sandboxTokenKey: ""
+  agentBotToken: ""
+  setupToken: ""
+  sandboxAccessKey: ""
+  # HTTP resolver 和 IM transport 共享同一内部信任边界；existingSecret 使用同名 key。
+  gatewayResolverToken: ""
+postgresql:
+  image: pgvector/pgvector:pg16
+  auth: {password: ""}
+  existingClaim: ""
+  storageClass: ""
+  storageSize: 20Gi
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "2", memory: 4Gi}
+  external:
+    host: ""
+    port: 5432
+    username: fusion
+    database: fusion
+    sslmode: require
+    password: ""
+    existingSecret: ""
+observability:
+  enabled: true
+  captureContent: false
+  greptimeDB:
+    enabled: true
+    image: greptime/greptimedb:v1.1.4
+    imagePullPolicy: IfNotPresent
+    queryEndpoint: ""
+    database: public
+    persistence: {existingClaim: "", size: 10Gi, storageClass: ""}
+    resources:
+      requests: {cpu: 250m, memory: 512Mi}
+      limits: {cpu: "2", memory: 4Gi}
+  collector:
+    enabled: true
+    image: otel/opentelemetry-collector-contrib:0.158.0@sha256:c5918f78992ee73b0d6f0e599423ac5ec52dd5d9726733114d6eca53d5a32ed5
+    initImage: curlimages/curl:8.10.1
+    imagePullPolicy: IfNotPresent
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {cpu: "2", memory: 4Gi}
+    queuePersistence: {existingClaim: "", size: 2Gi, storageClass: ""}
+ministack:
+  enabled: true
+  image: ghcr.io/ministackorg/ministack:1.4.3@sha256:22a278f078f5f88b3437abd1a4daea101bbb1b3d5d7e35353c39029a6ade09e0
+  storage: {existingClaim: "", size: 2Gi, storageClass: ""}
+  resources:
+    requests: {cpu: 25m, memory: 64Mi}
+    limits: {cpu: "2", memory: 4Gi}
+  credentials: {accessKey: "", secretKey: "", region: us-east-1}
+  capabilityBucket: capabilities
+  knowledgeBucket: knowledge
+  # reuse 为空时默认创建并等待此产物桶。
+  artifactBucket: fusion-artifacts
+capabilityS3:
+  existingSecret: ""
+runtimeSnapshotS3:
+  existingSecret: ""
+knowledge:
+  s3:
+    existingSecret: ""
+  # 仅保留外部 LightRAG 数据面兼容入口；完整交付使用下方内置组件。
+  lightrag:
+    baseURL: ""
+    orgId: ""
+    apiKey: ""
+    # 仅外部数据面使用 Fusion 模型桥接时填写，并与数据面保持一致。
+    modelBridgeToken: ""
+
+# 通用 Chart 保留临时 bootstrap 默认值；完整交付须启用 LightRAG，
+# 本地 preset 已设置 required/enabled，Automation 与内置 Embedding 按需启用。
+lightrag:
+  required: false
+  enabled: false
+  # API Key 变更前先更新持久化组织 Runtime；仅维护窗口允许显式放行。
+  allowRuntimeCredentialChange: false
+  image: ""
+  orgId: ""
+  existingSecret: ""
+  apiKey: ""
+  modelBridgeToken: ""
+  operatorAuthAccounts: ""
+  operatorTokenSecret: ""
+  postgresql:
+    # 内置 PG 自动创建 lightrag 角色/schema；外部 PG 由 DBA 预建。
+    host: ""
+    port: 0  # 0 继承主 PG 端口
+    database: ""  # 继承主 PG 库名；主 PG 仅给已有 Secret 时需明确填写
+    password: ""
+  embedding:
+    # true 使用本 Chart Embedding；false 使用明确配置的网关。
+    useBuiltin: false
+    baseURL: ""
+    apiKey: ""
+    model: BAAI/bge-m3
+    dimensions: 1024
+  vlm:
+    enabled: false
+    baseURL: ""
+    apiKey: ""
+    model: ""
+  persistence: {existingClaim: "", size: 5Gi, storageClass: ""}
+  resources:
+    requests: {cpu: 250m, memory: 768Mi}
+    limits: {cpu: "2", memory: 4Gi}
+  nodeSelector: {}
+  tolerations: []
+automation:
+  # 控制面为每个编排 Run 创建一个 Sandbox（运行时类同 sandbox.runtimeClass），Run 的全部步骤在其中执行。
+  # Run 结束或等待审批时删除 Sandbox；审批后的 Run 在新的 Sandbox 中继续。模型凭据随每个 Run 下发。
+  sandbox:
+    # 一个工作区同时存在的 Run Sandbox 上限；超过的 Run 保持排队，先到先得。
+    maxPerWorkspace: 4
+    # Sandbox 从创建到就绪的时限；超过时 Run 以 sandbox_start_timeout 失败。
+    startTimeout: 5m
+    # 运行中的 Sandbox 不可访问多久后 Run 以 sandbox_lost 失败。
+    lostGrace: 2m
+    # 没有超时策略的 Run 的 Sandbox 时限；有超时策略时是超时加 15 分钟。
+    maxLifetime: 6h
+  # Run Sandbox 把 Run 的输入和输出文件存到 S3；Control Plane 为浏览器签发下载链接。
+  # 对象键以 automation/<工作区>/ 开头，所以可以与知识库或能力资产共用一个桶。
+  # ministack.enabled=true 时，空值使用 Ministack 的桶、地址、区域和凭据。
+  artifacts:
+    # 复用已有存储：knowledge 或 capability。bucket、endpoint、region 留空时读取该 Secret 的同名键。
+    # 能力 Secret 的 endpoint 不含协议，所以 capability 需要设置 endpoint（Ministack 除外）。
+    reuse: ""
+    bucket: ""
+    endpoint: "" # Run Sandbox 在集群内访问的地址
+    publicEndpoint: "" # 浏览器访问的地址；空值复用 endpoint
+    region: ""
+    # 必须含 access-key 和 secret-key。可以直接指向知识库或能力的 S3 Secret；
+    # 不使用 Ministack 时，bucket、endpoint、region 留空则读取这个 Secret 的同名键。
+    existingSecret: ""
+embedding:
+  enabled: false
+  # 统一限制 Embedding ctx/batch/ubatch 与内置 LightRAG token 上限。
+  maxInputTokens: 8192
+  # 首次部署自动注册平台网关，已有配置不会被覆盖。
+  bootstrapGateway: true
+  image: ghcr.io/skymythos/skyloom-embedding-runtime:llama-b10621
+  imagePullPolicy: ""
+  runtimeClassName: "" # 空值复用集群默认运行时；GPU 节点可指定已安装的 NVIDIA RuntimeClass。
+  extraArgs: [] # 在固定模型参数后追加独立 CLI 参数，例如 ["--flash-attn", "off"]。
+  existingSecret: ""
+  apiKey: ""
+  fetcher:
+    image: curlimages/curl:8.12.1@sha256:94e9e444bcba979c2ea12e27ae39bee4cd10bc7041a472c4727a558e213744e6
+    imagePullPolicy: IfNotPresent
+  model:
+    file: bge-m3-q8_0.gguf
+    url: https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF/resolve/9eba04c5d75ba5a1595e45de734d36bef4e5cb98/bge-m3-q8_0.gguf?download=true
+    sha256: aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173
+  storage: {existingClaim: "", size: 3Gi, storageClass: ""}
+  resources:
+    requests: {cpu: 250m, memory: 768Mi}
+    limits: {cpu: "4", memory: 8Gi}
+  initResources:
+    requests: {cpu: 50m, memory: 32Mi}
+    limits: {cpu: "2", memory: 4Gi}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  networkPolicy:
+    aiGateway: {enabled: false, namespaceSelector: {}, podSelector: {}}
+
+# 原生 PostgreSQL 分层记忆引擎（fusion_agent_memory schema），零向量/零外置服务，复用平台默认模型。
+memory:
+  existingSecret: "" # project-memory-master
+  enabled: true

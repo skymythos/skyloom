@@ -1,0 +1,276 @@
+{{- if and .Values.gateway.egress .Values.gateway.egress.enabled (ne (default "split" .Values.gateway.topology) "sidecar") }}
+{{- $secret := required "gateway.egress.existingSecret is required" .Values.gateway.egress.existingSecret }}
+{{- $port := int (default 8090 .Values.gateway.egress.port) }}
+{{- $role := ternary "all" "egress" (eq (default "split" .Values.gateway.topology) "unified") }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fusion-gateway-egress
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: fusion-gateway-egress
+    app.kubernetes.io/part-of: fusion
+    fusion.io/gateway-topology: {{ default "split" .Values.gateway.topology | quote }}
+spec:
+  replicas: {{ default 1 .Values.gateway.egress.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: fusion-gateway-egress
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: fusion-gateway-egress
+        app.kubernetes.io/part-of: fusion
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.images.pullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.gateway.egress.nodeSelector }}
+      nodeSelector: {{ . | toJson }}
+      {{- end }}
+      {{- with .Values.gateway.egress.tolerations }}
+      tolerations: {{ . | toJson }}
+      {{- end }}
+      containers:
+        - name: fusion-gateway
+          image: {{ .Values.gateway.egress.image | quote }}
+          imagePullPolicy: {{ .Values.images.pullPolicy | quote }}
+          args:
+            - serve
+            - --role={{ $role }}
+            - --egress-listen=:{{ $port }}
+            - --control-plane-url={{ printf "http://fusion-control-plane.%s.svc:8086" .Release.Namespace }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: egress
+              containerPort: {{ $port }}
+          env:
+            - name: FUSION_GATEWAY_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret | quote }}
+                  key: service-token
+            {{- include "fusion.mcpEnv" . | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: egress
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: egress
+            periodSeconds: 10
+          resources: {{ toYaml .Values.gateway.egress.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fusion-gateway-egress
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: fusion-gateway-egress
+    app.kubernetes.io/part-of: fusion
+spec:
+  selector:
+    app.kubernetes.io/name: fusion-gateway-egress
+  ports:
+    - name: egress
+      port: {{ $port }}
+      targetPort: egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fusion-gateway-egress
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/part-of: fusion
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: fusion-gateway-egress
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              fusion.io/e2b-sandbox: "true"
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fusion-control-plane
+      ports:
+        - protocol: TCP
+          port: {{ $port }}
+  egress:
+    {{- $nonPublic := include "fusion.nonPublicIPv4CIDRs" . | fromJsonArray }}
+    {{- $blocked := concat $nonPublic (list "169.254.169.254/32" "169.254.170.2/32") | uniq }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fusion-control-plane
+      ports:
+        - protocol: TCP
+          port: 8086
+    - to:
+        - ipBlock:
+            cidr: "0.0.0.0/0"
+            except:
+              {{- range $exc := $blocked }}
+              - {{ $exc | quote }}
+              {{- end }}
+{{- end }}
+{{- if and .Values.gateway.ingress .Values.gateway.ingress.enabled }}
+{{- $ingSecret := required "gateway.ingress.existingSecret is required" .Values.gateway.ingress.existingSecret }}
+{{- $ingPort := int (default 8083 .Values.gateway.ingress.port) }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fusion-gateway-ingress
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: fusion-gateway-ingress
+    app.kubernetes.io/part-of: fusion
+    fusion.io/gateway-topology: {{ default "split" .Values.gateway.topology | quote }}
+spec:
+  replicas: {{ default 1 .Values.gateway.ingress.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: fusion-gateway-ingress
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: fusion-gateway-ingress
+        app.kubernetes.io/part-of: fusion
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.images.pullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.gateway.ingress.nodeSelector }}
+      nodeSelector: {{ . | toJson }}
+      {{- end }}
+      {{- with .Values.gateway.ingress.tolerations }}
+      tolerations: {{ . | toJson }}
+      {{- end }}
+      containers:
+        - name: fusion-gateway
+          image: {{ .Values.gateway.ingress.image | quote }}
+          imagePullPolicy: {{ .Values.images.pullPolicy | quote }}
+          args:
+            - serve
+            - --role=ingress
+            - --ingress-listen=:{{ $ingPort }}
+            {{- if .Values.gateway.ingress.consoleHost }}
+            - --console-host={{ .Values.gateway.ingress.consoleHost }}
+            {{- end }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: ingress
+              containerPort: {{ $ingPort }}
+          env:
+            - name: FUSION_PREVIEW_SIGNING_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $ingSecret | quote }}
+                  key: preview-signing-key
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: ingress
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: ingress
+            periodSeconds: 10
+          resources: {{ toYaml .Values.gateway.ingress.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fusion-gateway-ingress
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: fusion-gateway-ingress
+    app.kubernetes.io/part-of: fusion
+spec:
+  selector:
+    app.kubernetes.io/name: fusion-gateway-ingress
+  ports:
+    - name: ingress
+      port: {{ $ingPort }}
+      targetPort: ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fusion-gateway-ingress
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/part-of: fusion
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: fusion-gateway-ingress
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: {{ $ingPort }}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              fusion.io/e2b-sandbox: "true"
+{{- end }}

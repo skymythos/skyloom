@@ -1,0 +1,41 @@
+list:
+  get:
+    tags: [marketplace]
+    operationId: marketplaceBuiltinMcpPolicyList
+    summary: 企业管理员读取官方远端 MCP 预设的访问目录与实时策略
+    description: 仅包含官方远端 MCP 预设，包括尚未开放的项；普通成员和 Agent 的远端服务使用仍受开放策略限制。知识、任务和项目等平台内置业务随产品可用，没有额外开关，不列入此目录。
+    security: [{sessionCookie: []}]
+    responses:
+      '200':
+        description: 官方远端 MCP 预设的企业策略，未配置的远端预设默认关闭
+        content:
+          application/json:
+            schema: {$ref: ../schemas/builtin-mcp-policy.yaml#/BuiltinMCPPolicyListEnvelope}
+      '401': {description: 需要登录}
+      '403': {description: 仅企业管理员可管理开放策略}
+      '503': {description: 市场服务不可用}
+save:
+  post:
+    tags: [marketplace]
+    operationId: marketplaceBuiltinMcpPolicySave
+    summary: 企业管理员保存官方远端 MCP 预设的访问开关与工具限制
+    description: 仅接受官方远端 MCP 预设，拒绝为平台内置业务保存额外开关。远端策略保存后新发现和后续工具调用实时生效，不修改不可变发布或个人配置。旧版本修订号拒绝覆盖。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: ./mcp-connection.yaml#/idempotency}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/builtin-mcp-policy.yaml#/BuiltinMCPPolicySaveRequest}
+    responses:
+      '200':
+        description: 已保存的策略与新修订号
+        content:
+          application/json:
+            schema: {$ref: ../schemas/builtin-mcp-policy.yaml#/BuiltinMCPPolicyEnvelope}
+      '400': {description: 输入格式或工具范围无效，或目标为不接受额外开关的平台内置业务}
+      '401': {description: 需要登录}
+      '403': {description: 仅企业管理员可管理开放策略}
+      '404': {description: 内置 MCP 不存在}
+      '409': {description: 策略已被其他管理员更新，需要重新读取}
+      '503': {description: 市场服务不可用}

@@ -1,0 +1,80 @@
+SkybotCapabilityKind:
+  type: string
+  enum: [skill, mcp]
+SkybotCapabilitySourceType:
+  type: string
+  enum: [asset, capability]
+SkybotCapabilityScope:
+  type: string
+  enum: [public, workspace]
+SkybotCapabilityStatus:
+  type: string
+  enum: [ready, auth_required, unavailable, degraded]
+SkybotCapabilitySyncStatus:
+  type: string
+  enum: [synced, pending_sandbox, sync_failed, no_sandbox]
+SkybotInstalledCapability:
+  type: object
+  additionalProperties: false
+  required: [kind, id, sourceType, name, displayName, description, scope, enabled, status, installedAt, updatedAt]
+  properties:
+    kind: {$ref: '#/SkybotCapabilityKind'}
+    id: {type: string, minLength: 1, maxLength: 256}
+    sourceType: {$ref: '#/SkybotCapabilitySourceType'}
+    name: {type: string, minLength: 1, maxLength: 256}
+    displayName: {type: string, minLength: 1, maxLength: 256}
+    description: {type: string, maxLength: 2048}
+    scope: {$ref: '#/SkybotCapabilityScope'}
+    originWorkspaceId: {type: string, maxLength: 128}
+    enabled: {type: boolean}
+    status: {$ref: '#/SkybotCapabilityStatus'}
+    statusReason: {type: string, maxLength: 512}
+    installedAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+SkybotCapabilitiesSnapshot:
+  type: object
+  additionalProperties: false
+  required: [revision, syncStatus, items]
+  properties:
+    revision: {type: integer, format: int64, minimum: 0}
+    syncStatus: {$ref: '#/SkybotCapabilitySyncStatus'}
+    syncError: {type: string, maxLength: 512}
+    items:
+      type: array
+      items: {$ref: '#/SkybotInstalledCapability'}
+SkybotCapabilitiesEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string, const: ok}
+    info: {type: string}
+    data: {$ref: '#/SkybotCapabilitiesSnapshot'}
+SkybotCapabilityInstallRequest:
+  type: object
+  additionalProperties: false
+  required: [kind, id]
+  properties:
+    kind: {$ref: '#/SkybotCapabilityKind'}
+    id: {type: string, minLength: 1, maxLength: 256}
+    workspaceId: {type: string, maxLength: 128}
+    enabled: {type: boolean}
+SkybotCapabilityToggleRequest:
+  type: object
+  additionalProperties: false
+  required: [kind, id, enabled]
+  properties:
+    kind: {$ref: '#/SkybotCapabilityKind'}
+    id: {type: string, minLength: 1, maxLength: 256}
+    enabled: {type: boolean}
+SkybotCapabilityUninstallRequest:
+  type: object
+  additionalProperties: false
+  required: [kind, id]
+  properties:
+    kind: {$ref: '#/SkybotCapabilityKind'}
+    id: {type: string, minLength: 1, maxLength: 256}
+SkybotCapabilitiesSyncRequest:
+  type: object
+  additionalProperties: false
+  properties: {}

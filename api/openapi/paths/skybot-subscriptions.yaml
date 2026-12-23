@@ -1,0 +1,120 @@
+subscription:
+  parameters:
+    - $ref: '#/components/parameters/SkybotSubscriptionWorkspaceID'
+  get:
+    tags: [skybot-subscriptions]
+    operationId: skybotSubscriptionStatus
+    parameters:
+      - $ref: '#/components/parameters/SkybotSubscriptionStatusProviderID'
+    summary: 查询本人云端 Sandbox 的 SkyBot 订阅状态。
+    description: 需要真人浏览器会话和工作区访问权限。仅接受同源请求，省略 Origin 的同源 GET 可读取状态。原生客户端在个人 Sandbox 内处理授权，等待期间返回短期官方登录链接。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        $ref: '#/components/responses/SkybotSubscriptionStateResponse'
+      default:
+        $ref: '#/components/responses/SkybotSubscriptionErrorResponse'
+  delete:
+    tags: [skybot-subscriptions]
+    operationId: skybotSubscriptionLogout
+    parameters:
+      - $ref: '#/components/parameters/SkybotSubscriptionProviderID'
+    summary: 退出本人云端 Sandbox 内的 SkyBot 订阅。
+    description: 需要真人浏览器会话、工作区访问权限和同源 Origin。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        $ref: '#/components/responses/SkybotSubscriptionStateResponse'
+      default:
+        $ref: '#/components/responses/SkybotSubscriptionErrorResponse'
+login:
+  parameters:
+    - $ref: '#/components/parameters/SkybotSubscriptionWorkspaceID'
+    - $ref: '#/components/parameters/SkybotSubscriptionProviderID'
+  post:
+    tags: [skybot-subscriptions]
+    operationId: skybotSubscriptionLogin
+    summary: 启动本人云端 Sandbox 内的 SkyBot 订阅登录。
+    description: 需要真人浏览器会话、工作区访问权限和同源 Origin。短期登录信息仅在响应中返回，重复请求由 Sandbox 合并，响应不写入普通幂等存储。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        $ref: '#/components/responses/SkybotSubscriptionStateResponse'
+      default:
+        $ref: '#/components/responses/SkybotSubscriptionErrorResponse'
+callback:
+  parameters:
+    - $ref: '#/components/parameters/SkybotSubscriptionWorkspaceID'
+    - $ref: '#/components/parameters/SkybotSubscriptionCallbackProviderID'
+  post:
+    tags: [skybot-subscriptions]
+    operationId: skybotSubscriptionCallback
+    summary: 提交外部浏览器授权后的本地回调链接以完成 Sandbox 订阅登录。
+    description: 需要真人浏览器会话、工作区访问权限和同源 Origin。校验回调地址格式后转交本人 Sandbox 完成换票，凭据保留在 Sandbox 内。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-subscriptions.yaml#/SkybotSubscriptionCallbackRequest}
+    responses:
+      '200':
+        $ref: '#/components/responses/SkybotSubscriptionStateResponse'
+      default:
+        $ref: '#/components/responses/SkybotSubscriptionErrorResponse'
+cancel:
+  parameters:
+    - $ref: '#/components/parameters/SkybotSubscriptionWorkspaceID'
+    - $ref: '#/components/parameters/SkybotSubscriptionProviderID'
+  post:
+    tags: [skybot-subscriptions]
+    operationId: skybotSubscriptionCancel
+    summary: 取消本人 Sandbox 中尚未完成的一次授权。
+    description: 需要真人浏览器会话、工作区访问权限和同源 Origin。已完成的授权保持有效。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        $ref: '#/components/responses/SkybotSubscriptionStateResponse'
+      default:
+        $ref: '#/components/responses/SkybotSubscriptionErrorResponse'
+components:
+  parameters:
+    SkybotSubscriptionStatusProviderID:
+      name: provider
+      in: path
+      required: true
+      schema: {type: string, enum: [qwen, claude, openai, agy]}
+    SkybotSubscriptionWorkspaceID:
+      name: workspaceId
+      in: path
+      required: true
+      schema: {type: string, minLength: 1}
+    SkybotSubscriptionProviderID:
+      name: provider
+      in: path
+      required: true
+      schema: {type: string, enum: [qwen, claude, openai, agy]}
+    SkybotSubscriptionCallbackProviderID:
+      name: provider
+      in: path
+      required: true
+      schema: {type: string, enum: [claude, openai, agy]}
+  responses:
+    SkybotSubscriptionStateResponse:
+      description: 本人 Sandbox 的订阅状态。厂商访问凭据保留在 Sandbox 内。
+      headers:
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-subscriptions.yaml#/SkybotSubscriptionStatusEnvelope}
+    SkybotSubscriptionErrorResponse:
+      description: 请求失败。
+      content:
+        application/json:
+          schema: {$ref: ../schemas/error-envelope.yaml}

@@ -1,0 +1,212 @@
+syntax = "proto3";
+
+package fusion.agentbot.v1;
+
+option go_package = "github.com/SkyMythos-ai/fusion-harness/contracts/gen/go/fusion/agentbot/v1;agentbotv1";
+
+// AgentBotService runs the model and tool loop for Fusion's Platform
+// Assistant. Platform state, authorization and tool side effects remain in the
+// Control Plane; the Bot requests each tool call over this stream.
+service AgentBotService {
+  rpc Execute(stream ExecuteRequest) returns (stream ExecuteResponse);
+}
+
+message ExecuteRequest {
+  oneof payload {
+    ExecuteStart start = 1;
+    ToolResult tool_result = 2;
+    // mcp_message carries one standard MCP JSON-RPC message from the Control
+    // Plane-hosted Platform MCP Server to the Agent Bot MCP Client.
+    MCPMessage mcp_message = 3;
+  }
+}
+
+message ExecuteResponse {
+  oneof payload {
+    ToolCall tool_call = 1;
+    ExecuteCompleted completed = 2;
+    ExecuteFailed failed = 3;
+    // mcp_message carries one standard MCP JSON-RPC message from the Agent Bot
+    // MCP Client to the Control Plane-hosted Platform MCP Server.
+    MCPMessage mcp_message = 4;
+    RuntimeCall runtime_call = 5;
+    // text_delta contains visible assistant text only. It is emitted when the
+    // start frame explicitly requests text streaming.
+    TextDelta text_delta = 6;
+  }
+}
+
+message MCPMessage {
+  bytes json = 1;
+}
+
+message ExecuteStart {
+  string protocol = 1;
+  string base_url = 2;
+  // api_key is a per-execution secret and must never be logged, persisted or
+  // returned by Agent Bot Server.
+  string api_key = 3;
+  string model = 4;
+  string turn_id = 5;
+  string workspace_id = 6;
+  string system_prompt = 7;
+  string user_message = 8;
+  string personal_context = 9;
+  repeated ToolDefinition tools = 10;
+  RuntimeBudget budget = 11;
+  // trusted_context is model-safe JSON assembled by Control Plane from the
+  // authenticated Principal and immutable Conversation Workspace binding.
+  string trusted_context = 12;
+  StructuredOutput structured_output = 13;
+  repeated RuntimeMessage history = 14;
+  // Frozen model capability. Zero means unknown, never unlimited.
+  int64 max_output_tokens = 15;
+  string provider_id = 16;
+  bool capture_observation_content = 17;
+  bool stream_text = 18;
+  PlannerToolPolicy planner_tool_policy = 19;
+}
+
+// Installed by the trusted Control Plane for Planner requests only. Tool
+// names must also appear in ExecuteStart.tools.
+message PlannerToolPolicy {
+  repeated string tool_names = 1;
+  string finalize_tool_name = 2;
+}
+
+message TextDelta {
+  string text = 1;
+}
+
+message RuntimeMessage {
+  string role = 1;
+  string text = 2;
+}
+
+message StructuredOutput {
+  string name = 1;
+  string description = 2;
+  bytes schema_json = 3;
+  bool strict = 4;
+}
+
+enum ToolKind {
+  TOOL_KIND_UNSPECIFIED = 0;
+  TOOL_KIND_QUERY = 1;
+  TOOL_KIND_PROPOSAL = 2;
+  TOOL_KIND_COMMAND = 3;
+}
+
+message ToolDefinition {
+  ToolKind kind = 1;
+  string name = 2;
+  string version = 3;
+  string description = 4;
+  bytes input_schema_json = 5;
+  bytes output_schema_json = 6;
+  int64 timeout_millis = 7;
+  int32 max_output_bytes = 8;
+  string scope = 9;
+}
+
+message RuntimeBudget {
+  int64 timeout_millis = 1;
+  int32 max_model_calls = 2;
+  int32 max_tool_calls = 3;
+}
+
+message ToolCall {
+  string call_id = 1;
+  string name = 2;
+  bytes arguments_json = 3;
+}
+
+message ToolResult {
+  string call_id = 1;
+  string name = 2;
+  bytes output_json = 3;
+  string error_code = 4;
+}
+
+message ExecuteCompleted {
+  string text = 1;
+  Usage usage = 2;
+  RuntimePresentation presentation = 3;
+}
+
+message Usage {
+  int32 input_tokens = 1;
+  int32 output_tokens = 2;
+  int32 total_tokens = 3;
+  int32 model_calls = 4;
+  int32 tool_calls = 5;
+  // Prompt tokens consumed by the final provider request. This is distinct
+  // from input_tokens, which is cumulative across model/tool rounds.
+  int32 last_input_tokens = 6;
+  int32 reasoning_tokens = 7;
+  int32 cache_read_tokens = 8;
+  int32 cache_write_tokens = 9;
+}
+
+// RuntimeCall carries content-free per-call lifecycle and usage deltas. The
+// terminal Usage remains an aggregate for budgets and is not another call.
+message RuntimeCall {
+  string kind = 1;
+  string phase = 2;
+  string call_id = 3;
+  string tool_name = 4;
+  string protocol = 5;
+  string provider_id = 6;
+  string model_id = 7;
+  int64 started_unix_nano = 8;
+  int64 ended_unix_nano = 9;
+  Usage usage = 10;
+  bool failed = 11;
+  repeated RuntimeContentItem input = 12;
+  repeated RuntimeContentItem output = 13;
+  bool reasoning_included_in_output = 14;
+}
+
+message RuntimeContentItem {
+  string role = 1;
+  string source = 2;
+  string message_id = 3;
+  string content_type = 4;
+  string body = 5;
+}
+
+message ExecuteFailed {
+  string code = 1;
+  RuntimePresentation presentation = 2;
+  // Usage accumulated before the terminal failure. This is required for
+  // budget enforcement and observability of multi-round model/tool loops.
+  Usage usage = 3;
+}
+
+// Provider-returned display content. Never includes signatures or encrypted data.
+message RuntimePresentation {
+  string reasoning = 1;
+  repeated string trace_ids = 2;
+  bool reasoning_truncated = 3;
+  // Stable, body-free runtime failure category, such as rate_limited.
+  string failure_reason = 4;
+  // Stable execution boundary where the failure occurred.
+  string failure_stage = 5;
+  // Upstream HTTP status when a model response was received.
+  int32 failure_status_code = 6;
+  // Stable gRPC status code for remote runtime transport failures.
+  string failure_transport_code = 7;
+  // Fixed, safe operator-facing description. Never contains provider bodies or secrets.
+  string failure_message = 8;
+  // Structural metadata for a rejected tool argument. Never contains argument content.
+  ToolArgumentFailure tool_argument_failure = 9;
+}
+
+// ToolArgumentFailure carries structural diagnostics only. The raw tool argument
+// body is deliberately excluded from transport and durable presentation payloads.
+message ToolArgumentFailure {
+  string tool_name = 1;
+  string issue = 2;
+  int64 argument_bytes = 3;
+  int64 json_offset = 4;
+}

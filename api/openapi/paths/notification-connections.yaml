@@ -1,0 +1,292 @@
+notificationConnectionList:
+  get:
+    tags:
+      - notification-connections
+    operationId: notificationConnectionList
+    summary: 通知连接list
+    security:
+      - sessionCookie: []
+    responses:
+      "200":
+        description: 通知连接结果
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                code: &a1
+                  type: string
+                info: *a1
+                data:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/NotificationConnection"
+              required:
+                - code
+                - info
+                - data
+      default:
+        $ref: ./platform-config.yaml#/components/responses/PlatformConfigErrorResponse
+    parameters:
+      - name: workspaceId
+        in: query
+        required: false
+        schema: *a1
+      - name: scope
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+            - platform
+            - workspace
+notificationConnectionUsable:
+  get:
+    tags:
+      - notification-connections
+    operationId: notificationConnectionUsable
+    summary: 通知连接usable
+    security:
+      - sessionCookie: []
+    responses:
+      "200":
+        description: 通知连接结果
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                code: *a1
+                info: *a1
+                data:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/NotificationConnectionOption"
+              required:
+                - code
+                - info
+                - data
+      default:
+        $ref: ./platform-config.yaml#/components/responses/PlatformConfigErrorResponse
+    parameters:
+      - name: workspaceId
+        in: query
+        required: true
+        schema: *a1
+notificationConnectionOAuthOptions:
+  get:
+    tags: [notification-connections]
+    operationId: notificationConnectionOAuthOptions
+    summary: 列出可用于通知的 OAuth 应用定义
+    security:
+      - sessionCookie: []
+    parameters:
+      - name: workspaceId
+        in: query
+        required: true
+        schema: *a1
+    responses:
+      "200":
+        description: OAuth 应用定义，不含个人授权或凭据
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, info, data]
+              properties:
+                code: *a1
+                info: *a1
+                data:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/NotificationOAuthOption"
+      default:
+        $ref: ./platform-config.yaml#/components/responses/PlatformConfigErrorResponse
+notificationConnectionSave:
+  post:
+    tags:
+      - notification-connections
+    operationId: notificationConnectionSave
+    summary: 通知连接save
+    security:
+      - sessionCookie: []
+    responses:
+      "200":
+        description: 通知连接结果
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                code: *a1
+                info: *a1
+                data:
+                  $ref: "#/components/schemas/NotificationConnection"
+              required:
+                - code
+                - info
+                - data
+      default:
+        $ref: ./platform-config.yaml#/components/responses/PlatformConfigErrorResponse
+    parameters:
+      - $ref: ./platform-config.yaml#/components/parameters/PlatformConfigIdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/NotificationConnectionSaveRequest"
+components:
+  schemas:
+    NotificationConnection:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *a1
+        name: *a1
+        scope:
+          type: string
+          enum:
+            - platform
+            - workspace
+        workspaceId: *a1
+        allowedWorkspaces:
+          type: array
+          items: *a1
+        allWorkspaces:
+          type: boolean
+        url:
+          type: string
+          description: 仅写入完整 HTTP 或 HTTPS URL；已有连接省略或留空保留原地址，响应始终为空。OAuth 连接仍受应用的 HTTPS origin 授权限制。
+          maxLength: 4096
+        urlConfigured:
+          type: boolean
+          readOnly: true
+        authType:
+          type: string
+          enum: [hmac, bearer, header, basic, none, oauth2, lark_signature]
+          default: hmac
+        headerName:
+          type: string
+          maxLength: 100
+        username:
+          type: string
+          maxLength: 200
+        responseType:
+          type: string
+          description: http 按状态码判定；原生消息自动使用对应平台的响应校验。
+          enum: [http, slack, lark]
+          default: http
+        oauthConnectorId:
+          type: string
+          description: Workspace 的共享 OAuth 应用定义 ID，不是个人账号连接 ID。
+        oauthConnectorRevision:
+          type: integer
+          minimum: 0
+          readOnly: true
+        messageFormat:
+          type: string
+          enum: [event, slack_webhook, slack_api, lark_webhook, lark_api]
+          default: event
+        messageTemplate:
+          type: string
+          maxLength: 4096
+          description: 原生文本模板，仅支持 {{status}}、{{type}}、{{id}}、{{source}}、{{subject}} 和 {{data.导出字段}}；留空使用默认通知。
+        receiverId:
+          type: string
+          maxLength: 200
+          description: Slack 消息 API 的 channel 或飞书消息 API 的 chat_id；Webhook 不填写。
+        allowedFields:
+          type: array
+          items: *a1
+        enabled:
+          type: boolean
+        revision:
+          type: integer
+          minimum: 0
+        secretConfigured:
+          type: boolean
+          readOnly: true
+        createdBy:
+          type: string
+          description: 服务端记录的创建者；历史未知创建者保持为空。
+          readOnly: true
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+        updatedBy:
+          type: string
+          readOnly: true
+        updatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+        - id
+        - name
+        - scope
+        - allowedWorkspaces
+        - allWorkspaces
+        - url
+        - urlConfigured
+        - authType
+        - responseType
+        - messageFormat
+        - oauthConnectorRevision
+        - allowedFields
+        - enabled
+        - revision
+        - secretConfigured
+    NotificationOAuthOption:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: *a1
+        name: *a1
+    NotificationConnectionOption:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *a1
+        name: *a1
+        scope:
+          type: string
+          enum:
+            - platform
+            - workspace
+        allowedFields:
+          type: array
+          items: *a1
+        revision:
+          type: integer
+          minimum: 1
+      required:
+        - id
+        - name
+        - scope
+        - allowedFields
+        - revision
+    NotificationConnectionSaveRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        connection:
+          $ref: "#/components/schemas/NotificationConnection"
+        secret:
+          type: string
+          description: 仅写入鉴权秘密；HMAC 至少 32 字节，其他鉴权类型至少 1 字节；省略保留同类型原凭据。
+          minLength: 1
+          maxLength: 16384
+          writeOnly: true
+        expectedRevision:
+          type: integer
+          minimum: 0
+      required:
+        - connection
+        - expectedRevision

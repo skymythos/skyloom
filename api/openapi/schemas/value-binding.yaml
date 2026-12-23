@@ -1,0 +1,9 @@
+type: object
+additionalProperties: false
+required: [kind]
+description: 'Explicit literal or same-environment reference. Literal strings are never interpolated. Missing literal.value only preserves a saved sensitive literal in variable save, and is omitted from sensitive read projections.'
+properties:
+  kind: {type: string, enum: [literal, envRef]}
+  value: {type: string, maxLength: 65536}
+  key: {type: string, pattern: '^[A-Z_][A-Z0-9_]{0,127}$'}
+  secret: {type: boolean}

@@ -1,0 +1,43 @@
+# 本地 minikube；fusion-nfs 由安装点的标准 NFS CSI 提供。
+environment: local
+publicURL: https://harness.example.com
+sandbox:
+  runtimeClass: default
+  installationID: fusion-local
+  storageClass: fusion-nfs
+controlPlane:
+  workspaceSource:
+    csiDrivers: [nfs.csi.k8s.io]
+    localProvisioners: []
+    localStorageRoot: ""
+  extraArgs: ["-git-clone-dns-over-https=https://1.1.1.1/dns-query"]
+gateway: {insecureCookie: false}
+networkPolicy: {localCompatibility: true}
+postgresql: {storageClass: fusion-nfs}
+observability:
+  greptimeDB:
+    persistence: {storageClass: fusion-nfs}
+  collector:
+    queuePersistence: {storageClass: fusion-nfs}
+# 对象存储属于安装点；须通过两个 existingSecret 配置可达的 S3 服务。
+ministack: {enabled: false}
+lightrag:
+  required: true
+  enabled: true
+  persistence: {storageClass: fusion-nfs, size: 5Gi}
+automation:
+  artifacts:
+    reuse: knowledge
+    publicEndpoint: ""
+embedding:
+  storage: {storageClass: fusion-nfs, size: 5Gi}
+maas:
+  enabled: true
+  consoleURL: https://maas.example.com
+  controlPlaneURL: https://maas.example.com
+  gatewayURL: http://lyra-ai-gateway-gateway.fusion.svc.cluster.local:8080/v1
+  existingSecret: fusion-maas-integration
+  allowHTTP: true
+oidcProvider:
+  enabled: true
+  existingSecret: fusion-maas-oidc-clients

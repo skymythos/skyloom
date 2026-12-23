@@ -1,0 +1,2475 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-10-28T14:42:57.503Z",
+  "baselineCommit": "236c1e026ac11fa5ecb1213fb32352d4d5098b46",
+  "branch": "codex/tdesign-feasibility",
+  "worktree": "<local-worktree>/fusion-harness",
+  "sourceDocuments": [
+    "context-kg/technical/proposals/tdesign-console-migration.md（第 5、8、9、10、14 节）",
+    "context-kg/technical/standards/console-frontend.md",
+    "components/console/web/src/app.tsx",
+    "components/console/web/src/pages/fusion-agents/routes.tsx",
+    "components/console/web/src/components/product/page-contract.test.ts",
+    "components/console/web/src/components/assistant-ui/assistant-thread.tsx",
+    "components/console/web/src/components/assistant-ui/assistant-composer.tsx"
+  ],
+  "summary": {
+    "routes": 86,
+    "redirectRoutes": 22,
+    "sharedControls": 39,
+    "chatEntries": 5,
+    "actions": 17,
+    "needsConfirmation": 2,
+    "routeFamilies": {
+      "layout-redirect": 25,
+      "auth": 6,
+      "settings": 6,
+      "list": 18,
+      "chat": 2,
+      "detail": 13,
+      "workbench": 7,
+      "admin": 3,
+      "observability": 6
+    },
+    "routesWithPageFrame": 42,
+    "uniquePageFilesWithPageFrame": 31
+  },
+  "routes": [
+    {
+      "path": "/",
+      "element": "WorkspaceEntryRedirect",
+      "pageComponent": "WorkspaceEntryRedirect",
+      "pageFile": "src/app.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "WorkspaceEntryRedirect：按身份选择登录页或首个 workspace 的 /chat。"
+    },
+    {
+      "path": "/login",
+      "element": "LoginPage",
+      "pageComponent": "LoginPage",
+      "pageFile": "src/pages/login-page.tsx",
+      "family": "auth",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/o/:organizationSlug/login",
+      "element": "LoginPage",
+      "pageComponent": "LoginPage",
+      "pageFile": "src/pages/login-page.tsx",
+      "family": "auth",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/role-im/identity",
+      "element": "RoleIMSetupPage mode=\"identity\"",
+      "pageComponent": "RoleIMSetupPage",
+      "pageFile": "src/pages/role-im-setup-page.tsx",
+      "family": "auth",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/role-im/target",
+      "element": "RoleIMSetupPage mode=\"target\"",
+      "pageComponent": "RoleIMSetupPage",
+      "pageFile": "src/pages/role-im-setup-page.tsx",
+      "family": "auth",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/invite/:token",
+      "element": "InvitationPage",
+      "pageComponent": "InvitationPage",
+      "pageFile": "src/pages/invitation-page.tsx",
+      "family": "auth",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/account",
+      "element": "AccountShell",
+      "pageComponent": "AccountShell",
+      "pageFile": "src/components/account-shell.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P1",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "AccountShell 布局路由（含 index 重定向到 profile）。"
+    },
+    {
+      "path": "/account",
+      "element": "Navigate replace to=\"profile\"",
+      "pageComponent": "Navigate",
+      "pageFile": "src/app.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "index": true,
+      "notes": "index 重定向：replace to=\"profile\""
+    },
+    {
+      "path": "/account/profile",
+      "element": "AccountProfilePage",
+      "pageComponent": "AccountProfilePage",
+      "pageFile": "src/pages/account-profile-page.tsx",
+      "family": "settings",
+      "lazy": false,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/account/login-methods",
+      "element": "Navigate replace to=\"/account/profile#login-methods\"",
+      "pageComponent": "Navigate",
+      "pageFile": "src/app.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "重定向到 /account/profile#login-methods。"
+    },
+    {
+      "path": "/account/ai-work-preferences",
+      "element": "LegacyAboutMeRedirect",
+      "pageComponent": "LegacyAboutMeRedirect",
+      "pageFile": "src/pages/my-ai/my-ai-route.tsx",
+      "family": "layout-redirect",
+      "lazy": true,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "LegacyAboutMeRedirect：旧路径重定向。"
+    },
+    {
+      "path": "/w/:workspaceId/onboarding",
+      "element": "OnboardingPage",
+      "pageComponent": "OnboardingPage",
+      "pageFile": "src/pages/onboarding-page.tsx",
+      "family": "auth",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId",
+      "element": "OnboardingGate + ProductShell",
+      "pageComponent": "OnboardingGate",
+      "pageFile": "src/components/onboarding-gate.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P1",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "OnboardingGate + ProductShell 布局路由（含 index 重定向到 chat）。"
+    },
+    {
+      "path": "/w/:workspaceId",
+      "element": "Navigate replace to=\"chat\"",
+      "pageComponent": "Navigate",
+      "pageFile": "src/app.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "index": true,
+      "notes": "index 重定向：replace to=\"chat\""
+    },
+    {
+      "path": "/w/:workspaceId/overview",
+      "element": "WorkOverviewPage",
+      "pageComponent": "WorkOverviewPage",
+      "pageFile": "src/pages/work-overview-page.tsx",
+      "family": "list",
+      "lazy": false,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/inbox",
+      "element": "CoordinationInboxPage",
+      "pageComponent": "CoordinationInboxPage",
+      "pageFile": "src/pages/coordination-inbox-page.tsx",
+      "family": "list",
+      "lazy": false,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/chat",
+      "element": "ChatEntry",
+      "pageComponent": "ChatEntry",
+      "pageFile": "src/pages/workspace-chat-page.tsx",
+      "family": "chat",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": false,
+      "batch": "P3",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "ChatEntry（定义于 src/app.tsx）：带 ?groupChat 参数渲染 GroupChatRoute，否则渲染 WorkspaceChatPage；两条分支均为 lazy。",
+      "entryFile": "src/app.tsx",
+      "alternatePageFiles": [
+        "src/pages/groupchat/groupchat-route.tsx"
+      ]
+    },
+    {
+      "path": "/w/:workspaceId/group-chats",
+      "element": "GroupChatListRoute",
+      "pageComponent": "GroupChatListRoute",
+      "pageFile": "src/pages/groupchat/groupchat-route.tsx",
+      "family": "chat",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P5",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "GroupChatListRoute：群聊列表，选中后在同一路由渲染群聊。"
+    },
+    {
+      "path": "/w/:workspaceId/my-ai",
+      "element": "MyAiRoute",
+      "pageComponent": "MyAiRoute",
+      "pageFile": "src/pages/my-ai/my-ai-route.tsx",
+      "family": "list",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/my-ai/agents/new",
+      "element": "AgentCreatePage",
+      "pageComponent": "AgentCreatePage",
+      "pageFile": "src/pages/agent-create-page.tsx",
+      "family": "settings",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/my-ai/agents/:assetId",
+      "element": "MarketplaceAgentDetailPage",
+      "pageComponent": "MarketplaceAgentDetailPage",
+      "pageFile": "src/pages/marketplace-agent-detail-page.tsx",
+      "family": "detail",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/skybot",
+      "element": "SkyBotSettingsPage",
+      "pageComponent": "SkyBotSettingsPage",
+      "pageFile": "src/pages/my-ai/skybot-settings-page.tsx",
+      "family": "settings",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/ai-work-preferences",
+      "element": "LegacyAboutMeRedirect",
+      "pageComponent": "LegacyAboutMeRedirect",
+      "pageFile": "src/pages/my-ai/my-ai-route.tsx",
+      "family": "layout-redirect",
+      "lazy": true,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "LegacyAboutMeRedirect。"
+    },
+    {
+      "path": "/w/:workspaceId/local-machine",
+      "element": "LegacyWorkspaceRedirect target=\"development-environments\"",
+      "pageComponent": "LegacyWorkspaceRedirect",
+      "pageFile": "src/app.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "LegacyWorkspaceRedirect → development-environments。"
+    },
+    {
+      "path": "/w/:workspaceId/tasks",
+      "element": "TaskListPage",
+      "pageComponent": "TaskListPage",
+      "pageFile": "src/pages/task-list-page.tsx",
+      "family": "list",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/tasks/new",
+      "element": "TaskListPage initialCreateOpen",
+      "pageComponent": "TaskListPage",
+      "pageFile": "src/pages/task-list-page.tsx",
+      "family": "list",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "与 /tasks 同一 TaskListPage，initialCreateOpen 打开创建流程。"
+    },
+    {
+      "path": "/w/:workspaceId/tasks/:taskId",
+      "element": "TaskDetailPage",
+      "pageComponent": "TaskDetailPage",
+      "pageFile": "src/pages/task-detail-page.tsx",
+      "family": "workbench",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "任务详情工作台，使用 CSS 变量与自有布局，是 PageFrame 之外的全出血页面。"
+    },
+    {
+      "path": "/w/:workspaceId/tasks/:taskId/observability",
+      "element": "LegacyTaskObservabilityRedirect",
+      "pageComponent": "LegacyTaskObservabilityRedirect",
+      "pageFile": "src/pages/observability-runs-page.tsx",
+      "family": "layout-redirect",
+      "lazy": true,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "LegacyTaskObservabilityRedirect：旧任务观测路径重定向。"
+    },
+    {
+      "path": "/w/:workspaceId/development-environments",
+      "element": "DevelopmentEnvironmentsPage",
+      "pageComponent": "DevelopmentEnvironmentsPage",
+      "pageFile": "src/pages/development-environments-page.tsx",
+      "family": "list",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/cowork",
+      "element": "LegacyWorkspaceRedirect target=\"agents/flows\"",
+      "pageComponent": "LegacyWorkspaceRedirect",
+      "pageFile": "src/app.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "LegacyWorkspaceRedirect → agents/flows。"
+    },
+    {
+      "path": "/w/:workspaceId/agents/connections",
+      "element": "NotificationConnectionsPage",
+      "pageComponent": "NotificationConnectionsPage",
+      "pageFile": "src/pages/notification-connections-page.tsx",
+      "family": "admin",
+      "lazy": false,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/cowork/events",
+      "element": "AgentCoworkEventsPage",
+      "pageComponent": "AgentCoworkEventsPage",
+      "pageFile": "src/pages/agent-cowork-events-page.tsx",
+      "family": "observability",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/cowork/dashboard",
+      "element": "AgentCoworkDashboardPage",
+      "pageComponent": "AgentCoworkDashboardPage",
+      "pageFile": "src/pages/agent-cowork-dashboard-page.tsx",
+      "family": "list",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/cowork/connectors",
+      "element": "CoworkCapabilityRedirect",
+      "pageComponent": "CoworkCapabilityRedirect",
+      "pageFile": "src/app.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "CoworkCapabilityRedirect → marketplace?type=mcp。"
+    },
+    {
+      "path": "/w/:workspaceId/agent-runs",
+      "element": "LegacyWorkspaceRedirect target=\"agents/flows\"",
+      "pageComponent": "LegacyWorkspaceRedirect",
+      "pageFile": "src/app.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "LegacyWorkspaceRedirect → agents/flows。"
+    },
+    {
+      "path": "/w/:workspaceId/agents/*",
+      "element": "FusionAgentsRoutes",
+      "pageComponent": "FusionAgentsRoutes",
+      "pageFile": "src/pages/fusion-agents/routes.tsx",
+      "family": "layout-redirect",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P1",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "FusionAgentsRoutes 嵌套路由组（其子路由另列 8 条）。"
+    },
+    {
+      "path": "/w/:workspaceId/observability",
+      "element": "ObservabilityRunsPage",
+      "pageComponent": "ObservabilityRunsPage",
+      "pageFile": "src/pages/observability-runs-page.tsx",
+      "family": "observability",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/observability/session/:sessionId",
+      "element": "ObservabilitySessionPage",
+      "pageComponent": "ObservabilitySessionPage",
+      "pageFile": "src/pages/observability-runs-page.tsx",
+      "family": "observability",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/observability/:runId/worknodes/:workNodeId",
+      "element": "ObservabilityWorkNodePage",
+      "pageComponent": "ObservabilityWorkNodePage",
+      "pageFile": "src/pages/observability-execution-page.tsx",
+      "family": "observability",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/observability/:runId/context",
+      "element": "ObservabilityContextPage",
+      "pageComponent": "ObservabilityContextPage",
+      "pageFile": "src/pages/observability-context-page.tsx",
+      "family": "observability",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/observability/:runId",
+      "element": "ObservabilityExecutionPage",
+      "pageComponent": "ObservabilityExecutionPage",
+      "pageFile": "src/pages/observability-execution-page.tsx",
+      "family": "observability",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/runtimes",
+      "element": "RuntimeInstancesPage",
+      "pageComponent": "RuntimeInstancesPage",
+      "pageFile": "src/pages/runtime-instances-page.tsx",
+      "family": "list",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/runtimes/:taskId",
+      "element": "RuntimeInstancesPage",
+      "pageComponent": "RuntimeInstancesPage",
+      "pageFile": "src/pages/runtime-instances-page.tsx",
+      "family": "detail",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "与 /runtimes 同一 RuntimeInstancesPage，按 taskId 选中实例。"
+    },
+    {
+      "path": "/w/:workspaceId/runtimes/:taskId/agent",
+      "element": "LegacyRuntimeAgentRedirect",
+      "pageComponent": "LegacyRuntimeAgentRedirect",
+      "pageFile": "src/app.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "LegacyRuntimeAgentRedirect → tasks/:taskId。"
+    },
+    {
+      "path": "/w/:workspaceId/runtimes/:taskId/terminal",
+      "element": "RuntimeSandboxPage",
+      "pageComponent": "RuntimeSandboxPage",
+      "pageFile": "src/pages/runtime-sandbox-page.tsx",
+      "family": "workbench",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/knowledge",
+      "element": "KnowledgeHomePage",
+      "pageComponent": "KnowledgeHomePage",
+      "pageFile": "src/pages/knowledge-page.tsx",
+      "family": "list",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/knowledge/quality",
+      "element": "KnowledgeQualityPage",
+      "pageComponent": "KnowledgeQualityPage",
+      "pageFile": "src/pages/knowledge-quality-page.tsx",
+      "family": "list",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/knowledge/bases/:knowledgeBaseId",
+      "element": "KnowledgeBasePage",
+      "pageComponent": "KnowledgeBasePage",
+      "pageFile": "src/pages/knowledge-page.tsx",
+      "family": "detail",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/knowledge/bases/:knowledgeBaseId/documents/:documentId",
+      "element": "KnowledgeDocumentPage",
+      "pageComponent": "KnowledgeDocumentPage",
+      "pageFile": "src/pages/knowledge-document-page.tsx",
+      "family": "detail",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/knowledge/projects/:projectId",
+      "element": "KnowledgeProjectPage",
+      "pageComponent": "KnowledgeProjectPage",
+      "pageFile": "src/pages/knowledge-page.tsx",
+      "family": "detail",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/knowledge/projects/:projectId/pages/*",
+      "element": "KnowledgeProjectPage",
+      "pageComponent": "KnowledgeProjectPage",
+      "pageFile": "src/pages/knowledge-page.tsx",
+      "family": "detail",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/knowledge/projects/:projectId/decisions",
+      "element": "KnowledgeDecisionsPage",
+      "pageComponent": "KnowledgeDecisionsPage",
+      "pageFile": "src/pages/knowledge-page.tsx",
+      "family": "detail",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/flows",
+      "element": "FlowsPage context=\"workflow\"",
+      "pageComponent": "FlowsPage",
+      "pageFile": "src/pages/flows-page.tsx",
+      "family": "list",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/flows/:flowId",
+      "element": "FlowDetailPage context=\"workflow\"",
+      "pageComponent": "FlowDetailPage",
+      "pageFile": "src/pages/flows-page.tsx",
+      "family": "detail",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "FlowDetailPage 在 registry flow 分支使用 PageFrame workbench 变体。"
+    },
+    {
+      "path": "/w/:workspaceId/worknodes",
+      "element": "WorkNodesPage context=\"workflow\"",
+      "pageComponent": "WorkNodesPage",
+      "pageFile": "src/pages/worknodes-page.tsx",
+      "family": "list",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/worknodes/:worknodeName",
+      "element": "WorkNodesDetailPage context=\"workflow\"",
+      "pageComponent": "WorkNodesDetailPage",
+      "pageFile": "src/pages/worknodes-page.tsx",
+      "family": "workbench",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/marketplace",
+      "element": "MarketplaceEntry",
+      "pageComponent": "MarketplaceEntry",
+      "pageFile": "src/pages/marketplace-page.tsx",
+      "family": "list",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "MarketplaceEntry（定义于 src/app.tsx）：?type=knowledge 时重定向到 /knowledge，其余渲染 MarketplacePage（条件重定向，故 redirect=false）。",
+      "entryFile": "src/app.tsx"
+    },
+    {
+      "path": "/w/:workspaceId/marketplace/templates/:assetId",
+      "element": "MarketplaceTemplateDetail",
+      "pageComponent": "MarketplaceTemplateDetail",
+      "pageFile": "src/pages/marketplace-template-catalog.tsx",
+      "family": "detail",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/marketplace/flows/:flowId",
+      "element": "FlowDetailPage context=\"marketplace\"",
+      "pageComponent": "FlowDetailPage",
+      "pageFile": "src/pages/flows-page.tsx",
+      "family": "detail",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/marketplace/worknodes/:worknodeName",
+      "element": "WorkNodesDetailPage context=\"marketplace\"",
+      "pageComponent": "WorkNodesDetailPage",
+      "pageFile": "src/pages/worknodes-page.tsx",
+      "family": "workbench",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/marketplace/agents/new",
+      "element": "EmployeeDefinitionRedirect",
+      "pageComponent": "EmployeeDefinitionRedirect",
+      "pageFile": "src/pages/employee-definition-redirect.tsx",
+      "family": "layout-redirect",
+      "lazy": true,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "EmployeeDefinitionRedirect：旧员工定义入口重定向。"
+    },
+    {
+      "path": "/w/:workspaceId/marketplace/agents/:assetId",
+      "element": "EmployeeDefinitionRedirect",
+      "pageComponent": "EmployeeDefinitionRedirect",
+      "pageFile": "src/pages/employee-definition-redirect.tsx",
+      "family": "layout-redirect",
+      "lazy": true,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "EmployeeDefinitionRedirect：旧员工定义入口重定向。"
+    },
+    {
+      "path": "/w/:workspaceId/marketplace/knowledge/:knowledgeBaseId",
+      "element": "LegacyKnowledgeBaseRedirect",
+      "pageComponent": "LegacyKnowledgeBaseRedirect",
+      "pageFile": "src/app.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "LegacyKnowledgeBaseRedirect：旧知识库路径重定向。"
+    },
+    {
+      "path": "/w/:workspaceId/marketplace/skills/:capabilityId",
+      "element": "MarketplaceSkillDetailPage",
+      "pageComponent": "MarketplaceSkillDetailPage",
+      "pageFile": "src/pages/marketplace-skill-detail-page.tsx",
+      "family": "detail",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/marketplace/mcps/new",
+      "element": "MCPCreatePage",
+      "pageComponent": "MCPCreatePage",
+      "pageFile": "src/pages/mcp-create-page.tsx",
+      "family": "settings",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/marketplace/mcps/:capabilityId",
+      "element": "MarketplaceMCPDetailPage",
+      "pageComponent": "MarketplaceMCPDetailPage",
+      "pageFile": "src/pages/marketplace-mcp-detail-page.tsx",
+      "family": "detail",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/connectors",
+      "element": "ConnectorsPage",
+      "pageComponent": "ConnectorsPage",
+      "pageFile": "src/pages/connectors-page.tsx",
+      "family": "list",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/connectors/mcp/:capabilityId",
+      "element": "MarketplaceMCPConnectionPage",
+      "pageComponent": "MarketplaceMCPConnectionPage",
+      "pageFile": "src/pages/marketplace-mcp-detail-page.tsx",
+      "family": "detail",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/my-memory",
+      "element": "LegacyAboutMeRedirect",
+      "pageComponent": "LegacyAboutMeRedirect",
+      "pageFile": "src/pages/my-ai/my-ai-route.tsx",
+      "family": "layout-redirect",
+      "lazy": true,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "LegacyAboutMeRedirect。"
+    },
+    {
+      "path": "/w/:workspaceId/workspace-settings",
+      "element": "WorkspaceSettingsPage",
+      "pageComponent": "WorkspaceSettingsPage",
+      "pageFile": "src/pages/workspace-settings-page.tsx",
+      "family": "settings",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/settings",
+      "element": "SettingsPage",
+      "pageComponent": "SettingsPage",
+      "pageFile": "src/pages/settings-page.tsx",
+      "family": "settings",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/settings/environments",
+      "element": "EnvironmentManagementPage",
+      "pageComponent": "EnvironmentManagementPage",
+      "pageFile": "src/pages/environment-management-page.tsx",
+      "family": "admin",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/settings/enterprise-im/:enterpriseProvider",
+      "element": "SettingsPage",
+      "pageComponent": "SettingsPage",
+      "pageFile": "src/pages/settings-page.tsx",
+      "family": "admin",
+      "lazy": true,
+      "redirect": false,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/settings/llm-gateways",
+      "element": "LegacyWorkspaceRedirect target=\"settings\" query=\"section=gateways\"",
+      "pageComponent": "LegacyWorkspaceRedirect",
+      "pageFile": "src/app.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "LegacyWorkspaceRedirect → settings?section=gateways。"
+    },
+    {
+      "path": "/w/:workspaceId/settings/model-credentials",
+      "element": "LegacyWorkspaceRedirect target=\"connectors\"",
+      "pageComponent": "LegacyWorkspaceRedirect",
+      "pageFile": "src/app.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "LegacyWorkspaceRedirect → connectors。"
+    },
+    {
+      "path": "/w/:workspaceId/settings/git-services",
+      "element": "LegacyWorkspaceRedirect target=\"settings\" query=\"section=git\"",
+      "pageComponent": "LegacyWorkspaceRedirect",
+      "pageFile": "src/app.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "LegacyWorkspaceRedirect → settings?section=git。"
+    },
+    {
+      "path": "/w/:workspaceId/settings/sandbox-runtime",
+      "element": "LegacyWorkspaceRedirect target=\"settings\" query=\"section=sandbox\"",
+      "pageComponent": "LegacyWorkspaceRedirect",
+      "pageFile": "src/app.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "LegacyWorkspaceRedirect → settings?section=sandbox。"
+    },
+    {
+      "path": "*",
+      "element": "Navigate replace to=\"/\"",
+      "pageComponent": "Navigate",
+      "pageFile": "src/app.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "兜底重定向到 /。"
+    },
+    {
+      "path": "/w/:workspaceId/agents",
+      "element": "Navigate replace to=\"flows\"",
+      "pageComponent": "Navigate",
+      "pageFile": "src/app.tsx",
+      "family": "layout-redirect",
+      "lazy": false,
+      "redirect": true,
+      "pageFrame": false,
+      "pageFrameInContract": false,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "index": true,
+      "notes": "index 重定向：replace to=\"flows\""
+    },
+    {
+      "path": "/w/:workspaceId/agents/flows",
+      "element": "FlowsPage",
+      "pageComponent": "FlowsPage",
+      "pageFile": "src/pages/fusion-agents/flows-page.tsx",
+      "family": "list",
+      "lazy": false,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/agents/flows/:flowId",
+      "element": "FlowEditorPage",
+      "pageComponent": "FlowEditorPage",
+      "pageFile": "src/pages/fusion-agents/flow-editor-page.tsx",
+      "family": "workbench",
+      "lazy": false,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "FlowEditorPage：画布编辑器，PageFrame workbench 变体。"
+    },
+    {
+      "path": "/w/:workspaceId/agents/flows/:flowId/run",
+      "element": "FlowRunPage",
+      "pageComponent": "FlowRunPage",
+      "pageFile": "src/pages/fusion-agents/flow-run-page.tsx",
+      "family": "workbench",
+      "lazy": false,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "FlowRunPage：运行工作台。"
+    },
+    {
+      "path": "/w/:workspaceId/agents/runs",
+      "element": "RunsPage",
+      "pageComponent": "RunsPage",
+      "pageFile": "src/pages/fusion-agents/run-pages.tsx",
+      "family": "list",
+      "lazy": false,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/agents/runs/:runId",
+      "element": "RunPage",
+      "pageComponent": "RunPage",
+      "pageFile": "src/pages/fusion-agents/run-pages.tsx",
+      "family": "workbench",
+      "lazy": false,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "RunPage：运行详情工作台。"
+    },
+    {
+      "path": "/w/:workspaceId/agents/inbox",
+      "element": "InboxPage",
+      "pageComponent": "InboxPage",
+      "pageFile": "src/pages/fusion-agents/inbox-page.tsx",
+      "family": "list",
+      "lazy": false,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "path": "/w/:workspaceId/agents/environments",
+      "element": "EnvironmentsPage",
+      "pageComponent": "EnvironmentsPage",
+      "pageFile": "src/pages/fusion-agents/environments-page.tsx",
+      "family": "list",
+      "lazy": false,
+      "redirect": false,
+      "pageFrame": true,
+      "pageFrameInContract": true,
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false
+    }
+  ],
+  "sharedControls": [
+    {
+      "name": "Button",
+      "file": "src/components/ui/button.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-slot"
+      ],
+      "exportedEntries": [
+        "buttonVariants",
+        "Button"
+      ],
+      "callSiteFiles": 310,
+      "family": "Button/Input/Textarea",
+      "contract": "连续输入、表单 submit、图标名称、请求中重复点击保护",
+      "batch": "P1",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "仅 asChild/Slot 来自 @radix-ui/react-slot，按钮行为本身是原生 button + cva；替换时保留 button 语义与 Link 组合。"
+    },
+    {
+      "name": "Input",
+      "file": "src/components/ui/input.tsx",
+      "implementation": "owned",
+      "implementationEvidence": [],
+      "exportedEntries": [
+        "Input"
+      ],
+      "callSiteFiles": 124,
+      "family": "Button/Input/Textarea",
+      "contract": "连续输入、表单 submit、图标名称、请求中重复点击保护",
+      "batch": "P1",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "Textarea",
+      "file": "src/components/ui/textarea.tsx",
+      "implementation": "owned",
+      "implementationEvidence": [],
+      "exportedEntries": [
+        "Textarea"
+      ],
+      "callSiteFiles": 48,
+      "family": "Button/Input/Textarea",
+      "contract": "连续输入、表单 submit、图标名称、请求中重复点击保护",
+      "batch": "P1",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "Checkbox",
+      "file": "src/components/ui/checkbox.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-checkbox"
+      ],
+      "exportedEntries": [
+        "Checkbox"
+      ],
+      "callSiteFiles": 28,
+      "family": "Checkbox/Radio/Switch/Slider",
+      "contract": "false、0、空值语义不被默认值覆盖",
+      "batch": "P1",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "RadioGroup",
+      "file": "src/components/ui/radio-group.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-radio-group"
+      ],
+      "exportedEntries": [
+        "RadioGroup",
+        "RadioGroupItem",
+        "RadioGroupChoice"
+      ],
+      "callSiteFiles": 18,
+      "family": "Checkbox/Radio/Switch/Slider",
+      "contract": "false、0、空值语义不被默认值覆盖",
+      "batch": "P1",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "Switch",
+      "file": "src/components/ui/switch.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-switch"
+      ],
+      "exportedEntries": [
+        "Switch"
+      ],
+      "callSiteFiles": 19,
+      "family": "Checkbox/Radio/Switch/Slider",
+      "contract": "false、0、空值语义不被默认值覆盖",
+      "batch": "P1",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "Slider",
+      "file": "src/components/ui/slider.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-slider"
+      ],
+      "exportedEntries": [
+        "Slider"
+      ],
+      "callSiteFiles": 1,
+      "family": "Checkbox/Radio/Switch/Slider",
+      "contract": "false、0、空值语义不被默认值覆盖",
+      "batch": "P1",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "ToggleGroup",
+      "file": "src/components/ui/toggle-group.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-toggle-group"
+      ],
+      "exportedEntries": [
+        "ToggleGroup",
+        "ToggleGroupItem"
+      ],
+      "callSiteFiles": 1,
+      "family": "Checkbox/Radio/Switch/Slider",
+      "contract": "false、0、空值语义不被默认值覆盖",
+      "batch": "P1",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "SelectControl",
+      "file": "src/components/ui/select.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-select",
+        "./interaction-boundary",
+        "./overlay-layer-context"
+      ],
+      "exportedEntries": [
+        "Select",
+        "SelectGroup",
+        "SelectValue",
+        "SelectTrigger",
+        "SelectScrollUpButton",
+        "SelectScrollDownButton",
+        "SelectContent",
+        "SelectLabel",
+        "SelectItem",
+        "SelectSeparator",
+        "SelectControl"
+      ],
+      "callSiteFiles": 110,
+      "family": "Select/Combobox/MultiSelect",
+      "contract": "搜索与允许任意输入分开；多选不误清空；选择后原位焦点",
+      "batch": "P2",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "Radix Select 提供行为；页面只允许经 SelectControl 使用（selection-authority.test.ts 限定）。"
+    },
+    {
+      "name": "ComboboxControl",
+      "file": "src/components/ui/combobox.tsx",
+      "implementation": "cmdk",
+      "implementationEvidence": [
+        "cmdk",
+        "./button",
+        "./popover"
+      ],
+      "exportedEntries": [
+        "ComboboxControl"
+      ],
+      "callSiteFiles": 9,
+      "family": "Select/Combobox/MultiSelect",
+      "contract": "搜索与允许任意输入分开；多选不误清空；选择后原位焦点",
+      "batch": "P2",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "EditableCombobox",
+      "file": "src/components/ui/editable-combobox.tsx",
+      "implementation": "cmdk",
+      "implementationEvidence": [
+        "cmdk",
+        "./input",
+        "./popover",
+        "./combobox"
+      ],
+      "exportedEntries": [
+        "EditableCombobox"
+      ],
+      "callSiteFiles": 2,
+      "family": "Select/Combobox/MultiSelect",
+      "contract": "搜索与允许任意输入分开；多选不误清空；选择后原位焦点",
+      "batch": "P2",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "MultiSelect",
+      "file": "src/components/ui/multi-select.tsx",
+      "implementation": "mixed",
+      "implementationEvidence": [
+        "./button",
+        "./checkbox",
+        "./input",
+        "./popover"
+      ],
+      "exportedEntries": [
+        "MultiSelect"
+      ],
+      "callSiteFiles": 7,
+      "family": "Select/Combobox/MultiSelect",
+      "contract": "搜索与允许任意输入分开；多选不误清空；选择后原位焦点",
+      "batch": "P2",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "SelectionPopover",
+      "file": "src/components/ui/popover.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-popover",
+        "./interaction-boundary",
+        "./overlay-layer-context"
+      ],
+      "exportedEntries": [
+        "Popover",
+        "SelectionPopover",
+        "PopoverAnchor",
+        "PopoverTrigger",
+        "PopoverContent",
+        "SelectionPopoverContent"
+      ],
+      "callSiteFiles": 21,
+      "family": "Dialog/Drawer/Popup/Menu",
+      "contract": "内层 Escape 不关外层，受控拒绝关闭，关闭后锁正确释放",
+      "batch": "P2",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "TimeField",
+      "file": "src/components/ui/time-field.tsx",
+      "implementation": "mixed",
+      "implementationEvidence": [
+        "./select",
+        "./toggle-group"
+      ],
+      "exportedEntries": [
+        "TimeField",
+        "localeHourCycle"
+      ],
+      "callSiteFiles": 1,
+      "family": "Select/Combobox/MultiSelect",
+      "contract": "搜索与允许任意输入分开；多选不误清空；选择后原位焦点",
+      "batch": "P2",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "ContentMinimap",
+      "file": "src/components/ui/content-minimap.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-slider",
+        "./tooltip"
+      ],
+      "exportedEntries": [
+        "ContentMinimap"
+      ],
+      "callSiteFiles": 1,
+      "family": "Checkbox/Radio/Switch/Slider",
+      "contract": "false、0、空值语义不被默认值覆盖",
+      "batch": "P2",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "Dialog",
+      "file": "src/components/ui/dialog.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-dialog",
+        "./interaction-boundary",
+        "./overlay-layer-context",
+        "./toast-interaction"
+      ],
+      "exportedEntries": [
+        "Dialog"
+      ],
+      "callSiteFiles": 102,
+      "family": "Dialog/Drawer/Popup/Menu",
+      "contract": "内层 Escape 不关外层，受控拒绝关闭，关闭后锁正确释放",
+      "batch": "P2",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "Drawer",
+      "file": "src/components/ui/drawer.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-dialog",
+        "./interaction-boundary",
+        "./overlay-layer-context",
+        "./toast-interaction"
+      ],
+      "exportedEntries": [
+        "Drawer",
+        "DrawerTrigger",
+        "DrawerClose",
+        "DrawerTitle",
+        "DrawerDescription",
+        "DrawerContent"
+      ],
+      "callSiteFiles": 17,
+      "family": "Dialog/Drawer/Popup/Menu",
+      "contract": "内层 Escape 不关外层，受控拒绝关闭，关闭后锁正确释放",
+      "batch": "P2",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "AlertDialog",
+      "file": "src/components/ui/alert-dialog.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-alert-dialog",
+        "./interaction-boundary",
+        "./button",
+        "./overlay-layer-context"
+      ],
+      "exportedEntries": [
+        "AlertDialog"
+      ],
+      "callSiteFiles": 4,
+      "family": "Dialog/Drawer/Popup/Menu",
+      "contract": "内层 Escape 不关外层，受控拒绝关闭，关闭后锁正确释放",
+      "batch": "P2",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "DropdownMenu",
+      "file": "src/components/ui/dropdown-menu.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-dropdown-menu",
+        "./interaction-boundary",
+        "./overlay-layer-context"
+      ],
+      "exportedEntries": [
+        "DropdownMenu",
+        "DropdownMenuTrigger",
+        "DropdownMenuGroup",
+        "DropdownMenuRadioGroup",
+        "DropdownMenuSub",
+        "DropdownMenuPortal",
+        "DropdownMenuContent",
+        "DropdownMenuItem",
+        "DropdownMenuLabel",
+        "DropdownMenuSeparator",
+        "DropdownMenuRadioItem",
+        "DropdownMenuSubTrigger",
+        "DropdownMenuSubContent"
+      ],
+      "callSiteFiles": 31,
+      "family": "Dialog/Drawer/Popup/Menu",
+      "contract": "内层 Escape 不关外层，受控拒绝关闭，关闭后锁正确释放",
+      "batch": "P2",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "ContextMenu",
+      "file": "src/components/ui/context-menu.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-context-menu",
+        "./interaction-boundary"
+      ],
+      "exportedEntries": [
+        "ContextMenu",
+        "ContextMenuTrigger",
+        "ContextMenuGroup",
+        "ContextMenuRadioGroup",
+        "ContextMenuSub",
+        "ContextMenuPortal",
+        "ContextMenuContent",
+        "ContextMenuItem",
+        "ContextMenuLabel",
+        "ContextMenuSeparator",
+        "ContextMenuRadioItem",
+        "ContextMenuSubTrigger",
+        "ContextMenuSubContent"
+      ],
+      "callSiteFiles": 1,
+      "family": "Dialog/Drawer/Popup/Menu",
+      "contract": "内层 Escape 不关外层，受控拒绝关闭，关闭后锁正确释放",
+      "batch": "P2",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "Tooltip",
+      "file": "src/components/ui/tooltip.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-tooltip",
+        "./interaction-boundary"
+      ],
+      "exportedEntries": [
+        "TooltipProvider",
+        "Tooltip",
+        "TooltipTrigger",
+        "TooltipContent"
+      ],
+      "callSiteFiles": 12,
+      "family": "Tooltip",
+      "contract": "disabled 触发、键盘可达、辅助文本不取代动作名称",
+      "batch": "P2",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "Tabs",
+      "file": "src/components/ui/tabs.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-tabs"
+      ],
+      "exportedEntries": [
+        "Tabs",
+        "TabsList",
+        "TabsTrigger",
+        "TabsContent"
+      ],
+      "callSiteFiles": 78,
+      "family": "Tabs/Disclosure",
+      "contract": "切换不丢草稿，不因隐藏误触发提交/查询",
+      "batch": "P2",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "Disclosure",
+      "file": "src/components/ui/disclosure.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-collapsible"
+      ],
+      "exportedEntries": [
+        "DisclosureRoot",
+        "DisclosureTrigger",
+        "DisclosureContent",
+        "Disclosure"
+      ],
+      "callSiteFiles": 72,
+      "family": "Tabs/Disclosure",
+      "contract": "切换不丢草稿，不因隐藏误触发提交/查询",
+      "batch": "P2",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "OverlayLayerContext",
+      "file": "src/components/ui/overlay-layer-context.tsx",
+      "implementation": "owned",
+      "implementationEvidence": [],
+      "exportedEntries": [
+        "OverlayLayerProvider",
+        "useOverlayLayer",
+        "useModalOverlay"
+      ],
+      "callSiteFiles": 6,
+      "family": "Dialog/Drawer/Popup/Menu",
+      "contract": "内层 Escape 不关外层，受控拒绝关闭，关闭后锁正确释放",
+      "batch": "P2",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "InteractionBoundary",
+      "file": "src/components/ui/interaction-boundary.tsx",
+      "implementation": "owned",
+      "implementationEvidence": [],
+      "exportedEntries": [
+        "InteractionBoundary",
+        "useInteractionBlocked"
+      ],
+      "callSiteFiles": 1,
+      "family": "Dialog/Drawer/Popup/Menu",
+      "contract": "内层 Escape 不关外层，受控拒绝关闭，关闭后锁正确释放",
+      "batch": "P2",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "Table",
+      "file": "src/components/ui/table.tsx",
+      "implementation": "owned",
+      "implementationEvidence": [],
+      "exportedEntries": [
+        "Table",
+        "TableHeader",
+        "TableBody",
+        "TableFooter",
+        "TableHead",
+        "TableRow",
+        "TableCell",
+        "TableCaption"
+      ],
+      "callSiteFiles": 51,
+      "family": "Table/Pagination",
+      "contract": "稳定 rowKey，筛选/排序/分页唯一权威，选择不漂移",
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "迁移期旧语义表格入口保留；数据型列表逐页转 TDesign Table，并单独映射 columns/排序/固定列，服务端分页不叠加本地分页（第 5.2 节）。"
+    },
+    {
+      "name": "Badge",
+      "file": "src/components/ui/badge.tsx",
+      "implementation": "owned",
+      "implementationEvidence": [],
+      "exportedEntries": [
+        "Badge"
+      ],
+      "callSiteFiles": 45,
+      "family": "Alert/Empty/Loading/Skeleton",
+      "contract": "页面范围和可恢复动作明确，不把错误清成空列表",
+      "batch": "P1",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "本模块不在第 5.2 节表格的独立家族内，按反馈/视觉家族最近邻归入；合同取该行。"
+    },
+    {
+      "name": "Alert",
+      "file": "src/components/ui/alert.tsx",
+      "implementation": "owned",
+      "implementationEvidence": [],
+      "exportedEntries": [
+        "Alert",
+        "AlertTitle",
+        "AlertDescription",
+        "AlertAction"
+      ],
+      "callSiteFiles": 4,
+      "family": "Alert/Empty/Loading/Skeleton",
+      "contract": "页面范围和可恢复动作明确，不把错误清成空列表",
+      "batch": "P1",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "本模块不在第 5.2 节表格的独立家族内，按反馈/视觉家族最近邻归入；合同取该行。"
+    },
+    {
+      "name": "Empty",
+      "file": "src/components/ui/empty.tsx",
+      "implementation": "owned",
+      "implementationEvidence": [],
+      "exportedEntries": [
+        "Empty",
+        "EmptyHeader",
+        "EmptyMedia",
+        "EmptyAvatar",
+        "EmptyTitle",
+        "EmptyDescription",
+        "EmptyContent"
+      ],
+      "callSiteFiles": 3,
+      "family": "Alert/Empty/Loading/Skeleton",
+      "contract": "页面范围和可恢复动作明确，不把错误清成空列表",
+      "batch": "P1",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "本模块不在第 5.2 节表格的独立家族内，按反馈/视觉家族最近邻归入；合同取该行。"
+    },
+    {
+      "name": "Skeleton",
+      "file": "src/components/ui/skeleton.tsx",
+      "implementation": "owned",
+      "implementationEvidence": [],
+      "exportedEntries": [
+        "Skeleton"
+      ],
+      "callSiteFiles": 7,
+      "family": "Alert/Empty/Loading/Skeleton",
+      "contract": "页面范围和可恢复动作明确，不把错误清成空列表",
+      "batch": "P1",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "本模块不在第 5.2 节表格的独立家族内，按反馈/视觉家族最近邻归入；合同取该行。"
+    },
+    {
+      "name": "SonnerToast",
+      "file": "src/components/ui/sonner.tsx",
+      "implementation": "sonner",
+      "implementationEvidence": [
+        "sonner",
+        "./button"
+      ],
+      "exportedEntries": [
+        "toastBase",
+        "Toaster",
+        "toast"
+      ],
+      "callSiteFiles": 2,
+      "family": "Toast/Notification",
+      "contract": "国际化/主题上下文、去重键、跳转和销毁生命周期",
+      "batch": "P1",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "name": "ToastInteraction",
+      "file": "src/components/ui/toast-interaction.ts",
+      "implementation": "owned",
+      "implementationEvidence": [],
+      "exportedEntries": [
+        "isToastInteraction",
+        "ignoreToastInteraction"
+      ],
+      "callSiteFiles": 0,
+      "family": "Toast/Notification",
+      "contract": "国际化/主题上下文、去重键、跳转和销毁生命周期",
+      "batch": "P1",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "仅在 components/ui 内部被引用或未被引用，不在业务调用点统计内。"
+    },
+    {
+      "name": "FileUpload",
+      "file": "src/components/ui/file-upload.tsx",
+      "implementation": "owned",
+      "implementationEvidence": [
+        "./button"
+      ],
+      "exportedEntries": [
+        "FileUpload",
+        "FilePicker"
+      ],
+      "callSiteFiles": 8,
+      "family": "Upload/FileUpload",
+      "contract": "上传传输、限额、取消、权限及引用依然走现有业务层",
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "上传传输、限额、取消、权限与引用继续走现有业务层，只替换选择与展示（第 5.2 节）。"
+    },
+    {
+      "name": "ConversationComposer",
+      "file": "src/components/ui/conversation-composer.tsx",
+      "implementation": "mixed",
+      "implementationEvidence": [],
+      "exportedEntries": [
+        "ConversationComposer",
+        "ConversationComposerToolbar"
+      ],
+      "callSiteFiles": 2,
+      "family": "Form",
+      "contract": "内嵌配置不新增保存；校验失败关联字段并保留输入",
+      "batch": "P3",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "Form 家族合同适用；同时受第 8 节外部受控草稿与发送保护约束。 接收 assistant-ui 消息上下文并承载外部受控草稿；P3 与 Workspace Chat 输入壳同批。"
+    },
+    {
+      "name": "AssistantLauncher",
+      "file": "src/components/ui/assistant-launcher.tsx",
+      "implementation": "owned",
+      "implementationEvidence": [
+        "./button"
+      ],
+      "exportedEntries": [
+        "AssistantLauncher"
+      ],
+      "callSiteFiles": 1,
+      "family": "Form",
+      "contract": "内嵌配置不新增保存；校验失败关联字段并保留输入",
+      "batch": "P3",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "Form 家族合同适用；同时受第 8 节外部受控草稿与发送保护约束。"
+    },
+    {
+      "name": "AssistantPanel",
+      "file": "src/components/ui/assistant-panel.tsx",
+      "implementation": "radix",
+      "implementationEvidence": [
+        "@radix-ui/react-dialog"
+      ],
+      "exportedEntries": [
+        "AssistantPanel"
+      ],
+      "callSiteFiles": 1,
+      "family": "Dialog/Drawer/Popup/Menu",
+      "contract": "内层 Escape 不关外层，受控拒绝关闭，关闭后锁正确释放",
+      "batch": "P3",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "浮层行为来自 Radix Dialog，但属聊天侧栏，随 P3 迁移。"
+    },
+    {
+      "name": "PrimaryNavigation",
+      "file": "src/components/ui/primary-navigation.tsx",
+      "implementation": "owned",
+      "implementationEvidence": [
+        "./primary-navigation-icon"
+      ],
+      "exportedEntries": [
+        "PrimaryNavigation"
+      ],
+      "callSiteFiles": 1,
+      "family": "Alert/Empty/Loading/Skeleton",
+      "contract": "页面范围和可恢复动作明确，不把错误清成空列表",
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "本模块不在第 5.2 节表格的独立家族内，按反馈/视觉家族最近邻归入；合同取该行。 产品导航结构保留，不随控件迁移改变信息架构。"
+    },
+    {
+      "name": "PrimaryNavigationIcon",
+      "file": "src/components/ui/primary-navigation-icon.tsx",
+      "implementation": "owned",
+      "implementationEvidence": [],
+      "exportedEntries": [
+        "PrimaryNavigationIcon"
+      ],
+      "callSiteFiles": 0,
+      "family": "Alert/Empty/Loading/Skeleton",
+      "contract": "页面范围和可恢复动作明确，不把错误清成空列表",
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "本模块不在第 5.2 节表格的独立家族内，按反馈/视觉家族最近邻归入；合同取该行。 仅在 components/ui 内部被引用或未被引用，不在业务调用点统计内。"
+    },
+    {
+      "name": "SidebarItem",
+      "file": "src/components/ui/sidebar-item.ts",
+      "implementation": "owned",
+      "implementationEvidence": [],
+      "exportedEntries": [
+        "sidebarItemVariants",
+        "sidebarSectionLabelClassName"
+      ],
+      "callSiteFiles": 5,
+      "family": "Alert/Empty/Loading/Skeleton",
+      "contract": "页面范围和可恢复动作明确，不把错误清成空列表",
+      "batch": "P4",
+      "evidence": [],
+      "legacyRemoved": false,
+      "notes": "本模块不在第 5.2 节表格的独立家族内，按反馈/视觉家族最近邻归入；合同取该行。 侧栏结构按方案第 6 节保留，仅统一 token/variant，不改导航行为与最小宽度。"
+    }
+  ],
+  "chatEntries": [
+    {
+      "id": "workspace-chat",
+      "file": "src/pages/workspace-chat-page.tsx",
+      "component": "WorkspaceChatPage",
+      "threadCallSite": "src/pages/workspace-chat-page.tsx:2347",
+      "scopeExpression": "JSON.stringify([workspaceId, executionEnvironmentScope, projectId, conversationId, newDiscussion, requestedConversationType, assistant?.draftScope])",
+      "scopeNotes": "scope 由工作区、执行环境、项目/会话、新会话标记、会话类型与 assistant 草稿作用域组成，任一变化即换 runtime 树。",
+      "independentDraft": true,
+      "draftOwner": "useWorkspaceChatDraftStore + chatDraftKey（src/pages/workspace-chat-page.tsx:276-291）；Provider 为内存态，不写入浏览器持久化存储（src/components/workspace-chat-draft-provider.tsx）。",
+      "capabilityBoundary": "threadReadOnly/employeeBlocked/canSendPrompt 共同决定可发送；云环境可用性门禁由 cloudEnvironmentAvailable 判定；发送经 sendChatMessage 走后端持久队列。",
+      "assistantUiPrimitives": [
+        "AssistantThread",
+        "AssistantMessages",
+        "AssistantComposer（经 ConversationComposer/ConversationComposerToolbar）"
+      ],
+      "batch": "P3",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "id": "group-chat",
+      "file": "src/pages/groupchat/groupchat-page.tsx",
+      "component": "GroupChatPage",
+      "threadCallSite": "src/pages/groupchat/groupchat-page.tsx:378",
+      "scopeExpression": "JSON.stringify([ownerId, workspaceId, groupChatId, topicId, group.generation, group.audienceRevision, group.projectionScope])",
+      "scopeNotes": "scope 由群、话题、代次、audience revision 与投影范围组成；消息呈现按服务端投影，作者身份来自 projection.authors。",
+      "independentDraft": false,
+      "draftOwner": "GroupChatPage 只读呈现已保存群历史，不维护发送或执行草稿。",
+      "capabilityBoundary": "ownerId/audience/projectionScope 由服务端判定；页面只读取群身份和消息。requestGroupExecution 客户端适配仍保留测试覆盖，当前没有页面调用。加卡片不新增群发言或执行权限。",
+      "assistantUiPrimitives": [
+        "AssistantThread",
+        "AssistantMessages"
+      ],
+      "batch": "P5",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "id": "project-thread",
+      "file": "src/components/project-thread-detail.tsx",
+      "component": "ProjectThreadDetail",
+      "threadCallSite": "src/components/project-thread-detail.tsx:236",
+      "scopeExpression": "JSON.stringify([workspaceId, scope, thread.projectId, thread.parentConversationId, thread.id])",
+      "scopeNotes": "scope 绑定原 Thread 身份与环境；会话查询校验 projectId/threadId 匹配，不匹配抛 403 chat.thread_scope_mismatch。",
+      "independentDraft": false,
+      "draftOwner": "详情聊天为只读历史呈现，无独立发送草稿；交付审阅/捕获/归档是独立动作（reviewChatProjectThread / captureChatProjectDelivery / archiveChatProjectThread）。",
+      "capabilityBoundary": "只读历史不新增发送能力；写操作各自携带 idempotencyKey 与执行环境，权限由后端校验。",
+      "assistantUiPrimitives": [
+        "AssistantThread",
+        "AssistantMessages"
+      ],
+      "batch": "P5",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "id": "sidecar",
+      "file": "src/components/sidecar-chat.tsx",
+      "component": "SidecarChat",
+      "threadCallSite": "src/components/sidecar-chat.tsx:113",
+      "scopeExpression": "JSON.stringify([source.workspaceId, source.conversationId, source.messageId, source.nonce])",
+      "scopeNotes": "scope 用父会话、锚点消息与 nonce 隔离临时侧聊；每条消息 id 追加 scope 前缀。",
+      "independentDraft": true,
+      "draftOwner": "本地 useState text（src/components/sidecar-chat.tsx:45），initialText 可注入；与主聊天草稿完全分离。",
+      "capabilityBoundary": "unavailable（disabled/模型目录加载失败）阻止发送；请求带父会话与父消息，回复走 chat.sidecar.send，消息列表是本地 state。",
+      "assistantUiPrimitives": [
+        "AssistantThread",
+        "AssistantMessages",
+        "AssistantComposer"
+      ],
+      "batch": "P5",
+      "evidence": [],
+      "legacyRemoved": false
+    },
+    {
+      "id": "session-timeline",
+      "file": "src/components/session-timeline.tsx",
+      "component": "SessionTimeline",
+      "threadCallSite": "src/components/session-timeline.tsx:118",
+      "scopeExpression": "JSON.stringify([workspaceId, taskId, stage?.id, sessionId, latestAttempt, executionGeneration ?? 1, runtimeGeneration ?? 1])",
+      "scopeNotes": "scope 覆盖任务、阶段、会话、Attempt 与代数，代次变化重建 runtime；虚拟列表由宿主管理，按 id 挂载消息。",
+      "independentDraft": true,
+      "draftOwner": "输入在 src/components/task-chat-composer.tsx（useTaskComposerDraft(scope)），与时间线呈现分离。",
+      "capabilityBoundary": "runtimeAvailable 与显式 onResume 决定续跑入口；普通续聊不隐式触发 Resume/DAG 重跑；发送受 sending/canSend 控制。",
+      "assistantUiPrimitives": [
+        "AssistantThread",
+        "AssistantMessage"
+      ],
+      "batch": "P5",
+      "evidence": [],
+      "legacyRemoved": false
+    }
+  ],
+  "actions": [
+    {
+      "id": "send-chat-message",
+      "action": "发送聊天消息",
+      "command": "chat.send（sendChatMessage，带 idempotencyKey）",
+      "callSites": [
+        "src/pages/workspace-chat-page.tsx:923",
+        "src/pages/workspace-chat-page.tsx:1107",
+        "src/pages/workspace-chat-page.tsx:1384",
+        "src/components/contextual-agent-dock.tsx:159",
+        "src/components/coordination-inbox-detail.tsx:94"
+      ],
+      "authority": "backend",
+      "authorityNotes": "后端持久队列/Turn 为权威；前端只提交文本与上下文，不本地生成消息。",
+      "needsConfirmation": false,
+      "batch": "P3"
+    },
+    {
+      "id": "edit-queued-message",
+      "action": "编辑排队消息",
+      "command": "chat.queue.message（expectedRevision）",
+      "callSites": [
+        "src/pages/workspace-chat-page.tsx（updateQueuedChatMessage 调用）"
+      ],
+      "authority": "backend",
+      "authorityNotes": "以 expectedRevision 做乐观并发，前端不覆盖服务的 revision。",
+      "needsConfirmation": false,
+      "batch": "P3"
+    },
+    {
+      "id": "cancel-turn",
+      "action": "取消原 Turn",
+      "command": "chat.turn.cancel（expectedRevision）",
+      "callSites": [
+        "src/pages/workspace-chat-page.tsx:1371"
+      ],
+      "authority": "backend",
+      "authorityNotes": "目标 Turn 固定、冲突刷新；UI 不冒充成功。",
+      "needsConfirmation": false,
+      "batch": "P3"
+    },
+    {
+      "id": "decide-action-proposal",
+      "action": "审批/动作提案回应",
+      "command": "chat.proposal.decide（expectedRevision + idempotencyKey）",
+      "callSites": [
+        "src/components/coordination-inbox-detail.tsx:93",
+        "src/pages/workspace-chat-page.tsx:1210"
+      ],
+      "authority": "backend",
+      "authorityNotes": "审批走原 revision 命令；卡片不自动执行工具。",
+      "needsConfirmation": false,
+      "batch": "P3"
+    },
+    {
+      "id": "respond-user-question",
+      "action": "回答 Agent 提问",
+      "command": "chatQuestionRespond（Idempotency-Key 头）/ chat.send 的 questionResponse",
+      "callSites": [
+        "src/pages/workspace-chat-page.tsx:1328",
+        "src/components/coordination-inbox-detail.tsx:90"
+      ],
+      "authority": "backend",
+      "authorityNotes": "结构化问题带 questionId + expectedRevision；冲突由后端判定。",
+      "needsConfirmation": false,
+      "batch": "P3"
+    },
+    {
+      "id": "resolve-session-permission",
+      "action": "会话权限选项回应",
+      "command": "chatSessionPermission",
+      "callSites": [
+        "src/components/coordination-inbox-detail.tsx:92",
+        "src/pages/workspace-chat-page.tsx:150"
+      ],
+      "authority": "backend",
+      "authorityNotes": "选项 ID 与 turnId 由服务端下发。",
+      "needsConfirmation": false,
+      "batch": "P3"
+    },
+    {
+      "id": "sidecar-chat",
+      "action": "侧边聊天",
+      "command": "chat.sidecar.send（sendSidecarChat）",
+      "callSites": [
+        "src/components/sidecar-chat.tsx:72-102"
+      ],
+      "authority": "mixed",
+      "authorityNotes": "回复与模型目录由后端提供；会话消息列表、scope 与草稿是前端本地 state，未看到持久队列。",
+      "needsConfirmation": true,
+      "confirmationReason": "方案第 8 节要求五个入口各自保留独立 scope/草稿/预算与权限；代码只看到 scope 与本地草稿，未找到预算/权限的独立查询或后端字段，预算权威位置需确认。",
+      "batch": "P5"
+    },
+    {
+      "id": "group-execution-request",
+      "action": "群聊执行请求",
+      "command": "groupChatExecute（幂等键 group-execute:<groupChatId>:<messageId>:<actorId>）",
+      "callSites": [
+        "src/lib/groupchat-api.ts:requestGroupExecution"
+      ],
+      "authority": "backend",
+      "authorityNotes": "admitted/waiting_context 由后端返回；audience/generation 来自服务端 group。",
+      "needsConfirmation": false,
+      "batch": "P5"
+    },
+    {
+      "id": "group-chat-revise",
+      "action": "群聊成员/消息修订",
+      "command": "groupChatSetMember / groupChatRevise（expectedRevision + idempotencyKey）",
+      "callSites": [
+        "src/lib/groupchat-api.ts（groupChatApi.setMember/revise）"
+      ],
+      "authority": "backend",
+      "authorityNotes": "命令带 expectedRevision，前端不本地改 revision。",
+      "needsConfirmation": false,
+      "batch": "P5"
+    },
+    {
+      "id": "workspace-settings-save",
+      "action": "工作区设置保存",
+      "command": "updateWorkspaceSettings（expectedRevision）",
+      "callSites": [
+        "src/pages/workspace-settings-page.tsx:57"
+      ],
+      "authority": "mixed",
+      "authorityNotes": "草稿在前端（draft.name/description/revision），一次保存提交 expectedRevision，服务端校验冲突。",
+      "needsConfirmation": false,
+      "batch": "P4"
+    },
+    {
+      "id": "publish-flow",
+      "action": "发布 Flow 定义",
+      "command": "publishFlowDefinition（expectedRevision + expectedTagRevision）",
+      "callSites": [
+        "src/lib/http-api.ts:490"
+      ],
+      "authority": "backend",
+      "authorityNotes": "发布以原 revision/标签 revision 为并发前置条件。",
+      "needsConfirmation": false,
+      "batch": "P4"
+    },
+    {
+      "id": "list-filter",
+      "action": "列表筛选/排序/分页",
+      "command": "URLSearchParams + 列表查询（listTaskPage / listWorkPage / listGroupChats 等）",
+      "callSites": [
+        "src/pages/task-list-page.tsx:31-75",
+        "src/pages/marketplace-page.tsx:68-95",
+        "src/pages/groupchat/groupchat-route.tsx:32-50"
+      ],
+      "authority": "mixed",
+      "authorityNotes": "筛选状态以 URL 查询参数为前端权威，结果集与总数由后端返回；服务端分页不叠加本地分页。",
+      "needsConfirmation": false,
+      "batch": "P4"
+    },
+    {
+      "id": "chat-draft",
+      "action": "聊天输入草稿",
+      "command": "前端本地 store / useState（无后端写入）",
+      "callSites": [
+        "src/components/workspace-chat-draft-provider.tsx",
+        "src/components/sidecar-chat.tsx:45",
+        "src/components/task-chat-composer.tsx:36"
+      ],
+      "authority": "frontend",
+      "authorityNotes": "草稿不写入浏览器持久化存储，生命周期由挂载 Provider/组件决定；切换 renderer 不重放发送。",
+      "needsConfirmation": false,
+      "batch": "P3"
+    },
+    {
+      "id": "project-thread-actions",
+      "action": "项目线程交付审阅/捕获/归档",
+      "command": "reviewChatProjectThread / captureChatProjectDelivery / archiveChatProjectThread（idempotencyKey）",
+      "callSites": [
+        "src/components/project-thread-detail.tsx:187-255"
+      ],
+      "authority": "backend",
+      "authorityNotes": "各动作带 command.key 幂等键与执行环境。",
+      "needsConfirmation": false,
+      "batch": "P5"
+    },
+    {
+      "id": "session-file-edit",
+      "action": "会话文件编辑",
+      "command": "chat.sessionFile.edit（idempotencyKey = requestId）",
+      "callSites": [
+        "src/lib/http-api.ts:831-839"
+      ],
+      "authority": "backend",
+      "authorityNotes": "编辑控制/状态/对账均由后端裁决。",
+      "needsConfirmation": false,
+      "batch": "P4"
+    },
+    {
+      "id": "toast-feedback",
+      "action": "全局 Toast 反馈",
+      "command": "sonner（src/lib/query-feedback.ts 直接 import sonner，15 个文件引用 query-feedback）",
+      "callSites": [
+        "src/lib/query-feedback.ts",
+        "src/components/ui/sonner.tsx"
+      ],
+      "authority": "frontend",
+      "authorityNotes": "纯前端反馈，无后端权威；P6 需统一为 TDesign 反馈服务并覆盖去重键/跳转生命周期。",
+      "needsConfirmation": true,
+      "confirmationReason": "现有 sonner 调用未见统一去重键与 TDesign 反馈服务映射，方案第 5.2 节要求去重键、跳转和销毁生命周期，具体改造点需实施时确认。",
+      "batch": "P6"
+    }
+  ],
+  "batches": [
+    {
+      "id": "P0",
+      "title": "基线与组合验证",
+      "scope": "依赖锁、本 manifest、production fixture、主题/Context/浮层/生成式 UI/历史探针。",
+      "entryOrder": [
+        "锁依赖与依赖副本检查",
+        "生成并评审 manifest",
+        "真实组合与主题探针"
+      ],
+      "exitCriteria": "编译成功；找到可靠 assistant-ui Part/卡片组合路径；完整浮层链可用；失败回到适配设计，不启动全站替换。",
+      "source": "方案第 10 节 P0 行、第 14 节",
+      "dependsOn": []
+    },
+    {
+      "id": "P1",
+      "title": "主题与基础 UI",
+      "scope": "官方 provider、token、Button/Input/Textarea、Checkbox/Radio/Switch/Slider、Alert/Empty/Loading/Skeleton、Toast 反馈与页面骨架（PageFrame/Shell）。",
+      "entryOrder": [
+        "provider 与 token 桥接",
+        "表单基础控件",
+        "反馈组件",
+        "页面骨架核对"
+      ],
+      "exitCriteria": "浅深主题 × 两种密度、真实列表/表单一致；无 reset 污染。",
+      "source": "方案第 10 节 P1 行",
+      "dependsOn": [
+        "P0"
+      ]
+    },
+    {
+      "id": "P2",
+      "title": "选择器与浮层",
+      "scope": "Select/Combobox/MultiSelect/EditableCombobox、Dialog/Drawer/AlertDialog/Menu/Popover/Tooltip、Tabs/Disclosure、overlay context。",
+      "entryOrder": [
+        "选择器家族",
+        "浮层整棵子树（Drawer→Dialog→Select）",
+        "Tooltip/Tabs 收尾"
+      ],
+      "exitCriteria": "单层和嵌套键盘/滚轮/回焦矩阵通过；跨库组合例外有记录。",
+      "source": "方案第 10 节 P2 行、第 7 节",
+      "dependsOn": [
+        "P1"
+      ]
+    },
+    {
+      "id": "P3",
+      "title": "真实聊天切片",
+      "scope": "ChatSurface、消息投影、工具/审批卡、TDesign 输入壳（ConversationComposer/AssistantLauncher/AssistantPanel）；保留富编辑内核。",
+      "entryOrder": [
+        "消息投影与 Tool/Data Part",
+        "审批卡",
+        "输入壳与外部草稿"
+      ],
+      "exitCriteria": "Workspace Chat 全流程，Context、不重复发送、草稿和恢复通过（TD-CHAT-01..05）。",
+      "source": "方案第 10 节 P3 行、第 8 节",
+      "dependsOn": [
+        "P1",
+        "P2"
+      ]
+    },
+    {
+      "id": "P4",
+      "title": "页面族批次",
+      "scope": "资源列表/详情 → 设置与管理 → Agent/Flow/工作台外围 → 登录引导与零散入口；含 Table/FileUpload/导航外壳。",
+      "entryOrder": [
+        "列表/详情",
+        "设置/管理/观测",
+        "Agent/Flow/工作台",
+        "登录引导与重定向入口"
+      ],
+      "exitCriteria": "每批真实组合、权限/空/错态通过；manifest 消除遗漏（TD-SITE-01）。",
+      "source": "方案第 10 节 P4 行",
+      "dependsOn": [
+        "P1",
+        "P2"
+      ]
+    },
+    {
+      "id": "P5",
+      "title": "五入口统一",
+      "scope": "GroupChat/Project Thread/Sidecar/SessionTimeline 迁移，生成式 UI Parts 与受控卡片目录。",
+      "entryOrder": [
+        "GroupChat",
+        "Project Thread",
+        "Sidecar",
+        "SessionTimeline"
+      ],
+      "exitCriteria": "五入口行为一致且能力独立；虚拟化/深链/多作者不退化（TD-GATE-01/TD-HISTORY-01）。",
+      "source": "方案第 10 节 P5 行、第 8 节",
+      "dependsOn": [
+        "P3"
+      ]
+    },
+    {
+      "id": "P6",
+      "title": "收敛与清理",
+      "scope": "移除已归零 Radix/cmdk/sonner 的业务直接依赖（含 src/lib/query-feedback.ts、chat-prompt-input.tsx 例外复核），保留 assistant-ui；删除迁移开关与失效旧样式。",
+      "entryOrder": [
+        "依赖扫描与例外评审",
+        "删除迁移开关/旧 renderer",
+        "全量回归与浏览器证据"
+      ],
+      "exitCriteria": "直接使用归零、全量回归/构建/浏览器证据齐全，专业依赖保留清单明确。",
+      "source": "方案第 10 节 P6 行",
+      "dependsOn": [
+        "P4",
+        "P5"
+      ]
+    }
+  ],
+  "notes": [
+    "本清单由只读盘点生成：未修改 src/、package.json、pnpm-lock.yaml 与 context-kg/。",
+    "routes 枚举自 src/app.tsx 的 <Route> 树与 src/pages/fusion-agents/routes.tsx；布局/守卫/重定向也计入，条数不等于业务页面数，不能据此推算完成率。",
+    "PageFrame 与 page-contract.test.ts 的 PAGE_FRAME_ADOPTERS 有两处偏差：src/pages/my-ai/my-ai-route.tsx 与 src/pages/workspace-chat-page.tsx 使用 <PageFrame> 但未列入合同清单（后者仅云环境禁用分支使用）；清单同时记录实际使用与合同收录。",
+    "components/ui 外仍有直接第三方依赖：src/lib/query-feedback.ts 直接 import sonner（15 个文件引用），src/components/chat-prompt-input.tsx 直接 import cmdk（selection-authority.test.ts 明确允许）。P6 归零需覆盖这两处。",
+    "五个 AssistantThread 生产调用点与方案第 8 节表格一一对应；方案所述四个业务家族与五入口计数口径不同。",
+    "sharedControls 覆盖 components/ui 下 39 个非测试模块（含 overlay-layer-context、interaction-boundary、sidebar-item 等基础设施），implementation 依据该文件直接 import 判定；callSiteFiles 只统计 components/ui 之外、非 *.test.* 的引用文件数。",
+    "CategoryPagination 位于 src/components/catalog-pagination.tsx 而非 components/ui，未计入 sharedControls，但属于 Table/Pagination 家族，P4 一并迁移。",
+    "TDesign 1.18.5 与 assistant-ui 0.15.31 为 package.json 当前声明版本；本清单不验证其共同编译。",
+    "ChatEntry 与 MarketplaceEntry 是定义在 src/app.tsx 的路由入口包装，pageFile 记录其主页面文件，entryFile 记录包装位置，alternatePageFiles 记录另一分支页面。"
+  ]
+}

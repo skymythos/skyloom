@@ -1,0 +1,47 @@
+GitOAuthConfig:
+  type: object
+  additionalProperties: false
+  required: [connectorId, clientId, secretConfigured, redirectUri, revision]
+  properties:
+    connectorId: {type: string}
+    clientId: {type: string}
+    secretConfigured: {type: boolean}
+    redirectUri: {type: string}
+    revision: {type: integer, minimum: 0}
+GitOAuthConfigEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/GitOAuthConfig'}
+GitOAuthConfigSaveRequest:
+  type: object
+  additionalProperties: false
+  required: [connectorId, clientId, expectedRevision]
+  properties:
+    connectorId: {type: string, minLength: 1}
+    clientId: {type: string, minLength: 1, maxLength: 1024}
+    clientSecret: {type: string, minLength: 1, maxLength: 16384, writeOnly: true}
+    expectedRevision: {type: integer, minimum: 0}
+GitOAuthBeginRequest:
+  type: object
+  additionalProperties: false
+  required: [connectorId, returnTo]
+  properties:
+    connectorId: {type: string, minLength: 1}
+    returnTo: {type: string, minLength: 1, maxLength: 2048}
+GitOAuthBegin:
+  type: object
+  additionalProperties: false
+  required: [authorizationUrl, expiresAt]
+  properties:
+    authorizationUrl: {type: string, format: uri}
+    expiresAt: {type: string, format: date-time}
+GitOAuthBeginEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/GitOAuthBegin'}

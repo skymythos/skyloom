@@ -1,0 +1,232 @@
+KnowledgeSyncSourceType:
+  type: string
+  enum: [feishu, lark, github_wiki, api]
+KnowledgeSyncFrequency:
+  type: string
+  enum: ['15', '60', '1440', manual, push]
+KnowledgeSyncPhase:
+  type: string
+  enum: [ready, partial, failed, expired, paused, running, waiting, blocked]
+KnowledgeSyncSelectionRule:
+  type: object
+  additionalProperties: false
+  required: [id, include]
+  properties:
+    id: {type: string, minLength: 1}
+    include: {type: boolean}
+KnowledgeSyncSelection:
+  type: object
+  additionalProperties: false
+  required: [include, exclude]
+  description: 来源节点使用供应商稳定标识。rules 非空时优先按规则确定范围；include/exclude 保留集合兼容语义。labels 只用于回显路径，不授予内容访问权。
+  properties:
+    include: {type: array, items: {type: string, minLength: 1}}
+    exclude: {type: array, items: {type: string, minLength: 1}}
+    rules: {type: array, items: {$ref: '#/KnowledgeSyncSelectionRule'}}
+    labels: {type: object, additionalProperties: {type: string}}
+KnowledgeSyncAuthorization:
+  type: object
+  additionalProperties: false
+  required: [id, name, status]
+  properties:
+    id: {type: string}
+    name: {type: string}
+    status: {type: string, enum: [ready, expired, missing]}
+KnowledgeSyncSourceCapability:
+  type: object
+  additionalProperties: false
+  required: [sourceType, connectorId, name, enabled, exposed, documentSyncEnabled, available, revision]
+  description: Connector 文档能力、当前工作区开放、平台文档同步许可分别表达。个人授权属于当前用户，不作为工作区共享凭据。
+  properties:
+    sourceType: {$ref: '#/KnowledgeSyncSourceType'}
+    connectorId: {type: string}
+    name: {type: string}
+    enabled: {type: boolean}
+    exposed: {type: boolean}
+    documentSyncEnabled: {type: boolean}
+    available: {type: boolean}
+    blockedReason: {type: string}
+    revision: {type: integer, minimum: 0}
+    authorization: {$ref: '#/KnowledgeSyncAuthorization'}
+KnowledgeSyncKnowledgeBase:
+  type: object
+  additionalProperties: false
+  required: [id, name, scope, ownerWorkspaceId]
+  properties:
+    id: {type: string}
+    name: {type: string}
+    description: {type: string}
+    scope: {type: string}
+    ownerWorkspaceId: {type: string}
+KnowledgeSyncCatalog:
+  type: object
+  additionalProperties: false
+  required: [canManage, canManageCapabilities, sources, knowledgeBases]
+  properties:
+    canManage: {type: boolean}
+    canManageCapabilities: {type: boolean}
+    sources: {type: array, items: {$ref: '#/KnowledgeSyncSourceCapability'}}
+    knowledgeBases: {type: array, items: {$ref: '#/KnowledgeSyncKnowledgeBase'}}
+KnowledgeSyncTask:
+  type: object
+  additionalProperties: false
+  required: [id, workspaceId, name, sourceType, connectorId, ownerUserId, knowledgeBaseId, folderPath, selection, frequency, phase, paused, documents, failed, source, revision, canManage]
+  properties:
+    id: {type: string}
+    workspaceId: {type: string}
+    name: {type: string}
+    sourceType: {$ref: '#/KnowledgeSyncSourceType'}
+    connectorId: {type: string, description: API 导入不要求第三方 Connector，此时可以为空。}
+    authorizationId: {type: string}
+    ownerUserId: {type: string}
+    knowledgeBaseId: {type: string}
+    folderPath: {type: string}
+    repository: {type: string}
+    apiSourceName: {type: string}
+    selection: {$ref: '#/KnowledgeSyncSelection'}
+    frequency: {$ref: '#/KnowledgeSyncFrequency'}
+    phase: {$ref: '#/KnowledgeSyncPhase'}
+    paused: {type: boolean}
+    documents: {type: integer, minimum: 0}
+    failed: {type: integer, minimum: 0}
+    lastSyncAt: {type: string, format: date-time}
+    lastSuccessAt: {type: string, format: date-time}
+    lastError: {type: string}
+    blockedReason: {type: string}
+    source: {type: string}
+    revision: {type: integer, minimum: 0}
+    canManage: {type: boolean}
+KnowledgeSyncNode:
+  type: object
+  additionalProperties: false
+  required: [id, name, path, kind, hasChildren, selectable]
+  properties:
+    id: {type: string}
+    parentId: {type: string}
+    name: {type: string}
+    path: {type: string}
+    url: {type: string, format: uri}
+    kind: {type: string, enum: [space, folder, document, repository]}
+    hasChildren: {type: boolean}
+    selectable: {type: boolean}
+    unsupportedReason: {type: string}
+KnowledgeSyncSourcePage:
+  type: object
+  additionalProperties: false
+  required: [nodes]
+  properties:
+    nodes: {type: array, items: {$ref: '#/KnowledgeSyncNode'}}
+    nextCursor: {type: string}
+KnowledgeSyncRunItem:
+  type: object
+  additionalProperties: false
+  required: [externalDocumentId, status]
+  properties:
+    externalDocumentId: {type: string}
+    documentId: {type: string}
+    path: {type: string}
+    previousPath: {type: string}
+    status: {type: string, enum: [imported, updated, unchanged, moved, quarantined, archived, failed]}
+    reason: {type: string}
+    error: {type: string}
+KnowledgeSyncRun:
+  type: object
+  additionalProperties: false
+  required: [id, rootId, status, startedAt, items]
+  properties:
+    id: {type: string}
+    rootId: {type: string}
+    status: {type: string, enum: [running, succeeded, partial, failed, authorization_failed, stopped]}
+    cursorBefore: {type: string}
+    cursorAfter: {type: string}
+    checkpointBefore: {type: string}
+    checkpointAfter: {type: string}
+    fullScan: {type: boolean}
+    failure: {type: string}
+    startedAt: {type: string, format: date-time}
+    finishedAt: {type: string, format: date-time}
+    items: {type: array, items: {$ref: '#/KnowledgeSyncRunItem'}}
+KnowledgeSyncSaveInput:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, name, sourceType, connectorId, knowledgeBaseId, folderPath, selection, frequency, expectedRevision]
+  description: 仅工作区管理员创建或编辑任务。授权归属由当前身份核验；任务配置不复制个人凭据。创建时 expectedRevision=0，编辑时比较现有 revision。
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    name: {type: string, minLength: 1, maxLength: 80}
+    sourceType: {$ref: '#/KnowledgeSyncSourceType'}
+    connectorId: {type: string}
+    authorizationId: {type: string}
+    knowledgeBaseId: {type: string, minLength: 1}
+    folderPath: {type: string}
+    repository: {type: string, description: GitHub Wiki 来源使用主仓库的 owner/repo 标识，读取独立 Wiki 的默认 HEAD。}
+    apiSourceName: {type: string}
+    selection: {$ref: '#/KnowledgeSyncSelection'}
+    frequency: {$ref: '#/KnowledgeSyncFrequency'}
+    expectedRevision: {type: integer, minimum: 0}
+KnowledgeSyncTargetInput:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId, expectedRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    expectedRevision: {type: integer, minimum: 0}
+KnowledgeSyncControlInput:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId, expectedRevision, action]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    expectedRevision: {type: integer, minimum: 0}
+    action: {type: string, enum: [pause, resume]}
+KnowledgeSyncResolveInput:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, connectorId, url]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    connectorId: {type: string, minLength: 1}
+    authorizationId: {type: string}
+    url: {type: string, format: uri}
+KnowledgeSyncImportInput:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId, externalDocumentId, title, content]
+  description: 业务系统向 API 类型任务主动推送正文；任务暂停不接收新内容，已导入知识继续保留。
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    externalDocumentId: {type: string, minLength: 1}
+    title: {type: string, minLength: 1}
+    content: {type: string}
+    contentType: {type: string, enum: [text/markdown, text/plain]}
+    path: {type: string}
+    sourceRevision: {type: string}
+KnowledgeSyncCapabilityInput:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, connectorId, documentSyncEnabled, expectedRevision]
+  description: 仅平台管理员修改全局文档同步许可。工作区只用于当前目录及影响展示；不改变 Connector 的启用、工作区开放或个人授权。
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    connectorId: {type: string, minLength: 1}
+    documentSyncEnabled: {type: boolean}
+    expectedRevision: {type: integer, minimum: 0}
+KnowledgeSyncDeleteResult:
+  type: object
+  additionalProperties: false
+  required: [deleted]
+  properties:
+    deleted: {type: boolean}
+KnowledgeSyncCatalogEnvelope: {type: object, additionalProperties: false, required: [code, info, data], properties: {code: {type: string, const: ok}, info: {type: string}, data: {$ref: '#/KnowledgeSyncCatalog'}}}
+KnowledgeSyncTaskEnvelope: {type: object, additionalProperties: false, required: [code, info, data], properties: {code: {type: string, const: ok}, info: {type: string}, data: {$ref: '#/KnowledgeSyncTask'}}}
+KnowledgeSyncTaskListEnvelope: {type: object, additionalProperties: false, required: [code, info, data], properties: {code: {type: string, const: ok}, info: {type: string}, data: {type: array, items: {$ref: '#/KnowledgeSyncTask'}}, total: {type: integer, minimum: 0}}}
+KnowledgeSyncRunEnvelope: {type: object, additionalProperties: false, required: [code, info, data], properties: {code: {type: string, const: ok}, info: {type: string}, data: {$ref: '#/KnowledgeSyncRun'}}}
+KnowledgeSyncRunListEnvelope: {type: object, additionalProperties: false, required: [code, info, data], properties: {code: {type: string, const: ok}, info: {type: string}, data: {type: array, items: {$ref: '#/KnowledgeSyncRun'}}, total: {type: integer, minimum: 0}}}
+KnowledgeSyncSourcePageEnvelope: {type: object, additionalProperties: false, required: [code, info, data], properties: {code: {type: string, const: ok}, info: {type: string}, data: {$ref: '#/KnowledgeSyncSourcePage'}}}
+KnowledgeSyncNodeEnvelope: {type: object, additionalProperties: false, required: [code, info, data], properties: {code: {type: string, const: ok}, info: {type: string}, data: {$ref: '#/KnowledgeSyncNode'}}}
+KnowledgeSyncCapabilityEnvelope: {type: object, additionalProperties: false, required: [code, info, data], properties: {code: {type: string, const: ok}, info: {type: string}, data: {$ref: '#/KnowledgeSyncSourceCapability'}}}
+KnowledgeSyncDeleteEnvelope: {type: object, additionalProperties: false, required: [code, info, data], properties: {code: {type: string, const: ok}, info: {type: string}, data: {$ref: '#/KnowledgeSyncDeleteResult'}}}

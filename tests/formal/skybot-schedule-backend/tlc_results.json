@@ -1,0 +1,274 @@
+{
+  "ok": true,
+  "spec": "SkyBotScheduleBackend.tla",
+  "config": "SkyBotScheduleBackend.cfg",
+  "primary": {
+    "ok": true,
+    "states": 8604,
+    "distinct": 3416,
+    "depth": 18,
+    "violation": "",
+    "violation_kind": "",
+    "trace": []
+  },
+  "mutants": [
+    {
+      "name": "auto_archive_hides_failure",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NoHiddenFailures",
+      "violation_kind": "invariant",
+      "states": 18,
+      "distinct": 14,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"none\" /\\ runSandboxGen = 0 /\\ autoArchive = TRUE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 0 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"recovery_required\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "2",
+          "action": "PollerClaimAndDispatch line 115, col 5 to line 173, col 173 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"failed\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"failed\" /\\ runSandboxGen = 0 /\\ autoArchive = TRUE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 1 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"recovery_required\" /\\ sandboxGen = 1 /\\ triageState = \"archived\" /\\ wokeRecoveryBox = FALSE"
+        }
+      ]
+    },
+    {
+      "name": "idle_hibernates_active_turn",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NeverHibernateActiveTurn",
+      "violation_kind": "invariant",
+      "states": 29,
+      "distinct": 18,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"none\" /\\ runSandboxGen = 0 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 0 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"ready\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "2",
+          "action": "PollerClaimAndDispatch line 115, col 5 to line 173, col 173 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"running\" /\\ runSandboxGen = 1 /\\ autoArchive = FALSE /\\ turnState = \"running\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 1 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"ready\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "3",
+          "action": "SandboxIdleHibernate line 228, col 5 to line 233, col 231 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = TRUE /\\ runState = \"running\" /\\ runSandboxGen = 1 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 1 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"hibernated\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        }
+      ]
+    },
+    {
+      "name": "mcp_loss_drops_result",
+      "caught": true,
+      "exit_code": 13,
+      "violation": "Temporal properties were violated.",
+      "violation_kind": "temporal",
+      "states": 7584,
+      "distinct": 2996,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"none\" /\\ runSandboxGen = 0 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 0 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"hibernated\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "2",
+          "action": "PollerClaimAndDispatch line 115, col 5 to line 173, col 173 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"waking\" /\\ runSandboxGen = 0 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 1 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"waking\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "3",
+          "action": "WakeWorkerFailsFast line 202, col 5 to line 207, col 232 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"failed\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"failed\" /\\ runSandboxGen = 0 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 1 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"stopped\" /\\ sandboxGen = 1 /\\ triageState = \"pending_review\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "4",
+          "action": "PollerClaimAndDispatch line 115, col 5 to line 173, col 173 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"waking\" /\\ runSandboxGen = 0 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 2 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"waking\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "5",
+          "action": "WakeWorkerSucceeds line 191, col 5 to line 199, col 201 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"running\" /\\ runSandboxGen = 1 /\\ autoArchive = FALSE /\\ turnState = \"running\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 2 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"ready\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "6",
+          "action": "SandboxTurnFinishes line 260, col 5 to line 264, col 267 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"running\" /\\ runSandboxGen = 1 /\\ autoArchive = FALSE /\\ turnState = \"failed\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 2 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"ready\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "7",
+          "action": "ControlPlaneRollingRestart line 237, col 5 to line 242, col 249 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 1 /\\ mcpChannelAlive = FALSE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"running\" /\\ runSandboxGen = 1 /\\ autoArchive = FALSE /\\ turnState = \"failed\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 2 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"ready\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        }
+      ]
+    },
+    {
+      "name": "no_reconciler_deadlock",
+      "caught": true,
+      "exit_code": 13,
+      "violation": "Temporal properties were violated.",
+      "violation_kind": "temporal",
+      "states": 4826,
+      "distinct": 1834,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"none\" /\\ runSandboxGen = 0 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 0 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"hibernated\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "2",
+          "action": "PollerClaimAndDispatch line 115, col 5 to line 173, col 173 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"waking\" /\\ runSandboxGen = 0 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 1 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"waking\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "3",
+          "action": "WakeWorkerFailsFast line 202, col 5 to line 207, col 232 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"failed\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"failed\" /\\ runSandboxGen = 0 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 1 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"stopped\" /\\ sandboxGen = 1 /\\ triageState = \"pending_review\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "4",
+          "action": "PollerClaimAndDispatch line 115, col 5 to line 173, col 173 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"waking\" /\\ runSandboxGen = 0 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 2 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"waking\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "5",
+          "action": "WakeWorkerSucceeds line 191, col 5 to line 199, col 201 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"running\" /\\ runSandboxGen = 1 /\\ autoArchive = FALSE /\\ turnState = \"running\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 2 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"ready\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "6",
+          "action": "SandboxTurnFinishes line 260, col 5 to line 264, col 267 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"running\" /\\ runSandboxGen = 1 /\\ autoArchive = FALSE /\\ turnState = \"failed\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 2 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"ready\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "7",
+          "action": "SandboxIdleHibernate line 228, col 5 to line 233, col 231 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"running\" /\\ runSandboxGen = 1 /\\ autoArchive = FALSE /\\ turnState = \"failed\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 2 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"hibernated\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "8",
+          "action": "SilentTickOnDeadSandbox line 301, col 5 to line 305, col 265 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 1 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"running\" /\\ runSandboxGen = 1 /\\ autoArchive = FALSE /\\ turnState = \"failed\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 2 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"hibernated\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "9",
+          "action": "ControlPlaneRollingRestart line 237, col 5 to line 242, col 249 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 1 /\\ cpRestarts = 1 /\\ mcpChannelAlive = FALSE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"running\" /\\ runSandboxGen = 1 /\\ autoArchive = FALSE /\\ turnState = \"failed\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 2 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"hibernated\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "10",
+          "action": "SilentTickOnDeadSandbox line 301, col 5 to line 305, col 265 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 2 /\\ cpRestarts = 1 /\\ mcpChannelAlive = FALSE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"running\" /\\ runSandboxGen = 1 /\\ autoArchive = FALSE /\\ turnState = \"failed\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 2 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"hibernated\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        }
+      ]
+    },
+    {
+      "name": "overlap_overwrites_running",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NoOverlapExecution",
+      "violation_kind": "invariant",
+      "states": 19,
+      "distinct": 15,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"none\" /\\ runSandboxGen = 0 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 0 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"hibernated\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "2",
+          "action": "PollerClaimAndDispatch line 115, col 5 to line 173, col 173 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"waking\" /\\ runSandboxGen = 0 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 1 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"waking\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "3",
+          "action": "PollerNextPeriodWhileBusy line 178, col 5 to line 184, col 28 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = TRUE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"waking\" /\\ runSandboxGen = 0 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 2 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"waking\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        }
+      ]
+    },
+    {
+      "name": "reconciler_wakes_sandbox",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "ReconcilerNeverWakesHibernatedSandbox",
+      "violation_kind": "invariant",
+      "states": 10,
+      "distinct": 10,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"none\" /\\ runSandboxGen = 0 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 0 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"hibernated\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "2",
+          "action": "ReconcilerReadOnlyProbe line 323, col 5 to line 327, col 245 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"none\" /\\ runSandboxGen = 0 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 0 /\\ reconcilerWokeBox = TRUE /\\ sandboxState = \"waking\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        }
+      ]
+    },
+    {
+      "name": "wake_recovery_required",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "RecoveryRequiredNeverAutoWakes",
+      "violation_kind": "invariant",
+      "states": 17,
+      "distinct": 13,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"none\" /\\ runSandboxGen = 0 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 0 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"recovery_required\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "2",
+          "action": "PollerClaimAndDispatch line 115, col 5 to line 173, col 173 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"waking\" /\\ runSandboxGen = 0 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 1 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"waking\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = TRUE"
+        }
+      ]
+    },
+    {
+      "name": "wall_clock_kills_long_task",
+      "caught": true,
+      "exit_code": 12,
+      "violation": "NeverKillLiveLongRunningTask",
+      "violation_kind": "invariant",
+      "states": 132,
+      "distinct": 87,
+      "trace": [
+        {
+          "step": "1",
+          "action": "Initial predicate",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"none\" /\\ runSandboxGen = 0 /\\ autoArchive = FALSE /\\ turnState = \"none\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 0 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"ready\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "2",
+          "action": "PollerClaimAndDispatch line 115, col 5 to line 173, col 173 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"running\" /\\ runSandboxGen = 1 /\\ autoArchive = FALSE /\\ turnState = \"running\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 0 /\\ runCount = 1 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"ready\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "3",
+          "action": "LiveTaskProgressAndHeartbeat line 216, col 5 to line 222, col 251 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"running\" /\\ runSandboxGen = 1 /\\ autoArchive = FALSE /\\ turnState = \"running\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 1 /\\ runCount = 1 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"ready\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "4",
+          "action": "LiveTaskProgressAndHeartbeat line 216, col 5 to line 222, col 251 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"none\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"running\" /\\ runSandboxGen = 1 /\\ autoArchive = FALSE /\\ turnState = \"running\" /\\ killedLiveLongTask = FALSE /\\ elapsedTicks = 2 /\\ runCount = 1 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"ready\" /\\ sandboxGen = 1 /\\ triageState = \"none\" /\\ wokeRecoveryBox = FALSE"
+        },
+        {
+          "step": "5",
+          "action": "ReconcilerReclaimDeadRun line 311, col 5 to line 319, col 226 of module SkyBotScheduleBackend",
+          "state": "/\\ silentTicks = 0 /\\ cpRestarts = 0 /\\ mcpChannelAlive = TRUE /\\ outcome = \"failed\" /\\ overlapViolation = FALSE /\\ hibernatedActiveTurn = FALSE /\\ runState = \"failed\" /\\ runSandboxGen = 1 /\\ autoArchive = FALSE /\\ turnState = \"running\" /\\ killedLiveLongTask = TRUE /\\ elapsedTicks = 2 /\\ runCount = 1 /\\ reconcilerWokeBox = FALSE /\\ sandboxState = \"ready\" /\\ sandboxGen = 1 /\\ triageState = \"pending_review\" /\\ wokeRecoveryBox = FALSE"
+        }
+      ]
+    }
+  ]
+}

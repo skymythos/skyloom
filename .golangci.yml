@@ -1,0 +1,97 @@
+# 全仓 Go 代码的 lint 配置。golangci-lint 在每个模块目录中运行时，向上找到这个文件。
+# 门禁只报告新问题：CI 加 --new-from-merge-base=origin/main，只看 PR 改动的行。历史问题不检查。
+# 修改阈值或排除规则需要人批准。
+version: "2"
+run:
+  concurrency: 4
+  tests: true
+linters:
+  default: standard
+  enable:
+    # 正确性与安全
+    - bodyclose
+    - contextcheck
+    - errorlint
+    - exhaustive
+    - gosec
+    - nilerr
+    - nolintlint
+    - rowserrcheck
+    - sqlclosecheck
+    # 重复代码
+    - dupl
+    # 新代码的复杂度与长度上限
+    - funlen
+    - gocognit
+    - gocyclo
+    # 提前返回与控制结构嵌套
+    - revive
+    # 使用新版本 Go 的写法，替代 go fix
+    - modernize
+    # 包的依赖方向
+    - depguard
+  settings:
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    exhaustive:
+      default-signifies-exhaustive: true
+      ignore-types:
+        - "google\\.golang\\.org/grpc/codes\\.Code"
+        - "reflect\\.Kind"
+    dupl:
+      threshold: 100
+    funlen:
+      lines: 60
+      statements: -1
+    gocognit:
+      min-complexity: 15
+    gocyclo:
+      min-complexity: 10
+    revive:
+      enable-default-rules: false
+      rules:
+        - name: early-return
+          arguments: [allowJump]
+        - name: max-control-nesting
+          arguments: [3]
+    depguard:
+      rules:
+        transport:
+          files:
+            - "**/components/control-plane/**"
+            - "!**/components/control-plane/internal/transport/**"
+            - "!**/components/control-plane/internal/bootstrap/**"
+          deny:
+            - pkg: github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/
+              desc: 只有 transport 和 bootstrap 包可以导入 transport 包。
+        bootstrap:
+          files:
+            - "**/components/control-plane/**"
+            - "!**/components/control-plane/internal/bootstrap/**"
+          deny:
+            - pkg: github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bootstrap
+              desc: 只有 bootstrap 包可以导入 bootstrap 包。
+  exclusions:
+    generated: strict
+    paths:
+      - third_party
+    rules:
+      - path: _test\.go
+        linters:
+          - dupl
+          - funlen
+          - gocognit
+          - gocyclo
+          - gosec
+formatters:
+  enable:
+    - gofmt
+  exclusions:
+    generated: strict
+    paths:
+      - third_party
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false

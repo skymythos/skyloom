@@ -1,0 +1,902 @@
+EmployeeWorkNodeDefinitionEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+      enum:
+      - ok
+    info:
+      type: string
+    data:
+      type: object
+      additionalProperties: false
+      required:
+      - employeeId
+      - displayName
+      - spec
+      properties:
+        employeeId:
+          type: string
+        displayName:
+          type: string
+        spec:
+          $ref: ./workflow-envelopes.yaml#/EmbeddedWorkNodeSpec
+EmployeeInstance:
+  type: object
+  additionalProperties: false
+  required:
+  - employeeId
+  - ownerUserId
+  - kind
+  - displayName
+  - lifecycle
+  - revision
+  - createdAt
+  - updatedAt
+  properties:
+    employeeId: &id001
+      type: string
+      minLength: 1
+      maxLength: 256
+    ownerUserId: *id001
+    kind: &id005
+      type: string
+      enum:
+      - root
+      - professional
+    avatarPreset:
+      $ref: '#/EmployeeAvatarPreset'
+    displayName: &id002
+      type: string
+    lifecycle: &id006
+      type: string
+      enum:
+      - active
+      - retired
+    revision: &id004
+      type: integer
+      minimum: 0
+    formationRef: *id002
+    createdAt: &id003
+      type: string
+      format: date-time
+    updatedAt: *id003
+    configuration:
+      $ref: '#/EmployeeConfiguration'
+    templateId:
+      type: string
+EmployeeReadiness:
+  type: object
+  additionalProperties: false
+  required:
+  - state
+  - reasons
+  properties:
+    state:
+      type: string
+      enum:
+      - ready
+      - preparing
+      - blocked
+      - unavailable
+    reasons:
+      type: array
+      items: *id002
+    capabilityRevision: *id002
+    profileRevision: *id004
+EmployeeView:
+  type: object
+  additionalProperties: false
+  required:
+  - employeeId
+  - ownerUserId
+  - kind
+  - displayName
+  - lifecycle
+  - revision
+  - createdAt
+  - updatedAt
+  - readiness
+  properties:
+    agentAuthorUserId:
+      type: string
+    canTrain:
+      type: boolean
+    canMaintain:
+      type: boolean
+    canCopy:
+      type: boolean
+    readOnly:
+      type: boolean
+    authoringWorkspaceId:
+      type: string
+    authorUserId:
+      type: string
+    lastEditorUserId:
+      type: string
+    sourceEmployeeId:
+      type: string
+    sourceAssetId:
+      type: string
+    sourceVersion:
+      type: string
+    sourceWorkspaceId:
+      type: string
+    shareAssetId:
+      type: string
+    shareVersion:
+      type: string
+    shareEmployeeRevision:
+      type: integer
+      minimum: 0
+    shareUpdateAvailable:
+      type: boolean
+    employeeId: *id001
+    ownerUserId: *id001
+    kind: *id005
+    displayName: *id002
+    avatarPreset:
+      $ref: '#/EmployeeAvatarPreset'
+    lifecycle: *id006
+    revision: *id004
+    formationRef: *id002
+    createdAt: *id003
+    updatedAt: *id003
+    readiness:
+      $ref: '#/EmployeeReadiness'
+    roleDisplayName: *id002
+    responsibility: *id002
+    configuration:
+      $ref: '#/EmployeeConfiguration'
+    templateId:
+      type: string
+EmployeeCapabilityRef:
+  type: object
+  additionalProperties: false
+  required:
+  - kind
+  - name
+  - version
+  - digest
+  properties:
+    kind: *id002
+    name: *id002
+    version: *id002
+    digest: *id002
+    assetId:
+      type: string
+EmployeeHireRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - templateId
+  properties:
+    workspaceId: *id001
+    projectId: *id001
+    audienceKind: *id002
+    audienceId: *id001
+    displayName: *id002
+    templateId:
+      type: string
+      minLength: 1
+EmployeeLifecycleRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - employeeId
+  - expectedRevision
+  properties:
+    employeeId: *id001
+    expectedRevision: *id004
+EmployeeExperience:
+  type: object
+  additionalProperties: false
+  required:
+  - id
+  - employeeId
+  - title
+  - kind
+  - state
+  - revision
+  - evidenceIds
+  - updatedAt
+  properties:
+    id: *id001
+    employeeId: *id001
+    title: *id002
+    kind: *id002
+    state: *id002
+    revision: *id004
+    workspaceId: *id002
+    projectId: *id002
+    evidenceIds:
+      type: array
+      items: *id002
+    content: *id002
+    updatedAt: *id003
+    audienceKind: &id007
+      type: string
+    audienceId: *id007
+    generalized:
+      type: boolean
+EmployeeExperiencePage:
+  type: object
+  additionalProperties: false
+  required:
+  - items
+  - hasMore
+  - nextCursor
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/EmployeeExperience'
+    nextCursor:
+      type: string
+    hasMore:
+      type: boolean
+    unavailableSources:
+      type: array
+      items:
+        type: string
+EmployeeCorrectExperienceRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - employeeId
+  - entryId
+  - expectedRevision
+  - title
+  - content
+  properties:
+    workspaceId: *id001
+    projectId: *id001
+    audienceKind: *id002
+    audienceId: *id001
+    employeeId: *id001
+    entryId: *id001
+    expectedRevision: *id004
+    title: *id002
+    content: *id002
+EmployeeExcludeExperienceRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - employeeId
+  - entryId
+  - expectedRevision
+  properties:
+    workspaceId: *id001
+    projectId: *id001
+    audienceKind: *id002
+    audienceId: *id001
+    employeeId: *id001
+    entryId: *id001
+    sourceRef: *id002
+    expectedRevision: *id004
+EmployeeWorkRecord:
+  type: object
+  additionalProperties: false
+  required:
+  - workId
+  - workspaceId
+  - conversationId
+  - turnId
+  - outcome
+  - updatedAt
+  properties:
+    title:
+      type: string
+    sourceTitle:
+      type: string
+    sourceUserName:
+      type: string
+    sourceMessageId:
+      type: string
+    evidenceId: *id002
+    taskId: *id002
+    workId: *id002
+    workspaceId: *id001
+    conversationId: *id001
+    turnId: *id001
+    outcome: *id002
+    updatedAt: *id003
+    audienceKind: *id007
+    audienceId: *id007
+    delegationId:
+      type: string
+      minLength: 1
+EmployeeViewEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code: *id002
+    info: *id002
+    data:
+      $ref: '#/EmployeeView'
+EmployeeInstanceEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code: *id002
+    info: *id002
+    data:
+      $ref: '#/EmployeeInstance'
+EmployeeExperienceEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code: *id002
+    info: *id002
+    data:
+      $ref: '#/EmployeeExperience'
+EmployeeExperiencePageEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code: *id002
+    info: *id002
+    data:
+      $ref: '#/EmployeeExperiencePage'
+EmployeeListEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  - total
+  properties:
+    code: *id002
+    info: *id002
+    data:
+      type: array
+      items:
+        $ref: '#/EmployeeView'
+    total: *id004
+EmployeeCandidatesEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code: *id002
+    info: *id002
+    data:
+      type: array
+      items:
+        $ref: '#/EmployeeView'
+EmployeeWorkRecordsEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  - total
+  properties:
+    code: *id002
+    info: *id002
+    data:
+      type: array
+      items:
+        $ref: '#/EmployeeWorkRecord'
+    total: *id004
+    unavailableSources:
+      type: array
+      items:
+        type: string
+EmployeeAvatarPreset:
+  type: string
+  enum:
+  - ''
+  - cloud-amber
+  - cloud-rose
+  - cloud-violet
+  - cloud-cyan
+  - cloud-lime
+  - cloud-blue
+  - sphere-amber
+  - sphere-rose
+  - sphere-violet
+  - sphere-cyan
+  - sphere-lime
+  - sphere-blue
+  - cube-amber
+  - cube-rose
+  - cube-violet
+  - cube-cyan
+  - cube-lime
+  - cube-blue
+  - capsule-amber
+  - capsule-rose
+  - capsule-violet
+  - capsule-cyan
+  - capsule-lime
+  - capsule-blue
+  - cylinder-amber
+  - cylinder-rose
+  - cylinder-violet
+  - cylinder-cyan
+  - cylinder-lime
+  - cylinder-blue
+  - cone-amber
+  - cone-rose
+  - cone-violet
+  - cone-cyan
+  - cone-lime
+  - cone-blue
+  - diamond-amber
+  - diamond-rose
+  - diamond-violet
+  - diamond-cyan
+  - diamond-lime
+  - diamond-blue
+  description: 协作员工头像；空值使用稳定默认形象，SkyBot 保留专属头像。
+EmployeeSetAvatarRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - employeeId
+  - expectedRevision
+  - avatarPreset
+  properties:
+    employeeId: *id001
+    expectedRevision: *id004
+    avatarPreset:
+      $ref: '#/EmployeeAvatarPreset'
+EmployeeDefinition:
+  type: object
+  additionalProperties: false
+  required:
+  - employeeId
+  - displayName
+  - configuration
+  properties:
+    employeeId:
+      type: string
+    displayName:
+      type: string
+    configuration:
+      $ref: '#/EmployeeConfiguration'
+EmployeeDefinitionEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+    info:
+      type: string
+    data:
+      $ref: '#/EmployeeDefinition'
+EmployeeConfiguration:
+  type: object
+  additionalProperties: false
+  required:
+  - responsibility
+  - instructions
+  - capabilities
+  properties:
+    mcpToolPolicies:
+      type: object
+      description: 以 mcp/<assetId 或旧版名称>@<version> 为键。未提交时保留仍引用服务的策略，显式空对象恢复继承。每个工具仅可收紧市场策略。
+      additionalProperties:
+        type: object
+        maxProperties: 1000
+        additionalProperties:
+          type: string
+          enum: [allow, ask, deny]
+    responsibility:
+      type: string
+      maxLength: 4000
+    instructions:
+      type: string
+      minLength: 1
+      maxLength: 65536
+    capabilities:
+      type: array
+      items:
+        $ref: '#/EmployeeCapabilityRef'
+    defaultModel:
+      type: object
+      additionalProperties: false
+      required:
+      - gatewayId
+      - model
+      properties:
+        gatewayId:
+          type: string
+          minLength: 1
+        model:
+          type: string
+          minLength: 1
+    roles:
+      type: array
+      items:
+        type: string
+EmployeeSaveRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - displayName
+  - expectedRevision
+  - configuration
+  properties:
+    employeeId:
+      type: string
+    workspaceId:
+      type: string
+    projectId:
+      type: string
+    audienceKind:
+      type: string
+    audienceId:
+      type: string
+    displayName:
+      type: string
+      minLength: 1
+      maxLength: 120
+    expectedRevision:
+      type: integer
+      minimum: 0
+    configuration:
+      $ref: '#/EmployeeConfiguration'
+
+EmployeeCopyRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - sourceEmployeeId
+  - displayName
+  - workspaceId
+  properties:
+    sourceEmployeeId:
+      type: string
+      minLength: 1
+      maxLength: 256
+    displayName:
+      type: string
+      minLength: 1
+      maxLength: 120
+    workspaceId:
+      type: string
+      minLength: 1
+    projectId:
+      type: string
+    audienceKind:
+      type: string
+    audienceId:
+      type: string
+
+EmployeeShareRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - employeeId
+  - expectedRevision
+  - scope
+  properties:
+    employeeId:
+      type: string
+      minLength: 1
+      maxLength: 256
+    expectedRevision:
+      type: integer
+      minimum: 1
+    scope:
+      type: string
+      enum:
+      - workspace
+      - public
+    notes:
+      type: string
+      maxLength: 2000
+    workspaceId:
+      type: string
+    projectId:
+      type: string
+    audienceKind:
+      type: string
+    audienceId:
+      type: string
+
+EmployeeShare:
+  type: object
+  additionalProperties: false
+  required:
+  - employee
+  - assetId
+  - releaseId
+  - version
+  properties:
+    employee:
+      $ref: '#/EmployeeView'
+    assetId:
+      type: string
+    releaseId:
+      type: string
+    version:
+      type: string
+
+EmployeeShareEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+    info:
+      type: string
+    data:
+      $ref: '#/EmployeeShare'
+
+EmployeeCreationPreviewRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - displayName
+  - configuration
+  - prompt
+  properties:
+    workspaceId:
+      type: string
+      description: 用于读取当前调用者可见的 Skill；为空时 Skill 会逐项标记不可用。
+    displayName:
+      type: string
+      minLength: 1
+      maxLength: 120
+    configuration:
+      $ref: '#/EmployeeConfiguration'
+    prompt:
+      type: string
+      minLength: 1
+      maxLength: 32768
+
+EmployeeCreationPreviewDependency:
+  type: object
+  additionalProperties: false
+  required:
+  - kind
+  - name
+  - status
+  properties:
+    kind:
+      type: string
+      enum:
+      - model
+      - skill
+      - mcp
+    name:
+      type: string
+    version:
+      type: string
+    status:
+      type: string
+      enum:
+      - connected
+      - unavailable
+      - not_connected
+    reason:
+      type: string
+
+EmployeeCreationPreview:
+  type: object
+  additionalProperties: false
+  required:
+  - output
+  - model
+  - dependencies
+  - limitations
+  - persisted
+  properties:
+    output:
+      type: string
+    model:
+      type: string
+    dependencies:
+      type: array
+      items:
+        $ref: '#/EmployeeCreationPreviewDependency'
+    limitations:
+      type: array
+      items:
+        type: string
+    persisted:
+      type: boolean
+      description: 恒为 false；试做不创建员工、工作或市场资产。
+
+EmployeeCreationPreviewEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+    info:
+      type: string
+    data:
+      $ref: '#/EmployeeCreationPreview'
+
+EmployeeFeedback:
+  type: object
+  additionalProperties: false
+  required:
+  - id
+  - employeeId
+  - authorUserId
+  - content
+  - createdAt
+  properties:
+    id:
+      type: string
+      minLength: 1
+    employeeId:
+      type: string
+      minLength: 1
+    sourceEmployeeId:
+      type: string
+    authorUserId:
+      type: string
+      minLength: 1
+    workspaceId:
+      type: string
+    content:
+      type: string
+      minLength: 1
+      maxLength: 4000
+    workRecordId:
+      type: string
+    createdAt:
+      type: string
+      format: date-time
+
+EmployeeFeedbackSubmitRequest:
+  type: object
+  additionalProperties: false
+  required:
+  - employeeId
+  - content
+  properties:
+    employeeId:
+      type: string
+      minLength: 1
+    content:
+      type: string
+      minLength: 1
+      maxLength: 4000
+    workRecordId:
+      type: string
+      minLength: 1
+      maxLength: 256
+    workspaceId:
+      type: string
+    projectId:
+      type: string
+    audienceKind:
+      type: string
+    audienceId:
+      type: string
+
+EmployeeFeedbackEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+    info:
+      type: string
+    data:
+      $ref: '#/EmployeeFeedback'
+
+EmployeeFeedbackListEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  - total
+  properties:
+    code:
+      type: string
+    info:
+      type: string
+    data:
+      type: array
+      items:
+        $ref: '#/EmployeeFeedback'
+    total:
+      type: integer
+      minimum: 0
+
+EmployeeExperienceHistoryEntry:
+  type: object
+  additionalProperties: false
+  required:
+  - id
+  - revision
+  - content
+  - event
+  - updatedAt
+  properties:
+    id:
+      type: string
+    revision:
+      type: integer
+      minimum: 0
+    content:
+      type:
+      - string
+      - 'null'
+    event:
+      type: string
+    updatedAt:
+      type: string
+      format: date-time
+
+EmployeeExperienceHistoryPage:
+  type: object
+  additionalProperties: false
+  required:
+  - items
+  - nextCursor
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/EmployeeExperienceHistoryEntry'
+    nextCursor:
+      type: string
+
+EmployeeExperienceHistoryPageEnvelope:
+  type: object
+  additionalProperties: false
+  required:
+  - code
+  - info
+  - data
+  properties:
+    code:
+      type: string
+      const: ok
+    info:
+      type: string
+    data:
+      $ref: '#/EmployeeExperienceHistoryPage'

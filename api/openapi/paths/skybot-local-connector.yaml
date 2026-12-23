@@ -1,0 +1,361 @@
+status:
+  get:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorStatus
+    summary: 查询当前用户本机 local-connector 状态与已授权目录。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorStatusEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+pair:
+  post:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorPair
+    summary: 生成本机 local-connector 一次性配对码（仅限轻量云电脑）。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorEmpty}
+    responses:
+      '201':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorPairingEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+unpair:
+  post:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorUnpair
+    summary: 解绑并断开本机 local-connector。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorEmpty}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorUnpairEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+directoriesPick:
+  post:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorPickDirectory
+    summary: 通过在线 local-connector 唤起本机 OS 原生目录选择器。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorPickRequest}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorPickEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+directoriesBrowse:
+  get:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorBrowseDirectories
+    summary: 无头 Linux 环境下浏览本机受限目录树元数据。
+    security:
+      - sessionCookie: []
+    parameters:
+      - {name: path, in: query, required: false, schema: {type: string}}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorBrowseEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+workspaces:
+  post:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorSaveWorkspaces
+    summary: 基于 revision CAS 保存并下发授权的本机工程目录列表。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorSaveWorkspacesRequest}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorStatusEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+deviceExchange:
+  post:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorDeviceExchange
+    summary: 本机 local-connector CLI 用一次性配对码换取设备隧道凭据。
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorDeviceExchangeRequest}
+    responses:
+      '201':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorExchangeEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+deviceImportStaging:
+  post:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorStageDeviceImport
+    summary: 本机 local-connector 设备推送配置导入预览清单至云端临时待审槽位。
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorStageDeviceImportRequest}
+    responses:
+      '201':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorImportStagingReceiptEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+importStaging:
+  get:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorGetImportStaging
+    summary: 获取当前用户从本机 local-connector 推送的待审导入清单。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorImportStagingEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+importStagingClear:
+  post:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorClearImportStaging
+    summary: 清理当前用户的本机配置待审导入槽位。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorEmpty}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorImportStagingClearEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+workspaceFiles:
+  get:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorListFiles
+    summary: 列出已授权本机工程目录下的文件与目录树元数据（按需直读）。
+    security:
+      - sessionCookie: []
+    parameters:
+      - {name: directoryId, in: query, required: false, schema: {type: string}}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorWorkspaceFilesEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+workspaceFile:
+  get:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorReadFile
+    summary: 读取已授权本机工程目录内的单个文件内容。
+    security:
+      - sessionCookie: []
+    parameters:
+      - {name: directoryId, in: query, required: false, schema: {type: string}}
+      - {name: path, in: query, required: true, schema: {type: string, minLength: 1}}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorWorkspaceFileReadEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+  post:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorMutateFile
+    summary: 在已授权本机工程目录内新建、写入、建目录、重命名或删除文件。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorWorkspaceFileMutateRequest}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorWorkspaceFileMutateEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+workspaceGitChanges:
+  get:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorGitChanges
+    summary: 获取已授权本机工程目录的未提交 Git 变更列表。
+    security:
+      - sessionCookie: []
+    parameters:
+      - {name: directoryId, in: query, required: false, schema: {type: string}}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorGitChangesEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+workspaceGitDiff:
+  get:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorGitDiff
+    summary: 获取已授权本机工程目录中单个变更文件的 HEAD 与工作区对照内容。
+    security:
+      - sessionCookie: []
+    parameters:
+      - {name: directoryId, in: query, required: false, schema: {type: string}}
+      - {name: path, in: query, required: true, schema: {type: string, minLength: 1}}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorGitDiffEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+workspaceJobs:
+  get:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorListJobs
+    summary: 查询当前用户在本机连接器执行的命令作业历史与实时输出尾部。
+    security:
+      - sessionCookie: []
+    parameters:
+      - {name: directoryId, in: query, required: false, schema: {type: string}}
+      - {name: conversationId, in: query, required: false, schema: {type: string}}
+      - {name: turnId, in: query, required: false, schema: {type: string}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100}}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorJobsEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+ideOpen:
+  post:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorOpenIDE
+    summary: 按需拉起本机桌面版 VS Code，或在后台启动内置 code-server / code serve-web 并返回 127.0.0.1 浏览器地址。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorOpenIDERequest}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorOpenIDEEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+browserOpen:
+  post:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorOpenBrowserURL
+    summary: 使用用户本机默认浏览器打开指定的 http(s) 地址（如 localhost 预览）。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorOpenBrowserRequest}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorOpenBrowserEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+browserConfig:
+  post:
+    tags: [skybot-local-connector]
+    operationId: skybotLocalConnectorConfigureBrowser
+    summary: 切换本机 local-connector 的 Chrome 协同模式（独立工作窗口或附着日常 Chrome）。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorConfigureBrowserRequest}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-local-connector.yaml#/LocalConnectorConfigureBrowserEnvelope}
+      default:
+        $ref: '#/components/responses/LocalConnectorError'
+components:
+  responses:
+    LocalConnectorError:
+      description: 错误响应。
+      content:
+        application/json:
+          schema: {$ref: ../schemas/error-envelope.yaml}

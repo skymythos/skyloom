@@ -1,0 +1,461 @@
+AutopilotMCPBinding:
+  type: object
+  required: [mcpId]
+  properties:
+    mcpId: {type: string}
+    credentialMode:
+      type: string
+      enum: [workspace, obo]
+    toolPolicies:
+      type: object
+      additionalProperties:
+        type: string
+        enum: [allow, ask, deny]
+
+AutopilotIMChannelBinding:
+  type: object
+  required: [provider, enabled, updatedAt]
+  properties:
+    connectionId: {type: string}
+    provider: {type: string}
+    enabled: {type: boolean}
+    botName: {type: string}
+    appId: {type: string}
+    maskedAppId: {type: string}
+    externalBotId: {type: string}
+    health:
+      type: string
+      enum: [ready, degraded, pending, disabled]
+    healthReason: {type: string}
+    statusText: {type: string}
+    webhookUrl: {type: string}
+    updatedAt: {type: string, format: date-time}
+
+AutopilotChannelConfig:
+  type: object
+  properties:
+    imEnabled: {type: boolean}
+    imProvider: {type: string}
+    imBotName: {type: string}
+    imBindings:
+      type: array
+      items: {$ref: '#/AutopilotIMChannelBinding'}
+    imVersionMode:
+      type: string
+      enum: [follow_latest, pinned]
+    imPinnedVersion: {type: integer}
+    openApiEnabled: {type: boolean}
+
+AutopilotMemoryPolicy:
+  type: object
+  properties:
+    keepPerUserHistory: {type: boolean}
+    extractSharedInsights: {type: boolean}
+
+AutopilotManagedAgent:
+  type: object
+  required: [id, workspaceId, slug, name, sourceMode, revision, hasDraftChanges, memory, channels, createdAt, updatedAt]
+  properties:
+    id: {type: string}
+    workspaceId: {type: string}
+    slug: {type: string}
+    name: {type: string}
+    responsibility: {type: string}
+    sourceMode:
+      type: string
+      enum: [direct, employee]
+    employeeRefId: {type: string}
+    employeeSource: {$ref: '#/AutopilotEmployeeSource'}
+    model: {type: string}
+    instructions: {type: string}
+    environmentId: {type: string}
+    revision: {type: integer}
+    publishedVersion: {type: integer}
+    hasDraftChanges: {type: boolean}
+    skills:
+      type: array
+      items: {type: string}
+    knowledge:
+      type: array
+      items: {type: string}
+    mcpBindings:
+      type: array
+      items: {$ref: '#/AutopilotMCPBinding'}
+    memory: {$ref: '#/AutopilotMemoryPolicy'}
+    channels: {$ref: '#/AutopilotChannelConfig'}
+    sessionSpec:
+      type: object
+      additionalProperties: true
+    createdBy: {type: string}
+    updatedBy: {type: string}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+
+AutopilotManagedAgentVersion:
+  type: object
+  required: [workspaceId, agentId, version, digest, snapshot, publishedAt]
+  properties:
+    workspaceId: {type: string}
+    agentId: {type: string}
+    version: {type: integer}
+    digest: {type: string}
+    snapshot: {$ref: '#/AutopilotManagedAgent'}
+    executionDigest: {type: string}
+    automationAvailable: {type: boolean}
+    publishedBy: {type: string}
+    publishedAt: {type: string, format: date-time}
+
+AutopilotSession:
+  type: object
+  required: [id, workspaceId, agentId, agentSlug, agentVersion, managedRunId, channel, status, turnCount, createdAt, updatedAt]
+  properties:
+    id: {type: string}
+    workspaceId: {type: string}
+    agentId: {type: string}
+    agentSlug: {type: string}
+    agentName: {type: string}
+    agentVersion: {type: integer}
+    managedRunId: {type: string}
+    summary: {type: string}
+    model: {type: string}
+    traceId: {type: string}
+    inputTokens: {type: integer}
+    outputTokens: {type: integer}
+    cacheReadTokens: {type: integer}
+    cacheWriteTokens: {type: integer}
+    activeElapsedMs: {type: integer, format: int64}
+    channel: {type: string}
+    callerId: {type: string}
+    scopeKey: {type: string}
+    environmentId: {type: string}
+    imageDigest: {type: string}
+    status: {type: string}
+    turnCount: {type: integer}
+    waitRevision: {type: integer}
+    pendingApproval:
+      type: object
+      additionalProperties: true
+    lastApprovalDecision:
+      type: object
+      additionalProperties: true
+    errorMessage: {type: string}
+    createdBy: {type: string}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+
+AutopilotSessionEvent:
+  type: object
+  required: [id, sessionId, seq, kind, createdAt]
+  properties:
+    id: {type: string}
+    sessionId: {type: string}
+    seq: {type: integer}
+    kind: {type: string}
+    actorId: {type: string}
+    payload: {}
+    createdAt: {type: string, format: date-time}
+
+AutopilotSaveAgentRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, agent]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    expectedRevision: {type: integer, minimum: 0}
+    agent: {$ref: '#/AutopilotManagedAgent'}
+
+AutopilotPublishAgentRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    expectedDraftRevision: {type: integer, minimum: 1}
+    previewDigest: {type: string, minLength: 1}
+
+AutopilotPublishPreviewRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+
+AutopilotPublishPreview:
+  type: object
+  required: [draftRevision, previewDigest, automationAvailable, interactionAvailable, blockers]
+  properties:
+    draftRevision: {type: integer}
+    previewDigest: {type: string}
+    model: {type: string}
+    runtime: {type: string}
+    environmentId: {type: string}
+    imageDigest: {type: string}
+    automationAvailable: {type: boolean}
+    interactionAvailable: {type: boolean}
+    blockers:
+      type: array
+      items: {type: string}
+
+AutopilotPublishPreviewEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/AutopilotPublishPreview'}
+
+AutopilotEmployeeSource:
+  type: object
+  required: [employeeId, revision, configurationDigest]
+  properties:
+    employeeId: {type: string}
+    revision: {type: integer}
+    configurationDigest: {type: string}
+
+AutopilotEmployeeImportPreviewRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, employeeId]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    employeeId: {type: string, minLength: 1}
+    agentId: {type: string, minLength: 1}
+    expectedDraftRevision: {type: integer, minimum: 1}
+
+AutopilotEmployeeImportApplyRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, employeeId, revision, configurationDigest, fields]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    employeeId: {type: string, minLength: 1}
+    agentId: {type: string, minLength: 1}
+    expectedDraftRevision: {type: integer, minimum: 1}
+    revision: {type: integer, minimum: 1}
+    configurationDigest: {type: string, minLength: 1}
+    slug: {type: string}
+    fields:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items: {type: string, enum: [name, responsibility, instructions, model, skills, mcpBindings]}
+
+AutopilotEmployeeImportPreview:
+  type: object
+  required: [employeeId, revision, configurationDigest, fields, unavailable]
+  properties:
+    employeeId: {type: string}
+    revision: {type: integer}
+    configurationDigest: {type: string}
+    fields:
+      type: array
+      items:
+        type: object
+        required: [field, status]
+        properties:
+          field: {type: string, enum: [name, responsibility, instructions, model, skills, mcpBindings]}
+          status: {type: string, enum: [available, unchanged, sourceChanged, draftChanged, conflict]}
+          baseline: {}
+          current: {}
+          incoming: {}
+    unavailable:
+      type: array
+      items:
+        type: object
+        required: [field, reason]
+        properties:
+          field: {type: string}
+          reason: {type: string}
+
+AutopilotEmployeeImportPreviewEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/AutopilotEmployeeImportPreview'}
+
+AutopilotPublishedAgentSummary:
+  type: object
+  required: [agentId, name, version, executionDigest, compatibility]
+  properties:
+    agentId: {type: string}
+    name: {type: string}
+    version: {type: integer}
+    executionDigest: {type: string}
+    compatibility: {type: string, enum: [available, unavailable]}
+    reason: {type: string}
+    environmentId: {type: string}
+
+AutopilotPublishedAgentListEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: array
+      items: {$ref: '#/AutopilotPublishedAgentSummary'}
+    nextCursor: {type: string}
+
+AutopilotBindIMRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, provider, credentials]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    provider: {type: string, minLength: 1}
+    botName: {type: string}
+    credentials:
+      type: object
+      additionalProperties: {type: string}
+
+AutopilotSetIMStateRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, enabled]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    enabled: {type: boolean}
+
+AutopilotCreateSessionRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    workspaceId: {type: string}
+    agentVersion: {type: integer, minimum: 0}
+    channel: {type: string}
+    callerId: {type: string}
+    scopeKey: {type: string}
+    initialMessage: {type: string}
+    idempotencyKey:
+      type: string
+      maxLength: 200
+      description: Reuse the same key and input to recover the original session creation receipt for this caller and agent.
+
+AutopilotPostSessionEventRequest:
+  type: object
+  additionalProperties: false
+  required: [type]
+  properties:
+    workspaceId: {type: string}
+    type: {type: string, enum: [user.message, tool.approval, session.terminate]}
+    text: {type: string}
+    approvalId: {type: string}
+    expectedWaitRevision: {type: integer, minimum: 0}
+    approved: {type: boolean}
+    reason: {type: string}
+
+AutopilotManagedAgentEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/AutopilotManagedAgent'}
+
+AutopilotManagedAgentListEnvelope:
+  type: object
+  required: [code, info, data, total]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: array
+      items: {$ref: '#/AutopilotManagedAgent'}
+    total: {type: integer}
+
+AutopilotManagedAgentDeleteEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: object
+      required: [deleted]
+      properties:
+        deleted: {type: boolean}
+
+AutopilotManagedAgentVersionEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/AutopilotManagedAgentVersion'}
+
+AutopilotSessionEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/AutopilotSession'}
+
+AutopilotSessionListEnvelope:
+  type: object
+  required: [code, info, data, total]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: array
+      items: {$ref: '#/AutopilotSession'}
+    total: {type: integer}
+
+AutopilotSessionDetailEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: object
+      required: [session, events]
+      properties:
+        session: {$ref: '#/AutopilotSession'}
+        events:
+          type: array
+          items: {$ref: '#/AutopilotSessionEvent'}
+
+AutopilotReleaseAvailabilityRequest:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, availability]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    availability: {type: string, enum: [available, draining, revoked]}
+
+AutopilotReleaseAvailabilityEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: object
+      required: [availability]
+      properties:
+        availability: {type: string, enum: [available, draining, revoked]}
+
+AutopilotAgentUsageListEnvelope:
+  type: object
+  required: [code, info, data, total]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: array
+      items:
+        type: object
+        required: [agentVersion, kind]
+        properties:
+          definitionId: {type: string}
+          revision: {type: integer}
+          nodeId: {type: string}
+          agentVersion: {type: integer}
+          kind: {type: string, enum: [draft, published, run, trial, pending_trigger, subscription, session]}
+          runId: {type: string}
+          sessionId: {type: string}
+    total: {type: integer}

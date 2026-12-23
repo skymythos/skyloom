@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+package fusion.sandboxaccess.v1;
+
+option go_package = "github.com/SkyMythos-ai/fusion-harness/contracts/gen/go/fusion/sandboxaccess/v1;sandboxaccessv1";
+
+// SandboxAccessService is the authenticated server-to-server route resolver
+// used by Sandbox Gateway. Browser traffic never calls this service directly.
+service SandboxAccessService {
+  rpc ResolveRoute(ResolveRouteRequest) returns (ResolveRouteResponse);
+  rpc ResolveRunnerRoute(ResolveRunnerRouteRequest) returns (ResolveRunnerRouteResponse);
+}
+
+// ResolveRunnerRouteRequest contains only an opaque Sandbox route identifier.
+// The Gateway resolves the current provider observation on every connection;
+// Pod addresses are never persisted as routing authority.
+message ResolveRunnerRouteRequest {
+  string route_id = 1;
+}
+
+message ResolveRunnerRouteResponse {
+  string upstream = 1;
+  string upstream_bearer = 2;
+  uint64 runtime_generation = 3;
+  // For a nested Provider relay, Gateway forwards this opaque value as
+  // x-fusion-runner-route-id metadata to the upstream relay. Empty means the
+  // upstream is a direct Runner observation.
+  string upstream_route_id = 4;
+}
+
+enum SandboxApp {
+  SANDBOX_APP_UNSPECIFIED = 0;
+  SANDBOX_APP_AGENT = 1;
+  SANDBOX_APP_TERMINAL = 2;
+  SANDBOX_APP_SESSION_TERMINAL = 3;
+}
+
+// SandboxAccessGrant is a short-lived encrypted browser capability. It binds
+// identity and fencing data only; Sandbox addresses and Runner credentials are
+// resolved server-to-server for every connection attempt.
+message SandboxAccessGrant {
+  string grant_id = 1;
+  string subject_id = 2;
+  string workspace_id = 3;
+  string task_id = 4;
+  uint64 runtime_generation = 5;
+  int64 issued_at_unix_millis = 6;
+  int64 expires_at_unix_millis = 7;
+  repeated SandboxApp allowed_apps = 8;
+  // target is the canonical app-relative route sealed into this grant. Empty
+  // selects the app root; attempt-scoped Agent/Session Terminal grants carry
+  // g/{generation}/worknodes/{stage}/attempts/{attempt}/.
+  string target = 9;
+}
+
+message ResolveRouteRequest {
+  SandboxAccessGrant grant = 1;
+  SandboxApp app = 2;
+}
+
+message ResolveRouteResponse {
+  string upstream = 1;
+  string upstream_bearer = 2;
+  uint64 runtime_generation = 3;
+  int64 expires_at_unix_millis = 4;
+}

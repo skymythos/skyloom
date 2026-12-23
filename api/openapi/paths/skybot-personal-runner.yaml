@@ -1,0 +1,271 @@
+status:
+  get:
+    tags: [skybot-personal-runner]
+    operationId: skybotPersonalRunnerStatus
+    summary: SkyBot 个人 Runner status。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerStatusEnvelope}
+      default:
+        $ref: '#/components/responses/RunnerError'
+pair:
+  post:
+    tags: [skybot-personal-runner]
+    operationId: skybotPersonalRunnerPair
+    summary: SkyBot 个人 Runner pair。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerEmpty}
+    responses:
+      '201':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerPairingEnvelope}
+      default:
+        $ref: '#/components/responses/RunnerError'
+connect:
+  post:
+    tags: [skybot-personal-runner]
+    operationId: skybotPersonalRunnerConnect
+    summary: SkyBot 个人 Runner connect。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerEmpty}
+    responses:
+      '202':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerJobEnvelope}
+      default:
+        $ref: '#/components/responses/RunnerError'
+disconnect:
+  post:
+    tags: [skybot-personal-runner]
+    operationId: skybotPersonalRunnerDisconnect
+    summary: SkyBot 个人 Runner disconnect。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerEmpty}
+    responses:
+      '202':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerJobEnvelope}
+      default:
+        $ref: '#/components/responses/RunnerError'
+refresh:
+  post:
+    tags: [skybot-personal-runner]
+    operationId: skybotPersonalRunnerRefresh
+    summary: SkyBot 个人 Runner refresh。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerEmpty}
+    responses:
+      '202':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerJobEnvelope}
+      default:
+        $ref: '#/components/responses/RunnerError'
+unpair:
+  post:
+    tags: [skybot-personal-runner]
+    operationId: skybotPersonalRunnerUnpair
+    summary: SkyBot 个人 Runner unpair。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerEmpty}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerEmptyEnvelope}
+      default:
+        $ref: '#/components/responses/RunnerError'
+chatRun:
+  post:
+    tags: [skybot-personal-runner]
+    operationId: skybotPersonalRunnerChatRun
+    summary: SkyBot 个人 Runner chatRun。
+    security:
+      - sessionCookie: []
+    parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, minLength: 1}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerInferenceRequest}
+    responses:
+      '202':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerJobReferenceEnvelope}
+      default:
+        $ref: '#/components/responses/RunnerError'
+taskRun:
+  post:
+    tags: [skybot-personal-runner]
+    operationId: skybotPersonalRunnerTaskRun
+    summary: SkyBot 个人 Runner taskRun。
+    security:
+      - sessionCookie: []
+    parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, minLength: 1}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerInferenceRequest}
+    responses:
+      '202':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerJobReferenceEnvelope}
+      default:
+        $ref: '#/components/responses/RunnerError'
+cancel:
+  post:
+    tags: [skybot-personal-runner]
+    operationId: skybotPersonalRunnerCancel
+    summary: SkyBot 个人 Runner cancel。
+    security:
+      - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerCancelRequest}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerEmptyEnvelope}
+      default:
+        $ref: '#/components/responses/RunnerError'
+result:
+  get:
+    tags: [skybot-personal-runner]
+    operationId: skybotPersonalRunnerResult
+    summary: SkyBot 个人 Runner result。
+    security:
+      - sessionCookie: []
+    parameters:
+      - {name: workspaceId, in: query, required: true, schema: {type: string}}
+      - {name: jobId, in: query, required: true, schema: {type: string}}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerResultEnvelope}
+      default:
+        $ref: '#/components/responses/RunnerError'
+devicePair:
+  post:
+    tags: [skybot-personal-runner]
+    operationId: skybotPersonalRunnerDevicePair
+    summary: SkyBot 个人 Runner devicePair。
+    security:
+      []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerPairRequest}
+    responses:
+      '201':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerDeviceEnvelope}
+      default:
+        $ref: '#/components/responses/RunnerError'
+deviceClaim:
+  post:
+    tags: [skybot-personal-runner]
+    operationId: skybotPersonalRunnerDeviceClaim
+    summary: SkyBot 个人 Runner deviceClaim。
+    security:
+      - personalRunnerToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerClaimRequest}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerClaimEnvelope}
+      default:
+        $ref: '#/components/responses/RunnerError'
+deviceComplete:
+  post:
+    tags: [skybot-personal-runner]
+    operationId: skybotPersonalRunnerDeviceComplete
+    summary: SkyBot 个人 Runner deviceComplete。
+    security:
+      - personalRunnerToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerCompleteRequest}
+    responses:
+      '200':
+        description: 成功。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-personal-runner.yaml#/RunnerEmptyEnvelope}
+      default:
+        $ref: '#/components/responses/RunnerError'
+components:
+  responses:
+    RunnerError:
+      description: 认证、权限、参数、状态冲突或服务不可用。
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/PlatformConfigErrorEnvelope

@@ -1,0 +1,17 @@
+go 1.26.9
+
+toolchain go1.27.5
+
+use (
+	./components/agent-runner
+	./components/control-plane
+	./components/helpers
+	./components/lark-mcp
+	./components/mcp-gateway
+	./components/sandbox-gateway
+	./components/sandbox/agent-sandbox
+	./contracts
+	./libraries
+	./third_party/acp-go-sdk
+	./third_party/acp-go-sdk/cmd/generate
+)

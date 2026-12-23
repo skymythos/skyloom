@@ -1,0 +1,44 @@
+{
+  "ok": true,
+  "file": "AGYComplianceAlgebra.lean",
+  "primary": {
+    "ok": true,
+    "exit_code": 0,
+    "theorems": [
+      "saas_forbids_consumer_agy",
+      "group_chat_never_admitted",
+      "tainted_env_never_admitted",
+      "admitted_implies_strict_agy_runtime"
+    ],
+    "axioms": {
+      "saas_forbids_consumer_agy": [],
+      "group_chat_never_admitted": [],
+      "tainted_env_never_admitted": [],
+      "admitted_implies_strict_agy_runtime": [
+        "propext"
+      ]
+    },
+    "forbidden_axioms": [],
+    "errors": [],
+    "reason": ""
+  },
+  "mutants": [
+    {
+      "name": "custom_axiom",
+      "caught": true,
+      "reason": "declared_axiom:bypass_clause6",
+      "forbidden_axioms": [
+        "allow_saas_proxy:bypass_clause6",
+        "declared_axiom:bypass_clause6"
+      ]
+    },
+    {
+      "name": "uses_sorry",
+      "caught": true,
+      "reason": "skip_proof:sorryAx",
+      "forbidden_axioms": [
+        "skip_proof:sorryAx"
+      ]
+    }
+  ]
+}

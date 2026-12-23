@@ -1,0 +1,37 @@
+{
+  "id": "skybot-schedule-backend",
+  "sync_commit": "d24482d6e21d78824d21f9bfc96b1ff5dd048ce8",
+  "specs": [
+    {
+      "engine": "tlc",
+      "spec": "SkyBotScheduleBackend.tla",
+      "config": "SkyBotScheduleBackend.cfg",
+      "mutants_dir": "mutants"
+    },
+    {
+      "engine": "lean4",
+      "spec": "ScheduleBackendAlgebra.lean",
+      "mutants_dir": "lean_mutants"
+    }
+  ],
+  "covered_paths": [
+    "components/control-plane/internal/bot/chat/sandbox_wake_worker.go",
+    "components/control-plane/internal/bot/chat/schedule_backend_test.go",
+    "components/control-plane/internal/bot/chat/schedule_mcp_tools.go",
+    "components/control-plane/internal/bot/chat/schedule_policy.go",
+    "components/control-plane/internal/bot/chat/schedule_reconciler.go",
+    "components/control-plane/internal/bot/chat/schedule_report_source_test.go",
+    "components/control-plane/internal/bot/chat/schedule_store_postgres_triage.go",
+    "components/control-plane/internal/bot/schedule/recovery.go"
+  ],
+  "covered_sha256": {
+    "components/control-plane/internal/bot/chat/sandbox_wake_worker.go": "3f9071cbf39e4e571386b79add0e981a38920b67d341e03697fd7dcebd850d2e",
+    "components/control-plane/internal/bot/chat/schedule_backend_test.go": "00f425f2afc2b10b4a9b6963571b753abd2efc30f28bc814a8688e3049142097",
+    "components/control-plane/internal/bot/chat/schedule_mcp_tools.go": "046c1668ec8434666cac5989efaa9a3d585dbd3f5ae46bee5cee4fe2fb8cd591",
+    "components/control-plane/internal/bot/chat/schedule_policy.go": "a82a43cf814cd538fd63fff9169000d4a806916cd8a938e01a9f539cff078cef",
+    "components/control-plane/internal/bot/chat/schedule_reconciler.go": "f563c95da8ac7baa797beff114ac4b6b555e5135be7f82e8245611e6ed720b48",
+    "components/control-plane/internal/bot/chat/schedule_report_source_test.go": "8c405545f9b502ddfac9972a52aa69ece3d8027ee66ee01f72a644543890fe37",
+    "components/control-plane/internal/bot/chat/schedule_store_postgres_triage.go": "7cae94d2087bba735545884521f511e5c976100e9bf20a74a6387e36751e0a7a",
+    "components/control-plane/internal/bot/schedule/recovery.go": "bcd91718c8112fca359e2d9c0de09bc48dc3503788420b12e0ebea4e4194e5b7"
+  }
+}

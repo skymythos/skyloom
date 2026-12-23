@@ -1,0 +1,2602 @@
+{
+  "coworkDefinitionList":
+    {
+      "get":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkDefinitionList",
+          "summary": "Cowork definition-list",
+          "security": [{ "sessionCookie": [] }],
+          "responses":
+            {
+              "200":
+                {
+                  "description": "Cowork result",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "type": "array",
+                                      "items":
+                                        {
+                                          "$ref": "#/components/schemas/CoworkDefinition",
+                                        },
+                                    },
+                                  "total": { "type": "integer", "minimum": 0 },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid request" },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "404": { "description": "Resource not found" },
+              "409": { "description": "Revision or idempotency conflict" },
+              "503": { "description": "Worker unavailable" },
+            },
+          "parameters":
+            [
+              {
+                "name": "workspaceId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string" },
+              },
+            ],
+        },
+    },
+  "coworkDefinitionGet":
+    {
+      "get":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkDefinitionGet",
+          "summary": "Cowork definition-get",
+          "security": [{ "sessionCookie": [] }],
+          "responses":
+            {
+              "200":
+                {
+                  "description": "Cowork result",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "$ref": "#/components/schemas/CoworkDefinition",
+                                    },
+                                  "total": { "type": "integer", "minimum": 0 },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid request" },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "404": { "description": "Resource not found" },
+              "409": { "description": "Revision or idempotency conflict" },
+              "503": { "description": "Worker unavailable" },
+            },
+          "parameters":
+            [
+              { "name": "conversionPreview", "in": "query", "schema": { "type": "boolean" } },
+              { "name": "sourceRevision", "in": "query", "schema": { "type": "integer", "minimum": 1 } },
+              {
+                "name": "workspaceId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string" },
+              },
+              {
+                "name": "definitionId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string" },
+              },
+            ],
+        },
+    },
+  "coworkRevisionGet":
+    {
+      "get":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkRevisionGet",
+          "summary": "Cowork revision-get",
+          "security": [{ "sessionCookie": [] }],
+          "responses":
+            {
+              "200":
+                {
+                  "description": "Cowork result",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "$ref": "#/components/schemas/CoworkRevision",
+                                    },
+                                  "total": { "type": "integer", "minimum": 0 },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid request" },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "404": { "description": "Resource not found" },
+              "409": { "description": "Revision or idempotency conflict" },
+              "503": { "description": "Worker unavailable" },
+            },
+          "parameters":
+            [
+              {
+                "name": "workspaceId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string" },
+              },
+              {
+                "name": "definitionId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string" },
+              },
+              {
+                "name": "revision",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "integer", "minimum": 0 },
+              },
+            ],
+        },
+    },
+  "coworkFlowSummaryList":
+    {
+      "get":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkFlowSummaryList",
+          "summary": "Cowork flow-summary-list",
+          "description": "Lists the summary of each flow that is not deleted, ordered by ID. One item has the draft state, the latest published revision and the latest Run that is not a trial. It has no prompts or other definition content.",
+          "security": [{ "sessionCookie": [] }],
+          "responses":
+            {
+              "200":
+                {
+                  "description": "Cowork result",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "type": "array",
+                                      "items":
+                                        {
+                                          "$ref": "#/components/schemas/CoworkFlowOverview",
+                                        },
+                                    },
+                                  "total": { "type": "integer", "minimum": 0 },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid request" },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "503": { "description": "Cowork store unavailable" },
+            },
+          "parameters":
+            [
+              {
+                "name": "workspaceId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string" },
+              },
+            ],
+        },
+    },
+  "coworkRunList":
+    {
+      "get":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkRunList",
+          "summary": "Cowork run-list",
+          "description": "Lists one page of Runs, newest first. Items have no nodes and no inputs, and have conclusion. Without filters the page has the latest 200 Runs. nextCursor is present when more Runs exist; send it as before to read the next page.",
+          "security": [{ "sessionCookie": [] }, { "openApiKey": [] }],
+          "responses":
+            {
+              "200":
+                {
+                  "description": "Cowork result",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "type": "array",
+                                      "items":
+                                        {
+                                          "$ref": "#/components/schemas/CoworkRun",
+                                        },
+                                    },
+                                  "total":
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "description": "Item count of this page.",
+                                    },
+                                  "nextCursor":
+                                    {
+                                      "type": "string",
+                                      "description": "Cursor of the next page. Absent on the last page.",
+                                    },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid request" },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "404": { "description": "Resource not found" },
+              "409": { "description": "Revision or idempotency conflict" },
+              "503": { "description": "Worker unavailable" },
+            },
+          "parameters":
+            [
+              {
+                "name": "workspaceId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string" },
+              },
+              {
+                "name": "definitionId",
+                "in": "query",
+                "required": false,
+                "description": "Only Runs of this flow.",
+                "schema": { "type": "string", "maxLength": 100 },
+              },
+              {
+                "name": "status",
+                "in": "query",
+                "required": false,
+                "description": "Only Runs with one of these statuses. Repeat the parameter for more than one status.",
+                "style": "form",
+                "explode": true,
+                "schema":
+                  {
+                    "type": "array",
+                    "items":
+                      {
+                        "type": "string",
+                        "enum":
+                          [
+                            "queued",
+                            "running",
+                            "waiting",
+                            "canceling",
+                            "succeeded",
+                            "failed",
+                            "canceled",
+                          ],
+                      },
+                  },
+              },
+              {
+                "name": "limit",
+                "in": "query",
+                "required": false,
+                "description": "Page size. The default is 200. A value less than 1 or more than 200 returns 400 cowork.invalid.",
+                "schema": { "type": "integer", "minimum": 1, "maximum": 200 },
+              },
+              {
+                "name": "before",
+                "in": "query",
+                "required": false,
+                "description": "The nextCursor of the previous page.",
+                "schema": { "type": "string" },
+              },
+            ],
+        },
+    },
+  "coworkRunGet":
+    {
+      "get":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkRunGet",
+          "summary": "Cowork run-get",
+          "security": [{ "sessionCookie": [] }, { "openApiKey": [] }],
+          "responses":
+            {
+              "200":
+                {
+                  "description": "Cowork result",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "$ref": "#/components/schemas/CoworkRun",
+                                    },
+                                  "total": { "type": "integer", "minimum": 0 },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid request" },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "404": { "description": "Resource not found" },
+              "409": { "description": "Revision or idempotency conflict" },
+              "503": { "description": "Worker unavailable" },
+            },
+          "parameters":
+            [
+              {
+                "name": "workspaceId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string" },
+              },
+              {
+                "name": "runId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string" },
+              },
+            ],
+        },
+    },
+  "coworkDefinitionSave":
+    {
+      "post":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkDefinitionSave",
+          "summary": "Cowork definition-save",
+          "security": [{ "sessionCookie": [] }],
+          "parameters": [{ "name": "Idempotency-Key", "in": "header", "schema": { "type": "string" } }],
+          "responses":
+            {
+              "200":
+                {
+                  "description": "Cowork result",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "$ref": "#/components/schemas/CoworkDefinition",
+                                    },
+                                  "total": { "type": "integer", "minimum": 0 },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid request" },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "404": { "description": "Resource not found" },
+              "409": { "description": "Revision or idempotency conflict" },
+              "503": { "description": "Worker unavailable" },
+            },
+          "requestBody":
+            {
+              "required": true,
+              "content":
+                {
+                  "application/json":
+                    {
+                      "schema":
+                        { "$ref": "#/components/schemas/CoworkSaveRequest" },
+                    },
+                },
+            },
+        },
+    },
+  "coworkDefinitionCheck":
+    {
+      "post":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkDefinitionCheck",
+          "summary": "Cowork definition-check",
+          "security": [{ "sessionCookie": [] }],
+          "responses":
+            {
+              "200":
+                {
+                  "description": "Cowork result",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "$ref": "#/components/schemas/CoworkRevision",
+                                    },
+                                  "total": { "type": "integer", "minimum": 0 },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid request" },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "404": { "description": "Resource not found" },
+              "409": { "description": "Revision or idempotency conflict" },
+              "503": { "description": "Worker unavailable" },
+            },
+          "requestBody":
+            {
+              "required": true,
+              "content":
+                {
+                  "application/json":
+                    {
+                      "schema":
+                        { "$ref": "#/components/schemas/CoworkCheckRequest" },
+                    },
+                },
+            },
+        },
+    },
+  "coworkDefinitionPublish":
+    {
+      "post":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkDefinitionPublish",
+          "summary": "Cowork definition-publish",
+          "security": [{ "sessionCookie": [] }],
+          "parameters": [{ "name": "Idempotency-Key", "in": "header", "schema": { "type": "string" } }],
+          "responses":
+            {
+              "200":
+                {
+                  "description": "Cowork result",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "$ref": "#/components/schemas/CoworkRevision",
+                                    },
+                                  "total": { "type": "integer", "minimum": 0 },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid request" },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "404": { "description": "Resource not found" },
+              "409": { "description": "Revision or idempotency conflict" },
+              "503": { "description": "Worker unavailable" },
+            },
+          "requestBody":
+            {
+              "required": true,
+              "content":
+                {
+                  "application/json":
+                    {
+                      "schema":
+                        { "$ref": "#/components/schemas/CoworkPublishRequest" },
+                    },
+                },
+            },
+        },
+    },
+  "coworkDefinitionPause":
+    {
+      "post":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkDefinitionPause",
+          "summary": "Pause the triggers of one published flow",
+          "security": [{ "sessionCookie": [] }],
+          "parameters":
+            [
+              {
+                "name": "Idempotency-Key",
+                "in": "header",
+                "required": true,
+                "schema":
+                  { "type": "string", "minLength": 1, "maxLength": 200 },
+              },
+            ],
+          "requestBody":
+            {
+              "required": true,
+              "content":
+                {
+                  "application/json":
+                    {
+                      "schema":
+                        {
+                          "$ref": "#/components/schemas/CoworkLifecycleRequest",
+                        },
+                    },
+                },
+            },
+          "responses":
+            {
+              "200":
+                {
+                  "description": "Cowork result",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "$ref": "#/components/schemas/CoworkDefinition",
+                                    },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid request or unpublished flow" },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "404": { "description": "Flow not found" },
+              "409": { "description": "Revision conflict" },
+              "503": { "description": "Flow lifecycle store unavailable" },
+            },
+        },
+    },
+  "coworkDefinitionResume":
+    {
+      "post":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkDefinitionResume",
+          "summary": "Resume the triggers of one flow",
+          "security": [{ "sessionCookie": [] }],
+          "parameters":
+            [
+              {
+                "name": "Idempotency-Key",
+                "in": "header",
+                "required": true,
+                "schema":
+                  { "type": "string", "minLength": 1, "maxLength": 200 },
+              },
+            ],
+          "requestBody":
+            {
+              "required": true,
+              "content":
+                {
+                  "application/json":
+                    {
+                      "schema":
+                        {
+                          "$ref": "#/components/schemas/CoworkLifecycleRequest",
+                        },
+                    },
+                },
+            },
+          "responses":
+            {
+              "200":
+                {
+                  "description": "Cowork result",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "$ref": "#/components/schemas/CoworkDefinition",
+                                    },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid request or unpublished flow" },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "404": { "description": "Flow not found" },
+              "409": { "description": "Revision conflict" },
+              "503": { "description": "Flow lifecycle store unavailable" },
+            },
+        },
+    },
+  "coworkDefinitionDelete":
+    {
+      "post":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkDefinitionDelete",
+          "summary": "Delete one flow and disable its triggers",
+          "security": [{ "sessionCookie": [] }],
+          "parameters":
+            [
+              {
+                "name": "Idempotency-Key",
+                "in": "header",
+                "required": true,
+                "schema":
+                  { "type": "string", "minLength": 1, "maxLength": 200 },
+              },
+            ],
+          "requestBody":
+            {
+              "required": true,
+              "content":
+                {
+                  "application/json":
+                    {
+                      "schema":
+                        {
+                          "$ref": "#/components/schemas/CoworkLifecycleRequest",
+                        },
+                    },
+                },
+            },
+          "responses":
+            {
+              "200":
+                {
+                  "description": "Cowork result",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "type": "object",
+                                      "properties":
+                                        { "deleted": { "type": "boolean" } },
+                                      "required": ["deleted"],
+                                    },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid request or unpublished flow" },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "404": { "description": "Flow not found" },
+              "409":
+                {
+                  "description": "Flow has an unfinished Run",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code":
+                                    {
+                                      "type": "string",
+                                      "enum":
+                                        [
+                                          "cowork.flow_active",
+                                          "cowork.flow_in_use",
+                                        ],
+                                    },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "$ref": "#/components/schemas/CoworkFlowConflict",
+                                    },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "503": { "description": "Flow lifecycle store unavailable" },
+            },
+        },
+    },
+  "coworkRunCreate":
+    {
+      "post":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkRunCreate",
+          "summary": "Cowork run-create",
+          "security": [{ "sessionCookie": [] }],
+          "responses":
+            {
+              "202":
+                {
+                  "description": "Cowork result",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "$ref": "#/components/schemas/CoworkRun",
+                                    },
+                                  "total": { "type": "integer", "minimum": 0 },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid request" },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "404": { "description": "Resource not found" },
+              "409": { "description": "Revision or idempotency conflict" },
+              "503": { "description": "Worker unavailable" },
+            },
+          "requestBody":
+            {
+              "required": true,
+              "content":
+                {
+                  "application/json":
+                    {
+                      "schema":
+                        { "$ref": "#/components/schemas/CoworkInvokeRequest" },
+                    },
+                },
+            },
+          "parameters":
+            [
+              {
+                "name": "Idempotency-Key",
+                "in": "header",
+                "required": true,
+                "schema":
+                  { "type": "string", "minLength": 1, "maxLength": 200 },
+              },
+            ],
+        },
+    },
+  "coworkRunTrial":
+    {
+      "post":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkRunTrial",
+          "summary": "Trial-run the current flow draft",
+          "description": "Freezes the current draft and creates a trial Run at once, without the busy check. A trial does not take a published revision number. It sends no notification and its events are not delivered and do not trigger subscriptions. When the draft references an environment, only a workspace admin can trial-run it.",
+          "security": [{ "sessionCookie": [] }],
+          "parameters":
+            [
+              {
+                "name": "Idempotency-Key",
+                "in": "header",
+                "required": true,
+                "schema":
+                  { "type": "string", "minLength": 1, "maxLength": 200 },
+              },
+            ],
+          "requestBody":
+            {
+              "required": true,
+              "content":
+                {
+                  "application/json":
+                    {
+                      "schema":
+                        { "$ref": "#/components/schemas/CoworkTrialRequest" },
+                    },
+                },
+            },
+          "responses":
+            {
+              "202":
+                {
+                  "description": "The trial Run",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "$ref": "#/components/schemas/CoworkRun",
+                                    },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400":
+                { "description": "Invalid draft, inputs or Idempotency-Key" },
+              "401": { "description": "Authentication required" },
+              "403":
+                {
+                  "description": "Workspace access denied, or a member trial-runs a draft that references an environment",
+                },
+              "404": { "description": "Flow not found" },
+              "409": { "description": "Idempotency conflict" },
+              "503": { "description": "Worker unavailable" },
+            },
+        },
+    },
+  "coworkRunCancel":
+    {
+      "post":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkRunCancel",
+          "summary": "Cowork run-cancel",
+          "description": "Cancels a queued, running or waiting Run. The open approval waits of the Run close in the same transaction.",
+          "security": [{ "sessionCookie": [] }],
+          "responses":
+            {
+              "200":
+                {
+                  "description": "Cowork result",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "type": "object",
+                                      "additionalProperties": true,
+                                    },
+                                  "total": { "type": "integer", "minimum": 0 },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid request" },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "404": { "description": "Resource not found" },
+              "409": { "description": "Revision or idempotency conflict" },
+              "503": { "description": "Worker unavailable" },
+            },
+          "requestBody":
+            {
+              "required": true,
+              "content":
+                {
+                  "application/json":
+                    {
+                      "schema":
+                        { "$ref": "#/components/schemas/CoworkCancelRequest" },
+                    },
+                },
+            },
+        },
+    },
+  "coworkRunRecover":
+    {
+      "post":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkRunRecover",
+          "summary": "Accept or retrieve one idempotent Run recovery command",
+          "security": [{ "sessionCookie": [] }],
+          "parameters":
+            [
+              {
+                "name": "Idempotency-Key",
+                "in": "header",
+                "required": true,
+                "schema":
+                  { "type": "string", "minLength": 1, "maxLength": 200 },
+              },
+            ],
+          "requestBody":
+            {
+              "required": true,
+              "content":
+                {
+                  "application/json":
+                    {
+                      "schema":
+                        {
+                          "$ref": "#/components/schemas/CoworkRecoveryRequest",
+                        },
+                    },
+                },
+            },
+          "responses":
+            {
+              "202":
+                {
+                  "description": "Recovery command accepted or its durable status returned",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "$ref": "#/components/schemas/CoworkRecoveryOperation",
+                                    },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid recovery request" },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "404": { "description": "Run not found" },
+              "409":
+                { "description": "Recovery command or generation conflict" },
+              "503": { "description": "Recovery dependency unavailable" },
+            },
+        },
+    },
+  "coworkRecoveryGet":
+    {
+      "get":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkRecoveryGet",
+          "summary": "Read the durable status of a Run recovery command",
+          "security": [{ "sessionCookie": [] }],
+          "parameters":
+            [
+              {
+                "name": "workspaceId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string", "minLength": 1 },
+              },
+              {
+                "name": "runId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string", "minLength": 1 },
+              },
+              {
+                "name": "commandId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string", "minLength": 1 },
+              },
+            ],
+          "responses":
+            {
+              "200":
+                {
+                  "description": "Durable recovery command status",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "$ref": "#/components/schemas/CoworkRecoveryOperation",
+                                    },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid recovery query" },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "404": { "description": "Recovery command not found" },
+              "503": { "description": "Recovery dependency unavailable" },
+            },
+        },
+    },
+  "coworkWaitList":
+    {
+      "get":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkWaitList",
+          "deprecated": true,
+          "summary": "Return an empty list for removed Automation approvals",
+          "security": [{ "sessionCookie": [] }],
+          "parameters":
+            [
+              {
+                "name": "workspaceId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string", "minLength": 1 },
+              },
+            ],
+          "responses":
+            {
+              "200":
+                {
+                  "headers": { "X-Fusion-Inbox-Retired": { "schema": { "type": "string", "enum": ["1"] }, "description": "审批来源已退役，允许短期复用空结果。" } },
+                  "description": "Empty list; Automation approvals have been removed",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "type": "array",
+                                      "items":
+                                        {
+                                          "$ref": "#/components/schemas/CoworkWait",
+                                        },
+                                    },
+                                  "total": { "type": "integer", "minimum": 0 },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "503": { "description": "Wait store unavailable" },
+            },
+        },
+    },
+  "coworkWaitResolve":
+    {
+      "post":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkWaitResolve",
+          "deprecated": true,
+          "summary": "Removed approval endpoint",
+          "description": "Automation approvals have been removed. Authorized requests return 404 without changing the Run. Historical approval records are retained.",
+          "security": [{ "sessionCookie": [] }],
+          "parameters":
+            [
+              {
+                "name": "Idempotency-Key",
+                "in": "header",
+                "required": true,
+                "schema":
+                  { "type": "string", "minLength": 1, "maxLength": 200 },
+              },
+            ],
+          "requestBody":
+            {
+              "required": true,
+              "content":
+                {
+                  "application/json":
+                    {
+                      "schema":
+                        {
+                          "$ref": "#/components/schemas/CoworkWaitResolveRequest",
+                        },
+                    },
+                },
+            },
+          "responses":
+            {
+              "200":
+                {
+                  "description": "The wait with its decision",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "$ref": "#/components/schemas/CoworkWait",
+                                    },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid wait id or decision" },
+              "401": { "description": "Authentication required" },
+              "403":
+                {
+                  "description": "Caller is not an approver or workspace admin",
+                },
+              "404": { "description": "Wait or Run not found" },
+              "409":
+                {
+                  "description": "Opposite decision, closed wait or pending recovery",
+                },
+              "503": { "description": "Wait store unavailable" },
+            },
+        },
+    },
+  "coworkFlowTriggerGet":
+    {
+      "get":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkFlowTriggerGet",
+          "summary": "Read the trigger of the latest published flow revision",
+          "description": "webhookUrl is set for webhook and event triggers. It is a path when the deployment has no public base URL. For webhook it is the flow webhook URL and secret is the HMAC key for X-Cowork-Signature; the webhook trigger is deprecated, use agentFlowsRunCreate. For event it is the global Connector ingress URL; connectorId and eventTypes identify the subscription. Event signing keys are available only through the platform administration API.",
+          "security": [{ "sessionCookie": [] }],
+          "parameters":
+            [
+              {
+                "name": "workspaceId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string", "minLength": 1 },
+              },
+              {
+                "name": "definitionId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string", "minLength": 1 },
+              },
+            ],
+          "responses":
+            {
+              "200":
+                {
+                  "description": "The published trigger",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "$ref": "#/components/schemas/CoworkFlowTrigger",
+                                    },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "404": { "description": "Flow not found or never published" },
+              "503": { "description": "Webhook or Connector event root secret unavailable" },
+            },
+        },
+    },
+  "coworkArtifactDownload":
+    {
+      "get":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkArtifactDownload",
+          "summary": "Create a short-lived download URL for one Run artifact",
+          "description": "The uri must appear in the files output of a node of the Run and must start with s3://<bucket>/<workspaceId>/runs/<runId>/. Otherwise the response is 404. The presigned URL uses the browser-reachable object store endpoint and expires after 5 minutes.",
+          "security": [{ "sessionCookie": [] }],
+          "parameters":
+            [
+              {
+                "name": "workspaceId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string", "minLength": 1 },
+              },
+              {
+                "name": "runId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string", "minLength": 1 },
+              },
+              {
+                "name": "uri",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string", "minLength": 1 },
+              },
+            ],
+          "responses":
+            {
+              "200":
+                {
+                  "description": "The presigned download URL",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "$ref": "#/components/schemas/CoworkArtifactLink",
+                                    },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "404": { "description": "Run or artifact not found" },
+              "503": { "description": "Artifact downloads are not configured" },
+            },
+        },
+    },
+  "coworkModelList":
+    {
+      "get":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkModelList",
+          "summary": "List the models that the workspace can use on the platform gateway",
+          "description": "The platform LLM gateway supplies the list. A model is listed when its gateway has a platform LLM key. Workspace and personal keys are not used by new Automation runs. The Worker is not called, so the list is available without a Worker. The key is the only valid value of a node Model field. The response never contains a base URL or a secret.",
+          "security": [{ "sessionCookie": [] }],
+          "parameters":
+            [
+              {
+                "name": "workspaceId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string", "minLength": 1 },
+              },
+            ],
+          "responses":
+            {
+              "200":
+                {
+                  "description": "Models that the workspace can use",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "type": "array",
+                                      "items":
+                                        {
+                                          "$ref": "#/components/schemas/CoworkWorkerModel",
+                                        },
+                                    },
+                                  "total": { "type": "integer", "minimum": 0 },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+              "503": { "description": "Platform gateway unavailable" },
+            },
+        },
+    },
+  "coworkSchedulePreview":
+    {
+      "get":
+        {
+          "tags": ["cowork"],
+          "operationId": "coworkSchedulePreview",
+          "summary": "List the next activations of a flow schedule",
+          "description": "The control plane checks the cron with the parser that it uses for the CronJob. It accepts only the numeric five-field syntax. The activations follow the Kubernetes CronJob controller in the IANA timezone: a wall-clock time that a daylight-saving change skips does not fire, and a repeated wall-clock time fires twice. An empty timezone is UTC. The list is shorter than count when the cron stops firing within five years.",
+          "security": [{ "sessionCookie": [] }],
+          "parameters":
+            [
+              {
+                "name": "workspaceId",
+                "in": "query",
+                "required": true,
+                "schema": { "type": "string", "minLength": 1 },
+              },
+              {
+                "name": "cron",
+                "in": "query",
+                "required": true,
+                "schema":
+                  { "type": "string", "minLength": 1, "maxLength": 200 },
+              },
+              {
+                "name": "timezone",
+                "in": "query",
+                "required": false,
+                "schema": { "type": "string", "maxLength": 100 },
+              },
+              {
+                "name": "count",
+                "in": "query",
+                "required": false,
+                "schema":
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10,
+                    "default": 5,
+                  },
+              },
+            ],
+          "responses":
+            {
+              "200":
+                {
+                  "description": "The next activations",
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "code": { "type": "string" },
+                                  "info": { "type": "string" },
+                                  "data":
+                                    {
+                                      "$ref": "#/components/schemas/CoworkSchedulePreview",
+                                    },
+                                },
+                              "required": ["code", "info", "data"],
+                            },
+                        },
+                    },
+                },
+              "400": { "description": "Invalid cron, timezone or count" },
+              "401": { "description": "Authentication required" },
+              "403": { "description": "Workspace access denied" },
+            },
+        },
+    },
+  "components":
+    {
+      "schemas":
+        {
+          "CoworkWorkerModel":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "key": { "type": "string" },
+                  "modelId": { "type": "string" },
+                  "pricingKnown": { "type": "boolean" },
+                },
+              "required": ["key", "modelId", "pricingKnown"],
+            },
+          "CoworkSchedulePreview":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "nextRuns":
+                    {
+                      "type": "array",
+                      "description": "Activations in RFC 3339 with the offset of the timezone, earliest first.",
+                      "items": { "type": "string", "format": "date-time" },
+                    },
+                },
+              "required": ["nextRuns"],
+            },
+          "CoworkArtifactLink":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "url": { "type": "string", "format": "uri" },
+                  "expiresAt": { "type": "string", "format": "date-time" },
+                },
+              "required": ["url", "expiresAt"],
+            },
+          "CoworkField":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "name": { "type": "string" },
+                  "type":
+                    {
+                      "type": "string",
+                      "enum":
+                        ["string", "string[]", "number", "boolean", "object"],
+                    },
+                  "required": { "type": "boolean" },
+                  "source": { "type": "string" },
+                },
+              "required": ["name", "type", "required"],
+            },
+          "CoworkEnvironmentVariable":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "name": { "type": "string" },
+                  "value": { "type": "string" },
+                  "valueFromSystemEnv": { "type": "string" },
+                  "valueFromEnvironment": { "type": "string" },
+                },
+              "required": ["name"],
+            },
+          "AutomationAgentReference":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "employeeId": { "type": "string", "minLength": 1, "maxLength": 200 },
+                  "employeeRevision": { "type": "integer", "minimum": 1 },
+                  "assetId": { "type": "string" },
+                  "releaseId": { "type": "string" },
+                  "version": { "type": "string" },
+                  "digest": { "type": "string" },
+                },
+              "oneOf": [
+                { "required": ["employeeId", "employeeRevision"] },
+                { "required": ["assetId", "releaseId", "version", "digest"] }
+              ]
+            },
+          "ManagedAgentReference":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "agentId": { "type": "string", "minLength": 1, "maxLength": 200 },
+                  "version": { "type": "integer", "minimum": 1 },
+                },
+              "required": ["agentId", "version"],
+            },
+          "CoworkNotification":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "connectionId": { "type": "string" },
+                  "events":
+                    {
+                      "type": "array",
+                      "items":
+                        {
+                          "type": "string",
+                          "enum": ["succeeded", "failed", "canceled"],
+                        },
+                    },
+                  "export":
+                    {
+                      "type": "object",
+                      "additionalProperties": { "type": "string" },
+                    },
+                },
+              "required": ["connectionId", "events", "export"],
+            },
+          "CoworkNotificationSnapshot":
+            {
+              "allOf":
+                [
+                  { "$ref": "#/components/schemas/CoworkNotification" },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties":
+                      {
+                        "connectionRevision":
+                          { "type": "integer", "minimum": 1 },
+                      },
+                    "required": ["connectionRevision"],
+                  },
+                ],
+            },
+          "CoworkNode":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "id": { "type": "string" },
+                  "name": { "type": "string" },
+                  "agentRef":
+                    { "$ref": "#/components/schemas/AutomationAgentReference" },
+                  "managedAgentRef":
+                    { "$ref": "#/components/schemas/ManagedAgentReference" },
+                  "fallbackModel": { "type": "string", "readOnly": true },
+                  "task": { "type": "string" },
+                  "inputs":
+                    {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/CoworkField" },
+                    },
+                  "outputs":
+                    {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/CoworkField" },
+                    },
+                  "timeout": { "type": "string" },
+                  "retries": { "type": "string" },
+                  "environment":
+                    {
+                      "type": "array",
+                      "items":
+                        {
+                          "$ref": "#/components/schemas/CoworkEnvironmentVariable",
+                        },
+                    },
+                  "larkConnectionId": { "type": "string", "maxLength": 256 },
+                  "environmentId": { "type": "string" },
+                  "approval":
+                    {
+                      "deprecated": true,
+                      "description": "Retained for historical frozen revisions; ignored during execution and removed when saving a draft.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties":
+                        {
+                          "when": { "type": "string", "enum": ["start"] },
+                          "approvers":
+                            { "type": "array", "items": { "type": "string" } },
+                        },
+                      "required": ["when"],
+                    },
+                  "rolePrompt": { "type": "string", "readOnly": true },
+                  "prompt": { "type": "string", "readOnly": true },
+                  "model":
+                    {
+                      "type": "string",
+                      "readOnly": true,
+                      "description": "Historical direct-mode model key (gatewayId::model).",
+                    },
+                  "modelMode": { "type": "string", "readOnly": true },
+                  "runtimeOverride": { "type": "string", "maxLength": 128, "readOnly": true },
+                  "agentRuntime": { "type": "string", "readOnly": true },
+                  "capabilities":
+                    {
+                      "type": "array",
+                      "items": { "type": "string" },
+                      "readOnly": true,
+                      "description": "Historical direct-mode Skill/MCP references.",
+                    },
+                  "mcpAllowedTools":
+                    {
+                      "type": "object",
+                      "additionalProperties":
+                        {
+                          "type": "array",
+                          "items": { "type": "string" },
+                        },
+                      "readOnly": true,
+                      "description": "Historical per-MCP tool allowlist.",
+                    },
+                  "agentCapabilities":
+                    {
+                      "type": "array",
+                      "items":
+                        { "$ref": "#/components/schemas/CoworkCapability" },
+                      "readOnly": true,
+                    },
+                },
+              "required":
+                [
+                  "id",
+                  "name",
+                  "task",
+                  "inputs",
+                  "outputs",
+                  "timeout",
+                  "retries",
+                ],
+            },
+          "CoworkEdge":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "source": { "type": "string" },
+                  "target": { "type": "string" },
+                },
+              "required": ["source", "target"],
+            },
+          "CoworkGraph":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "workNodes":
+                    {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/CoworkNode" },
+                    },
+                  "edges":
+                    {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/CoworkEdge" },
+                    },
+                },
+              "required": ["workNodes", "edges"],
+            },
+          "CoworkStateBinding":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Carries one declared output from the latest successful non-trial Run into an optional task parameter.",
+              "properties":
+                {
+                  "from":
+                    {
+                      "type": "string",
+                      "pattern": "^worknode:[A-Za-z_][A-Za-z0-9_-]{0,99}:[A-Za-z_][A-Za-z0-9_-]{0,99}$",
+                    },
+                  "input": { "type": "string" },
+                },
+              "required": ["from", "input"],
+            },
+          "AutomationRepository":{"type": "object", "additionalProperties": false, "required": ["url"], "properties": {"connectorId": {"type": "string"}, "url": {"type": "string", "format": "uri"}, "baseBranch": {"type": "string"}, "write": {"type": "boolean"}}},
+"AutomationDiscussionContext":{"type": "object", "required": ["groupId", "topicId", "snapshotId", "digest"], "properties": {"rootTopicId":{"type":"string"},"root":{"type":"object","additionalProperties":true},"groupId": {"type": "string"}, "topicId": {"type": "string"}, "snapshotId": {"type": "string"}, "digest": {"type": "string"}}},
+"AutomationMessageOrigin":{"type": "object", "required": ["provider", "connectionId", "tenantId", "chatId", "rootMessageId", "messageId"], "properties": {"appId":{"type":"string"},"provider": {"type": "string"}, "connectionId": {"type": "string"}, "tenantId": {"type": "string"}, "chatId": {"type": "string"}, "rootMessageId": {"type": "string"}, "messageId": {"type": "string"}, "group": {"type": "boolean"}, "context": {"$ref": "#/components/schemas/AutomationDiscussionContext"}}},
+"AutomationWorkTarget":{"type": "object", "required": ["repositoryId", "url", "branch", "sha"], "properties": {"repositoryId": {"type": "string"}, "url": {"type": "string"}, "branch": {"type": "string"}, "sha": {"type": "string"}, "issue": {"type": "integer"}, "pullRequest": {"type": "integer"}, "resources": {"type": "array", "items": {"type": "string"}}}},
+"CoworkDefinition":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "authoringVersion":
+                    { "type": "integer", "enum": [2], "description": "Required for new saves and checks. Historical definitions omit this field." },
+                  "conversionPreview":
+                    {
+                      "type": "object",
+                      "readOnly": true,
+                      "properties":
+                        {
+                          "sourceRevision": { "type": "integer", "minimum": 1 },
+                          "sourceDigest": { "type": "string" },
+                          "candidate": { "$ref": "#/components/schemas/CoworkDefinition" },
+                          "activationBlockedReason": { "type": "string" },
+                          "reviewNodes": { "type": "array", "items": { "type": "string" } },
+                        },
+                      "required": ["sourceRevision", "sourceDigest", "candidate"],
+                    },
+                  "runAs": { "type": "string", "readOnly": true },
+                  "policy": { "$ref": "./automation-concurrency.yaml#/components/schemas/AutomationPolicy" },
+                  "notifyOnProgressOnly": { "type": "boolean", "description": "Only notify when a successful run reports new progress. Failures and cancellations are still notified." },
+                  "notifications":
+                    {
+                      "type": "array",
+                      "items":
+                        { "$ref": "#/components/schemas/CoworkNotification" },
+                    },
+                  "id": { "type": "string" },
+                  "workspaceId": { "type": "string" },
+                  "name": { "type": "string" },
+                  "description": { "type": "string" },
+"repositories":{"type":"array","maxItems":32,"items":{"$ref":"#/components/schemas/AutomationRepository"}},
+                  "revision": { "type": "integer", "minimum": 0 },
+                  "executionClass": { "type": "string", "enum": ["job"] },
+                  "activation":
+                    { "type": "string", "enum": ["manual", "event"] },
+                  "workGraph": { "$ref": "#/components/schemas/CoworkGraph" },
+                  "updatedAt": { "type": "string", "format": "date-time" },
+                  "updatedBy": { "type": "string" },
+                  "paused": { "type": "boolean", "readOnly": true },
+                  "publishedRevision":
+                    {
+                      "type": ["integer", "null"],
+                      "minimum": 0,
+                      "readOnly": true,
+                      "description": "Latest published revision. Null when the flow was never published. A request may echo it; the server ignores it.",
+                    },
+                  "deliverTo":
+                    { "$ref": "#/components/schemas/CoworkDeliverTarget" },
+                  "trigger": { "$ref": "#/components/schemas/CoworkTrigger" },
+                  "state":
+                    { "$ref": "#/components/schemas/CoworkStateBinding" },
+                },
+              "required":
+                [
+                  "id",
+                  "workspaceId",
+                  "name",
+                  "description",
+                  "revision",
+                  "executionClass",
+                  "activation",
+                  "workGraph",
+                ],
+            },
+          "CoworkCapability":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "kind": { "type": "string", "enum": ["skill", "cli", "mcp"] },
+                  "ref": { "type": "string" },
+                  "sha256": { "type": "string" },
+                  "name":
+                    {
+                      "type": "string",
+                      "description": "Marketplace asset name. Revisions published before Marketplace references have no name.",
+                    },
+                },
+              "required": ["kind", "ref", "sha256"],
+            },
+          "CoworkRevision":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "schema": { "type": "string" },
+                  "definition":
+                    { "$ref": "#/components/schemas/CoworkDefinition" },
+                  "capabilities":
+                    {
+                      "type": "array",
+                      "items":
+                        { "$ref": "#/components/schemas/CoworkCapability" },
+                    },
+                  "digest": { "type": "string" },
+                  "publishedAt": { "type": "string", "format": "date-time" },
+                },
+              "required":
+                [
+                  "schema",
+                  "definition",
+                  "capabilities",
+                  "digest",
+                  "publishedAt",
+                ],
+            },
+          "CoworkEnvironmentCapability":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "kind": { "type": "string", "enum": ["skill", "cli", "mcp"] },
+                  "name": { "type": "string" },
+                  "ref": { "type": "string" },
+                  "digest": { "type": "string" },
+                  "workspaceId": { "type": "string" },
+                },
+              "required": ["kind", "name", "ref", "digest"],
+            },
+          "CoworkRunEnvironment":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "environmentId": { "type": "string" },
+                  "revision": { "type": "integer", "minimum": 0 },
+                  "capabilities":
+                    {
+                      "type": "array",
+                      "items":
+                        {
+                          "$ref": "#/components/schemas/CoworkEnvironmentCapability",
+                        },
+                    },
+                },
+              "required": ["environmentId", "revision", "capabilities"],
+            },
+          "CoworkNodeResult":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "managedAgentRef":
+                    { "$ref": "#/components/schemas/ManagedAgentReference" },
+                  "executionDigest": { "type": "string", "readOnly": true },
+                  "attemptId": { "type": "string" },
+                  "generation": { "type": "integer", "minimum": 0 },
+                  "attempts":
+                    {
+                      "type": "array",
+                      "items":
+                        {
+                          "$ref": "#/components/schemas/CoworkExecutionAttempt",
+                        },
+                    },
+                  "id": { "type": "string" },
+                  "status": { "type": "string" },
+                  "attempt": { "type": "integer", "minimum": 0 },
+                  "model": { "type": "string" },
+                  "output": { "type": "object", "additionalProperties": true },
+                  "error": { "type": "string" },
+                  "startedAt": { "type": "string" },
+                  "finishedAt": { "type": "string" },
+                  "usage": { "$ref": "#/components/schemas/CoworkUsage" },
+                },
+              "required": ["id", "status", "attempt"],
+            },
+          "CoworkUsage":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Model usage of one node. When costKnown is false, costMicros is only a lower bound because a model in the node has no price.",
+              "properties":
+                {
+                  "inputTokens": { "type": "integer", "minimum": 0 },
+                  "outputTokens": { "type": "integer", "minimum": 0 },
+                  "costMicros": { "type": "integer", "minimum": 0 },
+                  "costKnown": { "type": "boolean" },
+                },
+              "required":
+                ["inputTokens", "outputTokens", "costMicros", "costKnown"],
+            },
+          "CoworkExecutionAttempt":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "runId": { "type": "string" },
+                  "id": { "type": "string" },
+                  "nodeId": { "type": "string" },
+                  "number": { "type": "integer", "minimum": 0 },
+                  "generation": { "type": "integer", "minimum": 0 },
+                  "superseded": { "type": "boolean" },
+                  "status": { "type": "string" },
+                  "model": { "type": "string" },
+                  "output": {},
+                  "error": { "type": "string" },
+                  "startedAt": { "type": "string", "format": "date-time" },
+                  "finishedAt": { "type": "string", "format": "date-time" },
+                },
+              "required":
+                ["runId", "id", "nodeId", "number", "generation", "status"],
+            },
+          "CoworkRecovery":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "canResume": { "type": "boolean" },
+                  "reason": { "type": "string" },
+                  "unknownAttempts":
+                    { "type": "array", "items": { "type": "string" } },
+                },
+              "required": ["canResume"],
+            },
+          "CoworkModelBinding":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "One model frozen for a Run. credentialSource is workspace when the workspace has a key for the gateway, otherwise platform. The Run is billed to that source.",
+              "properties":
+                {
+                  "ref":
+                    {
+                      "type": "string",
+                      "description": "Node model value: <gateway>::<model>.",
+                    },
+                  "runtimeId": { "type": "string", "description": "Runtime that owns this frozen model/protocol binding. Absent on historical shared bindings." },
+                  "gatewayId": { "type": "string" },
+                  "model": { "type": "string" },
+                  "modelId": { "type": "string" },
+                  "providerId": { "type": "string" },
+                  "protocol": { "type": "string" },
+                  "contextWindowTokens": { "type": "integer", "minimum": 0 },
+                  "maxOutputTokens": { "type": "integer", "minimum": 0 },
+                  "pricing": { "type": "object", "additionalProperties": true },
+                  "gatewayRevision": { "type": "integer", "minimum": 0 },
+                  "credentialRevision": { "type": "integer", "minimum": 0 },
+                  "credentialSource":
+                    { "type": "string", "enum": ["workspace", "platform"] },
+                },
+              "required":
+                [
+                  "ref",
+                  "gatewayId",
+                  "model",
+                  "modelId",
+                  "protocol",
+                  "pricing",
+                  "gatewayRevision",
+                  "credentialRevision",
+                  "credentialSource",
+                ],
+            },
+          "CoworkRun":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+"origin":{"$ref":"#/components/schemas/AutomationMessageOrigin","readOnly":true},
+"targets":{"type":"array","items":{"$ref":"#/components/schemas/AutomationWorkTarget"},"readOnly":true},
+"resources":{"type":"array","items":{"type":"string"},"readOnly":true},
+"resourceResolutions":{"type":"array","readOnly":true,"items":{"type":"object","required":["generation","userId","resolvedAt"],"properties":{"generation":{"type":"integer","minimum":1},"userId":{"type":"string"},"resolvedAt":{"type":"string","format":"date-time"}}}},
+                  "runAs": { "type": "string" },
+                  "memory": { "type": "object", "required": ["entries"], "properties": { "entries": { "type": "array", "items": { "$ref": "./automation-memory.yaml#/components/schemas/CoworkFlowMemoryEntry" } } } },
+                  "notifications":
+                    {
+                      "type": "array",
+                      "items":
+                        {
+                          "$ref": "#/components/schemas/CoworkNotificationSnapshot",
+                        },
+                    },
+                  "traceVersion": { "type": "integer", "minimum": 0, "description": "Tool capture protocol version; absent on historical workers." },
+                  "executionGeneration": { "type": "integer", "minimum": 0 },
+                  "runtimeGeneration": { "type": "integer", "minimum": 0 },
+                  "writerEpoch": { "type": "integer", "minimum": 0 },
+                  "sequence": { "type": "integer", "minimum": 0 },
+                  "recovery": { "$ref": "#/components/schemas/CoworkRecovery" },
+                  "id": { "type": "string" },
+                  "workspaceId": { "type": "string" },
+                  "definitionId": { "type": "string" },
+                  "definitionName":
+                    {
+                      "type": "string",
+                      "description": "Flow name frozen when the Run was admitted. run-list uses the frozen name first: after a flow rename, old Runs show the old name. Only a Run without a frozen name shows the current flow name.",
+                    },
+                  "revision": { "type": "integer", "minimum": 0 },
+                  "digest": { "type": "string" },
+                  "status": { "type": "string" },
+                  "inputs": { "type": "object", "additionalProperties": true },
+                  "userMessage": { "type": "string", "readOnly": true, "description": "IM command body frozen at admission and appended after rendering each Agent prompt. Omitted from run lists and dashboards." },
+                  "nodes":
+                    {
+                      "type": "array",
+                      "items":
+                        { "$ref": "#/components/schemas/CoworkNodeResult" },
+                    },
+                  "createdBy": { "type": "string" },
+                  "createdAt": { "type": "string" },
+                  "updatedAt": { "type": "string" },
+                  "failure": { "type": "string" },
+                  "conclusion":
+                    {
+                      "type": ["string", "null"],
+                      "description": "run-list only. Result text of the succeeded node that finished last, with the larger node ID first at the same millisecond. Only a node with a string output.result counts. Null when no node counts. Absent from other operations.",
+                    },
+                  "trigger":
+                    { "$ref": "#/components/schemas/CoworkRunTrigger" },
+                  "trial":
+                    {
+                      "type": "boolean",
+                      "description": "True for a trial Run of a flow draft.",
+                    },
+                  "activeMillis":
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Accumulated execution milliseconds. Waiting time is excluded.",
+                    },
+                  "usage":
+                    {
+                      "$ref": "#/components/schemas/CoworkUsage",
+                      "description": "Recorded execution usage, shared by run-list and run-get. Absent when no usage was collected.",
+                    },
+                  "state": { "$ref": "#/components/schemas/CoworkRunState" },
+                  "deliverTo":
+                    { "$ref": "#/components/schemas/CoworkDeliverTarget" },
+                  "delivery":
+                    { "$ref": "#/components/schemas/CoworkRunDelivery" },
+                  "environment":
+                    { "$ref": "#/components/schemas/CoworkRunEnvironment" },
+                  "environments":
+                    {
+                      "type": "object",
+                      "additionalProperties":
+                        { "$ref": "#/components/schemas/CoworkRunEnvironment" },
+                    },
+                  "models":
+                    {
+                      "type": "array",
+                      "description": "Model bindings frozen at admission, one for each model that the flow uses. The control plane resolves the credential of the frozen source and revision at dispatch and at recovery. A binding never contains a base URL or a secret.",
+                      "items":
+                        { "$ref": "#/components/schemas/CoworkModelBinding" },
+                    },
+                },
+              "required":
+                [
+                  "id",
+                  "workspaceId",
+                  "definitionId",
+                  "revision",
+                  "digest",
+                  "status",
+                  "inputs",
+                  "nodes",
+                  "createdBy",
+                  "createdAt",
+                  "updatedAt",
+                ],
+            },
+          "CoworkRunState":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Result of loading the flow state during Run admission.",
+              "properties":
+                {
+                  "fromRunId": { "type": "string" },
+                  "status":
+                    {
+                      "type": "string",
+                      "enum":
+                        [
+                          "loaded",
+                          "empty",
+                          "dropped_type",
+                          "dropped_too_large",
+                        ],
+                    },
+                },
+              "required": ["status"],
+            },
+          "CoworkTrigger":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "How the flow starts. Absent means manual. cron and timezone apply only to schedule; connectorId, eventTypes, subject and mapping apply only to event.",
+              "properties":
+                {
+                  "kind": { "type": "string", "enum": ["manual", "schedule", "webhook", "event"], "description": "webhook is deprecated. Trigger the flow with agentFlowsRunCreate instead. event runs the flow when the selected Connector delivers one of eventTypes." },
+                  "cron": { "type": "string", "description": "Cron expression with 5 fields." },
+                  "timezone": { "type": "string", "description": "IANA time zone. Empty means UTC." },
+                  "connectorId": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$", "description": "Deployment-level Connector ID that supplies events, e.g. github-com. Required for event." },
+                  "eventTypes": { "type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true, "items": { "type": "string", "maxLength": 100, "pattern": "^[a-z0-9_.-]+$" }, "description": "Exact event types to subscribe to, e.g. github.pull_request.opened. Required for event." },
+                  "subject": { "type": "string", "maxLength": 200, "description": "Exact event subject filter, e.g. owner/repo. Empty means no filter." },
+                  "mapping": { "type": "object", "maxProperties": 64, "additionalProperties": { "type": "string", "maxLength": 200 }, "description": "Flow parameter name to dot path in event data." },
+                  "filters": { "type": "object", "additionalProperties": false, "properties": { "branch": { "type": "string", "maxLength": 200, "description": "Exact target branch for pull requests or pushed branch for push events." }, "label": { "type": "string", "maxLength": 200, "description": "Exact label name." } } },
+                },
+              "required": ["kind"],
+            },
+          "CoworkFlowTrigger":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The published trigger. For kind=webhook, webhookUrl and secret belong to the deprecated webhook trigger; use agentFlowsRunCreate instead. For kind=event, webhookUrl is the global Connector event ingress URL. This API never returns the global signing key.",
+              "properties":
+                {
+                  "kind": { "type": "string", "enum": ["manual", "schedule", "webhook", "event"] },
+                  "webhookUrl": { "type": "string", "description": "Ingress URL: the flow webhook URL for webhook, the Connector event ingress URL for event. It is a path when the deployment has no public base URL." },
+                  "secret": { "type": "string", "description": "Signing key for the ingress. Returned only to workspace admins." },
+                  "connectorId": { "type": "string", "description": "Connector ID of an event trigger." },
+                  "eventTypes": { "type": "array", "items": { "type": "string" }, "description": "Exact event types of an event trigger." },
+                },
+              "required": ["kind"],
+            },
+          "CoworkDeliverTarget":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Where the Run conclusion is sent. Set exactly one of externalChatId (an enabled group or direct chat) or externalUserId (a known member, or a linked enterprise identity when platformBotId is specified). A published Run freezes it at admission. IM-triggered runs reply to their trusted initiating message instead.",
+              "properties":
+                {
+                  "externalChatId":
+                    { "type": "string", "minLength": 1, "maxLength": 200 },
+                  "externalUserId":
+                    { "type": "string", "minLength": 1, "maxLength": 200 },
+                  "platformBotId":
+                    { "type": "string", "minLength": 1, "maxLength": 200, "description": "Current platform Bot source. Requires externalUserId bound to an active workspace member; cannot be combined with externalChatId." },
+                },
+            },
+          "CoworkRunDelivery":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "IM delivery of the Run conclusion, read from the IM outbox. Only run-get returns it, and only for a finished Run that froze deliverTo.",
+              "properties":
+                {
+                  "status":
+                    {
+                      "type": "string",
+                      "enum": ["pending", "sent", "failed", "skipped"],
+                      "description": "pending: not sent yet, or a send failed and a retry is scheduled. sent: the IM provider accepted the message. failed: no retry will follow, because retries ran out or the frozen deliverTo is no longer an enabled chat or a known member of the workspace. skipped: a successful Run explicitly suppressed notification with notify=false in its conclusion node output.",
+                    },
+                  "attempts":
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Number of send attempts so far.",
+                    },
+                  "lastError":
+                    {
+                      "type": "string",
+                      "description": "Sanitized reason of the latest failure. Absent when there is none.",
+                    },
+                  "updatedAt": { "type": "string", "format": "date-time" },
+                },
+              "required": ["status", "attempts", "updatedAt"],
+            },
+          "CoworkRunTrigger":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "eventId", "source", "type"],
+              "properties":
+                {
+                  "kind":
+                    {
+                      "type": "string",
+                      "enum": ["manual", "api", "event", "trial"],
+                    },
+                  "eventId": { "type": "string" },
+                  "source": { "type": "string" },
+                  "type": { "type": "string" },
+                },
+            },
+          "CoworkSaveRequest":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "workspaceId": { "type": "string" },
+                  "definition":
+                    { "$ref": "#/components/schemas/CoworkDefinition" },
+                  "expectedRevision": { "type": "integer", "minimum": 0 },
+                  "restoreDraftRevision": { "type": "integer", "minimum": 1 },
+                  "conversionSourceDigest": { "type": "string" },
+                  "draftOnly":
+                    {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "仅持久化编辑中的定义，不生成可运行快照或更新触发器；省略或为 false 时执行完整保存校验。",
+                    },
+                },
+              "required": ["workspaceId", "definition", "expectedRevision"],
+            },
+          "CoworkCheckRequest":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "workspaceId": { "type": "string" },
+                  "definition":
+                    { "$ref": "#/components/schemas/CoworkDefinition" },
+                },
+              "required": ["workspaceId", "definition"],
+            },
+          "CoworkPublishRequest":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "workspaceId": { "type": "string" },
+                  "definitionId": { "type": "string" },
+                  "restoreRevision": { "type": "integer", "minimum": 1 },
+                  "expectedRevision": { "type": "integer", "minimum": 0 },
+                },
+              "required": ["workspaceId", "definitionId", "expectedRevision"],
+            },
+          "CoworkInvokeRequest":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "workspaceId": { "type": "string" },
+                  "definitionId": { "type": "string" },
+                  "revision": { "type": "integer", "minimum": 0 },
+                  "inputs": { "type": "object", "additionalProperties": true },
+                },
+              "required": ["workspaceId", "definitionId", "revision", "inputs"],
+            },
+          "CoworkTrialScope":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "targetNodeId": { "type": "string", "minLength": 1, "maxLength": 100 },
+                  "includeUpstream": { "type": "boolean" },
+                  "upstreamValues":
+                    {
+                      "type": "object",
+                      "additionalProperties": { "type": "object", "additionalProperties": true },
+                    },
+                  "upstreamOutputs":
+                    {
+                      "type": "object",
+                      "additionalProperties": { "type": "string" },
+                    },
+                },
+              "required": ["targetNodeId"],
+            },
+          "CoworkTrialRequest":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "workspaceId": { "type": "string" },
+                  "definitionId": { "type": "string" },
+                  "inputs": { "type": "object", "additionalProperties": true },
+                  "scope": { "$ref": "#/components/schemas/CoworkTrialScope" },
+                },
+              "required": ["workspaceId", "definitionId", "inputs"],
+            },
+          "CoworkCancelRequest":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "workspaceId": { "type": "string" },
+                  "runId": { "type": "string" },
+                },
+              "required": ["workspaceId", "runId"],
+            },
+          "CoworkLifecycleRequest":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "workspaceId": { "type": "string" },
+                  "definitionId": { "type": "string" },
+                },
+              "required": ["workspaceId", "definitionId"],
+            },
+          "CoworkFlowConflict":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                { "code": { "type": "string", "enum": ["flow_active"] } },
+              "required": ["code"],
+            },
+          "CoworkRecoveryRequest":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "workspaceId": { "type": "string", "minLength": 1 },
+                  "runId": { "type": "string", "minLength": 1 },
+                  "expectedGeneration": { "type": "integer", "minimum": 1 },
+                },
+              "required": ["workspaceId", "runId", "expectedGeneration"],
+            },
+          "CoworkWait":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "id": { "type": "string", "description": "<runId>:<nodeId>" },
+                  "workspaceId": { "type": "string" },
+                  "runId": { "type": "string" },
+                  "nodeId": { "type": "string" },
+                  "definitionId": { "type": "string" },
+                  "definitionName": { "type": "string" },
+                  "stepName":
+                    {
+                      "type": "string",
+                      "description": "Name of the waiting step in the revision that the Run froze. wait-list only. Absent when the name cannot be read.",
+                    },
+                  "approvers":
+                    { "type": "array", "items": { "type": "string" } },
+                  "status":
+                    {
+                      "type": "string",
+                      "enum": ["open", "approved", "rejected", "closed"],
+                    },
+                  "decidedBy": { "type": "string" },
+                  "decidedAt": { "type": "string", "format": "date-time" },
+                  "createdAt": { "type": "string", "format": "date-time" },
+                },
+              "required":
+                [
+                  "id",
+                  "workspaceId",
+                  "runId",
+                  "nodeId",
+                  "definitionId",
+                  "approvers",
+                  "status",
+                  "createdAt",
+                ],
+            },
+          "CoworkFlowLastRun":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The latest Run of a flow that is not a trial.",
+              "properties":
+                {
+                  "id": { "type": "string" },
+                  "status": { "type": "string" },
+                  "createdAt": { "type": "string", "format": "date-time" },
+                },
+              "required": ["id", "status", "createdAt"],
+            },
+          "CoworkFlowOverview":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "id": { "type": "string" },
+                  "name": { "type": "string" },
+                  "description": { "type": "string" },
+                  "paused": { "type": "boolean" },
+                  "draftRevision": { "type": "integer", "minimum": 0 },
+                  "updatedAt":
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Save time of the draft. Absent when an old draft has no save time.",
+                    },
+                  "trigger":
+                    {
+                      "description": "Trigger of the draft, with the same shape as the trigger of definition-get. Null when the draft has no trigger.",
+                      "oneOf":
+                        [
+                          { "$ref": "#/components/schemas/CoworkTrigger" },
+                          { "type": "null" },
+                        ],
+                    },
+                  "publishedRevision":
+                    {
+                      "type": ["integer", "null"],
+                      "minimum": 0,
+                      "description": "Latest published revision. Null when the flow was never published.",
+                    },
+                  "publishedAt":
+                    {
+                      "type": ["string", "null"],
+                      "format": "date-time",
+                      "description": "Publish time of the latest revision. Null when the flow was never published.",
+                    },
+                  "statistics":
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "All formal runs, excluding trials. Success rate is succeededRuns / completedRuns; completed includes canceled runs. Unknown or expired costs retain only a known subtotal.",
+                      "properties": {
+                        "totalRuns": { "type": "integer", "format": "int64", "minimum": 0 },
+                        "completedRuns": { "type": "integer", "format": "int64", "minimum": 0 },
+                        "succeededRuns": { "type": "integer", "format": "int64", "minimum": 0 },
+                        "costMicros": { "type": "integer", "format": "int64", "minimum": 0 },
+                        "costKnown": { "type": "boolean" }
+                      },
+                      "required": ["totalRuns", "completedRuns", "succeededRuns", "costMicros", "costKnown"]
+                    },
+                  "lastRun":
+                    {
+                      "oneOf":
+                        [
+                          { "$ref": "#/components/schemas/CoworkFlowLastRun" },
+                          { "type": "null" },
+                        ],
+                    },
+                },
+              "required":
+                [
+                  "id",
+                  "name",
+                  "description",
+                  "paused",
+                  "draftRevision",
+                  "trigger",
+                  "publishedRevision",
+                  "publishedAt",
+                  "lastRun",
+                ],
+            },
+          "CoworkWaitResolveRequest":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "workspaceId": { "type": "string", "minLength": 1 },
+                  "waitId": { "type": "string", "minLength": 1 },
+                  "decision":
+                    { "type": "string", "enum": ["approve", "reject"] },
+                },
+              "required": ["workspaceId", "waitId", "decision"],
+            },
+          "CoworkRecoveryOperation":
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties":
+                {
+                  "commandId": { "type": "string" },
+                  "runId": { "type": "string" },
+                  "status":
+                    {
+                      "type": "string",
+                      "enum": ["pending", "applied", "rejected"],
+                    },
+                  "expectedGeneration": { "type": "integer", "minimum": 1 },
+                  "failure": { "type": "string" },
+                },
+              "required":
+                ["commandId", "runId", "status", "expectedGeneration"],
+            },
+        },
+    },
+}

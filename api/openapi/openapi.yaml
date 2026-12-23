@@ -1,0 +1,1433 @@
+openapi: 3.1.0
+info:
+  title: Fusion Control Plane HTTP API
+  version: 1.0.0
+  description: OpenAPI-first query and command transport contract.
+servers:
+  - url: /
+tags:
+  - name: knowledge-sync
+    description: 工作区知识同步任务、来源目录和平台文档同步许可。
+  - name: autopilot
+    description: Autopilot Managed Agents 与有状态多轮云端 Session 接口。
+paths:
+  /api/v1/skybot/personal-runner/status:
+    $ref: ./paths/skybot-personal-runner.yaml#/status
+  /api/v1/skybot/personal-runner/pair:
+    $ref: ./paths/skybot-personal-runner.yaml#/pair
+  /api/v1/skybot/personal-runner/connect:
+    $ref: ./paths/skybot-personal-runner.yaml#/connect
+  /api/v1/skybot/personal-runner/disconnect:
+    $ref: ./paths/skybot-personal-runner.yaml#/disconnect
+  /api/v1/skybot/personal-runner/refresh:
+    $ref: ./paths/skybot-personal-runner.yaml#/refresh
+  /api/v1/skybot/personal-runner/unpair:
+    $ref: ./paths/skybot-personal-runner.yaml#/unpair
+  /api/v1/skybot/personal-runner/chat/run:
+    $ref: ./paths/skybot-personal-runner.yaml#/chatRun
+  /api/v1/skybot/personal-runner/task/run:
+    $ref: ./paths/skybot-personal-runner.yaml#/taskRun
+  /api/v1/skybot/personal-runner/cancel:
+    $ref: ./paths/skybot-personal-runner.yaml#/cancel
+  /api/v1/skybot/personal-runner/result:
+    $ref: ./paths/skybot-personal-runner.yaml#/result
+  /api/v1/skybot/personal-runner/device/pair:
+    $ref: ./paths/skybot-personal-runner.yaml#/devicePair
+  /api/v1/skybot/personal-runner/device/claim:
+    $ref: ./paths/skybot-personal-runner.yaml#/deviceClaim
+  /api/v1/skybot/personal-runner/device/complete:
+    $ref: ./paths/skybot-personal-runner.yaml#/deviceComplete
+  /api/v1/skybot/local-connector/status:
+    $ref: ./paths/skybot-local-connector.yaml#/status
+  /api/v1/skybot/local-connector/pair:
+    $ref: ./paths/skybot-local-connector.yaml#/pair
+  /api/v1/skybot/local-connector/unpair:
+    $ref: ./paths/skybot-local-connector.yaml#/unpair
+  /api/v1/skybot/local-connector/directories/pick:
+    $ref: ./paths/skybot-local-connector.yaml#/directoriesPick
+  /api/v1/skybot/local-connector/directories/browse:
+    $ref: ./paths/skybot-local-connector.yaml#/directoriesBrowse
+  /api/v1/skybot/local-connector/workspaces:
+    $ref: ./paths/skybot-local-connector.yaml#/workspaces
+  /api/v1/skybot/local-connector/device/exchange:
+    $ref: ./paths/skybot-local-connector.yaml#/deviceExchange
+  /api/v1/skybot/local-connector/device/import-staging:
+    $ref: ./paths/skybot-local-connector.yaml#/deviceImportStaging
+  /api/v1/skybot/local-connector/import-staging:
+    $ref: ./paths/skybot-local-connector.yaml#/importStaging
+  /api/v1/skybot/local-connector/import-staging/clear:
+    $ref: ./paths/skybot-local-connector.yaml#/importStagingClear
+  /api/v1/skybot/local-connector/workspace/files:
+    $ref: ./paths/skybot-local-connector.yaml#/workspaceFiles
+  /api/v1/skybot/local-connector/workspace/file:
+    $ref: ./paths/skybot-local-connector.yaml#/workspaceFile
+  /api/v1/skybot/local-connector/workspace/git-changes:
+    $ref: ./paths/skybot-local-connector.yaml#/workspaceGitChanges
+  /api/v1/skybot/local-connector/workspace/git-diff:
+    $ref: ./paths/skybot-local-connector.yaml#/workspaceGitDiff
+  /api/v1/skybot/local-connector/workspace/jobs:
+    $ref: ./paths/skybot-local-connector.yaml#/workspaceJobs
+  /api/v1/skybot/local-connector/ide/open:
+    $ref: ./paths/skybot-local-connector.yaml#/ideOpen
+  /api/v1/skybot/local-connector/browser/open:
+    $ref: ./paths/skybot-local-connector.yaml#/browserOpen
+  /api/v1/skybot/local-connector/browser/config:
+    $ref: ./paths/skybot-local-connector.yaml#/browserConfig
+  /api/v1/workspaces/{workspaceId}/skybot/subscriptions/{provider}:
+    $ref: ./paths/skybot-subscriptions.yaml#/subscription
+  /api/v1/workspaces/{workspaceId}/skybot/subscriptions/{provider}/login:
+    $ref: ./paths/skybot-subscriptions.yaml#/login
+  /api/v1/workspaces/{workspaceId}/skybot/subscriptions/{provider}/callback:
+    $ref: ./paths/skybot-subscriptions.yaml#/callback
+  /api/v1/workspaces/{workspaceId}/skybot/subscriptions/{provider}/cancel:
+    $ref: ./paths/skybot-subscriptions.yaml#/cancel
+  /api/v1/workspaces/{workspaceId}/skybot/schedules:
+    $ref: ./paths/skybot-schedules.yaml#/collection
+  /api/v1/workspaces/{workspaceId}/skybot/schedules/triage:
+    $ref: ./paths/skybot-schedules.yaml#/triage
+  /api/v1/workspaces/{workspaceId}/skybot/schedules/triage/batch:
+    $ref: ./paths/skybot-schedules.yaml#/triageBatch
+  /api/v1/workspaces/{workspaceId}/skybot/schedules/{scheduleId}:
+    $ref: ./paths/skybot-schedules.yaml#/item
+  /api/v1/workspaces/{workspaceId}/skybot/schedules/{scheduleId}/run:
+    $ref: ./paths/skybot-schedules.yaml#/runNow
+  /api/v1/workspaces/{workspaceId}/skybot/schedules/{scheduleId}/cancel-run:
+    $ref: ./paths/skybot-schedules.yaml#/cancelRun
+  /api/v1/workspaces/{workspaceId}/skybot/schedules/{scheduleId}/runs:
+    $ref: ./paths/skybot-schedules.yaml#/runs
+  /api/v1/workspaces/{workspaceId}/skybot/schedules/runs/{runId}/read:
+    $ref: ./paths/skybot-schedules.yaml#/runRead
+  /api/v1/workspaces/{workspaceId}/skybot/schedules/runs/{runId}/archive:
+    $ref: ./paths/skybot-schedules.yaml#/runArchive
+  /api/v1/workspaces/{workspaceId}/skybot/schedules/conversations/{conversationId}/read:
+    $ref: ./paths/skybot-schedules.yaml#/conversationRead
+  /api/v1/skybot/personal-model-keys/status:
+    $ref: ./paths/skybot-personal-model-keys.yaml#/status
+  /api/v1/skybot/personal-model-keys/set:
+    $ref: ./paths/skybot-personal-model-keys.yaml#/set
+  /api/v1/skybot/personal-model-keys/delete:
+    $ref: ./paths/skybot-personal-model-keys.yaml#/delete
+  /api/v1/skybot/capabilities/list:
+    $ref: ./paths/skybot-capabilities.yaml#/list
+  /api/v1/skybot/capabilities/install:
+    $ref: ./paths/skybot-capabilities.yaml#/install
+  /api/v1/skybot/capabilities/toggle:
+    $ref: ./paths/skybot-capabilities.yaml#/toggle
+  /api/v1/skybot/capabilities/uninstall:
+    $ref: ./paths/skybot-capabilities.yaml#/uninstall
+  /api/v1/skybot/capabilities/sync:
+    $ref: ./paths/skybot-capabilities.yaml#/sync
+  /api/v1/platform-knowledge/overview:
+    $ref: ./paths/platform-knowledge.yaml#/platformKnowledgeOverview
+  /api/v1/platform-knowledge/bases:
+    $ref: ./paths/platform-knowledge.yaml#/platformKnowledgeBases
+  /api/v1/platform-knowledge/base:
+    $ref: ./paths/platform-knowledge.yaml#/platformKnowledgeBase
+  /api/v1/platform-knowledge/articles:
+    $ref: ./paths/platform-knowledge.yaml#/platformKnowledgeArticles
+  /api/v1/platform-knowledge/article:
+    $ref: ./paths/platform-knowledge.yaml#/platformKnowledgeArticle
+  /api/v1/platform-knowledge/article-content:
+    $ref: ./paths/platform-knowledge.yaml#/platformKnowledgeArticleContent
+  /api/v1/platform-knowledge/embedding:
+    $ref: ./paths/platform-knowledge.yaml#/platformKnowledgeEmbedding
+  /api/v1/platform-knowledge/embedding-save:
+    $ref: ./paths/platform-knowledge.yaml#/platformKnowledgeEmbeddingSave
+  /api/v1/platform/maas-get:
+    $ref: ./paths/maas-integration.yaml#/platformMaaSGet
+  /api/v1/platform/maas-select:
+    $ref: ./paths/maas-integration.yaml#/platformMaaSSelect
+  /api/v1/account/maas-get:
+    $ref: ./paths/maas-integration.yaml#/accountMaaSGet
+  /api/v1/account/maas-retry:
+    $ref: ./paths/maas-integration.yaml#/accountMaaSRetry
+  /api/v1/console/state-events:
+    $ref: ./paths/console-state.yaml
+  /api/v1/employee/worknode-definition:
+    $ref: ./paths/employee.yaml#/worknodeDefinition
+  /api/v1/employees/list:
+    $ref: ./paths/employee.yaml#/list
+  /api/v1/employees/get:
+    $ref: ./paths/employee.yaml#/get
+  /api/v1/employees/candidates:
+    $ref: ./paths/employee.yaml#/candidates
+  /api/v1/employees/work-records:
+    $ref: ./paths/employee.yaml#/records
+  /api/v1/employees/experience:
+    $ref: ./paths/employee.yaml#/experience
+  /api/v1/employees/experience-history:
+    $ref: ./paths/employee.yaml#/experienceHistory
+  /api/v1/employees/hire:
+    $ref: ./paths/employee.yaml#/hire
+  /api/v1/employees/definition:
+    $ref: ./paths/employee.yaml#/definition
+  /api/v1/employees/save:
+    $ref: ./paths/employee.yaml#/save
+  /api/v1/employees/preview:
+    $ref: ./paths/employee.yaml#/preview
+  /api/v1/employees/feedback:
+    $ref: ./paths/employee.yaml#/feedback
+  /api/v1/employees/feedback/list:
+    $ref: ./paths/employee.yaml#/feedbackList
+  /api/v1/employees/set-avatar:
+    $ref: ./paths/employee.yaml#/setAvatar
+  /api/v1/employees/retire:
+    $ref: ./paths/employee.yaml#/retire
+  /api/v1/employees/restore:
+    $ref: ./paths/employee.yaml#/restore
+  /api/v1/employees/correct-experience:
+    $ref: ./paths/employee.yaml#/correct
+  /api/v1/employees/exclude-experience:
+    $ref: ./paths/employee.yaml#/exclude
+  /api/v1/employees/copy:
+    $ref: ./paths/employee.yaml#/copy
+  /api/v1/employees/share:
+    $ref: ./paths/employee.yaml#/share
+  /api/v1/cultivation/get:
+    $ref: ./paths/employee-cultivation.yaml#/get
+  /api/v1/cultivation/save:
+    $ref: ./paths/employee-cultivation.yaml#/save
+  /api/v1/cultivation/prepare:
+    $ref: ./paths/employee-cultivation.yaml#/prepare
+  /api/v1/cultivation/edit:
+    $ref: ./paths/employee-cultivation.yaml#/edit
+  /api/v1/cultivation/propose:
+    $ref: ./paths/employee-cultivation.yaml#/propose
+  /api/v1/cultivation/verify:
+    $ref: ./paths/employee-cultivation.yaml#/verify
+  /api/v1/cultivation/apply:
+    $ref: ./paths/employee-cultivation.yaml#/apply
+  /api/v1/learning/sources:
+    $ref: ./paths/employee-learning.yaml#/sources
+  /api/v1/learning/list:
+    $ref: ./paths/employee-learning.yaml#/list
+  /api/v1/learning/recalls:
+    $ref: ./paths/employee-recall.yaml#/list
+  /api/v1/learning/confirm:
+    $ref: ./paths/employee-learning.yaml#/confirm
+  /api/v1/learning/get:
+    $ref: ./paths/employee-learning.yaml#/get
+  /api/v1/learning/evidence:
+    $ref: ./paths/employee-learning.yaml#/evidence
+  /api/v1/learning/form:
+    $ref: ./paths/employee-learning.yaml#/form
+  /api/v1/learning/retry:
+    $ref: ./paths/employee-learning.yaml#/retry
+  /api/v1/group-chats/events:
+    $ref: ./paths/group-chat.yaml#/events
+  /api/v1/group-chats/list:
+    $ref: ./paths/group-chat.yaml#/list
+  /api/v1/group-chats/sandbox:
+    $ref: ./paths/group-chat.yaml#/sandbox
+  /api/v1/group-chats/get:
+    $ref: ./paths/group-chat.yaml#/get
+  /api/v1/group-chats/messages:
+    $ref: ./paths/group-chat.yaml#/messages
+  /api/v1/group-chats/context:
+    $ref: ./paths/group-chat.yaml#/context
+  /api/v1/group-chats/message-revision:
+    $ref: ./paths/group-chat.yaml#/revision
+  /api/v1/group-chats/create:
+    $ref: ./paths/group-chat.yaml#/create
+  /api/v1/group-chats/set-member:
+    $ref: ./paths/group-chat.yaml#/member
+  /api/v1/group-chats/send:
+    $ref: ./paths/group-chat.yaml#/send
+  /api/v1/group-chats/revise:
+    $ref: ./paths/group-chat.yaml#/revise
+  /api/v1/group-chats/execute:
+    $ref: ./paths/group-chat.yaml#/execute
+  /api/v1/group-chats/{groupChatId}:
+    $ref: ./paths/group-chat.yaml#/groupSettings
+  /api/v1/group-chats/{groupChatId}/agents:
+    $ref: ./paths/group-chat.yaml#/groupAgents
+  /api/v1/group-chats/{groupChatId}/agents/{agentKind}/{agentId}:
+    $ref: ./paths/group-chat.yaml#/groupAgentItem
+  /api/v1/group-chats/{groupChatId}/schedules:
+    $ref: ./paths/group-chat.yaml#/groupSchedules
+  /api/v1/group-chats/{groupChatId}/schedules/{scheduleId}:
+    $ref: ./paths/group-chat.yaml#/groupScheduleItem
+  /api/v1/group-chats/{groupChatId}/schedules/{scheduleId}/trigger:
+    $ref: ./paths/group-chat.yaml#/groupScheduleTrigger
+  /api/v1/group-chats/{groupChatId}/schedules/{scheduleId}/runs:
+    $ref: ./paths/group-chat.yaml#/groupScheduleRuns
+  /api/v1/group-chats/{groupChatId}/schedule-proposals/{proposalId}/decide:
+    $ref: ./paths/group-chat.yaml#/groupScheduleProposalDecide
+  /api/v1/group-chats/{groupChatId}/delegations:
+    $ref: ./paths/group-chat.yaml#/groupDelegations
+  /api/v1/group-chats/{groupChatId}/policy:
+    $ref: ./paths/group-chat.yaml#/groupPolicy
+  /api/v1/role-im/runs:
+    $ref: ./paths/role-runs.yaml#/runs
+  /api/v1/role-im/runs/control:
+    $ref: ./paths/role-runs.yaml#/control
+  /api/v1/role-im/participations:
+    $ref: ./paths/role-settings.yaml#/participation
+  /api/v1/role-im/profiles:
+    $ref: ./paths/role-settings.yaml#/profile
+  /api/v1/role-im/identity/status:
+    $ref: ./paths/role-im.yaml#/identityStatus
+  /api/v1/role-memory/entries:
+    $ref: ./paths/role-memory.yaml#/entries
+  /api/v1/role-memory/settings:
+    $ref: ./paths/role-memory.yaml#/settings
+  /api/v1/role-memory/contribution:
+    $ref: ./paths/role-memory.yaml#/contribution
+  /api/v1/interactions/item-list:
+    $ref: ./paths/interaction.yaml#/itemList
+  /api/v1/interactions/item-get:
+    $ref: ./paths/interaction.yaml#/itemGet
+  /api/v1/interactions/action-submit:
+    $ref: ./paths/interaction.yaml#/actionSubmit
+  /api/v1/interactions/operation-get:
+    $ref: ./paths/interaction.yaml#/operationGet
+  /api/v1/interactions/operation-lookup:
+    $ref: ./paths/interaction.yaml#/operationLookup
+  /api/v1/marketplace/mcp-connection-status:
+    $ref: ./paths/mcp-connection.yaml#/connectionStatus
+  /api/v1/marketplace/mcp-oauth-begin:
+    $ref: ./paths/mcp-connection.yaml#/oauthBegin
+  /api/v1/marketplace/mcp-oauth-revoke:
+    $ref: ./paths/mcp-connection.yaml#/oauthRevoke
+  /api/v1/marketplace/mcp-oauth-callback:
+    $ref: ./paths/mcp-connection.yaml#/oauthCallback
+  /api/v1/marketplace/mcp-discover:
+    $ref: ./paths/mcp-discovery.yaml#/mcpDiscovery
+  /api/v1/marketplace/mcp-preview:
+    $ref: ./paths/mcp-management.yaml#/preview
+  /api/v1/marketplace/mcp-tool-catalog:
+    $ref: ./paths/mcp-management.yaml#/catalog
+  /api/v1/marketplace/builtin-mcp-policy-list:
+    $ref: ./paths/builtin-mcp-policy.yaml#/list
+  /api/v1/marketplace/builtin-mcp-policy-save:
+    $ref: ./paths/builtin-mcp-policy.yaml#/save
+  /api/v1/marketplace/mcp-asset-policy-get:
+    $ref: ./paths/mcp-asset-policy.yaml#/get
+  /api/v1/marketplace/mcp-asset-policy-save:
+    $ref: ./paths/mcp-asset-policy.yaml#/save
+  /api/v1/marketplace/agent-role-tag-list:
+    $ref: ./paths/agent-role-tags.yaml#/list
+  /api/v1/marketplace/agent-role-tag-create:
+    $ref: ./paths/agent-role-tags.yaml#/create
+  /api/v1/marketplace/agent-role-tag-save:
+    $ref: ./paths/agent-role-tags.yaml#/save
+  /api/v1/marketplace/agent-role-tag-delete:
+    $ref: ./paths/agent-role-tags.yaml#/delete
+  /api/v1/marketplace/mcp-tool-policy-save:
+    $ref: ./paths/mcp-management.yaml#/savePolicy
+  /api/v1/cowork-events/request-run:
+    $ref: ./paths/cowork-events.yaml#/coworkEventsRequestRun
+  /api/v1/agent-flows/run-create:
+    $ref: ./paths/agent-flows.yaml#/runCreate
+  /api/v1/agent-flows/run-receipt:
+    $ref: ./paths/agent-flows.yaml#/runReceipt
+  /api/v1/autopilot/agents:
+    $ref: ./paths/autopilot.yaml#/agentsCollection
+  /api/v1/autopilot/published-agents:
+    $ref: ./paths/autopilot.yaml#/publishedAgents
+  /api/v1/autopilot/agents/employee-import/preview:
+    $ref: ./paths/autopilot.yaml#/employeeImportPreview
+  /api/v1/autopilot/agents/employee-import/apply:
+    $ref: ./paths/autopilot.yaml#/employeeImportApply
+  /api/v1/autopilot/agents/{agentId}/publish-preview:
+    $ref: ./paths/autopilot.yaml#/agentPublishPreview
+  /api/v1/autopilot/agents/{agentId}:
+    $ref: ./paths/autopilot.yaml#/agentItem
+  /api/v1/autopilot/agents/{agentId}/publish:
+    $ref: ./paths/autopilot.yaml#/agentPublish
+  /api/v1/autopilot/agents/{agentId}/usage:
+    $ref: ./paths/autopilot.yaml#/agentUsage
+  /api/v1/autopilot/agents/{agentId}/versions/{version}/availability:
+    $ref: ./paths/autopilot.yaml#/agentReleaseAvailability
+  /api/v1/autopilot/agents/{agentId}/im-bindings:
+    $ref: ./paths/autopilot.yaml#/agentBindIM
+  /api/v1/autopilot/agents/{agentId}/im-bindings/{provider}:
+    $ref: ./paths/autopilot.yaml#/agentUnbindIM
+  /api/v1/autopilot/agents/{agentId}/im-bindings/{provider}/state:
+    $ref: ./paths/autopilot.yaml#/agentSetIMState
+  /api/v1/autopilot/agents/{slug}/sessions:
+    $ref: ./paths/autopilot.yaml#/agentSessionsCreate
+  /api/v1/autopilot/sessions:
+    $ref: ./paths/autopilot.yaml#/sessionsCollection
+  /api/v1/autopilot/sessions/{sessionId}:
+    $ref: ./paths/autopilot.yaml#/sessionItem
+  /api/v1/autopilot/sessions/{sessionId}/events:
+    $ref: ./paths/autopilot.yaml#/sessionEvents
+  /api/v1/autopilot/sessions/{sessionId}/stream:
+    $ref: ./paths/autopilot.yaml#/sessionStream
+  /api/v1/cowork-events/subscription-save:
+    $ref: ./paths/cowork-events.yaml#/coworkEventsSubscriptionSave
+  /api/v1/cowork-events/subscription-list:
+    $ref: ./paths/cowork-events.yaml#/coworkEventsSubscriptionList
+  /api/v1/cowork-events/event-list:
+    $ref: ./paths/cowork-events.yaml#/coworkEventsEventList
+  /api/v1/cowork-events/event-get:
+    $ref: ./paths/cowork-events.yaml#/coworkEventsEventGet
+  /api/v1/cowork-events/delivery-list:
+    $ref: ./paths/cowork-events.yaml#/coworkEventsDeliveryList
+  /api/v1/cowork-events/delivery-retry:
+    $ref: ./paths/cowork-events.yaml#/coworkEventsDeliveryRetry
+  /api/v1/connector-events/catalog:
+    $ref: ./paths/connector-events.yaml#/connectorEventsCatalog
+  /api/v1/connector-events/connectors:
+    $ref: ./paths/connector-events.yaml#/connectorEventsConnectors
+  /api/v1/connector-events/ingress:
+    $ref: ./paths/connector-events.yaml#/connectorEventsIngress
+  /api/v1/connector-events/admin-get:
+    $ref: ./paths/connector-events.yaml#/connectorEventsAdminGet
+  /api/v1/connector-events/admin-save:
+    $ref: ./paths/connector-events.yaml#/connectorEventsAdminSave
+  /api/v1/connector-events/service:
+    $ref: ./paths/connector-events.yaml#/connectorEventsService
+  /api/v1/cowork/concurrency-get:
+    $ref: ./paths/automation-concurrency.yaml#/concurrencyGet
+  /api/v1/cowork/concurrency-save:
+    $ref: ./paths/automation-concurrency.yaml#/concurrencySave
+  /api/v1/cowork/dashboard:
+    $ref: ./paths/cowork-dashboard.yaml#/coworkDashboard
+  /api/v1/cowork/definition-list:
+    $ref: ./paths/cowork.yaml#/coworkDefinitionList
+  /api/v1/cowork/definition-get:
+    $ref: ./paths/cowork.yaml#/coworkDefinitionGet
+  /api/v1/cowork/revision-get:
+    $ref: ./paths/cowork.yaml#/coworkRevisionGet
+  /api/v1/cowork/flow-summary-list:
+    $ref: ./paths/cowork.yaml#/coworkFlowSummaryList
+  /api/v1/cowork/flow-memory-list:
+    $ref: ./paths/automation-memory.yaml#/list
+  /api/v1/cowork/flow-memory-settings:
+    $ref: ./paths/automation-memory.yaml#/settings
+  /api/v1/cowork/flow-memory-review:
+    $ref: ./paths/automation-memory.yaml#/review
+  /api/v1/cowork/run-list:
+    $ref: ./paths/cowork.yaml#/coworkRunList
+  /api/v1/cowork/run-tools:
+    $ref: ./paths/automation-trace.yaml#/runTools
+  /api/v1/cowork/run-tool-content:
+    $ref: ./paths/automation-trace.yaml#/runToolContent
+  /api/v1/cowork/run-get:
+    $ref: ./paths/cowork.yaml#/coworkRunGet
+  /api/v1/cowork/node-assign:
+    $ref: ./paths/automation-assignment.yaml#/nodeAssign
+  /api/v1/cowork/definition-save:
+    $ref: ./paths/cowork.yaml#/coworkDefinitionSave
+  /api/v1/cowork/definition-check:
+    $ref: ./paths/cowork.yaml#/coworkDefinitionCheck
+  /api/v1/cowork/definition-publish:
+    $ref: ./paths/cowork.yaml#/coworkDefinitionPublish
+  /api/v1/cowork/definition-pause:
+    $ref: ./paths/cowork.yaml#/coworkDefinitionPause
+  /api/v1/cowork/definition-resume:
+    $ref: ./paths/cowork.yaml#/coworkDefinitionResume
+  /api/v1/cowork/definition-delete:
+    $ref: ./paths/cowork.yaml#/coworkDefinitionDelete
+  /api/v1/cowork/run-create:
+    $ref: ./paths/cowork.yaml#/coworkRunCreate
+  /api/v1/cowork/run-trial:
+    $ref: ./paths/cowork.yaml#/coworkRunTrial
+  /api/v1/cowork/run-cancel:
+    $ref: ./paths/cowork.yaml#/coworkRunCancel
+  /api/v1/cowork/run-recover:
+    $ref: ./paths/cowork.yaml#/coworkRunRecover
+  /api/v1/cowork/recovery-get:
+    $ref: ./paths/cowork.yaml#/coworkRecoveryGet
+  /api/v1/cowork/wait-list:
+    $ref: ./paths/cowork.yaml#/coworkWaitList
+  /api/v1/cowork/wait-resolve:
+    $ref: ./paths/cowork.yaml#/coworkWaitResolve
+  /api/v1/cowork/flow-trigger-get:
+    $ref: ./paths/cowork.yaml#/coworkFlowTriggerGet
+  /api/v1/cowork/artifact-download:
+    $ref: ./paths/cowork.yaml#/coworkArtifactDownload
+  /api/v1/cowork/model-list:
+    $ref: ./paths/cowork.yaml#/coworkModelList
+  /api/v1/cowork/schedule-preview:
+    $ref: ./paths/cowork.yaml#/coworkSchedulePreview
+  /api/v1/environment-config/personal-environment:
+    $ref: ./paths/environment-config.yaml#/environmentConfigPersonalEnvironment
+  /api/v1/environment-config/variables:
+    $ref: ./paths/environment-config.yaml#/environmentConfigVariables
+  /api/v1/environment-config/variables/save:
+    $ref: ./paths/environment-config.yaml#/environmentConfigVariableSave
+  /api/v1/environment-config/variables/delete:
+    $ref: ./paths/environment-config.yaml#/environmentConfigVariableDelete
+  /api/v1/environment-config/environments:
+    $ref: ./paths/environment-config.yaml#/environmentConfigEnvironments
+  /api/v1/environment-config/environments/save:
+    $ref: ./paths/environment-config.yaml#/environmentConfigEnvironmentSave
+  /api/v1/environment-config/environments/delete:
+    $ref: ./paths/environment-config.yaml#/environmentConfigEnvironmentDelete
+  /api/v1/environment-config/environments/used-by:
+    $ref: ./paths/environment-config.yaml#/environmentConfigEnvironmentUsedBy
+  /api/v1/environment-config/environments/details:
+    $ref: ./paths/environment-config.yaml#/environmentConfigEnvironmentDetails
+  /api/v1/environment-config/platform-values:
+    $ref: ./paths/environment-config.yaml#/environmentConfigPlatformValues
+  /api/v1/environment-config/platform-values/save:
+    $ref: ./paths/environment-config.yaml#/environmentConfigPlatformValueSave
+  /api/v1/environment-config/artifact-values:
+    $ref: ./paths/environment-config.yaml#/environmentConfigArtifactValues
+  /api/v1/environment-config/artifact-values/save:
+    $ref: ./paths/environment-config.yaml#/environmentConfigArtifactValueSave
+  /api/v1/environment-config/artifact-template:
+    $ref: ./paths/environment-config.yaml#/environmentConfigArtifactTemplate
+  /api/v1/environment-config/artifact-template/save:
+    $ref: ./paths/environment-config.yaml#/environmentConfigArtifactTemplateSave
+  /api/v1/environment-config/template-releases:
+    $ref: ./paths/environment-config.yaml#/environmentConfigTemplateReleases
+  /api/v1/environment-config/publish:
+    $ref: ./paths/environment-config.yaml#/environmentConfigPublish
+  /api/v1/environment-config/preview:
+    $ref: ./paths/environment-config.yaml#/environmentConfigPreview
+  /api/v1/environment-config/use-snapshots:
+    $ref: ./paths/environment-config.yaml#/environmentConfigUseSnapshot
+  /healthz:
+    $ref: ./paths/health.yaml
+  /api/v1/auth/me:
+    $ref: ./paths/identity.yaml#/authMe
+  /api/v1/account/profile-get:
+    $ref: ./paths/identity.yaml#/accountProfileGet
+  /api/v1/account/profile-save:
+    $ref: ./paths/identity.yaml#/accountProfileSave
+  /api/v1/account/onboarding-get:
+    $ref: ./paths/identity.yaml#/accountOnboardingGet
+  /api/v1/account/onboarding-requirements:
+    $ref: ./paths/identity.yaml#/accountOnboardingRequirements
+  /api/v1/account/onboarding-save:
+    $ref: ./paths/identity.yaml#/accountOnboardingSave
+  /api/v1/account/onboarding-hidden-connectors:
+    $ref: ./paths/identity.yaml#/accountOnboardingHiddenConnectors
+  /api/v1/account/ai-instructions-get:
+    $ref: ./paths/identity.yaml#/personalInstructionsGet
+  /api/v1/account/ai-instructions-save:
+    $ref: ./paths/identity.yaml#/personalInstructionsSave
+  /api/v1/account/ai-instructions-history:
+    $ref: ./paths/identity.yaml#/personalInstructionsHistory
+  /api/v1/organization/list:
+    $ref: ./paths/identity.yaml#/organizationList
+  /api/v1/organization/create:
+    $ref: ./paths/identity.yaml#/organizationCreate
+  /api/v1/organization/archive:
+    $ref: ./paths/identity.yaml#/organizationArchive
+  /api/v1/workspace/get:
+    $ref: ./paths/workspace-settings.yaml#/workspaceSettingsGet
+  /api/v1/workspace/update:
+    $ref: ./paths/workspace-settings.yaml#/workspaceSettingsUpdate
+  /api/v1/governance/model-default-get:
+    $ref: ./paths/workspace-settings.yaml#/workspaceModelDefaultGet
+  /api/v1/governance/model-default-select:
+    $ref: ./paths/workspace-settings.yaml#/workspaceModelDefaultSelect
+  /api/v1/workspace-git-credential/set:
+    $ref: ./paths/workspace-settings.yaml#/workspaceGitCredentialSet
+  /api/v1/workspace-git-credential/status:
+    $ref: ./paths/workspace-settings.yaml#/workspaceGitCredentialStatus
+  /api/v1/workspace-git-credential/delete:
+    $ref: ./paths/workspace-settings.yaml#/workspaceGitCredentialDelete
+  /api/v1/workspace/list:
+    $ref: ./paths/identity.yaml#/workspaceList
+  /api/v1/workspace/create:
+    $ref: ./paths/identity.yaml#/workspaceCreate
+  /api/v1/workspace/archive:
+    $ref: ./paths/identity.yaml#/workspaceArchive
+  /api/v1/workspace/restore:
+    $ref: ./paths/identity.yaml#/workspaceRestore
+  /api/v1/team/list:
+    $ref: ./paths/identity.yaml#/teamList
+  /api/v1/team/create-account:
+    $ref: ./paths/identity.yaml#/teamCreateAccount
+  /api/v1/team/set-platform-role:
+    $ref: ./paths/identity.yaml#/teamSetPlatformRole
+  /api/v1/team/delete-user:
+    $ref: ./paths/identity.yaml#/teamDeleteUser
+  /api/v1/team/set-user-status:
+    $ref: ./paths/identity.yaml#/teamSetUserStatus
+  /api/v1/workspace-access/get:
+    $ref: ./paths/identity.yaml#/workspaceAccessGet
+  /api/v1/workspace-access/invite:
+    $ref: ./paths/identity.yaml#/workspaceAccessInvite
+  /api/v1/workspace-access/member-create:
+    $ref: ./paths/identity.yaml#/workspaceAccessMemberCreate
+  /api/v1/workspace-access/member-directory:
+    $ref: ./paths/identity.yaml#/workspaceAccessMemberDirectory
+  /api/v1/workspace-access/candidates:
+    $ref: ./paths/identity.yaml#/workspaceAccessCandidates
+  /api/v1/workspace-access/member-add:
+    $ref: ./paths/identity.yaml#/workspaceAccessMemberAdd
+  /api/v1/workspace-access/member-update:
+    $ref: ./paths/identity.yaml#/workspaceAccessMemberUpdate
+  /api/v1/workspace-access/member-remove:
+    $ref: ./paths/identity.yaml#/workspaceAccessMemberRemove
+  /api/v1/workspace-access/invitation-revoke:
+    $ref: ./paths/identity.yaml#/workspaceAccessInvitationRevoke
+  /api/v1/platform-telemetry/get:
+    $ref: ./paths/identity.yaml#/platformTelemetryGet
+  /api/v1/requirement-source/list-available:
+    $ref: ./paths/identity.yaml#/requirementSourceListAvailable
+  /api/v1/lark/document-root-list:
+    $ref: ./paths/lark-integration.yaml#/larkDocumentRootList
+  /api/v1/lark/document-root-create:
+    $ref: ./paths/lark-integration.yaml#/larkDocumentRootCreate
+  /api/v1/lark/document-root-sync:
+    $ref: ./paths/lark-integration.yaml#/larkDocumentRootSync
+  /api/v1/lark/document-root-set-paused:
+    $ref: ./paths/lark-integration.yaml#/larkDocumentRootSetPaused
+  /api/v1/lark/chat-binding-save:
+    $ref: ./paths/lark-integration.yaml#/larkChatBindingSave
+  /api/v1/lark/chat-binding-list:
+    $ref: ./paths/lark-integration.yaml#/larkChatBindingList
+  /api/v1/lark/delivery-target-list:
+    $ref: ./paths/lark-integration.yaml#/larkDeliveryTargetList
+  /api/v1/lark/chat-binding-delete:
+    $ref: ./paths/lark-integration.yaml#/larkChatBindingDelete
+  /api/v1/task/events:
+    $ref: ./paths/task-events.yaml
+  /api/v1/knowledge-quality:
+    $ref: ./paths/knowledge-quality.yaml#/knowledgeQualityGet
+  /api/v1/knowledge-quality/policy:
+    $ref: ./paths/knowledge-quality.yaml#/knowledgeQualityPolicy
+  /api/v1/knowledge-quality/evaluate:
+    $ref: ./paths/knowledge-quality.yaml#/knowledgeQualityEvaluate
+  /api/v1/chat/events:
+    $ref: ./paths/chat-events.yaml
+  /api/v1/chat/question-list:
+    $ref: ./paths/task-runtime.yaml#/chatQuestionList
+  /api/v1/chat/inbox-list:
+    $ref: ./paths/chat-inbox.yaml
+  /api/v1/chat/question-respond:
+    $ref: ./paths/task-runtime.yaml#/chatQuestionRespond
+  /api/v1/chat/question-deliver:
+    $ref: ./paths/task-runtime.yaml#/chatQuestionDeliver
+  /api/v1/flow/list:
+    $ref: ./paths/workflow.yaml#/flowList
+  /api/v1/flow/get:
+    $ref: ./paths/workflow.yaml#/flowGet
+  /api/v1/flow/import-draft:
+    $ref: ./paths/workflow.yaml#/flowImportDraft
+  /api/v1/flow/save-draft:
+    $ref: ./paths/workflow.yaml#/flowSaveDraft
+  /api/v1/flow/delete:
+    $ref: ./paths/workflow.yaml#/flowDelete
+  /api/v1/flow/discard-draft:
+    $ref: ./paths/workflow.yaml#/flowDiscardDraft
+  /api/v1/flow/publish:
+    $ref: ./paths/workflow.yaml#/flowPublish
+  /api/v1/flow/generated-get:
+    $ref: ./paths/workflow.yaml#/flowGeneratedGet
+  /api/v1/flow/generated-approve:
+    $ref: ./paths/workflow.yaml#/flowGeneratedApprove
+  /api/v1/flow/generated-promote:
+    $ref: ./paths/workflow.yaml#/flowGeneratedPromote
+  /api/v1/flow/design-apply-changes:
+    $ref: ./paths/workflow.yaml#/flowDesignApplyChanges
+  /api/v1/flow/worknode-extract:
+    $ref: ./paths/workflow.yaml#/flowWorknodeExtract
+  /api/v1/worknode/list:
+    $ref: ./paths/workflow.yaml#/worknodeList
+  /api/v1/worknode/import-draft:
+    $ref: ./paths/workflow.yaml#/worknodeImportDraft
+  /api/v1/worknode/save-draft:
+    $ref: ./paths/workflow.yaml#/worknodeSaveDraft
+  /api/v1/worknode/discard-draft:
+    $ref: ./paths/workflow.yaml#/worknodeDiscardDraft
+  /api/v1/worknode/publish:
+    $ref: ./paths/workflow.yaml#/worknodePublish
+  /api/v1/worknode/delete:
+    $ref: ./paths/workflow.yaml#/worknodeDelete
+  /api/v1/worknode/move-tag:
+    $ref: ./paths/workflow.yaml#/worknodeMoveTag
+  /api/v1/worknode/design-apply-changes:
+    $ref: ./paths/workflow.yaml#/worknodeDesignApplyChanges
+  /api/v1/capability/list:
+    $ref: ./paths/capability.yaml#/capabilityList
+  /api/v1/skill/system-settings-get:
+    $ref: ./paths/system-skill.yaml#/systemSettingsGet
+  /api/v1/skill/system-settings-save:
+    $ref: ./paths/system-skill.yaml#/systemSettingsSave
+  /api/v1/capability/save-draft:
+    $ref: ./paths/capability.yaml#/capabilitySaveDraft
+  /api/v1/capability/publish:
+    $ref: ./paths/capability.yaml#/capabilityPublish
+  /api/v1/capability/delete:
+    $ref: ./paths/capability.yaml#/capabilityDelete
+  /api/v1/capability/deprecate:
+    $ref: ./paths/capability.yaml#/capabilityDeprecate
+  /api/v1/capability/yank:
+    $ref: ./paths/capability.yaml#/capabilityYank
+  /api/v1/capability/resolve:
+    $ref: ./paths/capability.yaml#/capabilityResolve
+  /api/v1/capability/skill-draft-create:
+    $ref: ./paths/capability.yaml#/skillDraftCreate
+  /api/v1/capability/skill-draft-restore:
+    $ref: ./paths/capability.yaml#/skillDraftRestore
+  /api/v1/capability/skill-draft-delete:
+    $ref: ./paths/capability.yaml#/skillDraftDelete
+  /api/v1/capability/skill-draft-unpublish:
+    $ref: ./paths/capability.yaml#/skillDraftUnpublish
+  /api/v1/capability/skill-draft-delete-file:
+    $ref: ./paths/capability.yaml#/skillDraftDeleteFile
+  /api/v1/capability/skill-draft-get:
+    $ref: ./paths/capability.yaml#/skillDraftGet
+  /api/v1/capability/skill-draft-list:
+    $ref: ./paths/capability.yaml#/skillDraftList
+  /api/v1/capability/skill-draft-publish:
+    $ref: ./paths/capability.yaml#/skillDraftPublish
+  /api/v1/capability/skill-draft-save:
+    $ref: ./paths/capability.yaml#/skillDraftSave
+  /api/v1/capability/skill-draft-save-file:
+    $ref: ./paths/capability.yaml#/skillDraftSaveFile
+  /api/v1/capability/skill-draft-upload-zip:
+    $ref: ./paths/capability.yaml#/skillDraftUploadZIP
+  /api/v1/capability/skill-draft-validate:
+    $ref: ./paths/capability.yaml#/skillDraftValidate
+  /api/v1/capability/skill-release-get-bundle:
+    $ref: ./paths/capability.yaml#/skillReleaseGetBundle
+  /api/v1/capability/skill-source-list:
+    $ref: ./paths/capability.yaml#/skillSourceList
+  /api/v1/capability/skill-source-save:
+    $ref: ./paths/capability.yaml#/skillSourceSave
+  /api/v1/capability/skill-source-sync:
+    $ref: ./paths/capability.yaml#/skillSourceSync
+  /api/v1/marketplace/asset-create:
+    $ref: ./paths/capability.yaml#/marketplaceAssetCreate
+  /api/v1/marketplace/asset-get:
+    $ref: ./paths/capability.yaml#/marketplaceAssetGet
+  /api/v1/marketplace/asset-list:
+    $ref: ./paths/capability.yaml#/marketplaceAssetList
+  /api/v1/marketplace/asset-promote:
+    $ref: ./paths/capability.yaml#/marketplaceAssetPromote
+  /api/v1/marketplace/asset-publish:
+    $ref: ./paths/marketplace-mcp.yaml#/marketplaceAssetPublish
+  /api/v1/marketplace/asset-save-draft:
+    $ref: ./paths/capability.yaml#/marketplaceAssetSaveDraft
+  /api/v1/marketplace/asset-delete-draft:
+    $ref: ./paths/capability.yaml#/marketplaceAssetDeleteDraft
+  /api/v1/marketplace/asset-discard-draft:
+    $ref: ./paths/capability.yaml#/marketplaceAssetDiscardDraft
+  /api/v1/marketplace/asset-unpublish:
+    $ref: ./paths/capability.yaml#/marketplaceAssetUnpublish
+  /api/v1/marketplace/asset-upload-package:
+    $ref: ./paths/marketplace-package.yaml#/marketplaceAssetUploadPackage
+  /api/v1/toolchain-release/list:
+    $ref: ./paths/capability.yaml#/toolchainReleaseList
+  /api/v1/knowledge-sync/catalog:
+    $ref: ./paths/knowledge-sync.yaml#/catalog
+  /api/v1/knowledge-sync/list:
+    $ref: ./paths/knowledge-sync.yaml#/list
+  /api/v1/knowledge-sync/get:
+    $ref: ./paths/knowledge-sync.yaml#/get
+  /api/v1/knowledge-sync/runs:
+    $ref: ./paths/knowledge-sync.yaml#/runs
+  /api/v1/knowledge-sync/sources:
+    $ref: ./paths/knowledge-sync.yaml#/sources
+  /api/v1/knowledge-sync/resolve:
+    $ref: ./paths/knowledge-sync.yaml#/resolve
+  /api/v1/knowledge-sync/save:
+    $ref: ./paths/knowledge-sync.yaml#/save
+  /api/v1/knowledge-sync/control:
+    $ref: ./paths/knowledge-sync.yaml#/control
+  /api/v1/knowledge-sync/delete:
+    $ref: ./paths/knowledge-sync.yaml#/delete
+  /api/v1/knowledge-sync/run:
+    $ref: ./paths/knowledge-sync.yaml#/run
+  /api/v1/knowledge-sync/import:
+    $ref: ./paths/knowledge-sync.yaml#/import
+  /api/v1/knowledge-sync/capability-save:
+    $ref: ./paths/knowledge-sync.yaml#/capabilitySave
+  /api/v1/knowledge-base/list-workspace:
+    $ref: ./paths/knowledge.yaml#/knowledgeBaseListWorkspace
+  /api/v1/knowledge-base/graph:
+    $ref: ./paths/knowledge.yaml#/knowledgeBaseGraph
+  /api/v1/knowledge-base/get:
+    $ref: ./paths/knowledge.yaml#/knowledgeBaseGet
+  /api/v1/knowledge-base/list-accessible:
+    $ref: ./paths/knowledge.yaml#/knowledgeBaseListAccessible
+  /api/v1/knowledge-base/search:
+    $ref: ./paths/knowledge.yaml#/knowledgeBaseSearch
+  /api/v1/knowledge-base/create:
+    $ref: ./paths/knowledge.yaml#/knowledgeBaseCreate
+  /api/v1/knowledge-base/archive:
+    $ref: ./paths/knowledge.yaml#/knowledgeBaseArchive
+  /api/v1/knowledge-base/purge:
+    $ref: ./paths/knowledge.yaml#/knowledgeBasePurge
+  /api/v1/knowledge-folder/list:
+    $ref: ./paths/knowledge.yaml#/knowledgeFolderList
+  /api/v1/knowledge-folder/create:
+    $ref: ./paths/knowledge.yaml#/knowledgeFolderCreate
+  /api/v1/knowledge-folder/move:
+    $ref: ./paths/knowledge.yaml#/knowledgeFolderMove
+  /api/v1/knowledge-folder/archive:
+    $ref: ./paths/knowledge.yaml#/knowledgeFolderArchive
+  /api/v1/knowledge-document/list:
+    $ref: ./paths/knowledge.yaml#/knowledgeDocumentList
+  /api/v1/knowledge-document/get:
+    $ref: ./paths/knowledge.yaml#/knowledgeDocumentGet
+  /api/v1/knowledge-document/history:
+    $ref: ./paths/knowledge.yaml#/knowledgeDocumentHistory
+  /api/v1/knowledge-document/get-revision:
+    $ref: ./paths/knowledge.yaml#/knowledgeDocumentGetRevision
+  /api/v1/knowledge-document/save:
+    $ref: ./paths/knowledge.yaml#/knowledgeDocumentSave
+  /api/v1/knowledge-document/save-draft:
+    $ref: ./paths/knowledge.yaml#/knowledgeDocumentSaveDraft
+  /api/v1/knowledge-document/move:
+    $ref: ./paths/knowledge.yaml#/knowledgeDocumentMove
+  /api/v1/knowledge-document/archive:
+    $ref: ./paths/knowledge.yaml#/knowledgeDocumentArchive
+  /api/v1/knowledge-document/publish:
+    $ref: ./paths/knowledge.yaml#/knowledgeDocumentPublish
+  /api/v1/knowledge-document/retry-index:
+    $ref: ./paths/knowledge.yaml#/knowledgeDocumentRetryIndex
+  /api/v1/knowledge-document/restore:
+    $ref: ./paths/knowledge.yaml#/knowledgeDocumentRestore
+  /api/v1/knowledge-document/create-manual:
+    $ref: ./paths/knowledge.yaml#/knowledgeDocumentCreateManual
+  /api/v1/knowledge-document/get-manual:
+    $ref: ./paths/knowledge.yaml#/knowledgeDocumentGetManual
+  /api/v1/knowledge-document/update-manual:
+    $ref: ./paths/knowledge.yaml#/knowledgeDocumentUpdateManual
+  /api/v1/knowledge-document/upload:
+    $ref: ./paths/knowledge.yaml#/knowledgeDocumentUpload
+  /api/v1/knowledge-document/content:
+    $ref: ./paths/knowledge.yaml#/knowledgeDocumentContent
+  /api/v1/knowledge-grant/save:
+    $ref: ./paths/knowledge.yaml#/knowledgeGrantSave
+  /api/v1/knowledge-grant/revoke:
+    $ref: ./paths/knowledge.yaml#/knowledgeGrantRevoke
+  /api/v1/project/get:
+    $ref: ./paths/knowledge.yaml#/projectGet
+  /api/v1/project/list:
+    $ref: ./paths/knowledge.yaml#/projectList
+  /api/v1/project/create:
+    $ref: ./paths/knowledge.yaml#/projectCreate
+  /api/v1/personal-memory/get:
+    $ref: ./paths/knowledge.yaml#/personalMemoryGet
+  /api/v1/personal-memory/list:
+    $ref: ./paths/knowledge.yaml#/personalMemoryList
+  /api/v1/personal-memory/overview:
+    $ref: ./paths/knowledge.yaml#/personalMemoryOverview
+  /api/v1/personal-memory/save:
+    $ref: ./paths/knowledge.yaml#/personalMemorySave
+  /api/v1/personal-memory/set-state:
+    $ref: ./paths/knowledge.yaml#/personalMemorySetState
+  /api/v1/personal-memory/delete:
+    $ref: ./paths/knowledge.yaml#/personalMemoryDelete
+  /api/v1/personal-memory/history:
+    $ref: ./paths/knowledge.yaml#/personalMemoryHistory
+  /api/v1/personal-memory/restore:
+    $ref: ./paths/knowledge.yaml#/personalMemoryRestore
+  /api/v1/personal-memory/settings-save:
+    $ref: ./paths/knowledge.yaml#/personalMemorySettingsSave
+  /api/v1/personal-memory/profile-save:
+    $ref: ./paths/knowledge.yaml#/personalMemoryProfileSave
+  /api/v1/personal-memory/snapshot-get:
+    $ref: ./paths/knowledge.yaml#/personalMemorySnapshotGet
+  /api/v1/personal-memory/recall:
+    $ref: ./paths/knowledge.yaml#/personalMemoryRecall
+  /api/v1/personal-memory/recalls-list:
+    $ref: ./paths/knowledge.yaml#/personalMemoryRecallsList
+  /api/v1/task/pause:
+    $ref: ./paths/task-runtime.yaml#/taskPause
+  /api/v1/task/cancel:
+    $ref: ./paths/task-runtime.yaml#/taskCancel
+  /api/v1/task/merge-request-publish:
+    $ref: ./paths/task-runtime.yaml#/taskMergeRequestPublish
+  /api/v1/task/list:
+    $ref: ./paths/task-runtime.yaml#/taskList
+  /api/v1/task/followup-list:
+    $ref: ./paths/task-queue.yaml#/followups
+  /api/v1/task/queue-list:
+    $ref: ./paths/task-queue.yaml#/list
+  /api/v1/work/material-decision:
+    $ref: ./paths/work.yaml#/materialDecision
+  /api/v1/work/merge-requests:
+    $ref: ./paths/team-dashboard.yaml#/mergeRequests
+  /api/v1/employees/work-summary:
+    $ref: ./paths/team-dashboard.yaml#/employeeSummary
+  /api/v1/work/overview:
+    $ref: ./paths/work-overview.yaml
+  /api/v1/work/list:
+    $ref: ./paths/work.yaml#/list
+  /api/v1/task/runtime-get:
+    $ref: ./paths/task-runtime.yaml#/taskRuntimeGet
+  /api/v1/task/recovery-get:
+    $ref: ./paths/task-runtime.yaml#/taskRecoveryGet
+  /api/v1/task/create:
+    $ref: ./paths/task-runtime.yaml#/taskCreate
+  /api/v1/task/rebuild:
+    $ref: ./paths/task-runtime.yaml#/taskRebuild
+  /api/v1/task/creation-retry:
+    $ref: ./paths/task-runtime.yaml#/taskCreationRetry
+  /api/v1/task/learning-retry:
+    $ref: ./paths/task-runtime.yaml#/taskLearningRetry
+  /api/v1/task/delete:
+    $ref: ./paths/task-runtime.yaml#/taskDelete
+  /api/v1/task/start-demo:
+    $ref: ./paths/task-runtime.yaml#/taskStartDemo
+  /api/v1/task/get-snapshot:
+    $ref: ./paths/task-runtime.yaml#/taskGetSnapshot
+  /api/v1/task/conversation-archive:
+    $ref: ./paths/task-runtime.yaml#/taskConversationArchive
+  /api/v1/task/runtime-snapshots-list:
+    $ref: ./paths/task-runtime.yaml#/taskRuntimeSnapshotsList
+  /api/v1/task/restore:
+    $ref: ./paths/task-runtime.yaml#/taskRestore
+  /api/v1/task/question-list:
+    $ref: ./paths/task-runtime.yaml#/taskQuestionList
+  /api/v1/task/question-respond:
+    $ref: ./paths/task-runtime.yaml#/taskQuestionRespond
+  /api/v1/task/approval-decide:
+    $ref: ./paths/task-runtime.yaml#/taskApprovalDecide
+  /api/v1/task/get-event-content:
+    $ref: ./paths/task-runtime.yaml#/taskGetEventContent
+  /api/v1/task/diff-read:
+    $ref: ./paths/task-runtime.yaml#/taskDiffRead
+  /api/v1/task/workspace:
+    $ref: ./paths/task-runtime.yaml#/taskWorkspace
+  /api/v1/worknode/restart:
+    $ref: ./paths/task-runtime.yaml#/worknodeRestart
+  /api/v1/worknode/resume:
+    $ref: ./paths/task-runtime.yaml#/worknodeResume
+  /api/v1/worknode/files-list:
+    $ref: ./paths/task-runtime.yaml#/worknodeFilesList
+  /api/v1/worknode/file-read:
+    $ref: ./paths/task-runtime.yaml#/worknodeFileRead
+  /api/v1/chat/instructions-preview:
+    $ref: './paths/task-runtime.yaml#/chatInstructionsPreview'
+  /api/v1/chat/project-repository-association:
+    $ref: ./paths/task-runtime.yaml#/chatProjectRepositoryAssociation
+  /api/v1/chat/project-threads:
+    $ref: ./paths/task-runtime.yaml#/chatProjectThreadList
+  /api/v1/chat/project-thread:
+    $ref: ./paths/task-runtime.yaml#/chatProjectThreadGet
+  /api/v1/chat/project-thread-create:
+    $ref: ./paths/task-runtime.yaml#/chatProjectThreadCreate
+  /api/v1/chat/project-thread-review:
+    $ref: ./paths/task-runtime.yaml#/chatProjectThreadReview
+  /api/v1/chat/project-thread-cleanup:
+    $ref: ./paths/task-runtime.yaml#/chatProjectThreadCleanup
+  /api/v1/chat/project-workbench-snapshot:
+    $ref: ./paths/task-runtime.yaml#/chatProjectWorkbenchSnapshot
+  /api/v1/chat/project-workbench-events:
+    $ref: ./paths/task-runtime.yaml#/chatProjectWorkbenchEvents
+  /api/v1/chat/project-workbench-analytics:
+    $ref: ./paths/task-runtime.yaml#/chatProjectWorkbenchAnalytics
+  /api/v1/chat/project-thread-dispatches:
+    $ref: ./paths/task-runtime.yaml#/chatProjectThreadDispatchList
+  /api/v1/chat/project-thread-dispatch:
+    $ref: ./paths/task-runtime.yaml#/chatProjectThreadDispatch
+  /api/v1/chat/project-thread-dispatch-get:
+    $ref: ./paths/task-runtime.yaml#/chatProjectThreadDispatchGet
+  /api/v1/chat/project-thread-dispatch-decision:
+    $ref: ./paths/task-runtime.yaml#/chatProjectThreadDispatchDecision
+  /api/v1/chat/project-thread-dispatch-cancel:
+    $ref: ./paths/task-runtime.yaml#/chatProjectThreadDispatchCancel
+  /api/v1/chat/project-thread-delivery-capture:
+    $ref: ./paths/task-runtime.yaml#/chatProjectThreadDeliveryCapture
+  /api/v1/chat/project-thread-delivery:
+    $ref: ./paths/task-runtime.yaml#/chatProjectThreadDeliveryGet
+  /api/v1/chat/project-thread-archive:
+    $ref: ./paths/task-runtime.yaml#/chatProjectThreadArchive
+  /api/v1/chat/project-main-bind:
+    $ref: ./paths/task-runtime.yaml#/chatProjectMainBind
+  /api/v1/chat/projects:
+    $ref: ./paths/task-runtime.yaml#/chatProjectList
+  /api/v1/chat/projects/create:
+    $ref: ./paths/task-runtime.yaml#/chatProjectCreate
+  /api/v1/chat/projects/purge:
+    $ref: ./paths/task-runtime.yaml#/chatProjectPurge
+  /api/v1/chat/projects/update:
+    $ref: ./paths/task-runtime.yaml#/chatProjectUpdate
+  /api/v1/chat/projects/memories:
+    $ref: ./paths/task-runtime.yaml#/chatProjectMemoryList
+  /api/v1/chat/projects/memory/upsert:
+    $ref: ./paths/task-runtime.yaml#/chatProjectMemoryUpsert
+  /api/v1/chat/projects/memory/delete:
+    $ref: ./paths/task-runtime.yaml#/chatProjectMemoryDelete
+  /api/v1/chat/projects/memory/history:
+    $ref: ./paths/task-runtime.yaml#/chatProjectMemoryHistory
+  /api/v1/chat/projects/memory/restore:
+    $ref: ./paths/task-runtime.yaml#/chatProjectMemoryRestore
+  /api/v1/chat/conversation-list:
+    $ref: ./paths/task-runtime.yaml#/chatConversationList
+  /api/v1/chat/conversation-get:
+    $ref: ./paths/task-runtime.yaml#/chatConversationGet
+  /api/v1/chat/conversation-page:
+    $ref: ./paths/task-runtime.yaml#/chatConversationPage
+  /api/v1/chat/event-history:
+    $ref: ./paths/task-runtime.yaml#/chatConversationEventHistory
+  /api/v1/chat/conversation-prepare:
+    $ref: ./paths/task-runtime.yaml#/chatConversationPrepare
+  /api/v1/chat/conversation-preparation:
+    $ref: ./paths/task-runtime.yaml#/chatConversationPreparationGet
+  /api/v1/chat/conversation-rename:
+    $ref: ./paths/task-runtime.yaml#/chatConversationRename
+  /api/v1/chat/conversation-archive:
+    $ref: ./paths/task-runtime.yaml#/chatConversationArchive
+  /api/v1/chat/conversation-delete:
+    $ref: ./paths/task-runtime.yaml#/chatConversationDelete
+  /api/v1/chat/context/clean:
+    $ref: ./paths/task-runtime.yaml#/chatContextClean
+  /api/v1/chat/conversations/fork:
+    $ref: ./paths/task-runtime.yaml#/chatConversationFork
+  /api/v1/chat/conversations/import:
+    $ref: ./paths/task-runtime.yaml#/chatConversationImport
+  /api/v1/chat/sidecar/send:
+    $ref: ./paths/task-runtime.yaml#/chatSidecarSend
+  /api/v1/chat/composer-predict:
+    $ref: ./paths/task-runtime.yaml#/chatComposerPredict
+  /api/v1/chat/session/permission:
+    $ref: ./paths/task-runtime.yaml#/chatSessionPermission
+  /api/v1/chat/queue/message:
+    $ref: ./paths/task-runtime.yaml#/chatQueueMessage
+  /api/v1/chat/queue/control:
+    $ref: ./paths/task-runtime.yaml#/chatQueueControl
+  /api/v1/chat/configuration:
+    $ref: ./paths/task-runtime.yaml#/chatConfiguration
+  /api/v1/chat/send:
+    $ref: ./paths/task-runtime.yaml#/chatSend
+  /api/v1/chat/main-input-send:
+    $ref: ./paths/task-runtime.yaml#/chatMainInputSend
+  /api/v1/chat/main-input-stop:
+    $ref: ./paths/task-runtime.yaml#/chatMainInputStop
+  /api/v1/chat/model-list-available:
+    $ref: ./paths/task-runtime.yaml#/chatModelListAvailable
+  /api/v1/chat/proposal-decide:
+    $ref: ./paths/task-runtime.yaml#/chatProposalDecide
+  /api/v1/chat/action-form-complete:
+    $ref: ./paths/task-runtime.yaml#/chatActionFormComplete
+  /api/v1/chat/turn-cancel:
+    $ref: ./paths/task-runtime.yaml#/chatTurnCancel
+  /api/v1/chat/action-mode-get:
+    $ref: ./paths/task-runtime.yaml#/chatActionModeGet
+  /api/v1/chat/action-mode-update:
+    $ref: ./paths/task-runtime.yaml#/chatActionModeUpdate
+  /api/v1/chat/execution-preferences-update:
+    $ref: ./paths/task-runtime.yaml#/chatExecutionPreferencesUpdate
+  /api/v1/chat/session-files-list:
+    $ref: ./paths/task-runtime.yaml#/chatSessionFilesList
+  /api/v1/chat/session-file-edit:
+    $ref: ./paths/task-runtime.yaml#/chatSessionFileEdit
+  /api/v1/chat/session-file-edit-control:
+    $ref: ./paths/task-runtime.yaml#/chatSessionFileEditControl
+  /api/v1/chat/session-file-edit-control-acquire:
+    $ref: ./paths/task-runtime.yaml#/chatSessionFileEditControlAcquire
+  /api/v1/chat/session-file-edit-control-renew:
+    $ref: ./paths/task-runtime.yaml#/chatSessionFileEditControlRenew
+  /api/v1/chat/session-file-edit-control-release:
+    $ref: ./paths/task-runtime.yaml#/chatSessionFileEditControlRelease
+  /api/v1/chat/session-file-edit-status:
+    $ref: ./paths/task-runtime.yaml#/chatSessionFileEditStatus
+  /api/v1/chat/session-file-edit-reconcile:
+    $ref: ./paths/task-runtime.yaml#/chatSessionFileEditReconcile
+  /api/v1/chat/session-file-read:
+    $ref: ./paths/task-runtime.yaml#/chatSessionFileRead
+  /api/v1/chat/session-repositories-list:
+    $ref: ./paths/task-runtime.yaml#/chatSessionRepositoriesList
+  /api/v1/chat/session-repository-changes:
+    $ref: ./paths/task-runtime.yaml#/chatSessionRepositoryChanges
+  /api/v1/chat/session-repository-diff:
+    $ref: ./paths/task-runtime.yaml#/chatSessionRepositoryDiff
+  /api/v1/chat/session-repository-clone-start:
+    $ref: ./paths/task-runtime.yaml#/chatSessionRepositoryCloneStart
+  /api/v1/chat/project-repository-clone-start:
+    $ref: ./paths/task-runtime.yaml#/chatProjectRepositoryCloneStart
+  /api/v1/chat/project-repository-clone-list:
+    $ref: ./paths/task-runtime.yaml#/chatProjectRepositoryCloneList
+  /api/v1/chat/project-repositories:
+    $ref: ./paths/task-runtime.yaml#/chatProjectRepositoriesList
+  /api/v1/chat/session-repository-clone-list:
+    $ref: ./paths/task-runtime.yaml#/chatSessionRepositoryCloneList
+  /api/v1/chat/session-repository-clone:
+    $ref: ./paths/task-runtime.yaml#/chatSessionRepositoryClone
+  /api/v1/chat/role-agent-state:
+    $ref: ./paths/task-runtime.yaml#/chatRoleAgentState
+  /api/v1/chat/role-agent-recommend:
+    $ref: ./paths/task-runtime.yaml#/chatRoleAgentRecommend
+  /api/v1/chat/role-agent-decide:
+    $ref: ./paths/task-runtime.yaml#/chatRoleAgentDecide
+  /api/v1/chat/role-agent-dispatch:
+    $ref: ./paths/task-runtime.yaml#/chatRoleAgentDispatch
+  /api/v1/chat/role-agent-leave:
+    $ref: ./paths/task-runtime.yaml#/chatRoleAgentLeave
+  /api/v1/chat/role-agent-credential-list:
+    $ref: ./paths/task-runtime.yaml#/chatRoleAgentCredentialList
+  /api/v1/chat/role-agent-credential-save:
+    $ref: ./paths/task-runtime.yaml#/chatRoleAgentCredentialSave
+  /api/v1/chat/role-agent-credential-delete:
+    $ref: ./paths/task-runtime.yaml#/chatRoleAgentCredentialDelete
+  /api/v1/session/composer:
+    $ref: ./paths/session-composer.yaml#/read
+  /api/v1/session/composer/send:
+    $ref: ./paths/session-composer.yaml#/send
+  /api/v1/session/queue/control:
+    $ref: ./paths/session-composer.yaml#/control
+  /api/v1/session/send:
+    $ref: ./paths/task-runtime.yaml#/sessionSend
+  /api/v1/session/intervene:
+    $ref: ./paths/task-runtime.yaml#/sessionIntervene
+  /api/v1/observability/task-overview:
+    $ref: ./paths/task-runtime.yaml#/observabilityTaskOverview
+  /api/v1/observability/task-trace:
+    $ref: ./paths/task-runtime.yaml#/observabilityTaskTrace
+  /api/v1/observability/task-metrics:
+    $ref: ./paths/task-runtime.yaml#/observabilityTaskMetrics
+  /api/v1/observability/task-content:
+    $ref: ./paths/task-runtime.yaml#/observabilityTaskContent
+  /api/v1/observability/task-context:
+    $ref: ./paths/task-runtime.yaml#/observabilityTaskContext
+  /api/v1/observability/runs-list:
+    $ref: ./paths/observability.yaml#/runsList
+  /api/v1/observability/runs-resolve-task:
+    $ref: ./paths/task-runtime.yaml#/observabilityRunsResolveTask
+  /api/v1/observability/runs-get:
+    $ref: ./paths/task-runtime.yaml#/observabilityRunsGet
+  /api/v1/observability/runs-purge:
+    $ref: ./paths/task-runtime.yaml#/observabilityRunsPurge
+  /api/v1/observability/workspace-overview:
+    $ref: ./paths/observability.yaml#/workspaceOverview
+  /api/v1/observability/workspace-heatmap:
+    $ref: ./paths/observability.yaml#/workspaceHeatmap
+  /api/v1/observability/workspace-model-cost:
+    $ref: ./paths/observability.yaml#/workspaceModelCost
+  /api/v1/observability/sessions-list:
+    $ref: ./paths/observability.yaml#/sessionsList
+  /api/v1/observability/sessions-get:
+    $ref: ./paths/observability.yaml#/sessionsGet
+  /api/v1/observability/status:
+    $ref: ./paths/observability.yaml#/status
+  /api/v1/agent-ide/acquire:
+    $ref: ./paths/task-runtime.yaml#/agentIDEAcquire
+  /api/v1/agent-ide/acquire-control:
+    $ref: ./paths/task-runtime.yaml#/agentIDEAcquireControl
+  /api/v1/agent-ide/release-control:
+    $ref: ./paths/task-runtime.yaml#/agentIDEReleaseControl
+  /api/v1/agent-ide/intent:
+    $ref: ./paths/task-runtime.yaml#/agentIDEIntent
+  /api/v1/development-environment/list:
+    $ref: ./paths/runtime-admin.yaml#/developmentEnvironmentList
+  /api/v1/development-environment/get:
+    $ref: ./paths/runtime-admin.yaml#/developmentEnvironmentGet
+  /api/v1/development-environment/create:
+    $ref: ./paths/runtime-admin.yaml#/developmentEnvironmentCreate
+  /api/v1/development-environment/delete:
+    $ref: ./paths/runtime-admin.yaml#/developmentEnvironmentDelete
+  /api/v1/development-environment/start:
+    $ref: ./paths/runtime-admin.yaml#/developmentEnvironmentStart
+  /api/v1/development-environment/stop:
+    $ref: ./paths/runtime-admin.yaml#/developmentEnvironmentStop
+  /api/v1/development-environment/resource-upgrade-plan:
+    $ref: ./paths/runtime-admin.yaml#/developmentEnvironmentResourceUpgradePlan
+  /api/v1/development-environment/resource-upgrade:
+    $ref: ./paths/runtime-admin.yaml#/developmentEnvironmentResourceUpgrade
+  /api/v1/development-environment/upgrade-plan:
+    $ref: ./paths/runtime-admin.yaml#/developmentEnvironmentUpgradePlan
+  /api/v1/development-environment/upgrade:
+    $ref: ./paths/runtime-admin.yaml#/developmentEnvironmentUpgrade
+  /api/v1/development-environment/restore:
+    $ref: ./paths/runtime-admin.yaml#/developmentEnvironmentRestore
+  /api/v1/development-environment/purge:
+    $ref: ./paths/runtime-admin.yaml#/developmentEnvironmentPurge
+  /api/v1/development-environment/idle-policy:
+    $ref: ./paths/runtime-admin.yaml#/developmentEnvironmentIdlePolicy
+  /api/v1/development-environment/service-health-recheck:
+    $ref: ./paths/runtime-admin.yaml#/developmentEnvironmentServiceHealthRecheck
+  /api/v1/browser-preview/{environmentId}/status:
+    $ref: ./paths/browser-preview.yaml#/status
+  /api/v1/browser-preview/{environmentId}/control:
+    $ref: ./paths/browser-preview.yaml#/control
+  /api/v1/development-environment/browser-feature:
+    $ref: ./paths/runtime-feature.yaml#/browserFeature
+  /api/v1/development-environment/browser-feature-control:
+    $ref: ./paths/runtime-feature.yaml#/browserFeatureControl
+  /api/v1/development-environment/metrics:
+    $ref: ./paths/runtime-feature.yaml#/metrics
+  /api/v1/development-environment/artifact-installations:
+    $ref: ./paths/runtime-admin.yaml#/developmentEnvironmentArtifactInstallations
+  /api/v1/development-environment/artifact-install:
+    $ref: ./paths/runtime-admin.yaml#/developmentEnvironmentArtifactInstall
+  /api/v1/serverless/function-list:
+    $ref: ./paths/runtime-admin.yaml#/serverlessFunctionList
+  /api/v1/serverless/function-save:
+    $ref: ./paths/runtime-admin.yaml#/serverlessFunctionSave
+  /api/v1/serverless/function-delete:
+    $ref: ./paths/runtime-admin.yaml#/serverlessFunctionDelete
+  /api/v1/serverless/trigger-list:
+    $ref: ./paths/runtime-admin.yaml#/serverlessTriggerList
+  /api/v1/serverless/trigger-save:
+    $ref: ./paths/runtime-admin.yaml#/serverlessTriggerSave
+  /api/v1/serverless/trigger-delete:
+    $ref: ./paths/runtime-admin.yaml#/serverlessTriggerDelete
+  /api/v1/serverless/invoke:
+    $ref: ./paths/runtime-admin.yaml#/serverlessInvoke
+  /api/v1/serverless/invocation-list:
+    $ref: ./paths/runtime-admin.yaml#/serverlessInvocationList
+  /api/v1/serverless/trigger-invoke:
+    $ref: ./paths/runtime-admin.yaml#/serverlessTriggerInvoke
+  /api/v1/agent-runtime/list:
+    $ref: ./paths/runtime-admin.yaml#/agentRuntimeList
+  /api/v1/agent-runtime/catalog:
+    $ref: ./paths/runtime-admin.yaml#/agentRuntimeCatalog
+  /api/v1/agent-runtime/get:
+    $ref: ./paths/runtime-admin.yaml#/agentRuntimeGet
+  /api/v1/sandbox-access/issue:
+    $ref: ./paths/runtime-admin.yaml#/sandboxAccessIssue
+  /api/v1/platform-custom-connector/delete:
+    $ref: ./paths/platform-config.yaml#/platformCustomConnectorDelete
+  /api/v1/platform-custom-connector/list:
+    $ref: ./paths/platform-config.yaml#/platformCustomConnectorList
+  /api/v1/platform-custom-connector/save:
+    $ref: ./paths/platform-config.yaml#/platformCustomConnectorSave
+  /api/v1/dependency-source-profile/save:
+    $ref: ./paths/platform-config.yaml#/dependencySourceProfileSave
+  /api/v1/developer-agent-cliprofiles/configure:
+    $ref: ./paths/platform-config.yaml#/developerAgentCLIProfilesConfigure
+  /api/v1/developer-agent-cliprofiles/list:
+    $ref: ./paths/platform-config.yaml#/developerAgentCLIProfilesList
+  /api/v1/embedding-credential/delete:
+    $ref: ./paths/platform-config.yaml#/embeddingCredentialDelete
+  /api/v1/embedding-credential/set:
+    $ref: ./paths/platform-config.yaml#/embeddingCredentialSet
+  /api/v1/embedding-credential/status:
+    $ref: ./paths/platform-config.yaml#/embeddingCredentialStatus
+  /api/v1/embedding-gateway/discover-models:
+    $ref: ./paths/platform-config.yaml#/embeddingGatewayDiscoverModels
+  /api/v1/embedding-gateway/options:
+    $ref: ./paths/platform-config.yaml#/embeddingGatewayOptions
+  /api/v1/embedding-gateway/save-connection:
+    $ref: ./paths/platform-config.yaml#/embeddingGatewaySaveConnection
+  /api/v1/embedding-gateway/get:
+    $ref: ./paths/platform-config.yaml#/embeddingGatewayGet
+  /api/v1/embedding-gateway/probe:
+    $ref: ./paths/platform-config.yaml#/embeddingGatewayProbe
+  /api/v1/embedding-gateway/save:
+    $ref: ./paths/platform-config.yaml#/embeddingGatewaySave
+  /api/v1/enterprise-connector/activate:
+    $ref: ./paths/platform-config.yaml#/enterpriseConnectorActivate
+  /api/v1/enterprise-connector/get:
+    $ref: ./paths/platform-config.yaml#/enterpriseConnectorGet
+  /api/v1/enterprise-connector/save:
+    $ref: ./paths/platform-config.yaml#/enterpriseConnectorSave
+  /api/v1/enterprise-connector/verify-credentials:
+    $ref: ./paths/platform-config.yaml#/enterpriseConnectorVerifyCredentials
+  /api/v1/enterprise-connector/message-status:
+    $ref: ./paths/platform-config.yaml#/enterpriseConnectorMessageStatus
+  /api/v1/git-connector/list:
+    $ref: ./paths/platform-config.yaml#/gitConnectorAdminList
+  /api/v1/git-connector/save:
+    $ref: ./paths/platform-config.yaml#/gitConnectorSave
+  /api/v1/git-connector/oauth-config:
+    $ref: ./paths/git-oauth.yaml#/gitOAuthConfig
+  /api/v1/git-connector/oauth-config-save:
+    $ref: ./paths/git-oauth.yaml#/gitOAuthConfigSave
+  /api/v1/git-connector/oauth-begin:
+    $ref: ./paths/git-oauth.yaml#/gitOAuthBegin
+  /api/v1/git-connector/oauth-callback:
+    $ref: ./paths/git-oauth.yaml#/gitOAuthCallback
+  /api/v1/knowledge-runtime/configure:
+    $ref: ./paths/platform-config.yaml#/knowledgeRuntimeConfigure
+  /api/v1/knowledge-runtime/get:
+    $ref: ./paths/platform-config.yaml#/knowledgeRuntimeGet
+  /api/v1/llm-agent-model/get:
+    $ref: ./paths/platform-config.yaml#/llmAgentModelGet
+  /api/v1/llm-agent-model/select:
+    $ref: ./paths/platform-config.yaml#/llmAgentModelSelect
+  /api/v1/assistant-runtime-settings/get:
+    $ref: ./paths/platform-config.yaml#/assistantRuntimeSettingsGet
+  /api/v1/assistant-runtime-settings/save:
+    $ref: ./paths/platform-config.yaml#/assistantRuntimeSettingsSave
+  /api/v1/skybot-personal-runner-settings/get:
+    $ref: ./paths/platform-config.yaml#/skybotPersonalRunnerSettingsGet
+  /api/v1/skybot-personal-runner-settings/save:
+    $ref: ./paths/platform-config.yaml#/skybotPersonalRunnerSettingsSave
+  /api/v1/memory-distillation/get:
+    $ref: ./paths/platform-config.yaml#/memoryDistillationGet
+  /api/v1/memory-distillation/save:
+    $ref: ./paths/platform-config.yaml#/memoryDistillationSave
+  /api/v1/platform-llm-credential/delete:
+    $ref: ./paths/platform-config.yaml#/platformLLMCredentialDelete
+  /api/v1/platform-llm-credential/set:
+    $ref: ./paths/platform-config.yaml#/platformLLMCredentialSet
+  /api/v1/platform-llm-credential/status:
+    $ref: ./paths/platform-config.yaml#/platformLLMCredentialStatus
+  /api/v1/llm-gateway/discover-models:
+    $ref: ./paths/platform-config.yaml#/llmGatewayDiscoverModels
+  /api/v1/llm-gateway/get:
+    $ref: ./paths/platform-config.yaml#/llmGatewayGet
+  /api/v1/llm-gateway/delete:
+    $ref: ./paths/platform-config.yaml#/llmGatewayDelete
+  /api/v1/llm-gateway/save:
+    $ref: ./paths/platform-config.yaml#/llmGatewaySave
+  /api/v1/llm-gateway/key-management:
+    $ref: ./paths/platform-config.yaml#/llmGatewayKeyManagementGet
+  /api/v1/llm-gateway/key-management/verify:
+    $ref: ./paths/platform-config.yaml#/llmGatewayKeyManagementVerify
+  /api/v1/llm-gateway/key-management/save:
+    $ref: ./paths/platform-config.yaml#/llmGatewayKeyManagementSave
+  /api/v1/platform-knowledge-model/list:
+    $ref: ./paths/platform-config.yaml#/platformKnowledgeModelList
+  /api/v1/platform-knowledge-model/save:
+    $ref: ./paths/platform-config.yaml#/platformKnowledgeModelSave
+  /api/v1/sandbox-provider-definition/list:
+    $ref: ./paths/platform-config.yaml#/sandboxProviderDefinitionList
+  /api/v1/sandbox-provider-instance/list:
+    $ref: ./paths/platform-config.yaml#/sandboxProviderInstanceList
+  /api/v1/sandbox-provider-instance/save:
+    $ref: ./paths/platform-config.yaml#/sandboxProviderInstanceSave
+  /api/v1/sandbox-runtime/get:
+    $ref: ./paths/platform-config.yaml#/sandboxRuntimeGet
+  /api/v1/sandbox-runtime/save:
+    $ref: ./paths/platform-config.yaml#/sandboxRuntimeSave
+  /api/v1/toolchain-release/publish:
+    $ref: ./paths/platform-config.yaml#/toolchainReleasePublish
+  /api/v1/workspace-llmcredential/delete:
+    $ref: ./paths/platform-config.yaml#/workspaceLLMCredentialDelete
+  /api/v1/workspace-llmcredential/set:
+    $ref: ./paths/platform-config.yaml#/workspaceLLMCredentialSet
+  /api/v1/workspace-llmcredential/status:
+    $ref: ./paths/platform-config.yaml#/workspaceLLMCredentialStatus
+  /api/v1/custom-connector/list:
+    $ref: ./paths/platform-config.yaml#/customConnectorList
+  /api/v1/dependency-source-profile/list:
+    $ref: ./paths/platform-config.yaml#/dependencySourceProfileList
+  /api/v1/enterprise-connector/connection-list:
+    $ref: ./paths/platform-config.yaml#/enterpriseConnectionList
+  /api/v1/enterprise-connector/connection-revoke:
+    $ref: ./paths/platform-config.yaml#/enterpriseConnectionRevoke
+  /api/v1/enterprise-connector/content-grant-begin:
+    $ref: ./paths/platform-config.yaml#/enterpriseContentGrantBegin
+  /api/v1/enterprise-connector/document-sync-url:
+    $ref: ./paths/platform-config.yaml#/enterpriseDocumentSyncURL
+  /api/v1/experience/resource-list:
+    $ref: ./paths/platform-config.yaml#/experienceResourceList
+  /api/v1/experience/resource-save:
+    $ref: ./paths/platform-config.yaml#/experienceResourceSave
+  /api/v1/git-connector/get-issue:
+    $ref: ./paths/platform-config.yaml#/gitConnectorGetIssue
+  /api/v1/git-connector/list-available:
+    $ref: ./paths/platform-config.yaml#/gitConnectorListAvailable
+  /api/v1/git-connector/list-branches:
+    $ref: ./paths/platform-config.yaml#/gitConnectorListBranches
+  /api/v1/git-connector/resolve-repository:
+    $ref: ./paths/platform-config.yaml#/gitConnectorResolveRepository
+  /api/v1/git-connector/list-repositories:
+    $ref: ./paths/platform-config.yaml#/gitConnectorListRepositories
+  /api/v1/governance/connector-delete:
+    $ref: ./paths/platform-config.yaml#/governanceConnectorDelete
+  /api/v1/governance/connector-list:
+    $ref: ./paths/platform-config.yaml#/governanceConnectorList
+  /api/v1/governance/connector-save:
+    $ref: ./paths/platform-config.yaml#/governanceConnectorSave
+  /api/v1/governance/model-policy-list:
+    $ref: ./paths/platform-config.yaml#/governanceModelPolicyList
+  /api/v1/governance/model-policy-save:
+    $ref: ./paths/platform-config.yaml#/governanceModelPolicySave
+  /api/v1/model/list-available:
+    $ref: ./paths/platform-config.yaml#/modelListAvailable
+  /api/v1/notification/list:
+    $ref: ./paths/platform-config.yaml#/notificationList
+  /api/v1/notification/read:
+    $ref: ./paths/platform-config.yaml#/notificationRead
+  /api/v1/sandbox-runtime/options:
+    $ref: ./paths/platform-config.yaml#/sandboxRuntimeOptions
+  /api/v1/custom-connector/begin:
+    $ref: ./paths/platform-config.yaml#/customConnectorBegin
+  /api/v1/custom-connector/revoke:
+    $ref: ./paths/platform-config.yaml#/customConnectorRevoke
+  /api/v1/custom-connector/status:
+    $ref: ./paths/platform-config.yaml#/customConnectorStatus
+  /api/v1/user-git-credential/delete:
+    $ref: ./paths/platform-config.yaml#/userGitCredentialDelete
+  /api/v1/user-git-credential/status:
+    $ref: ./paths/platform-config.yaml#/userGitCredentialStatus
+  /api/v1/user-llm-credential/status:
+    $ref: ./paths/platform-config.yaml#/userLLMCredentialStatus
+  /api/v1/toolchain-policy/get:
+    $ref: ./paths/platform-config.yaml#/toolchainPolicyGet
+  /api/v1/toolchain-policy/save:
+    $ref: ./paths/platform-config.yaml#/toolchainPolicySave
+  /api/v1/notification-connections/list:
+    $ref: ./paths/notification-connections.yaml#/notificationConnectionList
+  /api/v1/notification-connections/usable:
+    $ref: ./paths/notification-connections.yaml#/notificationConnectionUsable
+  /api/v1/notification-connections/save:
+    $ref: ./paths/notification-connections.yaml#/notificationConnectionSave
+  /api/v1/notification-connections/oauth-options:
+    $ref: ./paths/notification-connections.yaml#/notificationConnectionOAuthOptions
+  /api/v1/tracker-connectors/available:
+    $ref: ./paths/tracker-connectors.yaml#/trackerConnectorListAvailable
+  /api/v1/tracker-connectors/credential-status:
+    $ref: ./paths/tracker-connectors.yaml#/trackerConnectorCredentialStatus
+  /api/v1/tracker-connectors/credential-set:
+    $ref: ./paths/tracker-connectors.yaml#/trackerConnectorCredentialSet
+  /api/v1/tracker-connectors/credential-delete:
+    $ref: ./paths/tracker-connectors.yaml#/trackerConnectorCredentialDelete
+  /api/v1/tracker-connectors/issue:
+    $ref: ./paths/tracker-connectors.yaml#/trackerConnectorGetIssue
+  /api/v1/platform/tracker-connectors:
+    $ref: ./paths/tracker-connectors.yaml#/trackerConnectorAdminList
+  /api/v1/platform/tracker-connectors/save:
+    $ref: ./paths/tracker-connectors.yaml#/trackerConnectorAdminSave
+  /api/v1/tracker-connectors/oauth/begin:
+    $ref: ./paths/tracker-connectors.yaml#/trackerConnectorOAuthBegin
+  /api/v1/tracker-connectors/oauth/status:
+    $ref: ./paths/tracker-connectors.yaml#/trackerConnectorOAuthStatus
+  /api/v1/tracker-connectors/oauth/refresh:
+    $ref: ./paths/tracker-connectors.yaml#/trackerConnectorOAuthRefresh
+  /api/v1/tracker-connectors/oauth/revoke:
+    $ref: ./paths/tracker-connectors.yaml#/trackerConnectorOAuthRevoke
+  /api/v1/tracker-connectors/oauth/callback:
+    $ref: ./paths/tracker-connectors.yaml#/trackerConnectorOAuthCallback
+  /api/v1/platform/tracker-connectors/oauth-config:
+    $ref: ./paths/tracker-connectors.yaml#/trackerConnectorAdminOAuthConfig
+  /api/v1/platform/tracker-connectors/oauth-config-save:
+    $ref: ./paths/tracker-connectors.yaml#/trackerConnectorAdminOAuthConfigSave
+  /api/v1/openapi-keys/scope-catalog:
+    $ref: ./paths/openapi-keys.yaml#/scopeCatalog
+  /api/v1/openapi-keys/list:
+    $ref: ./paths/openapi-keys.yaml#/list
+  /api/v1/openapi-keys/get:
+    $ref: ./paths/openapi-keys.yaml#/get
+  /api/v1/openapi-keys/events:
+    $ref: ./paths/openapi-keys.yaml#/events
+  /api/v1/openapi-keys/create:
+    $ref: ./paths/openapi-keys.yaml#/create
+  /api/v1/openapi-keys/update:
+    $ref: ./paths/openapi-keys.yaml#/update
+  /api/v1/openapi-keys/renew:
+    $ref: ./paths/openapi-keys.yaml#/renew
+  /api/v1/openapi-keys/rotate:
+    $ref: ./paths/openapi-keys.yaml#/rotate
+  /api/v1/openapi-keys/revoke:
+    $ref: ./paths/openapi-keys.yaml#/revoke
+  /api/v1/openapi-keys/rebind-owner:
+    $ref: ./paths/openapi-keys.yaml#/rebindOwner
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: fusion_session
+    personalRunnerToken:
+      type: http
+      scheme: bearer
+      description: 当前用户配对后的个人 Runner 设备凭据。
+    openApiKey:
+      type: http
+      scheme: bearer
+      bearerFormat: fok_<id>_<secret>
+      description: Workspace 统一 OpenAPI Key，按 Key 绑定的 Scope 与资源范围授权（兼容存量 fsk_<id>_<secret> 与 ksk_<secret>）。
+  schemas:
+    MarketplaceAsset:
+      $ref: ./schemas/marketplace-mcp.yaml#/MarketplaceAsset
+    AuthIdentity:
+      $ref: ./schemas/auth-identity.yaml
+    AuthMeEnvelope:
+      $ref: ./schemas/auth-me-envelope.yaml
+    ErrorData:
+      $ref: ./schemas/error-data.yaml
+    ErrorEnvelope:
+      $ref: ./schemas/error-envelope.yaml
+    HealthData:
+      $ref: ./schemas/health-data.yaml
+    HealthEnvelope:
+      $ref: ./schemas/health-envelope.yaml

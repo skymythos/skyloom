@@ -1,0 +1,114 @@
+list:
+  get:
+    tags: [skybot-capabilities]
+    operationId: skybotCapabilitiesList
+    summary: 查询当前用户的 SkyBot 已安装 Skill 与 MCP 清单及同步状态。
+    description: 按用户唯一归属返回已安装的 Skill/MCP 与当前只读云电脑对账状态；不会唤醒已停止的个人云电脑。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: workspaceId
+        in: query
+        required: false
+        schema: {type: string, minLength: 1, maxLength: 128}
+    responses:
+      '200':
+        description: 当前用户的 SkyBot 已安装能力快照。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/skybot-capabilities.yaml#/SkybotCapabilitiesEnvelope}
+      default:
+        $ref: '#/components/responses/SkybotCapabilitiesError'
+install:
+  post:
+    tags: [skybot-capabilities]
+    operationId: skybotCapabilityInstall
+    summary: 将指定 Skill 或 MCP 安装到当前用户的 SkyBot。
+    description: 落库并递增用户能力版本；仅当个人云电脑处于运行且就绪态时即时同步，不唤醒离线云电脑。
+    security: [{sessionCookie: []}]
+    parameters:
+      - $ref: '#/components/parameters/SkybotCapabilitiesIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-capabilities.yaml#/SkybotCapabilityInstallRequest}
+    responses:
+      '200':
+        $ref: '#/components/responses/SkybotCapabilitiesUpdated'
+      default:
+        $ref: '#/components/responses/SkybotCapabilitiesError'
+toggle:
+  post:
+    tags: [skybot-capabilities]
+    operationId: skybotCapabilityToggle
+    summary: 启用或停用当前用户 SkyBot 中已安装的 Skill 或 MCP。
+    description: 更新启停状态并递增用户能力版本；停用时保留配置与安装记录。
+    security: [{sessionCookie: []}]
+    parameters:
+      - $ref: '#/components/parameters/SkybotCapabilitiesIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-capabilities.yaml#/SkybotCapabilityToggleRequest}
+    responses:
+      '200':
+        $ref: '#/components/responses/SkybotCapabilitiesUpdated'
+      default:
+        $ref: '#/components/responses/SkybotCapabilitiesError'
+uninstall:
+  post:
+    tags: [skybot-capabilities]
+    operationId: skybotCapabilityUninstall
+    summary: 从当前用户的 SkyBot 卸载指定 Skill 或 MCP。
+    description: 移除安装记录并递增版本；若云电脑在线则同步清理托管 CLI 配置与目录。
+    security: [{sessionCookie: []}]
+    parameters:
+      - $ref: '#/components/parameters/SkybotCapabilitiesIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-capabilities.yaml#/SkybotCapabilityUninstallRequest}
+    responses:
+      '200':
+        $ref: '#/components/responses/SkybotCapabilitiesUpdated'
+      default:
+        $ref: '#/components/responses/SkybotCapabilitiesError'
+sync:
+  post:
+    tags: [skybot-capabilities]
+    operationId: skybotCapabilitiesSync
+    summary: 将当前用户的 SkyBot 已安装能力同步到已运行的个人云电脑。
+    description: 仅在个人云电脑已处于运行且就绪状态时推送对齐；不唤醒已停止的个人云电脑。
+    security: [{sessionCookie: []}]
+    parameters:
+      - $ref: '#/components/parameters/SkybotCapabilitiesIdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-capabilities.yaml#/SkybotCapabilitiesSyncRequest}
+    responses:
+      '200':
+        $ref: '#/components/responses/SkybotCapabilitiesUpdated'
+      default:
+        $ref: '#/components/responses/SkybotCapabilitiesError'
+components:
+  parameters:
+    SkybotCapabilitiesIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 128}
+  responses:
+    SkybotCapabilitiesUpdated:
+      description: 更新后的本人 SkyBot 已安装能力快照。
+      content:
+        application/json:
+          schema: {$ref: ../schemas/skybot-capabilities.yaml#/SkybotCapabilitiesEnvelope}
+    SkybotCapabilitiesError:
+      description: 请求失败。
+      content:
+        application/json:
+          schema: {$ref: ../schemas/error-envelope.yaml}

@@ -1,0 +1,137 @@
+list:
+  get:
+    tags: [cowork]
+    operationId: coworkFlowMemoryList
+    summary: Read Automation memory and review settings
+    security: [{sessionCookie: []}]
+    parameters:
+      - {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: definitionId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: cursor, in: query, schema: {type: string}}
+    responses:
+      '200':
+        description: One page of memories scoped to the Automation
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, info, data]
+              properties:
+                code: {type: string}
+                info: {type: string}
+                data: {$ref: '#/components/schemas/CoworkFlowMemoryPage'}
+      '400': {description: Invalid cursor or request}
+      '401': {description: Authentication required}
+      '403': {description: Workspace access denied}
+      '404': {description: Automation not found}
+settings:
+  post:
+    tags: [cowork]
+    operationId: coworkFlowMemorySettings
+    summary: Enable or disable memory for newly admitted Runs
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/CoworkFlowMemorySettingsRequest'}
+    responses:
+      '200':
+        description: Current memory setting
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, info, data]
+              properties:
+                code: {type: string}
+                info: {type: string}
+                data:
+                  type: object
+                  required: [enabled]
+                  properties:
+                    enabled: {type: boolean}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '403': {description: Workspace write access required}
+      '404': {description: Automation not found}
+      '503': {description: Memory service unavailable}
+review:
+  post:
+    tags: [cowork]
+    operationId: coworkFlowMemoryReview
+    summary: Approve or reject an Automation memory at its current revision
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/CoworkFlowMemoryReviewRequest'}
+    responses:
+      '200':
+        description: Reviewed memory
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, info, data]
+              properties:
+                code: {type: string}
+                info: {type: string}
+                data: {$ref: '#/components/schemas/CoworkFlowMemoryItem'}
+      '400': {description: Invalid decision}
+      '401': {description: Authentication required}
+      '403': {description: Workspace write access required}
+      '404': {description: Automation or memory not found}
+      '409': {description: Memory revision or state changed}
+      '503': {description: Memory service unavailable}
+components:
+  schemas:
+    CoworkFlowMemoryEntry:
+      type: object
+      required: [id, revision, content, nodeId, sourceRunId]
+      properties:
+        id: {type: string}
+        revision: {type: integer, format: int64, minimum: 1}
+        content: {type: string}
+        nodeId: {type: string}
+        sourceRunId: {type: string}
+    CoworkFlowMemoryItem:
+      allOf:
+        - $ref: '#/components/schemas/CoworkFlowMemoryEntry'
+        - type: object
+          required: [status, sourceAttemptId, sourceGeneration]
+          properties:
+            status: {type: string, enum: [candidate, approved, rejected]}
+            sourceAttemptId: {type: string}
+            sourceGeneration: {type: integer, minimum: 1}
+            reviewedBy: {type: string}
+    CoworkFlowMemoryPage:
+      type: object
+      required: [available, enabled, canEdit, items, nextCursor]
+      properties:
+        available: {type: boolean}
+        enabled: {type: boolean}
+        canEdit: {type: boolean}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/CoworkFlowMemoryItem'}
+        nextCursor: {type: string}
+    CoworkFlowMemorySettingsRequest:
+      type: object
+      additionalProperties: false
+      required: [workspaceId, definitionId, enabled]
+      properties:
+        workspaceId: {type: string}
+        definitionId: {type: string}
+        enabled: {type: boolean}
+    CoworkFlowMemoryReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [workspaceId, definitionId, memoryId, expectedRevision, decision]
+      properties:
+        workspaceId: {type: string}
+        definitionId: {type: string}
+        memoryId: {type: string}
+        expectedRevision: {type: integer, format: int64, minimum: 1}
+        decision: {type: string, enum: [approved, rejected]}

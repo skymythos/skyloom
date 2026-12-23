@@ -1,0 +1,17 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: fusion-nfs
+provisioner: nfs.csi.k8s.io
+parameters:
+  server: 192.168.49.10
+  share: /
+  subDir: ${pv.metadata.name}
+  mountPermissions: "0770"
+  onDelete: retain
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+allowVolumeExpansion: false
+mountOptions:
+  - nfsvers=4.1
+  - hard

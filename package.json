@@ -1,0 +1,23 @@
+{
+  "name": "fusion",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "api:lint": "redocly lint --config api/openapi/redocly.yaml api/openapi/openapi.yaml",
+    "api:bundle": "redocly bundle --config api/openapi/redocly.yaml api/openapi/openapi.yaml --remove-unused-components --output api/openapi/bundle/openapi.yaml",
+    "api:generate:web": "orval --config api/openapi/orval.config.ts && node scripts/generate-http-operation-map.mjs",
+    "build:web": "pnpm --dir components/console/web build",
+    "check:web": "pnpm --dir components/console/web check",
+    "test:web": "pnpm --dir components/console/web test",
+    "quality:reachability": "python3 scripts/quality/reachability.py report",
+    "quality:reachability:check": "python3 scripts/quality/reachability.py check"
+  },
+  "devDependencies": {
+    "@babel/parser": "7.29.9",
+    "@redocly/cli": "2.49.0",
+    "knip": "6.43.0",
+    "orval": "8.27.0",
+    "prettier": "3.9.6",
+    "yaml": "2.8.2"
+  }
+}

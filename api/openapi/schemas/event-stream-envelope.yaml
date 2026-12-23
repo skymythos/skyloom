@@ -1,0 +1,23 @@
+type: object
+additionalProperties: false
+required: [eventId, type, resourceId, revision, payload]
+description: >-
+  JSON payload carried by each SSE frame. eventId is only a durable replay cursor;
+  it is never a resource revision. The current Task and Chat domains have no
+  resource revision on their events, so revision is emitted as 0 until that
+  domain fact is available.
+properties:
+  eventId:
+    type: string
+    pattern: '^[0-9]+$'
+  type:
+    type: string
+    minLength: 1
+  resourceId:
+    type: string
+    minLength: 1
+  revision:
+    type: integer
+    format: uint64
+    minimum: 0
+  payload: {}

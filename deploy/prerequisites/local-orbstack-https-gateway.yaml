@@ -1,0 +1,25 @@
+# Fusion HTTPS listener 的期望值；由 configure-local-orbstack-gateway.py 做受限 JSON Patch。
+# 禁止直接 apply 此片段：旧式 apply 的所有权迁移可能移除共享 Gateway 的其他 listener。
+# 前置：tidemind 命名空间已有 fusion-localhost-tls Secret，证书 SAN 包含 fusion.localhost。
+# 无 Secret 或证书无效时 listener 明确失败，不退回明文或跳过客户端校验。
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: tidemind-gateway
+  namespace: tidemind
+spec:
+  gatewayClassName: envoy-gateway
+  listeners:
+    - name: fusion-https
+      hostname: fusion.localhost
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: fusion-localhost-tls
+      allowedRoutes:
+        namespaces:
+          from: Same

@@ -1,0 +1,24 @@
+ChatMessageContent:
+  type: array
+  description: 按顺序展示的正式消息正文；缺失时兼容旧 text，显式空数组表示清空正文。
+  items: {$ref: '#/ChatMessageContentPart'}
+ChatMessageContentPart:
+  description: 正文片段按数组顺序展示；UI 的身份和版本由外层字段确定，不使用候选自报身份。
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [type, text]
+      properties:
+        type: {type: string, const: text}
+        id: {type: string, minLength: 1}
+        text: {type: string}
+    - type: object
+      additionalProperties: false
+      required: [type, id, format, candidate]
+      properties:
+        type: {type: string, const: ui}
+        id: {type: string, minLength: 1}
+        format: {type: string, minLength: 1, description: 'UI 格式标识，例如 fusion.ui/1；未知格式保留降级展示。'}
+        candidate: {description: 按 format 解释的 JSON 候选，不提供宿主身份或权限。}
+        toolCallId: {type: string}
+        revision: {type: integer, format: int64, minimum: 0, description: 片段修订号，与整条消息的 contentRevision 不同。}

@@ -1,0 +1,813 @@
+worknodeDefinition:
+  get:
+    tags:
+    - employee
+    operationId: employeeWorkNodeDefinition
+    summary: 读取本人员工可复制的内嵌节点配置，不返回身份、记忆或凭据。
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: workspaceId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    - name: employeeId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    responses:
+      '200':
+        description: 当前授权员工的内嵌定义。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeWorkNodeDefinitionEnvelope
+      default:
+        description: 当前员工不可用或没有权限。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+list:
+  get:
+    tags:
+    - employee
+    operationId: employeesList
+    summary: 列出本人长期员工，Root 稳定唯一。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeListEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - &id003
+      name: workspaceId
+      in: query
+      required: false
+      schema: &id001
+        type: string
+        minLength: 1
+        maxLength: 256
+    - &id004
+      name: projectId
+      in: query
+      required: false
+      schema: *id001
+    - &id005
+      name: audienceKind
+      in: query
+      required: false
+      schema: *id001
+    - &id006
+      name: audienceId
+      in: query
+      required: false
+      schema: *id001
+    - name: page
+      in: query
+      required: false
+      schema: &id002
+        type: integer
+        minimum: 0
+    - name: size
+      in: query
+      required: false
+      schema: *id002
+    - name: lifecycle
+      in: query
+      required: false
+      schema: *id001
+    - name: kind
+      in: query
+      required: false
+      description: 仅返回指定员工类别；省略时返回全部类别，计数与分页使用相同筛选。
+      schema:
+        type: string
+        enum:
+        - root
+        - professional
+get:
+  get:
+    tags:
+    - employee
+    operationId: employeeGet
+    summary: 读取固定员工身份及当前真实可用性。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeViewEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - *id003
+    - *id004
+    - *id005
+    - *id006
+    - name: employeeId
+      in: query
+      required: true
+      schema: *id001
+candidates:
+  get:
+    tags:
+    - employee
+    operationId: employeeCandidates
+    summary: 按当前执行范围查询就绪员工候选。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeCandidatesEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - *id003
+    - *id004
+    - *id005
+    - *id006
+records:
+  get:
+    tags:
+    - employee
+    operationId: employeeWorkRecords
+    summary: 读取本人当前可读工作证据。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeWorkRecordsEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - *id003
+    - *id004
+    - *id005
+    - *id006
+    - name: employeeId
+      in: query
+      required: true
+      schema: *id001
+    - name: page
+      in: query
+      required: false
+      schema: *id002
+    - name: size
+      in: query
+      required: false
+      schema: *id002
+experience:
+  get:
+    tags:
+    - employee
+    operationId: employeeExperience
+    summary: 逐项重查来源权限并分页读取经验版本。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeExperiencePageEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: workspaceId
+      in: query
+      required: false
+      schema: &experience_id001
+        type: string
+        minLength: 1
+        maxLength: 256
+    - name: projectId
+      in: query
+      required: false
+      schema: *experience_id001
+    - name: audienceKind
+      in: query
+      required: false
+      schema: *experience_id001
+    - name: audienceId
+      in: query
+      required: false
+      schema: *experience_id001
+    - name: employeeId
+      in: query
+      required: true
+      schema: *experience_id001
+    - name: entryId
+      in: query
+      required: false
+      schema: *experience_id001
+    - name: scope
+      in: query
+      required: false
+      schema: *experience_id001
+    - name: kind
+      in: query
+      required: false
+      schema: *experience_id001
+    - name: state
+      in: query
+      required: false
+      schema: *experience_id001
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    - name: query
+      in: query
+      required: false
+      schema:
+        type: string
+experienceHistory:
+  get:
+    tags:
+    - employee
+    operationId: employeeExperienceHistory
+    summary: 逐项重查来源权限并分页读取经验版本。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeExperienceHistoryPageEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: workspaceId
+      in: query
+      required: false
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    - name: projectId
+      in: query
+      required: false
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    - name: audienceKind
+      in: query
+      required: false
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    - name: audienceId
+      in: query
+      required: false
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    - name: employeeId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    - name: entryId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 32
+        default: 20
+hire:
+  post:
+    tags:
+    - employee
+    operationId: employeeHire
+    summary: 以幂等命令及 CAS 修改本人当前员工。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeViewEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema: *id001
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee.yaml#/EmployeeHireRequest
+retire:
+  post:
+    tags:
+    - employee
+    operationId: employeeRetire
+    summary: 以幂等命令及 CAS 修改本人当前员工。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeInstanceEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema: *id001
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee.yaml#/EmployeeLifecycleRequest
+restore:
+  post:
+    tags:
+    - employee
+    operationId: employeeRestore
+    summary: 以幂等命令及 CAS 修改本人当前员工。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeInstanceEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema: *id001
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee.yaml#/EmployeeLifecycleRequest
+correct:
+  post:
+    tags:
+    - employee
+    operationId: employeeCorrectExperience
+    summary: 以幂等命令及 CAS 修改本人当前员工。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeExperienceEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema: *id001
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee.yaml#/EmployeeCorrectExperienceRequest
+exclude:
+  post:
+    tags:
+    - employee
+    operationId: employeeExcludeExperience
+    summary: 以幂等命令及 CAS 修改本人当前员工。
+    security:
+    - sessionCookie: []
+    responses:
+      '200':
+        description: 当前授权的权威结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeExperienceEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema: *id001
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee.yaml#/EmployeeExcludeExperienceRequest
+setAvatar:
+  post:
+    tags:
+    - employee
+    operationId: employeeSetAvatar
+    summary: 为本人的协作员工保存头像，保留 SkyBot 专属身份。
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee.yaml#/EmployeeSetAvatarRequest
+    responses:
+      '200':
+        description: 已保存的员工头像与新版本。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeInstanceEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+definition:
+  get:
+    tags:
+    - employee
+    operationId: employeeDefinition
+    summary: 读取员工当前配置。
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: employeeId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    - name: workspaceId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    responses:
+      '200':
+        description: 员工当前可编辑配置。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeDefinitionEnvelope
+      default:
+        description: 无权限、定义失效或依赖不可用。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+save:
+  post:
+    tags:
+    - employee
+    operationId: employeeSave
+    summary: 创建或替换本人当前员工配置，下一次执行生效。
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee.yaml#/EmployeeSaveRequest
+    responses:
+      '200':
+        description: 已转换或恢复的同一员工及真实就绪状态。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeViewEnvelope
+      default:
+        description: 名称无效、非本人实例、版本冲突或复制未完成。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+
+copy:
+  post:
+    tags:
+    - employee
+    operationId: employeeCopy
+    summary: 复制可见员工到当前 Workspace，必须重新命名并保留来源引用。
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee.yaml#/EmployeeCopyRequest
+    responses:
+      '200':
+        description: 新员工定义，来源实例保持不变。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeViewEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+
+share:
+  post:
+    tags:
+    - employee
+    operationId: employeeShare
+    summary: 共享员工当前定义；服务端自动选择 Market release 版本。
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee.yaml#/EmployeeShareRequest
+    responses:
+      '200':
+        description: 共享后的员工状态和自动选定的 release。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeShareEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+
+preview:
+  post:
+    tags:
+    - employee
+    operationId: employeeCreationPreview
+    summary: 用创建草稿执行一次不落库的真实模型试做。
+    description: 只读调用当前用户自己的模型和可见 Skill；MCP 未接入，不创建员工、工作或市场资产。
+    security:
+    - sessionCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee.yaml#/EmployeeCreationPreviewRequest
+    responses:
+      '200':
+        description: 真实模型输出以及逐项能力接入状态。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeCreationPreviewEnvelope
+      default:
+        description: 固定错误码，不返回私人正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+
+feedback:
+  post:
+    tags:
+    - employee
+    operationId: employeeFeedbackSubmit
+    summary: 提交员工使用反馈；只记在提交者名下，不修改员工配置或市场快照。
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/employee.yaml#/EmployeeFeedbackSubmitRequest
+    responses:
+      '200':
+        description: 已保存的私人反馈；同一幂等键返回同一条。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeFeedbackEnvelope
+      default:
+        description: 固定错误码；不返回未授权来源正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope
+
+feedbackList:
+  get:
+    tags:
+    - employee
+    operationId: employeeFeedbackList
+    summary: 读取当前员工的使用反馈目录；维护者读全部，其他可见调用者只读自己提交的。
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: employeeId
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    - name: workspaceId
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: projectId
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: audienceKind
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: audienceId
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+    - name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+    responses:
+      '200':
+        description: 当前授权的反馈目录。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/employee.yaml#/EmployeeFeedbackListEnvelope
+      default:
+        description: 固定错误码；不返回未授权来源正文。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope

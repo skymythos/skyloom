@@ -1,0 +1,228 @@
+[
+  {
+    "apiVersion": "v1",
+    "kind": "Secret",
+    "metadata": {
+      "labels": {
+        "app.kubernetes.io/name": "cowork-event-producer",
+        "fusion.io/agent-cowork-routine": "fusion-flow-9780ee8ff58d6e5f"
+      },
+      "name": "fusion-flow-9780ee8ff58d6e5f",
+      "namespace": "fusion"
+    },
+    "stringData": {
+      "secret": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "type": "Opaque"
+  },
+  {
+    "apiVersion": "v1",
+    "kind": "ServiceAccount",
+    "metadata": {
+      "labels": {
+        "app.kubernetes.io/name": "cowork-event-producer",
+        "fusion.io/agent-cowork-routine": "fusion-flow-9780ee8ff58d6e5f"
+      },
+      "name": "fusion-flow-9780ee8ff58d6e5f",
+      "namespace": "fusion"
+    }
+  },
+  {
+    "apiVersion": "rbac.authorization.k8s.io/v1",
+    "kind": "Role",
+    "metadata": {
+      "labels": {
+        "app.kubernetes.io/name": "cowork-event-producer",
+        "fusion.io/agent-cowork-routine": "fusion-flow-9780ee8ff58d6e5f"
+      },
+      "name": "fusion-flow-9780ee8ff58d6e5f",
+      "namespace": "fusion"
+    },
+    "rules": [
+      {
+        "apiGroups": [
+          "batch"
+        ],
+        "resources": [
+          "jobs"
+        ],
+        "verbs": [
+          "get"
+        ]
+      }
+    ]
+  },
+  {
+    "apiVersion": "rbac.authorization.k8s.io/v1",
+    "kind": "RoleBinding",
+    "metadata": {
+      "labels": {
+        "app.kubernetes.io/name": "cowork-event-producer",
+        "fusion.io/agent-cowork-routine": "fusion-flow-9780ee8ff58d6e5f"
+      },
+      "name": "fusion-flow-9780ee8ff58d6e5f",
+      "namespace": "fusion"
+    },
+    "roleRef": {
+      "apiGroup": "rbac.authorization.k8s.io",
+      "kind": "Role",
+      "name": "fusion-flow-9780ee8ff58d6e5f"
+    },
+    "subjects": [
+      {
+        "kind": "ServiceAccount",
+        "name": "fusion-flow-9780ee8ff58d6e5f",
+        "namespace": "fusion"
+      }
+    ]
+  },
+  {
+    "apiVersion": "v1",
+    "data": {
+      "dispatch.py": "\u003cdispatch.py\u003e"
+    },
+    "kind": "ConfigMap",
+    "metadata": {
+      "labels": {
+        "app.kubernetes.io/name": "cowork-event-producer",
+        "fusion.io/agent-cowork-routine": "fusion-flow-9780ee8ff58d6e5f"
+      },
+      "name": "fusion-flow-9780ee8ff58d6e5f",
+      "namespace": "fusion"
+    }
+  },
+  {
+    "apiVersion": "batch/v1",
+    "kind": "CronJob",
+    "metadata": {
+      "labels": {
+        "app.kubernetes.io/name": "cowork-event-producer",
+        "fusion.io/agent-cowork-routine": "fusion-flow-9780ee8ff58d6e5f"
+      },
+      "name": "fusion-flow-9780ee8ff58d6e5f",
+      "namespace": "fusion"
+    },
+    "spec": {
+      "concurrencyPolicy": "Allow",
+      "failedJobsHistoryLimit": 3,
+      "jobTemplate": {
+        "spec": {
+          "activeDeadlineSeconds": 120,
+          "backoffLimit": 3,
+          "template": {
+            "metadata": {
+              "labels": {
+                "app.kubernetes.io/name": "cowork-event-producer",
+                "fusion.io/agent-cowork-routine": "fusion-flow-9780ee8ff58d6e5f"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "command": [
+                    "python3",
+                    "/app/dispatch.py"
+                  ],
+                  "env": [
+                    {
+                      "name": "SCHEDULE_ID",
+                      "value": "fusion-flow-9780ee8ff58d6e5f"
+                    },
+                    {
+                      "name": "SCHEDULE_GENERATION",
+                      "value": "2"
+                    },
+                    {
+                      "name": "EVENT_URL",
+                      "value": "http://fusion-control-plane.fusion.svc/hooks/cowork/flow-schedules/w/report"
+                    },
+                    {
+                      "name": "EVENT_DATA",
+                      "value": "{\"definitionId\":\"report\",\"workspaceId\":\"w\"}"
+                    },
+                    {
+                      "name": "EVENT_SECRET",
+                      "valueFrom": {
+                        "secretKeyRef": {
+                          "key": "secret",
+                          "name": "fusion-flow-9780ee8ff58d6e5f"
+                        }
+                      }
+                    },
+                    {
+                      "name": "POD_NAMESPACE",
+                      "valueFrom": {
+                        "fieldRef": {
+                          "fieldPath": "metadata.namespace"
+                        }
+                      }
+                    },
+                    {
+                      "name": "JOB_NAME",
+                      "valueFrom": {
+                        "fieldRef": {
+                          "fieldPath": "metadata.labels['batch.kubernetes.io/job-name']"
+                        }
+                      }
+                    }
+                  ],
+                  "image": "registry.example.com/fusion/control-plane@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "name": "dispatch",
+                  "resources": {
+                    "limits": {
+                      "cpu": "200m",
+                      "memory": "128Mi"
+                    },
+                    "requests": {
+                      "cpu": "10m",
+                      "memory": "32Mi"
+                    }
+                  },
+                  "securityContext": {
+                    "allowPrivilegeEscalation": false,
+                    "capabilities": {
+                      "drop": [
+                        "ALL"
+                      ]
+                    },
+                    "readOnlyRootFilesystem": true
+                  },
+                  "volumeMounts": [
+                    {
+                      "mountPath": "/app",
+                      "name": "script",
+                      "readOnly": true
+                    }
+                  ]
+                }
+              ],
+              "restartPolicy": "Never",
+              "securityContext": {
+                "runAsNonRoot": true,
+                "runAsUser": 10001,
+                "seccompProfile": {
+                  "type": "RuntimeDefault"
+                }
+              },
+              "serviceAccountName": "fusion-flow-9780ee8ff58d6e5f",
+              "volumes": [
+                {
+                  "configMap": {
+                    "name": "fusion-flow-9780ee8ff58d6e5f"
+                  },
+                  "name": "script"
+                }
+              ]
+            }
+          },
+          "ttlSecondsAfterFinished": 86400
+        }
+      },
+      "schedule": "0 9 * * *",
+      "startingDeadlineSeconds": 300,
+      "successfulJobsHistoryLimit": 1,
+      "suspend": false,
+      "timeZone": "Asia/Shanghai"
+    }
+  }
+]

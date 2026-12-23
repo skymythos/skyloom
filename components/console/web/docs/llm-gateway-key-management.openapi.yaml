@@ -1,0 +1,156 @@
+openapi: 3.0.3
+info:
+  title: Fusion 自定义网关密钥管理 API
+  version: v1
+  description: |
+    管理 API 使用 HTTPS，HTTP 仅允许本机回环。Bearer Token 仅用于管理 API。
+    所有 JSON 响应为裸对象。服务必须校验受信 installation 与托管资源归属。
+    相同 request_id 和请求内容必须重交付同一密钥明文；超时后使用原请求重试。
+servers:
+  - url: https://gateway.example/management/v1
+security:
+  - bearerAuth: []
+paths:
+  /capabilities:
+    get:
+      operationId: getCapabilities
+      responses:
+        '200':
+          description: 支持的合同版本与操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Capabilities'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '5XX': { $ref: '#/components/responses/ServerError' }
+  /credentials/by-request/{request_id}:
+    get:
+      operationId: lookupCredential
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/RequestID' }
+      responses:
+        '200':
+          description: 已有请求对应的状态，不包含明文
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CredentialStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '5XX': { $ref: '#/components/responses/ServerError' }
+  /credentials/ensure:
+    post:
+      operationId: ensureCredential
+      description: 同一 request_id 与相同请求重放返回同一 Key ID 和明文；不同请求冲突返回 409。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EnsureRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Ensured' }
+        '201': { $ref: '#/components/responses/Ensured' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '5XX': { $ref: '#/components/responses/ServerError' }
+  /credentials/status/{key_id}:
+    post:
+      operationId: setCredentialStatus
+      description: 幂等地设置受信 installation 所属托管资源的状态。
+      parameters:
+        - name: key_id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              additionalProperties: false
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: 更新后的状态
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CredentialStatus' }
+        '204': { description: 状态已设置，无响应正文 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '5XX': { $ref: '#/components/responses/ServerError' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  schemas:
+    RequestID:
+      type: string
+      minLength: 1
+      pattern: '^[A-Za-z0-9_-]+$'
+      description: Fusion 稳定生成的路径安全不透明 ID。
+    Capabilities:
+      type: object
+      required: [version, operations]
+      additionalProperties: false
+      properties:
+        version: { type: string, enum: [v1] }
+        operations:
+          type: array
+          uniqueItems: true
+          minItems: 3
+          maxItems: 3
+          items: { type: string, enum: [credentials.ensure, credentials.lookup, credentials.set-status] }
+    EnsureRequest:
+      type: object
+      additionalProperties: false
+      required: [installation_id, gateway_id, subject_id, request_id]
+      properties:
+        installation_id: { type: string, minLength: 1 }
+        gateway_id: { type: string, minLength: 1 }
+        subject_id: { type: string, minLength: 1, description: 稳定 Fusion 账号 ID，不使用邮箱。 }
+        request_id: { $ref: '#/components/schemas/RequestID' }
+    CredentialStatus:
+      type: object
+      additionalProperties: false
+      required: [key_id, enabled]
+      properties:
+        key_id: { type: string, minLength: 1 }
+        enabled: { type: boolean }
+    EnsuredCredential:
+      type: object
+      additionalProperties: false
+      required: [key_id, api_key, enabled]
+      properties:
+        key_id: { type: string, minLength: 1 }
+        api_key: { type: string, minLength: 1, description: 创建请求重放时重交付的同一明文。 }
+        enabled: { type: boolean }
+  responses:
+    Ensured:
+      description: 创建或幂等重放成功
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EnsuredCredential' }
+    Unauthorized: { description: 管理凭据无效 }
+    Forbidden: { description: 权限或托管归属不足 }
+    NotFound: { description: 资源不存在 }
+    Conflict: { description: 请求或托管资源冲突 }
+    Invalid: { description: 输入无效 }
+    RateLimited: { description: 限流；保留原请求并退避重试 }
+    ServerError: { description: 服务端失败；保留原请求并退避重试 }

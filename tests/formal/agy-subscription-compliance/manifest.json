@@ -1,0 +1,45 @@
+{
+  "id": "agy-subscription-compliance",
+  "sync_commit": "d24482d6e21d78824d21f9bfc96b1ff5dd048ce8",
+  "specs": [
+    {
+      "engine": "tlc",
+      "spec": "AGYSubscriptionCompliance.tla",
+      "config": "AGYSubscriptionCompliance.cfg",
+      "mutants_dir": "mutants"
+    },
+    {
+      "engine": "lean4",
+      "spec": "AGYComplianceAlgebra.lean",
+      "mutants_dir": "lean_mutants"
+    }
+  ],
+  "covered_paths": [
+    "components/agent-runner/internal/bootstrap/development/native_terminal.go",
+    "components/agent-runner/internal/bootstrap/development/subscriptions.go",
+    "components/agent-runner/internal/sandboxsubscription/agy.go",
+    "components/agent-runner/internal/sandboxsubscription/agy_test.go",
+    "components/console/web/src/components/native-terminal-drawer.tsx",
+    "components/console/web/src/lib/skybot-subscriptions.ts",
+    "components/control-plane/internal/bootstrap/application/skybot_subscriptions_test.go",
+    "components/control-plane/internal/bot/chat/sandbox_subscription.go",
+    "components/control-plane/internal/bot/chat/sandbox_wake_intake.go",
+    "components/control-plane/internal/bootstrap/skybot/subscriptions.go",
+    "contracts/agentbot/v1/subscription.go",
+    "contracts/agentbot/v1/subscription_url_test.go"
+  ],
+  "covered_sha256": {
+    "components/agent-runner/internal/bootstrap/development/native_terminal.go": "98aa5b14ec5276826de9ae0e3438793321565544b0b435acbb3170cc2ae6f627",
+    "components/agent-runner/internal/bootstrap/development/subscriptions.go": "c243094d77a6211bda0fc4189007791f1f644f1bb7a190f5f673a3ddef8a42e1",
+    "components/agent-runner/internal/sandboxsubscription/agy.go": "60be6c8022ea382b3a200911befd26c5dacdf4f0af0addcc3c380ba07dd40e34",
+    "components/agent-runner/internal/sandboxsubscription/agy_test.go": "e118294dc9230b8e69a179b4ac645d9e1ffc791e26bbc8ccbd5fbb32a9a87277",
+    "components/console/web/src/components/native-terminal-drawer.tsx": "bdd65018218383bb5aeea39c8a4575e6fa8a5c6de374c12a566a8642c69600c9",
+    "components/console/web/src/lib/skybot-subscriptions.ts": "666c38115f6b3870e3f9f729193d7ec3c7ed7ade7b1d5d66d3ca11eef6aad7e9",
+    "components/control-plane/internal/bootstrap/application/skybot_subscriptions_test.go": "fa46187c3045329f439b840e9ee8438305d7210849d01bb5c8f01d4a4b3bca90",
+    "components/control-plane/internal/bootstrap/skybot/subscriptions.go": "d82f529d91c421c70771656cc353687e21eb45002e2a7280304561eb6575ba6b",
+    "components/control-plane/internal/bot/chat/sandbox_subscription.go": "b9dd5cae639f0f6524791e7ec12139ff4999db652048d32fe9d49b61fa1ad7e5",
+    "components/control-plane/internal/bot/chat/sandbox_wake_intake.go": "24430ded4c494380a9c24981cc4f6fe02b935d83011e5e0ac4f58e3b83ef3bcf",
+    "contracts/agentbot/v1/subscription.go": "43eac52dd567458cdfcf3725623853c0761279a89620759cc70a415336a863e3",
+    "contracts/agentbot/v1/subscription_url_test.go": "def2adafb230e1c5ba0aa3f364cd333bde620381d721efed5f08342a2cbc9862"
+  }
+}

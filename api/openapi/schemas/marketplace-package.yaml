@@ -1,0 +1,17 @@
+MarketplaceUploadPackageRequest:
+  type: object
+  additionalProperties: false
+  required: [assetId, scope, expectedRevision, packageBase64]
+  properties:
+    assetId: {type: string, minLength: 1}
+    scope: {type: string, enum: [workspace, public], description: "当前作用域，用于 CAS。"}
+    targetScope: {type: string, enum: [workspace, public], description: Omit to retain the current scope.}
+    workspaceId: {type: string, minLength: 1, description: Workspace for an explicit scope change.}
+    expectedRevision: {type: integer, minimum: 1}
+    packageBase64:
+      type: string
+      minLength: 1
+      description: >-
+        包 ZIP 的 base64。Skill 包根目录有 SKILL.md，解压后不超过 4 MiB。CLI 包根目录有 CLI.md，
+        frontmatter 有 name、description、version 和 platform（any 或 GOOS/GOARCH），命令直接放在 bin/ 下，
+        解压后不超过 16 MiB。包名称必须等于资产名称。

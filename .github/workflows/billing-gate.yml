@@ -1,0 +1,37 @@
+name: billing-gate
+
+# 可复用的额度检查。调用方把 secret ACTIONS_BILLING_TOKEN 传给 billing_token。
+# 阈值用仓库变量 ACTIONS_BILLING_THRESHOLD，缺省 200。不打印 token。
+on:
+  workflow_call:
+    outputs:
+      proceed:
+        description: 剩余分钟不低于阈值时为 true
+        value: ${{ jobs.gate.outputs.proceed }}
+    secrets:
+      billing_token:
+        required: false
+
+permissions:
+  contents: read
+
+# 不设 concurrency。被调用的工作流里 github.workflow 取调用方的名字，
+# 同名 group 会与调用方自身的 group 形成死锁，整个运行在启动时失败。
+# 取消上一次运行由调用方的 concurrency 负责。
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      proceed: ${{ steps.check.outputs.proceed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: check
+        env:
+          ACTIONS_BILLING_TOKEN: ${{ secrets.billing_token }}
+          ACTIONS_BILLING_THRESHOLD: ${{ vars.ACTIONS_BILLING_THRESHOLD }}
+          ACTIONS_BILLING_INCLUDED_MINUTES: ${{ vars.ACTIONS_BILLING_INCLUDED_MINUTES }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          GITHUB_REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
+        run: scripts/quality/actions-billing-gate.sh

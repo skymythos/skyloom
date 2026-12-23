@@ -1,0 +1,342 @@
+RuntimeAdminEnvelope: {$ref: '#/$defs/RuntimeAdminEnvelopeDef'}
+RuntimeAdminListEnvelope: {$ref: '#/$defs/RuntimeAdminListEnvelopeDef'}
+RuntimeAdminErrorEnvelope: {$ref: '#/$defs/RuntimeAdminErrorEnvelopeDef'}
+DevelopmentEnvironmentResourceUpgradePlanEnvelope: {$ref: '#/$defs/DevelopmentEnvironmentResourceUpgradePlanEnvelopeDef'}
+DevelopmentEnvironmentResourceUpgradeRequest: {$ref: '#/$defs/DevelopmentEnvironmentResourceUpgradeRequestDef'}
+DevelopmentEnvironmentUpgradePlanEnvelope: {$ref: '#/$defs/DevelopmentEnvironmentUpgradePlanEnvelopeDef'}
+DevelopmentEnvironmentUpgradeRequest: {$ref: '#/$defs/DevelopmentEnvironmentUpgradeRequestDef'}
+DevelopmentEnvironmentEnvelope: {$ref: '#/$defs/DevelopmentEnvironmentEnvelopeDef'}
+DevelopmentEnvironmentListEnvelope: {$ref: '#/$defs/DevelopmentEnvironmentListEnvelopeDef'}
+DevelopmentEnvironment: {$ref: '#/$defs/DevelopmentEnvironmentDef'}
+ManagedDevelopmentService: {$ref: '#/$defs/ManagedDevelopmentServiceDef'}
+ManagedServiceHealth: {$ref: '#/$defs/ManagedServiceHealthDef'}
+DevelopmentEnvironmentCreateRequest: {$ref: '#/$defs/DevelopmentEnvironmentCreateRequest'}
+EnvironmentRefRequest: {$ref: '#/$defs/EnvironmentRefRequest'}
+PurgeRequest: {$ref: '#/$defs/PurgeRequest'}
+IdlePolicyRequest: {$ref: '#/$defs/IdlePolicyRequest'}
+ServerlessFunctionSaveRequest: {$ref: '#/$defs/ServerlessFunctionSaveRequest'}
+FunctionRefRequest: {$ref: '#/$defs/FunctionRefRequest'}
+ServerlessTriggerSaveRequest: {$ref: '#/$defs/ServerlessTriggerSaveRequest'}
+TriggerRefRequest: {$ref: '#/$defs/TriggerRefRequest'}
+ServerlessInvokeRequest: {$ref: '#/$defs/ServerlessInvokeRequest'}
+ServerlessTriggerInvokeRequest: {$ref: '#/$defs/ServerlessTriggerInvokeRequest'}
+SandboxAccessRequest: {$ref: '#/$defs/SandboxAccessRequest'}
+ArtifactInstallRequest: {$ref: '#/$defs/ArtifactInstallRequest'}
+ArtifactInstallationEnvelope: {$ref: '#/$defs/ArtifactInstallationEnvelopeDef'}
+ArtifactInstallationListEnvelope: {$ref: '#/$defs/ArtifactInstallationListEnvelopeDef'}
+RuntimeCatalog:
+  type: object
+  additionalProperties: true
+  required: [development, workflow]
+  properties:
+    revision: {type: integer, minimum: 0}
+    images: {type: array, items: {$ref: '#/RuntimeCatalogImage'}}
+    development: {$ref: '#/RuntimeDevelopmentCatalog'}
+    workflow: {$ref: '#/RuntimeFixedTemplate'}
+    agents: {$ref: '#/RuntimeFixedTemplate'}
+    serverless: {type: object, additionalProperties: true, description: 保留历史独立配置。}
+    updatedBy: {type: string}
+    updatedAt: {type: string, format: date-time}
+RuntimeCatalogImage:
+  type: object
+  additionalProperties: false
+  required: [id, name, image, enabled, uses]
+  properties:
+    id: {type: string, pattern: '^[a-z0-9][a-z0-9-]{0,62}$'}
+    name: {type: string, minLength: 1}
+    image: {type: string, minLength: 1}
+    enabled: {type: boolean}
+    uses: {type: array, uniqueItems: true, items: {type: string, enum: [development, workflow, agents]}}
+RuntimeCatalogDisk:
+  type: object
+  additionalProperties: false
+  required: [id, name, capacityGiB]
+  properties:
+    id: {type: string, pattern: '^[a-z0-9][a-z0-9-]{0,62}$'}
+    name: {type: string, minLength: 1}
+    capacityGiB: {type: integer, minimum: 1, maximum: 65536}
+RuntimeCatalogResources:
+  type: object
+  additionalProperties: false
+  required: [id, name, cpuRequestMillis, memoryRequestMiB, cpuLimitMillis, memoryLimitMiB]
+  properties:
+    id: {type: string, minLength: 1}
+    name: {type: string, minLength: 1}
+    tier: {type: string, enum: [companion, workstation]}
+    cpuRequestMillis: {type: integer, minimum: 100, maximum: 32000, description: companion 层级下限 150；workstation 新增或修改计算规格固定为 2000，历史未修改值保留。}
+    memoryRequestMiB: {type: integer, minimum: 128, maximum: 131072, description: 新增或修改计算规格固定为 4096；历史未修改值保留。}
+    cpuLimitMillis: {type: integer, minimum: 100, maximum: 32000}
+    memoryLimitMiB: {type: integer, minimum: 128, maximum: 131072}
+    diskGiB: {type: integer, minimum: 0, maximum: 65536, description: 历史兼容字段，运行时解析时由独立磁盘目录覆盖。}
+RuntimeDevelopmentCatalog:
+  type: object
+  additionalProperties: true
+  required: [images, sizes, defaultImageId, defaultSizeId]
+  properties:
+    images: {type: array, items: {type: object, additionalProperties: true}, description: 历史客户端兼容投影；可选镜像以顶层 images 为准。}
+    sizes: {type: array, minItems: 1, items: {$ref: '#/RuntimeCatalogResources'}}
+    disks: {type: array, minItems: 1, items: {$ref: '#/RuntimeCatalogDisk'}}
+    defaultImageId: {type: string, minLength: 1}
+    defaultSizeId: {type: string, minLength: 1}
+    defaultDiskId: {type: string, minLength: 1}
+    clusterIds: {type: array, items: {type: string}}
+    clusterId: {type: string}
+    managedServices: {type: array, items: {type: object, additionalProperties: true}}
+RuntimeFixedTemplate:
+  type: object
+  additionalProperties: false
+  required: [image, resources, maxRetentionSeconds]
+  properties:
+    imageId: {type: string, description: 引用统一镜像目录；禁用或移除镜像后保留原引用，新实例创建失败。}
+    image: {type: string, minLength: 1, description: 引用镜像的兼容投影。}
+    resources: {$ref: '#/RuntimeCatalogResources'}
+    maxRetentionSeconds: {type: integer, minimum: 3600, maximum: 2592000}
+    clusterIds: {type: array, items: {type: string}}
+    clusterId: {type: string}
+$defs:
+  DevelopmentEnvironmentResourceUpgradeRequestDef:
+    type: object
+    additionalProperties: false
+    required: [id, size, expectedRevision]
+    properties:
+      id: {type: string, minLength: 1}
+      size: {type: string, minLength: 1, description: 受管 CPU/MEM 规格 ID。}
+      expectedRevision: {type: integer, format: int64, minimum: 1, description: 升配计划中的目录版本；恢复时使用冻结版本。}
+  DevelopmentEnvironmentResourceUpgradePlanEnvelopeDef:
+    type: object
+    additionalProperties: false
+    required: [code, info, data]
+    properties:
+      code: {type: string, const: ok}
+      info: {type: string}
+      data: {$ref: '#/$defs/DevelopmentEnvironmentResourceUpgradePlanDef'}
+  DevelopmentEnvironmentResourceUpgradePlanDef:
+    type: object
+    additionalProperties: false
+    required: [environmentId, currentSize, currentCpuMillis, currentMemoryMiB, catalogRevision, sizes, requiresStop, upgradeInProgress]
+    properties:
+      environmentId: {type: string}
+      currentSize: {type: string}
+      currentCpuMillis: {type: integer}
+      currentMemoryMiB: {type: integer}
+      currentCpuLimitMillis: {type: integer, minimum: 1, description: 当前 CPU 使用上限；历史快照缺少上限时沿用请求量。}
+      currentMemoryLimitMiB: {type: integer, minimum: 1, description: 当前内存使用上限；历史快照缺少上限时沿用请求量。}
+      catalogRevision: {type: integer, format: int64, minimum: 1}
+      sizes: {type: array, items: {$ref: '#/$defs/DevelopmentResourceSizeDef'}}
+      requiresStop: {type: boolean}
+      upgradeInProgress: {type: boolean}
+      targetSize: {type: string, description: 未完成操作的冻结目标。}
+  DevelopmentResourceSizeDef:
+    type: object
+    additionalProperties: false
+    required: [id, name, cpuRequestMillis, memoryRequestMiB, cpuLimitMillis, memoryLimitMiB]
+    properties:
+      id: {type: string}
+      name: {type: string}
+      tier: {type: string, enum: [companion, workstation]}
+      cpuRequestMillis: {type: integer, minimum: 1}
+      memoryRequestMiB: {type: integer, minimum: 1}
+      cpuLimitMillis: {type: integer, minimum: 1}
+      memoryLimitMiB: {type: integer, minimum: 1}
+  DevelopmentEnvironmentUpgradeRequestDef:
+    type: object
+    additionalProperties: false
+    required: [id, targetImage, targetRevision]
+    properties:
+      id: {type: string, minLength: 1}
+      targetImage: {type: string, minLength: 1, description: 用户确认的受管镜像 digest；不能用于指定任意镜像。}
+      targetRevision: {type: string, minLength: 1, description: 用户确认的升级目标版本。}
+  DevelopmentEnvironmentUpgradePlanEnvelopeDef:
+    type: object
+    additionalProperties: false
+    required: [code, info, data]
+    properties:
+      code: {type: string, const: ok}
+      info: {type: string}
+      data: {$ref: '#/$defs/DevelopmentEnvironmentUpgradePlanDef'}
+  DevelopmentEnvironmentUpgradePlanDef:
+    type: object
+    additionalProperties: false
+    required: [environmentId, pvcName, pvcUid, currentImage, targetImage, currentRevision, targetRevision, requiresStop, upgradeAvailable, upgradeInProgress]
+    properties:
+      environmentId: {type: string}
+      pvcName: {type: string}
+      pvcUid: {type: string}
+      currentImage: {type: string}
+      targetImage: {type: string}
+      currentRevision: {type: string}
+      targetRevision: {type: string}
+      requiresStop: {type: boolean}
+      upgradeAvailable: {type: boolean, description: 存在不同的目标镜像或未完成的升级记录；仅目录版本变化不代表镜像更新。}
+      upgradeInProgress: {type: boolean, description: 已存在需要完成的持久升级记录。}
+  RuntimeAdminEnvelopeDef:
+    type: object
+    additionalProperties: false
+    required: [code, info, data]
+    properties: {code: {type: string, const: ok}, info: {type: string}, data: {type: object, additionalProperties: true}}
+  RuntimeAdminListEnvelopeDef:
+    type: object
+    additionalProperties: false
+    required: [code, info, data, total]
+    properties: {code: {type: string, const: ok}, info: {type: string}, data: {type: array, items: {type: object, additionalProperties: true}}, total: {type: integer, minimum: 0}}
+  RuntimeAdminErrorEnvelopeDef:
+    type: object
+    additionalProperties: false
+    required: [code, info, data]
+    properties: {code: {type: string, minLength: 1}, info: {type: string}, data: {type: object, additionalProperties: true}}
+  DevelopmentEnvironmentEnvelopeDef:
+    type: object
+    additionalProperties: false
+    required: [code, info, data]
+    properties: {code: {type: string, const: ok}, info: {type: string}, data: {$ref: '#/$defs/DevelopmentEnvironmentDef'}}
+  DevelopmentEnvironmentListEnvelopeDef:
+    type: object
+    additionalProperties: false
+    required: [code, info, data, total]
+    properties: {code: {type: string, const: ok}, info: {type: string}, data: {type: array, items: {$ref: '#/$defs/DevelopmentEnvironmentDef'}}, total: {type: integer, minimum: 0}}
+  ArtifactInstallationEnvelopeDef:
+    type: object
+    additionalProperties: false
+    required: [code, info, data]
+    properties: {code: {type: string, const: ok}, info: {type: string}, data: {$ref: './artifact-runtime.yaml#/ArtifactRuntimeInstallation'}}
+  ArtifactInstallationListEnvelopeDef:
+    type: object
+    additionalProperties: false
+    required: [code, info, data]
+    properties: {code: {type: string, const: ok}, info: {type: string}, data: {$ref: './artifact-runtime.yaml#/ArtifactRuntimeInstallationList'}}
+  DevelopmentEnvironmentEndpointDef:
+    type: object
+    additionalProperties: false
+    required: [host, port, scope]
+    properties: {host: {type: string}, port: {type: integer, minimum: 1, maximum: 65535}, scope: {type: string, enum: [cluster, node]}}
+  ManagedServiceHealthDef:
+    type: object
+    additionalProperties: false
+    required: [state]
+    properties:
+      state: {type: string, enum: [healthy, unhealthy, checking, unknown]}
+      checkedAt: {type: string, format: date-time}
+      code: {type: string, enum: [probe_failed, connection_refused, health_endpoint_unavailable, protocol_mismatch, timeout, stale]}
+  ManagedDevelopmentServiceDef:
+    type: object
+    additionalProperties: false
+    required: [id, displayName, port, protocol, exposure, userVisible, health]
+    properties:
+      id: {type: string, enum: [workspace-api, terminal]}
+      displayName: {type: string, minLength: 1}
+      port: {type: integer, minimum: 1, maximum: 65535}
+      protocol: {type: string, enum: [http, websocket]}
+      exposure: {type: string, enum: [internal, node]}
+      userVisible: {type: boolean}
+      health: {$ref: '#/$defs/ManagedServiceHealthDef'}
+  DevelopmentEnvironmentDef:
+    type: object
+    additionalProperties: false
+    required: [id, ownerId, name, size, imageTemplateId, operatingSystem, cpuMillis, memoryMiB, storageGiB, pvcName, storageClassName, status, ready, createdAt, updatedAt, generation, desiredState, idleTimeoutMinutes, lastActivityAt, backupStatus, legacyMigrationStatus, agentCliProvisioning, managedServices]
+    properties:
+      id: {type: string}
+      ownerId: {type: string}
+      name: {type: string}
+      size: {type: string}
+      tier: {type: string, enum: [companion, workstation]}
+      imageTemplateId: {type: string}
+      operatingSystem: {type: string}
+      cpuMillis: {type: integer}
+      memoryMiB: {type: integer}
+      cpuLimitMillis: {type: integer, minimum: 1, description: 容器 CPU 使用上限；历史环境缺省时沿用请求量。}
+      memoryLimitMiB: {type: integer, minimum: 1, description: 容器内存使用上限；历史环境缺省时沿用请求量。}
+      storageGiB: {type: integer}
+      pvcName: {type: string}
+      storageClassName: {type: string}
+      status: {type: string}
+      ready: {type: boolean}
+      terminal: {$ref: '#/$defs/DevelopmentEnvironmentEndpointDef'}
+      createdAt: {type: string, format: date-time}
+      updatedAt: {type: string, format: date-time}
+      generation: {type: integer, minimum: 0}
+      desiredState: {type: string}
+      idleTimeoutMinutes: {type: [integer, 'null']}
+      lastActivityAt: {type: string, format: date-time}
+      deletedAt: {type: string, format: date-time}
+      purgeAfter: {type: string, format: date-time}
+      backupStatus: {type: string}
+      legacyMigrationStatus: {type: string}
+      agentCliProvisioning: {type: string}
+      agentClis: {type: array, items: {type: object, additionalProperties: true}}
+      managedServices: {type: array, items: {$ref: '#/$defs/ManagedDevelopmentServiceDef'}}
+  DevelopmentEnvironmentCreateRequest:
+    type: object
+    additionalProperties: false
+    required: [name, size, imageTemplateId, idleTimeoutMinutes]
+    properties: {artifactConfiguration: {$ref: './artifact-runtime.yaml#/ArtifactRuntimeSelection'}, configurationWorkspaceId: {type: string}, actionId: {type: string}, name: {type: string, minLength: 1, maxLength: 63}, size: {type: string, minLength: 1}, tier: {type: string, enum: [companion, workstation]}, imageTemplateId: {type: string, minLength: 1}, idleTimeoutMinutes: {type: [integer, 'null'], minimum: 15, maximum: 1440}}
+  EnvironmentRefRequest:
+    type: object
+    additionalProperties: false
+    required: [id]
+    properties: {id: {type: string, minLength: 1}}
+  PurgeRequest:
+    type: object
+    additionalProperties: false
+    required: [id, confirmation]
+    properties: {id: {type: string, minLength: 1}, confirmation: {type: string, minLength: 1}}
+  IdlePolicyRequest:
+    type: object
+    additionalProperties: false
+    required: [id, idleTimeoutMinutes]
+    properties: {id: {type: string, minLength: 1}, idleTimeoutMinutes: {type: [integer, 'null'], minimum: 15, maximum: 1440}}
+  ArtifactInstallRequest:
+    type: object
+    additionalProperties: false
+    required: [id, workspaceId, operationId, artifacts]
+    properties:
+      id: {type: string, minLength: 1}
+      workspaceId: {type: string, minLength: 1}
+      operationId: {type: string, minLength: 1, maxLength: 64}
+      artifacts: {type: array, minItems: 1, maxItems: 32, items: {$ref: '#/$defs/ArtifactInstallBinding'}}
+  ArtifactInstallBinding:
+    type: object
+    additionalProperties: false
+    required: [kind, id, version]
+    properties:
+      kind: {type: string, enum: [mcp, skill]}
+      id: {type: string, minLength: 1}
+      version: {type: string, minLength: 1}
+      # A source-only Skill is an immutable published bundle and therefore has
+      # no Environment Template. MCP installation remains template-backed and
+      # the server rejects a missing value for kind=mcp.
+      templateVersion: {type: string, minLength: 1}
+  ServerlessFunctionSaveRequest:
+    type: object
+    additionalProperties: false
+    required: [function, expectedRevision]
+    properties: {function: {type: object, additionalProperties: true}, expectedRevision: {type: integer, minimum: 0}}
+  FunctionRefRequest:
+    type: object
+    additionalProperties: false
+    required: [workspaceId, functionId, expectedRevision]
+    properties: {workspaceId: {type: string, minLength: 1}, functionId: {type: string, minLength: 1}, expectedRevision: {type: integer, minimum: 0}}
+  ServerlessTriggerSaveRequest:
+    type: object
+    additionalProperties: false
+    required: [trigger, expectedRevision]
+    properties: {trigger: {type: object, additionalProperties: true}, expectedRevision: {type: integer, minimum: 0}}
+  TriggerRefRequest:
+    type: object
+    additionalProperties: false
+    required: [workspaceId, triggerId, expectedRevision]
+    properties: {workspaceId: {type: string, minLength: 1}, triggerId: {type: string, minLength: 1}, expectedRevision: {type: integer, minimum: 0}}
+  ServerlessInvokeRequest:
+    type: object
+    additionalProperties: false
+    required: [workspaceId, functionId, inputs]
+    properties: {workspaceId: {type: string, minLength: 1}, functionId: {type: string, minLength: 1}, triggerId: {type: string}, inputs: {type: object, additionalProperties: {type: string}, maxProperties: 100}}
+  ServerlessTriggerInvokeRequest:
+    type: object
+    additionalProperties: false
+    required: [workspaceId, triggerId, inputs]
+    properties: {workspaceId: {type: string, minLength: 1}, triggerId: {type: string, minLength: 1}, inputs: {type: object, additionalProperties: {type: string}, maxProperties: 100}}
+  SandboxAccessRequest:
+    type: object
+    additionalProperties: false
+    required: [workspaceId, taskId, app]
+    properties: {workspaceId: {type: string, minLength: 1}, taskId: {type: string, minLength: 1}, app: {type: string, enum: [agent, terminal, session-terminal]}, workNodeId: {type: string}, attempt: {type: string, pattern: '^[0-9]+$'}}

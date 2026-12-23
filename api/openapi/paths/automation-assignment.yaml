@@ -1,0 +1,43 @@
+nodeAssign:
+  post:
+    tags: [cowork]
+    operationId: coworkNodeAssign
+    summary: 为流程节点原子绑定已发布的 Managed Agent 版本
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 200}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [workspaceId, definitionId, nodeId, managedAgentRef, expectedRevision]
+            properties:
+              workspaceId: {type: string}
+              definitionId: {type: string}
+              nodeId: {type: string}
+              expectedRevision: {type: integer, minimum: 1}
+              managedAgentRef: {$ref: './cowork.yaml#/components/schemas/ManagedAgentReference'}
+    responses:
+      '200':
+        description: 分配回执；同键同请求返回首次分配结果
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, info, data]
+              properties:
+                code: {type: string}
+                info: {type: string}
+                data: {$ref: './cowork.yaml#/components/schemas/CoworkDefinition'}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '403': {description: Workspace or Agent access denied}
+      '404': {description: Definition or node not found}
+      '409': {description: Revision or idempotency conflict}
+      '503': {description: Dependency unavailable}

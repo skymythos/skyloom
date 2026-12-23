@@ -1,0 +1,190 @@
+import { AlertTriangle, Trash2 } from "lucide-react";
+import type { AutopilotMCPBinding, AutopilotManagedAgent } from "../../api/generated/models";
+import { useSettledCapabilities } from "../../lib/fusion-agents/api-context";
+import type { RunEnvironment } from "../../lib/fusion-agents/contract";
+import { environmentVariableDrafts, resolveVariableDraft } from "../../lib/environment-variable-draft";
+import { McpToolPolicyEditor } from "../mcp-governance/mcp-tool-policy-editor";
+import { useAgentCapabilityCatalog } from "../../pages/agent-capability-data";
+import { CapabilityPicker } from "../capabilities/capability-picker";
+import { sameCapabilityReference } from "../capability-multi-select";
+import { Button } from "../ui/button";
+import { SelectControl } from "../ui/select";
+import { useI18n } from "../use-i18n";
+import { environmentDependencies } from "./environment-capability-editor";
+import { applyCapabilitiesToDraft, serializeCapabilityRef, toManagedAgentCapabilities } from "./managed-agent-step-define";
+
+function parseMcpBindingRef(mcpId: string): { assetId?: string; version?: string } {
+  const trimmed = mcpId.trim();
+  const body = trimmed.startsWith("mcp/") ? trimmed.slice(4) : trimmed;
+  const at = body.lastIndexOf("@");
+  const id = at > 0 ? body.slice(0, at) : body;
+  const version = at > 0 ? body.slice(at + 1) : "current";
+  if (!id) return {};
+  return { assetId: id, version };
+}
+
+export function ManagedAgentStepMcp({
+  workspaceId,
+  draft,
+  selectedEnv,
+  onPatch,
+  onConfigureEnvironment,
+  mcpOnly = false,
+}: {
+  mcpOnly?: boolean;
+  workspaceId: string;
+  draft: AutopilotManagedAgent;
+  selectedEnv: RunEnvironment | null;
+  onPatch: (patch: Partial<AutopilotManagedAgent>) => void;
+  onConfigureEnvironment: (mode: "create" | "edit", addKeys?: string[]) => void;
+}) {
+  const { t } = useI18n();
+  const capabilities = toManagedAgentCapabilities(draft);
+  const catalog = useAgentCapabilityCatalog(workspaceId);
+  const environmentId = selectedEnv?.id || "default";
+  const selectedMcps = capabilities.filter((ref) => ref.kind === "mcp");
+  const bindings = draft.mcpBindings ?? [];
+  const workspaceMcpRefStrings = bindings
+    .filter((b) => b.credentialMode !== "obo")
+    .map((b) => b.mcpId.trim())
+    .filter((ref) => ref.startsWith("mcp/"));
+  const settled = useSettledCapabilities(workspaceMcpRefStrings);
+
+  const requiredDeps = environmentDependencies(
+    workspaceMcpRefStrings.map((ref) => ({ kind: "mcp" as const, ref })),
+    settled.data?.capabilities ?? [],
+  );
+  const missingEnvKeys = requiredDeps
+    .filter((dep) => {
+      if (!selectedEnv) return true;
+      const inValues = selectedEnv.values.some((v) => v.key === dep.key);
+      if (inValues) return false;
+      return resolveVariableDraft(dep.key, environmentVariableDrafts(selectedEnv.variables ?? [])).missing.length > 0;
+    })
+    .map((dep) => dep.key);
+
+  const updateBinding = (index: number, patch: Partial<AutopilotMCPBinding>) => {
+    const next = bindings.map((b, i) => (i === index ? { ...b, ...patch } : b));
+    onPatch({ mcpBindings: next });
+  };
+
+  return (
+    <div className="grid gap-6">
+      <p className="text-sm text-muted-foreground">{t(mcpOnly ? "managedDetail.mcpHint" : "autopilot.editor.mcpCatalogHint")}</p>
+
+      {missingEnvKeys.length > 0 && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning-soft p-3.5 text-sm">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+            <div className="grid gap-0.5">
+              <p className="font-medium text-foreground">{t("autopilot.editor.mcpEnvWarningTitle")}</p>
+              <p className="text-xs text-muted-foreground">
+                {t("autopilot.editor.mcpEnvWarningBody", { keys: missingEnvKeys.join(", ") })}
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onConfigureEnvironment(selectedEnv ? "edit" : "create", missingEnvKeys)}
+          >
+            {t("autopilot.editor.mcpEnvConfigure")}
+          </Button>
+        </div>
+      )}
+
+      <CapabilityPicker
+        kinds={mcpOnly ? ["mcp"] : undefined}
+        initialKind="mcp"
+        options={catalog.data ?? []}
+        loading={catalog.isPending}
+        failed={catalog.isError}
+        onRetry={() => void catalog.refetch()}
+        value={capabilities}
+        onChange={(next) => onPatch(applyCapabilitiesToDraft(draft, next, catalog.data ?? []))}
+        renderMcpTools={(ref, update) => (
+          <McpToolPolicyEditor
+            workspaceId={workspaceId}
+            environmentId={environmentId}
+            reference={ref}
+            onChange={toolPolicies => update({ ...ref, toolPolicies })}
+          />
+        )}
+      />
+
+      {bindings.length > 0 && (
+        <div className="grid gap-3 border-t border-border pt-5">
+          <h3 className="text-sm font-medium text-foreground">{t("autopilot.editor.mcpPolicyTitle")}</h3>
+          {bindings.map((binding, idx) => {
+            const matched = catalog.data?.find(option => option.reference && sameCapabilityReference(option.reference, selectedMcps[idx]));
+            return (
+              <ManagedAgentBindingPolicyCard
+                key={binding.mcpId}
+                workspaceId={workspaceId}
+                environmentId={environmentId}
+                displayName={matched?.displayName}
+                authType={matched?.authType}
+                binding={binding}
+                onUpdate={(patch) => updateBinding(idx, patch)}
+                onRemove={() => onPatch({ mcpBindings: bindings.filter((_, i) => i !== idx) })}
+              />
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ManagedAgentBindingPolicyCard({
+  workspaceId,
+  environmentId,
+  displayName,
+  authType,
+  binding,
+  onUpdate,
+  onRemove,
+}: {
+  workspaceId: string;
+  environmentId: string;
+  displayName?: string;
+  authType?: string;
+  binding: AutopilotMCPBinding;
+  onUpdate: (patch: Partial<AutopilotMCPBinding>) => void;
+  onRemove: () => void;
+}) {
+  const { t } = useI18n();
+  const { assetId, version } = parseMcpBindingRef(binding.mcpId);
+  const requiresOBO = authType === "oauth" || authType === "enterprise_connector";
+  return (
+    <div className="grid min-w-0 gap-2 rounded-lg border border-border p-3" data-mcp-binding={binding.mcpId}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-2" title={binding.mcpId}>
+          <span className="min-w-0 break-all text-sm font-medium">{displayName || assetId || binding.mcpId}</span>
+          {version && <span className="text-xs text-muted-foreground">{version}</span>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <SelectControl
+            width="auto"
+            ariaLabel={t("autopilot.editor.mcpCredentialMode")}
+            placeholder={t("autopilot.editor.mcpCredentialMode")}
+            value={requiresOBO ? "obo" : (binding.credentialMode ?? "workspace")}
+            options={requiresOBO ? [{ value: "obo", label: t("autopilot.editor.credOBO") }] : [
+              { value: "workspace", label: t("autopilot.editor.credWorkspace") },
+              { value: "obo", label: t("autopilot.editor.credOBO") },
+            ]}
+            onChange={v => onUpdate({ credentialMode: requiresOBO || v === "obo" ? "obo" : "workspace" })}
+          />
+          <Button type="button" variant="ghost" size="sm" aria-label={t("agentCreate.removeCapability", { kind: "MCP", name: binding.mcpId })} onClick={onRemove}>
+            <Trash2 className="size-3.5" aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
+      <McpToolPolicyEditor workspaceId={workspaceId} environmentId={environmentId}
+        reference={{ assetId, version: version ?? "current", toolPolicies: binding.toolPolicies }}
+        onChange={toolPolicies => onUpdate({ toolPolicies })}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,49 @@
+mcpDiscovery:
+  post:
+    tags: [marketplace]
+    operationId: marketplaceMcpDiscover
+    summary: Read the remote MCP tool declarations for an authorized release
+    security: [{sessionCookie: []}]
+    parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema: {type: string}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [assetId, version, workspaceId, environmentId]
+            additionalProperties: false
+            properties:
+              assetId: {type: string, minLength: 1}
+              version: {type: string, minLength: 1}
+              workspaceId: {type: string, minLength: 1}
+              environmentId: {type: string, minLength: 1}
+    responses:
+      '200':
+        description: Current tools declared by the remote server; no tools are executed
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, info, data]
+              properties:
+                code: {type: string}
+                info: {type: string}
+                data:
+                  type: object
+                  required: [version, tools]
+                  properties:
+                    connectionId: {type: string}
+                    authStatus: {type: string}
+                    version: {type: string}
+                    tools: {type: array, items: {type: object, additionalProperties: true}}
+      '400': {description: Invalid request}
+      '401': {description: Authentication required}
+      '403': {description: Configuration or asset access denied}
+      '422': {description: Personal connection parameters are missing}
+      '502': {description: Remote discovery failed}
+      '503': {description: Discovery unavailable}

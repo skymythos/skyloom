@@ -1,0 +1,32 @@
+{
+  "id": "workspace-path-isolation",
+  "sync_commit": "d24482d6e21d78824d21f9bfc96b1ff5dd048ce8",
+  "specs": [
+    {
+      "engine": "lean4",
+      "spec": "WorkspacePathAndTenantIsolation.lean",
+      "mutants_dir": "mutants"
+    }
+  ],
+  "covered_paths": [
+    "components/control-plane/internal/conversationpg",
+    "libraries/sandbox/workspacesync",
+    "libraries/sandbox/workspacesync/types.go"
+  ],
+  "covered_sha256": {
+    "components/control-plane/internal/conversationpg/artifacts.go": "c512f40cac0b34307042d5fe4a3d06c2dfe4bbf5bb9babe2425b2ef35cf8ed75",
+    "components/control-plane/internal/conversationpg/conversation_status.go": "7bbee2f369de23d0e54d51505e1b879911d5e96efe670b3b0890c7d4c8c4f187",
+    "components/control-plane/internal/conversationpg/migrations/001_agentconversation_authority.sql": "250f15b1547aaf8bf32707db28d270553ccfe072a4cb64a548c8fe4aefe14458",
+    "components/control-plane/internal/conversationpg/migrator.go": "dd2077aa5b6d05e6d227308e338e18eb54ec4fb75d1176f97501423ec5ceb3c8",
+    "components/control-plane/internal/conversationpg/personal_creds.go": "5ff9de64de941c4a1bff7d962e8bce4c13505b6dffa928b605809667e31bed1e",
+    "components/control-plane/internal/conversationpg/postgres_store.go": "46e2ea7dcf715d1ad93ee883e3e31642b5337b0655c0a17edbd2ea9624004405",
+    "components/control-plane/internal/conversationpg/store.go": "d249c930d74d8ae8dd7ccec669704028e77d28b6d8bb4d08e91e72275bcbc9cf",
+    "components/control-plane/internal/conversationpg/types.go": "cad7887a070bd3eff9ed03b460cdb9958895cec9295db1386a77dfba58c29c3c",
+    "libraries/sandbox/workspacesync/pvc_migrator.go": "49e69ef1d2a812d71adc286332a5531968f0296f1a12d26f0a2935466567b39b",
+    "libraries/sandbox/workspacesync/sleep.go": "04eb64dbd1525a146d1d662d9cac64f9764c0009337f29df7fd43c10b31e922a",
+    "libraries/sandbox/workspacesync/snapshot.go": "768255d41ad029794728d2c27a020e1ea13d518faf563855613b9c7ae6bbbc8e",
+    "libraries/sandbox/workspacesync/snapshot_objects.go": "deac030c8b5670a22f5f93245190b6b62fefb958d3060e02a69ac344fc1773bf",
+    "libraries/sandbox/workspacesync/sync.go": "0aad2fba67c94a2ce6cfd544bf6979ee50c79943590e9db14bf328ad6769d321",
+    "libraries/sandbox/workspacesync/types.go": "60679338931e4c160a558b2b1fdf4bc4c0a2ff8d65ff47034e8e5967c1908489"
+  }
+}

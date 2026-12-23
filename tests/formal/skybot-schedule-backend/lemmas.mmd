@@ -1,0 +1,33 @@
+---
+title: ScheduleBackendAlgebra (Lean 4 Dependency Graph)
+---
+flowchart TD
+    evaluateRunHealth["def evaluateRunHealth (VERIFIED)"]
+    live_long_task_never_timed_out_unbounded["theorem live_long_task_never_timed_out_unbounded (VERIFIED)"]
+    dead_sandbox_reclaimed_once_heartbeat_expired["theorem dead_sandbox_reclaimed_once_heartbeat_expired (VERIFIED)"]
+    optional_cap_enforced_iff_exceeded["theorem optional_cap_enforced_iff_exceeded (VERIFIED)"]
+    classifyWakeDecision["def classifyWakeDecision (VERIFIED)"]
+    hibernated_and_stopped_auto_wake["theorem hibernated_and_stopped_auto_wake (VERIFIED)"]
+    damaged_sandboxes_fail_closed["theorem damaged_sandboxes_fail_closed (VERIFIED)"]
+    reconcileRunOutcome["def reconcileRunOutcome (VERIFIED)"]
+    failed_or_canceled_never_auto_archives["theorem failed_or_canceled_never_auto_archives (VERIFIED)"]
+    mcp_loss_fallback_preserves_succeeded_result["theorem mcp_loss_fallback_preserves_succeeded_result (VERIFIED)"]
+    no_update_archives_iff_flag["theorem no_update_archives_iff_flag (VERIFIED)"]
+    effectiveActionModeRank["def effectiveActionModeRank (VERIFIED)"]
+    effective_action_mode_within_workspace_limit["theorem effective_action_mode_within_workspace_limit (VERIFIED)"]
+    markRead["def markRead (VERIFIED)"]
+    isUnread["def isUnread (VERIFIED)"]
+    read_sync_idempotent_and_clears_unread["theorem read_sync_idempotent_and_clears_unread (VERIFIED)"]
+    read_sync_never_unarchives["theorem read_sync_never_unarchives (VERIFIED)"]
+    evaluateRunHealth --> live_long_task_never_timed_out_unbounded
+    evaluateRunHealth --> dead_sandbox_reclaimed_once_heartbeat_expired
+    evaluateRunHealth --> optional_cap_enforced_iff_exceeded
+    classifyWakeDecision --> hibernated_and_stopped_auto_wake
+    classifyWakeDecision --> damaged_sandboxes_fail_closed
+    reconcileRunOutcome --> failed_or_canceled_never_auto_archives
+    reconcileRunOutcome --> mcp_loss_fallback_preserves_succeeded_result
+    reconcileRunOutcome --> no_update_archives_iff_flag
+    effectiveActionModeRank --> effective_action_mode_within_workspace_limit
+    markRead --> read_sync_idempotent_and_clears_unread
+    isUnread --> read_sync_idempotent_and_clears_unread
+    markRead --> read_sync_never_unarchives

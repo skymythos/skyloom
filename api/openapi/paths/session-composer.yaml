@@ -1,0 +1,37 @@
+read:
+  get:
+    tags: [chat]
+    operationId: sessionComposer
+    security: [{sessionCookie: []}]
+    parameters:
+      - {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: taskId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: workNodeId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: sessionId, in: query, schema: {type: string}}
+      - {name: kind, in: query, required: true, schema: {type: string, enum: [queue, configuration]}}
+      - {name: gatewayId, in: query, schema: {type: string}}
+      - {name: model, in: query, schema: {type: string}}
+    responses: &responses
+      '200': {description: Current non-secret session composer state, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/TaskRuntimeEnvelope}}}}
+      '400': {$ref: ../paths/task-runtime.yaml#/components/responses/TaskRuntimeErrorResponse}
+      '401': {$ref: ../paths/task-runtime.yaml#/components/responses/TaskRuntimeErrorResponse}
+      '403': {$ref: ../paths/task-runtime.yaml#/components/responses/TaskRuntimeErrorResponse}
+      '404': {$ref: ../paths/task-runtime.yaml#/components/responses/TaskRuntimeErrorResponse}
+      '409': {$ref: ../paths/task-runtime.yaml#/components/responses/TaskRuntimeErrorResponse}
+      '503': {$ref: ../paths/task-runtime.yaml#/components/responses/TaskRuntimeErrorResponse}
+control:
+  post:
+    tags: [chat]
+    operationId: sessionQueueControl
+    security: [{sessionCookie: []}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/session-composer.yaml#/Control}}}}
+    responses: *responses
+send:
+  post:
+    tags: [chat]
+    operationId: sessionComposerSend
+    security: [{sessionCookie: []}]
+    requestBody: {required: true, content: {application/json: {schema: {$ref: ../schemas/session-composer.yaml#/Message}}}}
+    responses:
+      <<: *responses
+      '202': {description: Message accepted into the native session queue, content: {application/json: {schema: {$ref: ../schemas/task-runtime.yaml#/TaskRuntimeEnvelope}}}}

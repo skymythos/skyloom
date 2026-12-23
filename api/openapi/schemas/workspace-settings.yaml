@@ -1,0 +1,67 @@
+WorkspaceSettingsUpdate:
+  type: object
+  additionalProperties: false
+  required:
+  - workspaceId
+  - name
+  - description
+  - expectedRevision
+  properties:
+    workspaceId: &id001
+      type: string
+      minLength: 1
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+    description:
+      type: string
+      maxLength: 4000
+    expectedRevision:
+      type: integer
+      minimum: 1
+WorkspaceDefaultSelect:
+  type: object
+  additionalProperties: false
+  required:
+  - workspaceId
+  - modelKey
+  - expectedRevision
+  properties:
+    workspaceId: *id001
+    modelKey:
+      type: string
+      maxLength: 240
+    expectedRevision: &id002
+      type: integer
+      minimum: 0
+WorkspaceGitCredentialSet:
+  type: object
+  additionalProperties: false
+  required:
+  - workspaceId
+  - connectorId
+  - expectedRevision
+  - token
+  properties:
+    workspaceId: *id001
+    connectorId: *id001
+    expectedRevision: *id002
+    token:
+      type: string
+      minLength: 1
+      maxLength: 16384
+      writeOnly: true
+WorkspaceGitCredentialDelete:
+  type: object
+  additionalProperties: false
+  required:
+  - workspaceId
+  - connectorId
+  - expectedRevision
+  properties:
+    workspaceId: *id001
+    connectorId: *id001
+    expectedRevision:
+      type: integer
+      minimum: 1

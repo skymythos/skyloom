@@ -1,0 +1,70 @@
+{{- $previousRuntime := .Values.runtimeCatalogSync.previousImages.runtime -}}
+{{- $previousDevelopment := .Values.runtimeCatalogSync.previousImages.developmentEnvironment -}}
+{{- $deployment := lookup "apps/v1" "Deployment" .Release.Namespace "fusion-control-plane" -}}
+{{- if $deployment -}}
+{{- range $container := $deployment.spec.template.spec.containers -}}
+{{- if eq $container.name "control-plane" -}}
+{{- range $arg := $container.args -}}
+{{- if and (not $previousRuntime) (hasPrefix "-runner-image=" $arg) -}}
+{{- $previousRuntime = trimPrefix "-runner-image=" $arg -}}
+{{- end -}}
+{{- if and (not $previousDevelopment) (hasPrefix "-development-environment-image=" $arg) -}}
+{{- $previousDevelopment = trimPrefix "-development-environment-image=" $arg -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fusion-runtime-catalog-sync
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade,post-rollback
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation
+  labels: {app.kubernetes.io/name: fusion-runtime-catalog-sync, app.kubernetes.io/instance: {{ .Release.Name | quote }}, app.kubernetes.io/part-of: fusion}
+data:
+  sync.sql: |-
+{{ .Files.Get "files/runtime-catalog/sync.sql" | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: fusion-runtime-catalog-sync
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade,post-rollback
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation
+  labels: {app.kubernetes.io/name: fusion-runtime-catalog-sync, app.kubernetes.io/instance: {{ .Release.Name | quote }}, app.kubernetes.io/part-of: fusion}
+spec:
+  activeDeadlineSeconds: 300
+  backoffLimit: 6
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: fusion-runtime-catalog-sync, app.kubernetes.io/instance: {{ .Release.Name | quote }}, app.kubernetes.io/part-of: fusion}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      imagePullSecrets: {{ .Values.images.pullSecrets | toJson }}
+      containers:
+        - name: synchronize
+          image: {{ .Values.postgresql.image | quote }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          command: [/bin/sh, -ec]
+          args: ['exec psql "$FUSION_DATABASE_URL" --no-psqlrc --quiet --set=ON_ERROR_STOP=1 --file=/sync/sync.sql']
+          resources: {{ .Values.initResources | toJson }}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}, readOnlyRootFilesystem: true, runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001}
+          env:
+            - name: FUSION_DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: {{ include "fusion.postgresSecretName" . }}, key: database-url}
+            - {name: FUSION_TARGET_RUNTIME_IMAGE, value: {{ include "fusion.runtimeImage" . | quote }}}
+            - {name: FUSION_TARGET_DEVELOPMENT_IMAGE, value: {{ include "fusion.developmentEnvironmentImage" . | quote }}}
+            - {name: FUSION_PREVIOUS_RUNTIME_IMAGE, value: {{ $previousRuntime | quote }}}
+            - {name: FUSION_PREVIOUS_DEVELOPMENT_IMAGE, value: {{ $previousDevelopment | quote }}}
+            - {name: FUSION_INSTALLATION_ID, value: {{ .Values.sandbox.installationID | quote }}}
+          volumeMounts: [{name: sync, mountPath: /sync, readOnly: true}]
+      volumes: [{name: sync, configMap: {name: fusion-runtime-catalog-sync}}]

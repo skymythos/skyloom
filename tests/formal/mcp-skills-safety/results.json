@@ -1,0 +1,63 @@
+{
+  "ok": true,
+  "file": "MCPSkillsProtocolSafety.lean",
+  "primary": {
+    "ok": true,
+    "exit_code": 0,
+    "theorems": [
+      "legacy_sse_never_advertises_skills",
+      "skills_advertised_iff_streamable_and_enabled",
+      "non_skill_scheme_rejected",
+      "skill_uri_dotdot_rejected",
+      "tampered_digest_always_rejected",
+      "disabled_scripts_policy_blocks_script_resource"
+    ],
+    "axioms": {
+      "legacy_sse_never_advertises_skills": [],
+      "skills_advertised_iff_streamable_and_enabled": [
+        "propext"
+      ],
+      "non_skill_scheme_rejected": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "skill_uri_dotdot_rejected": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "tampered_digest_always_rejected": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "disabled_scripts_policy_blocks_script_resource": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "forbidden_axioms": [],
+    "errors": [],
+    "reason": ""
+  },
+  "mutants": [
+    {
+      "name": "advertise_on_legacy_sse",
+      "caught": true,
+      "reason": "legacy_sse_never_advertises_skills:sorryAx",
+      "forbidden_axioms": [
+        "legacy_sse_never_advertises_skills:sorryAx"
+      ]
+    },
+    {
+      "name": "skip_digest_check",
+      "caught": true,
+      "reason": "tampered_digest_always_rejected:sorryAx",
+      "forbidden_axioms": [
+        "tampered_digest_always_rejected:sorryAx"
+      ]
+    }
+  ]
+}

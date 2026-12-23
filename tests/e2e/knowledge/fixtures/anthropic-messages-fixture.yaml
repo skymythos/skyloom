@@ -1,0 +1,172 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fusion-anthropic-messages-fixture
+  namespace: fusion
+data:
+  server.py: |
+    import json
+    import re
+    import shlex
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from urllib.parse import urlparse
+
+    MODEL = "claude-sonnet-4-5-20250929"
+    TEXT = "The requested Claude verification is complete. No repository files were changed."
+
+    def usage(output_tokens):
+        return {
+            "input_tokens": 20,
+            "output_tokens": output_tokens,
+            "cache_creation_input_tokens": 3,
+            "cache_read_input_tokens": 5,
+        }
+
+    def message(content, stop_reason, output_tokens):
+        return {
+            "id": "msg_fusion_claude_fixture",
+            "type": "message",
+            "role": "assistant",
+            "model": MODEL,
+            "content": content,
+            "stop_reason": stop_reason,
+            "stop_sequence": None,
+            "usage": usage(output_tokens),
+        }
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self):
+            if urlparse(self.path).path == "/healthz":
+                self.send_response(200)
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"ok")
+                return
+            self.send_error(404)
+
+        def do_POST(self):
+            path = urlparse(self.path).path.rstrip("/")
+            length = int(self.headers.get("Content-Length", "0"))
+            request = json.loads(self.rfile.read(length) or b"{}")
+            if path == "/v1/messages/count_tokens":
+                self.write_json({"input_tokens": 20})
+                return
+            if path != "/v1/messages":
+                self.send_error(404)
+                return
+
+            messages = request.get("messages", [])
+            has_tool_result = any(
+                isinstance(block, dict) and block.get("type") == "tool_result"
+                for item in messages if isinstance(item, dict)
+                for block in (item.get("content", []) if isinstance(item.get("content"), list) else [])
+            )
+            prompt_json = json.dumps(messages)
+            runtime_match = re.search(r"(/workspace/tasks/task-[^/\\s]+/runtime/worknodes/verify/attempt-1)", prompt_json)
+            print(json.dumps({
+                "path": self.path,
+                "model": request.get("model"),
+                "stream": request.get("stream"),
+                "has_tool_result": has_tool_result,
+                "tool_names": [tool.get("name") for tool in request.get("tools", [])],
+            }), flush=True)
+
+            if not has_tool_result and runtime_match:
+                runtime_dir = shlex.quote(runtime_match.group(1))
+                command = (
+                    "set -eu; first_line=$(sed -n '1p' README); "
+                    f"mkdir -p {runtime_dir}/outputs; "
+                    f"printf '# README first heading\\n\\n%s\\n' \"$first_line\" > {runtime_dir}/outputs/verify.verification.md; "
+                    f"printf '%s\\n' '{{\"artifacts\":[{{\"name\":\"verify.verification.md\",\"path\":\"verify.verification.md\"}}]}}' > {runtime_dir}/artifacts.json; "
+                    f"printf '# Result\\n\\nVerified README first line: %s\\n\\nRemaining risks: none.\\n' \"$first_line\" > {runtime_dir}/result.md"
+                )
+                content = [{"type": "tool_use", "id": "toolu_fusion_fixture", "name": "Bash", "input": {"command": command}}]
+                stop_reason = "tool_use"
+            else:
+                content = [{"type": "text", "text": TEXT}]
+                stop_reason = "end_turn"
+
+            if not request.get("stream"):
+                self.write_json(message(content, stop_reason, 10))
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            start = message([], None, 0)
+            events = [("message_start", {"type": "message_start", "message": start})]
+            block = content[0]
+            if block["type"] == "tool_use":
+                events.extend([
+                    ("content_block_start", {"type": "content_block_start", "index": 0, "content_block": {"type": "tool_use", "id": block["id"], "name": block["name"], "input": {}}}),
+                    ("content_block_delta", {"type": "content_block_delta", "index": 0, "delta": {"type": "input_json_delta", "partial_json": json.dumps(block["input"], separators=(",", ":"))}}),
+                    ("content_block_stop", {"type": "content_block_stop", "index": 0}),
+                ])
+            else:
+                events.extend([
+                    ("content_block_start", {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}),
+                    ("content_block_delta", {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": block["text"]}}),
+                    ("content_block_stop", {"type": "content_block_stop", "index": 0}),
+                ])
+            events.extend([
+                ("message_delta", {"type": "message_delta", "delta": {"stop_reason": stop_reason, "stop_sequence": None}, "usage": {"output_tokens": 10}}),
+                ("message_stop", {"type": "message_stop"}),
+            ])
+            for kind, event in events:
+                self.wfile.write(f"event: {kind}\ndata: {json.dumps(event, separators=(',', ':'))}\n\n".encode())
+                self.wfile.flush()
+            self.close_connection = True
+
+        def write_json(self, value):
+            payload = json.dumps(value).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, fmt, *args):
+            print(fmt % args, flush=True)
+
+    ThreadingHTTPServer(("0.0.0.0", 18082), Handler).serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fusion-anthropic-messages-fixture
+  namespace: fusion
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: fusion-anthropic-messages-fixture }
+  template:
+    metadata:
+      labels: { app: fusion-anthropic-messages-fixture }
+    spec:
+      containers:
+        - name: fixture
+          image: fusion-control-plane:local
+          imagePullPolicy: Never
+          command: ["python3", "/fixture/server.py"]
+          ports:
+            - { name: http, containerPort: 18082 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          volumeMounts:
+            - { name: fixture, mountPath: /fixture, readOnly: true }
+      volumes:
+        - name: fixture
+          configMap: { name: fusion-anthropic-messages-fixture }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fusion-anthropic-messages-fixture
+  namespace: fusion
+spec:
+  selector: { app: fusion-anthropic-messages-fixture }
+  ports:
+    - { name: http, port: 18082, targetPort: http }

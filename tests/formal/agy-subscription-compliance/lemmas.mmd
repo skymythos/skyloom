@@ -1,0 +1,16 @@
+---
+title: AGYComplianceAlgebra (Lean 4 Dependency Graph)
+---
+flowchart TD
+    topologyAllowsConsumerAGY["def topologyAllowsConsumerAGY (VERIFIED)"]
+    admitConsumerAGY["def admitConsumerAGY (VERIFIED)"]
+    saas_forbids_consumer_agy["theorem saas_forbids_consumer_agy (VERIFIED)"]
+    group_chat_never_admitted["theorem group_chat_never_admitted (VERIFIED)"]
+    tainted_env_never_admitted["theorem tainted_env_never_admitted (VERIFIED)"]
+    admitted_implies_strict_agy_runtime["theorem admitted_implies_strict_agy_runtime (VERIFIED)"]
+    topologyAllowsConsumerAGY --> admitConsumerAGY
+    admitConsumerAGY --> saas_forbids_consumer_agy
+    admitConsumerAGY --> group_chat_never_admitted
+    admitConsumerAGY --> tainted_env_never_admitted
+    topologyAllowsConsumerAGY --> admitted_implies_strict_agy_runtime
+    admitConsumerAGY --> admitted_implies_strict_agy_runtime

@@ -1,0 +1,202 @@
+---
+title: ManagedSessionLifecycle
+---
+stateDiagram-v2
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 1 | snapshotRetry = FALSE | hasSnapshot" as S0
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 1 | snapshotRetry = FALSE | hasSnapshot" as S1
+    state "waitKind = 'idle_cold' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSna" as S2
+    state "waitKind = 'approval' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnap" as S3
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapshot" as S4
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapshot" as S5
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapshot" as S6
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S7
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapshot" as S8
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapshot" as S9
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapshot" as S10
+    state "waitKind = 'idle_warm' | staleEpoch = 3 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSna" as S11
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S12
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = FALSE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapsho" as S13
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S14
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S15
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S16
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = FALSE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapsho" as S17
+    state "waitKind = 'idle_cold' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = FALSE | hasSna" as S18
+    state "waitKind = 'idle_warm' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = TRUE | hasSnap" as S19
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = FALSE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapsho" as S20
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 1 | snapshotRetry = FALSE | hasSnapshot" as S21
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapshot" as S22
+    state "waitKind = 'approval' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = FALSE | hasSnap" as S23
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapshot" as S24
+    state "waitKind = 'idle_warm' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = FALSE | hasSna" as S25
+    state "waitKind = 'idle_cold' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSna" as S26
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = FALSE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapsho" as S27
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = FALSE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapsho" as S28
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S29
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S30
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 1 | snapshotRetry = FALSE | hasSnapshot" as S31
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapshot" as S32
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = FALSE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapsho" as S33
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapshot" as S34
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapshot" as S35
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S36
+    state "waitKind = 'none' | staleEpoch = 0 | staleCleanupPending = FALSE | waitRevision = 0 | snapshotRetry = FALSE | hasSnapsho" as S37
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S38
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S39
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S40
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = FALSE | waitRevision = 1 | snapshotRetry = FALSE | hasSnapsho" as S41
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapshot" as S42
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapshot" as S43
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S44
+    state "waitKind = 'idle_warm' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 1 | snapshotRetry = FALSE | hasSna" as S45
+    state "waitKind = 'approval' | staleEpoch = 3 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnap" as S46
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = FALSE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapsho" as S47
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = FALSE | waitRevision = 1 | snapshotRetry = FALSE | hasSnapsho" as S48
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S49
+    state "waitKind = 'none' | staleEpoch = 0 | staleCleanupPending = FALSE | waitRevision = 0 | snapshotRetry = FALSE | hasSnapsho" as S50
+    state "waitKind = 'none' | staleEpoch = 0 | staleCleanupPending = FALSE | waitRevision = 0 | snapshotRetry = FALSE | hasSnapsho" as S51
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = FALSE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapsho" as S52
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapshot" as S53
+    state "waitKind = 'none' | staleEpoch = 3 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S54
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S55
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S56
+    state "waitKind = 'idle_warm' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 2 | snapshotRetry = TRUE | hasSnap" as S57
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = FALSE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapsho" as S58
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S59
+    state "waitKind = 'idle_warm' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = TRUE | hasSnap" as S60
+    state "waitKind = 'idle_warm' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSna" as S61
+    state "waitKind = 'approval' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 1 | snapshotRetry = FALSE | hasSnap" as S62
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 1 | snapshotRetry = FALSE | hasSnapshot" as S63
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = FALSE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapsho" as S64
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = FALSE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapsho" as S65
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = FALSE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapsho" as S66
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S67
+    state "waitKind = 'none' | staleEpoch = 3 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S68
+    state "waitKind = 'none' | staleEpoch = 2 | staleCleanupPending = FALSE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapsho" as S69
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = FALSE | waitRevision = 2 | snapshotRetry = FALSE | hasSnapsho" as S70
+    state "waitKind = 'none' | staleEpoch = 1 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSnapshot" as S71
+    state "waitKind = 'idle_warm' | staleEpoch = 2 | staleCleanupPending = TRUE | waitRevision = 3 | snapshotRetry = FALSE | hasSna" as S72
+    S51 --> S37 : Next
+    S37 --> S45 : Next
+    S37 --> S62 : Next
+    S37 --> S50 : Next
+    S45 --> S57 : DemoteToIdleColdFail
+    S45 --> S18 : Next
+    S45 --> S1 : Next
+    S45 --> S21 : Next
+    S62 --> S24 : Next
+    S62 --> S31 : Next
+    S50 --> S50 : Next
+    S57 --> S19 : DemoteToIdleColdFail
+    S57 --> S26 : Next
+    S57 --> S32 : Next
+    S57 --> S42 : Next
+    S18 --> S8 : Next
+    S18 --> S34 : Next
+    S1 --> S0 : Next
+    S21 --> S21 : Next
+    S24 --> S6 : Next
+    S31 --> S31 : Next
+    S19 --> S38 : Next
+    S19 --> S16 : Next
+    S26 --> S56 : Next
+    S26 --> S30 : Next
+    S32 --> S5 : Next
+    S42 --> S42 : Next
+    S8 --> S6 : Next
+    S34 --> S34 : Next
+    S0 --> S25 : Next
+    S0 --> S23 : Next
+    S0 --> S41 : Next
+    S0 --> S63 : Next
+    S6 --> S61 : Next
+    S6 --> S3 : Next
+    S6 --> S70 : Next
+    S6 --> S10 : Next
+    S38 --> S40 : Next
+    S16 --> S16 : Next
+    S56 --> S39 : Next
+    S30 --> S30 : Next
+    S5 --> S72 : Next
+    S5 --> S3 : Next
+    S5 --> S58 : Next
+    S5 --> S4 : Next
+    S25 --> S60 : DemoteToIdleColdFail
+    S25 --> S2 : Next
+    S25 --> S9 : Next
+    S25 --> S35 : Next
+    S23 --> S55 : Next
+    S23 --> S43 : Next
+    S41 --> S25 : Next
+    S41 --> S23 : Next
+    S41 --> S48 : Next
+    S63 --> S48 : Next
+    S63 --> S63 : Next
+    S61 --> S7 : Next
+    S61 --> S15 : Next
+    S3 --> S15 : Next
+    S70 --> S61 : Next
+    S70 --> S3 : Next
+    S70 --> S27 : Next
+    S10 --> S27 : Next
+    S10 --> S10 : Next
+    S40 --> S33 : Next
+    S40 --> S71 : Next
+    S39 --> S20 : Next
+    S39 --> S59 : Next
+    S72 --> S44 : Next
+    S72 --> S29 : Next
+    S58 --> S72 : Next
+    S58 --> S3 : Next
+    S58 --> S17 : Next
+    S4 --> S17 : Next
+    S4 --> S4 : Next
+    S60 --> S44 : Next
+    S60 --> S29 : Next
+    S2 --> S67 : Next
+    S2 --> S15 : Next
+    S9 --> S53 : Next
+    S35 --> S35 : Next
+    S55 --> S14 : Next
+    S43 --> S43 : Next
+    S48 --> S48 : Next
+    S7 --> S14 : Next
+    S15 --> S15 : Next
+    S27 --> S27 : Next
+    S33 --> S47 : Next
+    S71 --> S47 : Next
+    S71 --> S71 : Next
+    S20 --> S65 : Next
+    S59 --> S65 : Next
+    S59 --> S59 : Next
+    S44 --> S12 : Next
+    S29 --> S29 : Next
+    S17 --> S17 : Next
+    S67 --> S14 : Next
+    S53 --> S11 : Next
+    S53 --> S46 : Next
+    S53 --> S28 : Next
+    S53 --> S22 : Next
+    S14 --> S69 : Next
+    S14 --> S36 : Next
+    S47 --> S47 : Next
+    S65 --> S65 : Next
+    S12 --> S66 : Next
+    S12 --> S49 : Next
+    S11 --> S68 : Next
+    S46 --> S54 : Next
+    S28 --> S11 : Next
+    S28 --> S46 : Next
+    S28 --> S13 : Next
+    S22 --> S13 : Next
+    S22 --> S22 : Next
+    S69 --> S52 : Next
+    S36 --> S52 : Next
+    S36 --> S36 : Next
+    S66 --> S64 : Next
+    S49 --> S64 : Next
+    S49 --> S49 : Next
+    S68 --> S68 : Next
+    S54 --> S54 : Next
+    S13 --> S13 : Next
+    S52 --> S52 : Next
+    S64 --> S64 : Next

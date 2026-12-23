@@ -1,0 +1,58 @@
+---
+title: ManagedPauseSnapshot
+---
+stateDiagram-v2
+    state "staleEpoch = 1 | internalPhase = 'active' | staleCleanupPending = TRUE | pauseSupported = TRUE | dbStatus = 'running' | " as S0
+    state "staleEpoch = 0 | internalPhase = 'active' | staleCleanupPending = FALSE | pauseSupported = FALSE | dbStatus = 'running' " as S1
+    state "staleEpoch = 1 | internalPhase = 'done' | staleCleanupPending = TRUE | pauseSupported = FALSE | dbStatus = 'completed' |" as S2
+    state "staleEpoch = 0 | internalPhase = 'done' | staleCleanupPending = FALSE | pauseSupported = FALSE | dbStatus = 'completed' " as S3
+    state "staleEpoch = 1 | internalPhase = 'parking' | staleCleanupPending = TRUE | pauseSupported = FALSE | dbStatus = 'running' " as S4
+    state "staleEpoch = 2 | internalPhase = 'parked' | staleCleanupPending = TRUE | pauseSupported = FALSE | dbStatus = 'waiting' |" as S5
+    state "staleEpoch = 0 | internalPhase = 'done' | staleCleanupPending = FALSE | pauseSupported = TRUE | dbStatus = 'completed' |" as S6
+    state "staleEpoch = 1 | internalPhase = 'done' | staleCleanupPending = TRUE | pauseSupported = TRUE | dbStatus = 'completed' | " as S7
+    state "staleEpoch = 2 | internalPhase = 'parking' | staleCleanupPending = TRUE | pauseSupported = FALSE | dbStatus = 'running' " as S8
+    state "staleEpoch = 1 | internalPhase = 'active' | staleCleanupPending = FALSE | pauseSupported = FALSE | dbStatus = 'running' " as S9
+    state "staleEpoch = 1 | internalPhase = 'done' | staleCleanupPending = TRUE | pauseSupported = FALSE | dbStatus = 'failed' | ha" as S10
+    state "staleEpoch = 1 | internalPhase = 'active' | staleCleanupPending = FALSE | pauseSupported = TRUE | dbStatus = 'running' |" as S11
+    state "staleEpoch = 2 | internalPhase = 'parked' | staleCleanupPending = TRUE | pauseSupported = TRUE | dbStatus = 'waiting' | " as S12
+    state "staleEpoch = 1 | internalPhase = 'parking' | staleCleanupPending = TRUE | pauseSupported = TRUE | dbStatus = 'running' |" as S13
+    state "staleEpoch = 2 | internalPhase = 'done' | staleCleanupPending = TRUE | pauseSupported = FALSE | dbStatus = 'failed' | ha" as S14
+    state "staleEpoch = 1 | internalPhase = 'done' | staleCleanupPending = FALSE | pauseSupported = TRUE | dbStatus = 'completed' |" as S15
+    state "staleEpoch = 0 | internalPhase = 'active' | staleCleanupPending = FALSE | pauseSupported = TRUE | dbStatus = 'running' |" as S16
+    state "staleEpoch = 2 | internalPhase = 'parking' | staleCleanupPending = TRUE | pauseSupported = TRUE | dbStatus = 'running' |" as S17
+    state "staleEpoch = 1 | internalPhase = 'active' | staleCleanupPending = TRUE | pauseSupported = FALSE | dbStatus = 'running' |" as S18
+    state "staleEpoch = 1 | internalPhase = 'done' | staleCleanupPending = FALSE | pauseSupported = FALSE | dbStatus = 'completed' " as S19
+    state "staleEpoch = 1 | internalPhase = 'parked' | staleCleanupPending = TRUE | pauseSupported = TRUE | dbStatus = 'waiting' | " as S20
+    state "staleEpoch = 1 | internalPhase = 'parked' | staleCleanupPending = TRUE | pauseSupported = FALSE | dbStatus = 'waiting' |" as S21
+    S1 --> S4 : StartParking
+    S1 --> S3 : CompleteRun
+    S16 --> S13 : StartParking
+    S16 --> S6 : CompleteRun
+    S4 --> S21 : ParkViaSnapshotSuccess
+    S4 --> S10 : ParkViaSnapshotFail
+    S3 --> S3 : DoneStutter
+    S13 --> S20 : ParkViaPause
+    S6 --> S6 : DoneStutter
+    S21 --> S18 : ResumeRun
+    S10 --> S10 : DoneStutter
+    S20 --> S0 : ResumeRun
+    S18 --> S8 : StartParking
+    S18 --> S9 : StaleDeferCleanup
+    S18 --> S2 : CompleteRun
+    S0 --> S17 : StartParking
+    S0 --> S11 : StaleDeferCleanup
+    S0 --> S7 : CompleteRun
+    S8 --> S5 : ParkViaSnapshotSuccess
+    S8 --> S14 : ParkViaSnapshotFail
+    S9 --> S8 : StartParking
+    S9 --> S19 : CompleteRun
+    S2 --> S2 : DoneStutter
+    S17 --> S12 : ParkViaPause
+    S11 --> S17 : StartParking
+    S11 --> S15 : CompleteRun
+    S7 --> S7 : DoneStutter
+    S5 --> S5 : DoneStutter
+    S14 --> S14 : DoneStutter
+    S19 --> S19 : DoneStutter
+    S12 --> S12 : DoneStutter
+    S15 --> S15 : DoneStutter

@@ -1,0 +1,17 @@
+marketplaceAssetPublish:
+  post:
+    tags: [marketplace]
+    operationId: marketplaceAssetPublish
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/marketplace-mcp.yaml#/MarketplaceAssetPublishRequest}
+    responses:
+      '201': {$ref: ./capability.yaml#/components/responses/CapabilityEnvelopeResponse}
+      '400': {$ref: ./capability.yaml#/components/responses/CapabilityErrorResponse}
+      '401': {$ref: ./capability.yaml#/components/responses/CapabilityErrorResponse}
+      '403': {$ref: ./capability.yaml#/components/responses/CapabilityErrorResponse}
+      '404': {$ref: ./capability.yaml#/components/responses/CapabilityErrorResponse}
+      '409': {$ref: ./capability.yaml#/components/responses/CapabilityErrorResponse}

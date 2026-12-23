@@ -1,0 +1,72 @@
+RoleRunControl:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, conversationId, rootId, revision, action]
+  properties:
+    workspaceId: {type: string, minLength: 1, maxLength: 200}
+    conversationId: {type: string, minLength: 1, maxLength: 200}
+    rootId: {type: string, minLength: 1, maxLength: 200}
+    revision: {type: integer, format: int64, minimum: 1}
+    action: {type: string, enum: [pause, resume, cancel]}
+RoleRun:
+  type: object
+  additionalProperties: false
+  required: [id, state, revision, coordinatorId, budgetMode, activeCount, admittedCount, continuationCount, unknownCount, waitingInputCount, updatedAt, delegations, events]
+  properties:
+    id: {type: string}
+    state: {type: string, enum: [active, paused, cancelling, completed, failed, cancelled, expired]}
+    revision: {type: integer, format: int64}
+    contractVersion: {type: integer}
+    requirementRevision: {type: integer, format: int64, minimum: 1}
+    coordinatorId: {type: string}
+    budgetMode: {type: string, enum: [none, hard]}
+    activeCount: {type: integer}
+    admittedCount: {type: integer}
+    continuationCount: {type: integer}
+    unknownCount: {type: integer}
+    waitingInputCount: {type: integer}
+    updatedAt: {type: string, format: date-time}
+    delegations:
+      type: array
+      maxItems: 100
+      items:
+        $ref: '#/RoleRunDelegation'
+    events:
+      type: array
+      maxItems: 20
+      items:
+        $ref: '#/RoleRunEvent'
+RoleRunDelegation:
+  type: object
+  additionalProperties: false
+  required: [id, agentId, sessionId, executionId, targetId, targetKind, state, reason, updatedAt]
+  properties:
+    id: {type: string}
+    agentId: {type: string}
+    sessionId: {type: string}
+    executionId: {type: string}
+    targetId: {type: string}
+    targetKind: {type: string, enum: [development_environment, personal_machine]}
+    state: {type: string, enum: [admitted, dispatching, accepted, waiting_input, cancelling, unknown, succeeded, failed, cancelled, expired, abandoned]}
+    reason: {type: string}
+    updatedAt: {type: string, format: date-time}
+RoleRunEvent:
+  type: object
+  additionalProperties: false
+  required: [type, delegationId, createdAt]
+  properties:
+    type: {type: string}
+    delegationId: {type: string}
+    createdAt: {type: string, format: date-time}
+RoleRunsEnvelope:
+  type: object
+  additionalProperties: false
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: array
+      maxItems: 10
+      items:
+        $ref: '#/RoleRun'

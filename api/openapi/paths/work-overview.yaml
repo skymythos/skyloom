@@ -1,0 +1,26 @@
+get:
+  tags: [work]
+  operationId: workOverview
+  x-fusion-alias: work.overview
+  summary: 读取同一授权快照内正式 Task 的概览与分页，执行成功不等于验收交付。
+  security: [{sessionCookie: []}]
+  parameters:
+    - {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+    - {name: from, in: query, required: true, schema: {type: string, format: date-time}, description: 创建时间 cohort 下界，包含。}
+    - {name: to, in: query, required: true, schema: {type: string, format: date-time}, description: 创建时间 cohort 上界，不包含；窗口最多 366 天。}
+    - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+    - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+    - {name: query, in: query, schema: {type: string, maxLength: 200}}
+    - {name: status, in: query, schema: {type: string, enum: [creating, running, paused, completed, failed, canceled]}}
+    - {name: projectId, in: query, schema: {type: string, maxLength: 200}}
+  responses:
+    '200':
+      description: 完整筛选 cohort 的当前执行结果和全局分页，未知事实为 null。
+      content:
+        application/json:
+          schema: {$ref: ../schemas/work-overview.yaml#/OverviewEnvelope}
+    default:
+      description: 身份、授权、查询或依赖失败，不返回伪造空数据。
+      content:
+        application/json:
+          schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}

@@ -1,0 +1,165 @@
+name: images
+
+on:
+  workflow_call:
+    inputs:
+      source_commit:
+        description: '已验证 tag 对应的完整 commit SHA'
+        required: true
+        type: string
+      rebuild_toolchain:
+        type: boolean
+        default: false
+    secrets:
+      ACTIONS_BILLING_TOKEN:
+        required: false
+    outputs:
+      toolchain:
+        description: '工具链镜像 digest（冒烟成功后返回）'
+        value: ${{ jobs.publish.outputs.toolchain }}
+      control_plane:
+        description: '控制面镜像 digest（冒烟成功后返回）'
+        value: ${{ jobs.publish.outputs.control_plane }}
+      runtime:
+        description: '运行时镜像 digest（冒烟成功后返回）'
+        value: ${{ jobs.publish.outputs.runtime }}
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'deploy/images/**'
+      - 'libraries/harness/agentruntime/**'
+      - 'components/agent-runner/internal/harness/**'
+      - '.github/workflows/images.yml'
+      - '.github/workflows/billing-gate.yml'
+      - 'scripts/quality/actions-billing-gate.sh'
+  workflow_dispatch:
+    inputs:
+      rebuild_toolchain:
+        description: '即使镜像仓库已有同一标签，也重建工具链镜像'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# 不与 release 调用方共用 concurrency group，避免可复用工作流自锁。
+concurrency:
+  group: ${{ github.workflow }}-images-${{ inputs.source_commit || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  billing:
+    uses: ./.github/workflows/billing-gate.yml
+    secrets:
+      billing_token: ${{ secrets.ACTIONS_BILLING_TOKEN }}
+
+  # PR 只做静态检查和脚本测试，不登录，不推送。
+  check:
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: 脚本语法和测试
+        run: |
+          for f in deploy/images/*.sh; do sh -n "$f"; done
+          ./deploy/images/check-runtime-base-image_test.sh
+          ./deploy/images/build-release_test.sh
+          node --test libraries/harness/agentruntime/npm/patches/patch-dsh-acp.test.cjs libraries/harness/agentruntime/npm/patches/patch-dsh-subprocess-env.test.cjs libraries/harness/agentruntime/npm/patches/claude-context_test.cjs
+      - name: 工具链标签
+        run: |
+          tag="$(deploy/images/build-release.sh toolchain-tag --platform linux/amd64)"
+          echo "工具链标签：\`${tag}\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Dockerfile 静态检查
+        run: |
+          docker buildx build --check -f deploy/images/Dockerfile.toolchain .
+          for t in control-plane runtime; do
+            # 静态检查不拉基础镜像内容；runtime 用公开镜像代替尚未发布的工具链。
+            docker buildx build --check --target "$t" \
+              --build-arg FUSION_TOOLCHAIN_IMAGE=node:24-bookworm .
+          done
+          docker buildx build --check -f deploy/images/Dockerfile.runtime-overlay \
+            --build-arg FUSION_BASE_RUNTIME_IMAGE=node:24-bookworm .
+
+  # Release 调用或手动构建时只推送镜像，不部署；tag 统一由 release.yml 接管。
+  publish:
+    needs: billing
+    if: github.event_name != 'pull_request' && needs.billing.outputs.proceed != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      toolchain: ${{ steps.build.outputs.toolchain }}
+      control_plane: ${{ steps.build.outputs.control_plane }}
+      runtime: ${{ steps.build.outputs.runtime }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_commit || github.sha }}
+          persist-credentials: false
+      - name: 释放磁盘
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker system prune -af
+          df -h
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: 构建并推送
+        id: build
+        run: |
+          deploy/images/build-release.sh build \
+            --registry "ghcr.io/$(printf '%s' "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')" \
+            --platform linux/amd64 \
+            --cache registry \
+            --env-file "$RUNNER_TEMP/images.env" \
+            --values-file "$RUNNER_TEMP/images.yaml" \
+            ${{ inputs.rebuild_toolchain && '--rebuild-toolchain' || '' }}
+          # 把 images.env 的三行转成 step outputs。
+          sed -e 's/^controlPlane=/control_plane=/' \
+              "$RUNNER_TEMP/images.env" >> "$GITHUB_OUTPUT"
+      - name: 冒烟检查
+        env:
+          CONTROL_PLANE: ${{ steps.build.outputs.control_plane }}
+          RUNTIME: ${{ steps.build.outputs.runtime }}
+        run: |
+          docker pull "$CONTROL_PLANE"
+          deploy/images/smoke-control-plane-image.sh "$CONTROL_PLANE"
+          docker image rm "$CONTROL_PLANE"
+          docker pull "$RUNTIME"
+          deploy/images/smoke-runtime-image.sh "$RUNTIME"
+          docker image rm "$RUNTIME"
+      - name: 摘要
+        env:
+          TOOLCHAIN: ${{ steps.build.outputs.toolchain }}
+          CONTROL_PLANE: ${{ steps.build.outputs.control_plane }}
+          RUNTIME: ${{ steps.build.outputs.runtime }}
+        run: |
+          {
+            echo '| 镜像 | digest 引用 |'
+            echo '| --- | --- |'
+            echo "| skyloom-toolchain | \`${TOOLCHAIN}\` |"
+            echo "| skyloom-control-plane | \`${CONTROL_PLANE}\` |"
+            echo "| skyloom-runtime | \`${RUNTIME}\` |"
+            echo
+            echo 'Helm values：'
+            echo
+            echo '```yaml'
+            cat "$RUNNER_TEMP/images.yaml"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fusion-images-${{ inputs.source_commit || github.sha }}
+          path: |
+            ${{ runner.temp }}/images.yaml
+            ${{ runner.temp }}/images.env
+          retention-days: 90

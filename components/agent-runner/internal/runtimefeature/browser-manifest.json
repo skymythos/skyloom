@@ -1,0 +1,17 @@
+{
+  "version": "153.0.8010.12",
+  "platforms": {
+    "arm64": {
+      "url": "https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/linux-arm64/chrome-linux-arm64.zip",
+      "sha256": "7d8a4b4ff289efe44a06501a519df142c4c18fff7aaf1c1401a3fbb12b3bd069",
+      "directory": "chrome-linux-arm64",
+      "size": 195926016
+    },
+    "amd64": {
+      "url": "https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/linux64/chrome-linux64.zip",
+      "sha256": "8aac35011c18f6e2d10696154af89a5728ac2ddd6dc6fad24ffdf243c3fcfd5a",
+      "directory": "chrome-linux64",
+      "size": 195836009
+    }
+  }
+}

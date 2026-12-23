@@ -1,0 +1,204 @@
+Variable: {$ref: '#/$defs/Variable'}
+VariableResolution: {$ref: '#/$defs/VariableResolution'}
+ValueBinding: {$ref: ../schemas/value-binding.yaml}
+VariableSaveRequest: {$ref: '#/$defs/VariableSaveRequest'}
+VariableDeleteRequest: {$ref: '#/$defs/VariableDeleteRequest'}
+Envelope: {$ref: '#/$defs/Envelope'}
+ListEnvelope: {$ref: '#/$defs/ListEnvelope'}
+UsedByEnvelope: {$ref: '#/$defs/UsedByEnvelope'}
+DetailsEnvelope: {$ref: '#/$defs/DetailsEnvelope'}
+EnvironmentDetails: {$ref: '#/$defs/EnvironmentDetails'}
+EnvironmentUser: {$ref: '#/$defs/EnvironmentUser'}
+Environment: {$ref: '#/$defs/Environment'}
+ValueStatus: {$ref: '#/$defs/ValueStatus'}
+Template: {$ref: '#/$defs/Template'}
+TemplateRelease: {$ref: '#/$defs/TemplateRelease'}
+Preview: {$ref: '#/$defs/Preview'}
+UseSnapshot: {$ref: '#/$defs/UseSnapshot'}
+EnvironmentSaveRequest: {$ref: '#/$defs/EnvironmentSaveRequest'}
+EnvironmentDeleteRequest: {$ref: '#/$defs/EnvironmentDeleteRequest'}
+ValueSaveRequest: {$ref: '#/$defs/ValueSaveRequest'}
+TemplateSaveRequest: {$ref: '#/$defs/TemplateSaveRequest'}
+TemplatePublishRequest: {$ref: '#/$defs/TemplatePublishRequest'}
+ResolveRequest: {$ref: '#/$defs/ResolveRequest'}
+$defs:
+  Envelope:
+    type: object
+    additionalProperties: false
+    required: [code, info, data]
+    properties:
+      code: {type: string, const: ok}
+      info: {type: string}
+      data: {oneOf: [{$ref: '#/$defs/Variable'}, {$ref: '#/$defs/VariableDeleted'}, {$ref: '#/$defs/Environment'}, {$ref: '#/$defs/EnvironmentDeleted'}, {$ref: '#/$defs/ValueStatus'}, {$ref: '#/$defs/Template'}, {$ref: '#/$defs/TemplateRelease'}, {$ref: '#/$defs/Preview'}, {$ref: '#/$defs/UseSnapshot'}]}
+  ListEnvelope:
+    type: object
+    additionalProperties: false
+    required: [code, info, data]
+    properties:
+      code: {type: string, const: ok}
+      info: {type: string}
+      data: {type: array, items: {oneOf: [{$ref: '#/$defs/Variable'}, {$ref: '#/$defs/Environment'}, {$ref: '#/$defs/ValueStatus'}, {$ref: '#/$defs/TemplateRelease'}]}}
+      total: {type: integer, minimum: 0}
+  UsedByEnvelope:
+    type: object
+    additionalProperties: false
+    required: [code, info, data]
+    properties:
+      code: {type: string, const: ok}
+      info: {type: string}
+      data: {type: array, items: {$ref: '#/$defs/EnvironmentUser'}}
+  DetailsEnvelope:
+    type: object
+    additionalProperties: false
+    required: [code, info, data]
+    properties:
+      code: {type: string, const: ok}
+      info: {type: string}
+      data: {type: array, items: {$ref: '#/$defs/EnvironmentDetails'}}
+  EnvironmentDetails:
+    type: object
+    additionalProperties: false
+    required: [environmentId, values, users]
+    description: 'The value statuses and users of one Environment. values is empty when the caller cannot manage the Environment.'
+    properties:
+      environmentId: {type: string}
+      values: {type: array, items: {$ref: '#/$defs/ValueStatus'}}
+      variables: {type: array, items: {$ref: '#/$defs/Variable'}}
+      users: {type: array, items: {$ref: '#/$defs/EnvironmentUser'}}
+  EnvironmentUser:
+    type: object
+    additionalProperties: false
+    required: [kind, id, name]
+    description: 'A flow in the Environment Workspace that uses the Environment. environmentConfigEnvironmentDelete returns 409 environment.in_use with data.users when this list is not empty.'
+    properties:
+      kind: {type: string, enum: [flow]}
+      id: {type: string}
+      name: {type: string}
+      stepIds: {type: array, items: {type: string}, description: 'Flow nodes that use the Environment in the draft or the latest published revision.'}
+  ArtifactRef: {type: object, additionalProperties: false, required: [kind, id, version], properties: {kind: {type: string, enum: [agent, mcp, skill]}, id: {type: string}, version: {type: string}, workspaceId: {type: string}}}
+  EnvironmentCapability:
+    type: object
+    additionalProperties: false
+    required: [kind, name, ref, digest]
+    properties:
+      kind: {type: string, enum: [skill, cli, mcp]}
+      name: {type: string, description: 'Marketplace asset name.'}
+      ref: {type: string, minLength: 3, description: 'Marketplace reference "<kind>/<assetId>@<version>".'}
+      digest: {type: string, description: 'Resolved release digest; server-assigned, client values are ignored. Skill and CLI: SHA-256 of the package ZIP.'}
+      platform: {type: string, description: 'CLI only: "any" or GOOS/GOARCH; server-assigned.'}
+      workspaceId: {type: string, description: 'Workspace the resolution was made in.'}
+  EnvironmentCapabilityInput:
+    type: object
+    additionalProperties: false
+    required: [ref]
+    properties:
+      kind: {type: string, enum: [skill, cli, mcp], description: 'Optional; must match the kind in ref.'}
+      name: {type: string}
+      ref: {type: string, minLength: 3, description: 'Marketplace reference "<kind>/<assetId>@<version>".'}
+      digest: {type: string}
+      platform: {type: string}
+      workspaceId: {type: string}
+  Environment: {type: object, additionalProperties: false, required: [id, name, description, revision, createdBy, updatedBy, createdAt, updatedAt], properties: {id: {type: string}, workspaceId: {type: string, description: 'Owning Workspace; absent means a legacy platform-level Environment.'}, ownerUserId: {type: string, readOnly: true}, capabilitiesConfigured: {type: boolean, readOnly: true, description: "Distinguishes an explicit empty allowlist from a legacy environment without a configured list."}, scope: {type: string, enum: [workspace, platform, personal], description: 'Derived on read from workspaceId.'}, name: {type: string}, description: {type: string}, instructions: {type: string, maxLength: 4000}, runtimeImageId: {type: string, maxLength: 128}, capabilities: {type: array, maxItems: 32, items: {$ref: '#/$defs/EnvironmentCapability'}}, revision: {type: integer, minimum: 1}, createdBy: {type: string}, updatedBy: {type: string}, createdAt: {type: string, format: date-time}, updatedAt: {type: string, format: date-time}}}
+  EnvironmentDeleted: {type: object, additionalProperties: false, required: [environmentId], properties: {environmentId: {type: string}}}
+  ValueStatus: {type: object, additionalProperties: false, required: [key, configured, revision], properties: {key: {type: string}, configured: {type: boolean}, revision: {type: integer, minimum: 0}, updatedAt: {type: string, format: date-time}}}
+  Template: {type: object, additionalProperties: false, required: [artifact, content, platformKeys, ownKeys, revision, updatedBy, updatedAt], properties: {artifact: {$ref: '#/$defs/ArtifactRef'}, content: {}, platformKeys: {type: array, items: {type: string}}, ownKeys: {type: array, items: {type: string}}, revision: {type: integer, minimum: 1}, updatedBy: {type: string}, updatedAt: {type: string, format: date-time}}}
+  TemplateRelease: {type: object, additionalProperties: false, required: [artifact, version, content, platformKeys, ownKeys, digest, publishedBy, publishedAt], properties: {artifact: {$ref: '#/$defs/ArtifactRef'}, version: {type: string}, content: {}, platformKeys: {type: array, items: {type: string}}, ownKeys: {type: array, items: {type: string}}, digest: {type: string}, publishedBy: {type: string}, publishedAt: {type: string, format: date-time}}}
+  Preview: {type: object, additionalProperties: false, required: [renderedContent, missingKeys, ready], properties: {renderedContent: {}, missingKeys: {type: array, items: {type: string}}, ready: {type: boolean}}}
+  UseSnapshot: {type: object, additionalProperties: false, required: [id, useId, artifact, templateVersion, environmentId, renderedContent, digest, createdAt], properties: {id: {type: string}, useId: {type: string}, artifact: {$ref: '#/$defs/ArtifactRef'}, templateVersion: {type: string}, environmentId: {type: string}, renderedContent: {}, digest: {type: string}, createdAt: {type: string, format: date-time}}}
+  ArtifactIdentity:
+    type: object
+    required: [artifactKind, artifactId, artifactVersion]
+    properties: {artifactKind: {type: string, enum: [agent, mcp, skill]}, artifactId: {type: string, minLength: 1}, artifactVersion: {type: string, minLength: 1}, workspaceId: {type: string, minLength: 1}}
+  EnvironmentSaveRequest:
+    type: object
+    additionalProperties: false
+    required: [environment, expectedRevision]
+    properties:
+      environment: {type: object, additionalProperties: false, required: [name, description], properties: {id: {type: string}, scope: {type: string, enum: [workspace, platform, personal]}, ownerUserId: {type: string, readOnly: true}, workspaceId: {type: string, description: 'Owning Workspace; personal scope assigns the current user and has no Workspace.'}, name: {type: string, minLength: 1, maxLength: 80}, description: {type: string, maxLength: 500}, instructions: {type: string, maxLength: 4000}, runtimeImageId: {type: string, maxLength: 128}, capabilities: {type: array, maxItems: 32, items: {$ref: '#/$defs/EnvironmentCapabilityInput'}}}}
+      expectedRevision: {type: integer, minimum: 0}
+  ValueSaveRequest:
+    type: object
+    additionalProperties: false
+    required: [environmentId, key, value, expectedRevision]
+    properties: {environmentId: {type: string, minLength: 1}, artifactKind: {type: string, enum: [agent, mcp, skill]}, artifactId: {type: string}, artifactVersion: {type: string}, workspaceId: {type: string}, key: {type: string, pattern: '^[A-Z][A-Z0-9_]{0,127}$'}, value: {type: string, minLength: 1, maxLength: 65536, writeOnly: true}, expectedRevision: {type: integer, minimum: 0}}
+  TemplateSaveRequest:
+    allOf:
+      - $ref: '#/$defs/ArtifactIdentity'
+      - type: object
+        additionalProperties: false
+        required: [artifactKind, artifactId, artifactVersion, content, platformKeys, ownKeys, expectedRevision]
+        properties: {artifactKind: {type: string, enum: [agent, mcp, skill]}, artifactId: {type: string}, artifactVersion: {type: string}, workspaceId: {type: string}, content: {}, platformKeys: {type: array, uniqueItems: true, items: {type: string, pattern: '^[A-Z][A-Z0-9_]{0,127}$'}}, ownKeys: {type: array, uniqueItems: true, items: {type: string, pattern: '^[A-Z][A-Z0-9_]{0,127}$'}}, expectedRevision: {type: integer, minimum: 0}}
+  TemplatePublishRequest:
+    allOf:
+      - $ref: '#/$defs/ArtifactIdentity'
+      - type: object
+        additionalProperties: false
+        required: [artifactKind, artifactId, artifactVersion, version, expectedRevision]
+        properties: {artifactKind: {type: string, enum: [agent, mcp, skill]}, artifactId: {type: string}, artifactVersion: {type: string}, workspaceId: {type: string}, version: {type: string, minLength: 1}, expectedRevision: {type: integer, minimum: 1}}
+  ResolveRequest:
+    allOf:
+      - $ref: '#/$defs/ArtifactIdentity'
+      - type: object
+        additionalProperties: false
+        required: [artifactKind, artifactId, artifactVersion, environmentId]
+        properties: {artifactKind: {type: string, enum: [agent, mcp, skill]}, artifactId: {type: string}, artifactVersion: {type: string}, workspaceId: {type: string}, templateVersion: {type: string}, environmentId: {type: string, minLength: 1}, useId: {type: string}}
+  EnvironmentDeleteRequest:
+    type: object
+    additionalProperties: false
+    required: [environmentId, expectedRevision]
+    properties: {environmentId: {type: string, minLength: 1}, expectedRevision: {type: integer, minimum: 1}}
+
+  VariableResolution:
+    type: object
+    additionalProperties: false
+    required: [status, secret, missingKeys]
+    properties:
+      status: {type: string, enum: [resolved, missing, cycle]}
+      secret: {type: boolean}
+      missingKeys: {type: array, items: {type: string}}
+  Variable:
+    type: object
+    additionalProperties: false
+    required: [key, binding, secret, configured, revision, updatedAt, resolution]
+    properties:
+      key: {type: string}
+      binding: {$ref: ./value-binding.yaml}
+      secret: {type: boolean}
+      allowedHosts: {type: array, items: {type: string}}
+      configured: {type: boolean}
+      revision: {type: integer, minimum: 1}
+      updatedAt: {type: string, format: date-time}
+      resolution: {$ref: '#/$defs/VariableResolution'}
+      legacy: {type: boolean}
+  VariableDeleted:
+    type: object
+    additionalProperties: false
+    required: [key]
+    properties: {key: {type: string}}
+  VariableSaveRequest:
+    type: object
+    additionalProperties: false
+    description: 环境变量仅保存名称和实际值；省略 value 只用于保留已保存的敏感值，不接受变量引用。
+    required: [environmentId, key, binding, secret, expectedRevision]
+    properties:
+      environmentId: {type: string, minLength: 1}
+      key: {type: string, pattern: '^[A-Z_][A-Z0-9_]{0,127}$'}
+      binding:
+        type: object
+        additionalProperties: false
+        required: [kind]
+        properties:
+          kind: {type: string, enum: [literal]}
+          value: {type: string, maxLength: 65536}
+          secret: {type: boolean}
+      secret: {type: boolean}
+      allowedHosts: {type: array, items: {type: string}}
+      expectedRevision: {type: integer, minimum: 0}
+  VariableDeleteRequest:
+    type: object
+    additionalProperties: false
+    required: [environmentId, key, expectedRevision]
+    properties:
+      environmentId: {type: string, minLength: 1}
+      key: {type: string, pattern: '^[A-Z_][A-Z0-9_]{0,127}$'}
+      expectedRevision: {type: integer, minimum: 1}

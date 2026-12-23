@@ -1,0 +1,43 @@
+MCPToolExecutionPolicy:
+  type: string
+  enum: [allow, ask, deny]
+  description: 工具级显式执行策略（自动放行 / 需人工审批 / 禁用）
+MCPAssetDefaultPolicy:
+  type: string
+  enum: ["", allow, ask, deny]
+  description: 资产级默认执行策略；空字符串表示沿用消费入口默认行为
+MCPAssetPolicy:
+  type: object
+  additionalProperties: false
+  required: [assetId, builtin, enabled, defaultPolicy, toolPolicies, revision]
+  properties:
+    assetId: {type: string, format: uuid}
+    builtin: {type: boolean}
+    enabled: {type: boolean}
+    defaultPolicy: {$ref: '#/MCPAssetDefaultPolicy'}
+    toolPolicies:
+      type: object
+      additionalProperties: {$ref: '#/MCPToolExecutionPolicy'}
+    revision: {type: integer, format: int64, minimum: 0}
+    updatedBy: {type: string}
+    updatedAt: {type: string, format: date-time}
+MCPAssetPolicySaveRequest:
+  type: object
+  additionalProperties: false
+  required: [assetId, enabled, defaultPolicy, expectedRevision]
+  properties:
+    assetId: {type: string, format: uuid}
+    enabled: {type: boolean}
+    defaultPolicy: {$ref: '#/MCPAssetDefaultPolicy'}
+    toolPolicies:
+      type: object
+      maxProperties: 1000
+      additionalProperties: {$ref: '#/MCPToolExecutionPolicy'}
+    expectedRevision: {type: integer, format: int64, minimum: 0}
+MCPAssetPolicyEnvelope:
+  type: object
+  required: [code, info, data]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data: {$ref: '#/MCPAssetPolicy'}

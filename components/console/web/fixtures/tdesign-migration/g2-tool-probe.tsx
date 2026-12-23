@@ -1,0 +1,13 @@
+import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { FusionAgentsApiProvider } from "../../src/lib/fusion-agents/api-context";
+import { MockFusionAgentsApi } from "../../src/lib/fusion-agents/test/mock-api";
+import { RunToolCallRow } from "../../src/pages/fusion-agents/run-tool-call";
+import type { RunToolCall } from "../../src/lib/fusion-agents/contract";
+const mode=new URLSearchParams(location.search).get("mode");
+const call:RunToolCall={id:"call",nodeId:"node",attemptId:"attempt",attempt:1,generation:1,runtimeGeneration:1,sessionId:"session",toolCallId:"tool",name:"display",kind:"read",status:"completed",sequence:1,observedAt:"",updatedAt:""};
+const api=new MockFusionAgentsApi();
+Object.assign(window,{__g2Reads:0});
+api.getToolCallContent=async()=>{(window as any).__g2Reads++;return {...call,output:{truncated:mode==="truncated",text:JSON.stringify({output:{schemaVersion:"fusion.ui/1",catalogVersion:mode==="unknown"?"fusion.unknown/99":"fusion.console/1",spec:{root:[{component:"Summary",key:"summary",props:{title:"持久摘要",text:"浏览器持久载体回放"}}]}}})}};};
+const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+createRoot(document.getElementById("root")!).render(<QueryClientProvider client={client}><FusionAgentsApiProvider api={api} scope="workspace"><main className="p-4 min-w-0"><table className="w-full table-fixed"><tbody><RunToolCallRow runId="run" call={call} nodeName="node" showNode={false} contentAllowed={mode!=="denied"} focusNode={()=>{}} onExpand={()=>{}}/></tbody></table></main></FusionAgentsApiProvider></QueryClientProvider>);

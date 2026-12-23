@@ -1,0 +1,59 @@
+list:
+  get:
+    tags: [task-runtime]
+    operationId: taskQueueList
+    x-fusion-alias: task.queue-list
+    summary: 读取当前工作区可见的正式 Task。
+    security: [{sessionCookie: []}]
+    parameters:
+      - {name: X-Fusion-Inbox-View, in: header, schema: {type: string, enum: [summary-v1]}, description: 仅无搜索词的 paused 队列支持按当前用户裁剪的问题摘要。}
+      - {name: If-None-Match, in: header, schema: {type: string}, description: 相同请求范围的摘要首页校验整路修订，后续页校验当前页内容和总条数。}
+      - {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+      - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+      - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      - {name: query, in: query, schema: {type: string}, description: 按标题或 ID 执行不区分大小写的字面匹配。}
+      - {name: status, in: query, schema: {type: string, enum: [creating, running, paused, completed, failed, canceled]}}
+    responses:
+      '200':
+        description: 同一工作区范围内分页后的 Task 队列及总数。
+        headers:
+          X-Fusion-Inbox-Revision: {schema: {type: string}, description: 当前授权范围的来源修订。仅在所有分页面均返回同一非空修订时可复用。}
+          ETag: {schema: {type: string}, description: 当前问题摘要页的弱校验值。}
+        content:
+          application/json:
+            schema: {$ref: ../schemas/task-queue.yaml#/TaskQueueListEnvelope}
+      '304':
+        description: 已重新校验用户和工作区，本页未变化。后续页仍须比对来源修订。
+        headers:
+          ETag: {schema: {type: string}}
+          X-Fusion-Inbox-Revision: {schema: {type: string}}
+      default:
+        description: 身份、权限、参数校验或查询失败。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}
+
+followups:
+  post:
+    tags: [task-runtime]
+    operationId: taskFollowupList
+    x-fusion-alias: task.followup-list
+    summary: 批量查询当前用户跟进的任务和问题
+    description: 按请求顺序返回最近持久化的状态，不唤醒执行环境。缺少可信观测时返回 unavailable。
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/task-queue.yaml#/TaskFollowupQuery}
+    responses:
+      '200':
+        description: 已按工作区、任务与问题归属过滤的跟进结果。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/task-queue.yaml#/TaskFollowupEnvelope}
+      default:
+        description: 身份、权限、参数校验或查询失败。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}

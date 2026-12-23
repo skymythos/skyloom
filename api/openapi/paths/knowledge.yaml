@@ -1,0 +1,272 @@
+# Knowledge, Project and Personal Memory Query/Command operations.  The root
+# document owns the public path-to-operation references; this file owns the
+# domain-specific reusable contracts.
+knowledgeBaseListWorkspace:
+  get: { tags: [knowledge], operationId: knowledgeBaseListWorkspace, security: [{sessionCookie: []}, {openApiKey: []}], parameters: [{$ref: '#/components/parameters/KnowledgeWorkspaceID'}, {$ref: '#/components/parameters/KnowledgePage'}, {$ref: '#/components/parameters/KnowledgeSize'}], responses: {'200': {$ref: '#/components/responses/KnowledgeListResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '403': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeBaseGraph:
+  post: { tags: [knowledge], operationId: knowledgeBaseGraph, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/KnowledgeGraph'}, responses: {'200': {$ref: '#/components/responses/KnowledgeGraphResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '403': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '404': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '409': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '500': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '501': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '502': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeBaseGet:
+  get:
+    tags: [knowledge]
+    operationId: knowledgeBaseGet
+    description: Returns authorized knowledge-base metadata. Set includeIndexProgress=false to skip document enumeration and upstream index checks; the default includes independently verified index progress for eligible readers.
+    security: [{sessionCookie: []}]
+    parameters:
+      - $ref: '#/components/parameters/KnowledgeBaseID'
+      - name: includeIndexProgress
+        in: query
+        schema: {type: boolean, default: true}
+    responses: {'200': {$ref: '#/components/responses/KnowledgeBaseDetailResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '403': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '404': {$ref: '#/components/responses/KnowledgeFailureResponse'}}
+knowledgeBaseListAccessible:
+  get:
+    tags: [knowledge]
+    operationId: knowledgeBaseListAccessible
+    description: Lists active knowledge bases with saved documents, including documents whose indexes are still processing. With workspaceId, includes only bases owned by that workspace, explicitly granted to it, or public within the owning organization; membership in other workspaces does not count as a share. Without workspaceId, retains user-wide discovery.
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: '#/components/parameters/KnowledgeWorkspaceIDOptional'}, {$ref: '#/components/parameters/KnowledgePage'}, {$ref: '#/components/parameters/KnowledgeSize'}]
+    responses: {'200': {$ref: '#/components/responses/KnowledgeListResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '403': {$ref: '#/components/responses/KnowledgeFailureResponse'}}
+knowledgeBaseSearch:
+  post: { tags: [knowledge], operationId: knowledgeBaseSearch, security: [{sessionCookie: []}, {openApiKey: []}], requestBody: {$ref: '#/components/requestBodies/Search'}, responses: {'200': {$ref: '#/components/responses/KnowledgeListResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeBaseCreate:
+  post: { tags: [knowledge], operationId: knowledgeBaseCreate, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/CreateKnowledgeBase'}, responses: {'201': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '403': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '503': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeBaseArchive:
+  post: { tags: [knowledge], operationId: knowledgeBaseArchive, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/KnowledgeBaseTarget'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '403': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '404': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeBasePurge:
+  post: { tags: [knowledge], operationId: knowledgeBasePurge, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/KnowledgeBaseTarget'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '403': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '404': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeFolderList:
+  get: { tags: [knowledge], operationId: knowledgeFolderList, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/KnowledgeBaseID'}, {$ref: '#/components/parameters/KnowledgePage'}, {$ref: '#/components/parameters/KnowledgeSize'}], responses: {'200': {$ref: '#/components/responses/KnowledgeListResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeFolderCreate:
+  post: { tags: [knowledge], operationId: knowledgeFolderCreate, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/FolderCreate'}, responses: {'201': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '403': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeFolderMove:
+  post: { tags: [knowledge], operationId: knowledgeFolderMove, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/FolderMove'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '409': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeFolderArchive:
+  post: { tags: [knowledge], operationId: knowledgeFolderArchive, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/FolderArchive'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '409': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeDocumentList:
+  get: { tags: [knowledge], operationId: knowledgeDocumentList, security: [{sessionCookie: []}, {openApiKey: []}], parameters: [{$ref: '#/components/parameters/KnowledgeBaseID'}, {$ref: '#/components/parameters/KnowledgePage'}, {$ref: '#/components/parameters/KnowledgeSize'}], responses: {'200': {$ref: '#/components/responses/KnowledgeDocumentListResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeDocumentGet:
+  get: { tags: [knowledge], operationId: knowledgeDocumentGet, security: [{sessionCookie: []}, {openApiKey: []}], parameters: [{$ref: '#/components/parameters/KnowledgeBaseID'}, {$ref: '#/components/parameters/DocumentID'}], responses: {'200': {$ref: '#/components/responses/KnowledgeDocumentResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '404': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeDocumentHistory:
+  get: { tags: [knowledge], operationId: knowledgeDocumentHistory, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/KnowledgeBaseID'}, {$ref: '#/components/parameters/DocumentID'}, {$ref: '#/components/parameters/KnowledgePage'}, {$ref: '#/components/parameters/KnowledgeSize'}], responses: {'200': {$ref: '#/components/responses/KnowledgeListResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeDocumentGetRevision:
+  get: { tags: [knowledge], operationId: knowledgeDocumentGetRevision, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/KnowledgeBaseID'}, {$ref: '#/components/parameters/DocumentID'}, {$ref: '#/components/parameters/RevisionID'}], responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '404': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeDocumentSave:
+  post: { tags: [knowledge], operationId: knowledgeDocumentSave, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/SaveDocument'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '201': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '409': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeDocumentSaveDraft:
+  post: { tags: [knowledge], operationId: knowledgeDocumentSaveDraft, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/SaveDraft'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '201': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '409': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeDocumentMove:
+  post: { tags: [knowledge], operationId: knowledgeDocumentMove, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/DocumentMove'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '409': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeDocumentArchive:
+  post: { tags: [knowledge], operationId: knowledgeDocumentArchive, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/DocumentArchive'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '409': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeDocumentPublish:
+  post: { tags: [knowledge], operationId: knowledgeDocumentPublish, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/DocumentPublish'}, responses: {'202': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '409': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeDocumentRetryIndex:
+  post: { tags: [knowledge], operationId: knowledgeDocumentRetryIndex, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/DocumentRetryIndex'}, responses: {'202': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '403': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '404': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '409': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '502': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeDocumentRestore:
+  post: { tags: [knowledge], operationId: knowledgeDocumentRestore, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/DocumentRestore'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '409': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeDocumentCreateManual:
+  post: { tags: [knowledge], operationId: knowledgeDocumentCreateManual, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/ManualDocument'}, responses: {'201': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeDocumentGetManual:
+  get: { tags: [knowledge], operationId: knowledgeDocumentGetManual, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/KnowledgeBaseID'}, {$ref: '#/components/parameters/DocumentID'}], responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '404': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeDocumentUpdateManual:
+  post: { tags: [knowledge], operationId: knowledgeDocumentUpdateManual, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/ManualDocument'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '409': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeDocumentUpload:
+  post: { tags: [knowledge], operationId: knowledgeDocumentUpload, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/Upload'}, responses: {'201': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '413': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeDocumentContent:
+  get: { tags: [knowledge], operationId: knowledgeDocumentContent, security: [{sessionCookie: []}, {openApiKey: []}], parameters: [{$ref: '#/components/parameters/KnowledgeBaseID'}, {$ref: '#/components/parameters/DocumentID'}, {$ref: '#/components/parameters/RevisionIDOptional'}], responses: {'200': {description: Raw document bytes; failures use the JSON envelope., content: {'application/octet-stream': {schema: {type: string, format: binary}}}}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '404': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeGrantSave:
+  post: { tags: [knowledge], operationId: knowledgeGrantSave, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/GrantSave'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+knowledgeGrantRevoke:
+  post: { tags: [knowledge], operationId: knowledgeGrantRevoke, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/GrantRevoke'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+projectGet:
+  get: { tags: [project], operationId: projectGet, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/ProjectID'}], responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '404': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+projectList:
+  get: { tags: [project], operationId: projectList, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/KnowledgeWorkspaceID'}, {$ref: '#/components/parameters/KnowledgePage'}, {$ref: '#/components/parameters/KnowledgeSize'}], responses: {'200': {$ref: '#/components/responses/KnowledgeListResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+projectCreate:
+  post: { tags: [project], operationId: projectCreate, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/ProjectCreate'}, responses: {'201': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+personalMemoryOverview:
+  get: { tags: [personal-memory], operationId: personalMemoryOverview, security: [{sessionCookie: []}], responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+personalMemorySave:
+  post: { tags: [personal-memory], operationId: personalMemorySave, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/MemorySave'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '201': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '409': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '422': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+personalMemorySetState:
+  post: { tags: [personal-memory], operationId: personalMemorySetState, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/MemorySetState'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '409': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+personalMemoryDelete:
+  post: { tags: [personal-memory], operationId: personalMemoryDelete, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/MemoryDelete'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '409': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+personalMemoryHistory:
+  get:
+    tags:
+    - personal-memory
+    operationId: personalMemoryHistory
+    security:
+    - sessionCookie: []
+    parameters:
+    - $ref: '#/components/parameters/MemoryID'
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 32
+        default: 20
+    responses:
+      '200':
+        description: A page of native content history.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/PersonalMemoryHistoryPageEnvelope
+      '400':
+        $ref: '#/components/responses/KnowledgeFailureResponse'
+      '401':
+        $ref: '#/components/responses/KnowledgeFailureResponse'
+      '404':
+        $ref: '#/components/responses/KnowledgeFailureResponse'
+personalMemoryRestore:
+  post: { tags: [personal-memory], operationId: personalMemoryRestore, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/MemoryRestore'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '404': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '409': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+personalMemorySettingsSave:
+  post: { tags: [personal-memory], operationId: personalMemorySettingsSave, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/MemorySettings'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '409': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+personalMemoryProfileSave:
+  post: { tags: [personal-memory], operationId: personalMemoryProfileSave, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/MemoryProfile'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '201': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '409': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+personalMemorySnapshotGet:
+  get: { tags: [personal-memory], operationId: personalMemorySnapshotGet, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/SnapshotID'}], responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '404': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+personalMemoryRecall:
+  post: { tags: [personal-memory], operationId: personalMemoryRecall, security: [{sessionCookie: []}], requestBody: {$ref: '#/components/requestBodies/Recall'}, responses: {'200': {$ref: '#/components/responses/KnowledgeValueResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+personalMemoryRecallsList:
+  get: { tags: [personal-memory], operationId: personalMemoryRecallsList, security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/KnowledgePage'}, {$ref: '#/components/parameters/KnowledgeSize'}], responses: {'200': {$ref: '#/components/responses/KnowledgeListResponse'}, '400': {$ref: '#/components/responses/KnowledgeFailureResponse'}, '401': {$ref: '#/components/responses/KnowledgeFailureResponse'}} }
+components:
+  parameters:
+    KnowledgePage: {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+    KnowledgeSize: {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+    KnowledgeWorkspaceID: {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+    KnowledgeWorkspaceIDOptional: {name: workspaceId, in: query, required: false, schema: {type: string, minLength: 1}}
+    LearningScope: {name: scope, in: query, required: true, schema: {type: string, enum: [conversation, task]}}
+    LearningScopeID: {name: scopeId, in: query, required: true, schema: {type: string, minLength: 1}}
+    KnowledgeBaseID: {name: knowledgeBaseId, in: query, required: true, schema: {type: string, minLength: 1}}
+    DocumentID: {name: documentId, in: query, required: true, schema: {type: string, minLength: 1}}
+    ProjectID: {name: projectId, in: query, required: true, schema: {type: string, minLength: 1}}
+    SnapshotID: {name: snapshotId, in: query, required: true, schema: {type: string, minLength: 1}}
+    MemoryID: {name: memoryId, in: query, required: true, schema: {type: string, minLength: 1}}
+    RevisionID: {name: revisionId, in: query, required: true, schema: {type: string, minLength: 1}}
+    RevisionIDOptional: {name: revisionId, in: query, required: false, schema: {type: string, minLength: 1}}
+  requestBodies:
+    Search: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/SearchInput}}}}
+    KnowledgeGraph: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/KnowledgeGraphInput}}}}
+    CreateKnowledgeBase: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/CreateKnowledgeBaseInput}}}}
+    KnowledgeBaseTarget: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/KnowledgeBaseTarget}}}}
+    FolderCreate: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/FolderCreateInput}}}}
+    FolderMove: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/FolderMoveInput}}}}
+    FolderArchive: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/FolderArchiveInput}}}}
+    SaveDocument: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/SaveDocumentInput}}}}
+    SaveDraft: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/SaveDraftInput}}}}
+    DocumentMove: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/DocumentMoveInput}}}}
+    DocumentArchive: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/DocumentArchiveInput}}}}
+    DocumentPublish: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/DocumentPublishInput}}}}
+    DocumentRetryIndex: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/DocumentRetryIndexInput}}}}
+    DocumentRestore: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/DocumentRestoreInput}}}}
+    ManualDocument: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/ManualDocumentInput}}}}
+    Upload: {required: true, content: {multipart/form-data: {schema: {$ref: ../schemas/knowledge.yaml#/UploadInput}}}}
+    GrantSave: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/GrantSaveInput}}}}
+    GrantRevoke: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/GrantRevokeInput}}}}
+    ProjectCreate: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/ProjectCreateInput}}}}
+    MemorySave: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/MemorySaveInput}}}}
+    MemorySetState: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/MemorySetStateInput}}}}
+    MemoryDelete: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/MemoryDeleteInput}}}}
+    MemoryRestore: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/MemoryRestoreInput}}}}
+    MemorySettings: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/MemorySettingsInput}}}}
+    MemoryProfile: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/MemoryProfileInput}}}}
+    Recall: {required: true, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/RecallInput}}}}
+  responses:
+    KnowledgeBaseDetailResponse: {description: 知识库详情；所属工作区成员可读取独立索引统计，正文和写权限保持独立。, content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/KnowledgeBaseDetailEnvelope}}}}
+    KnowledgeDocumentResponse: {description: Document detail with independently verified indexing evidence., content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/KnowledgeDocumentEnvelope}}}}
+    KnowledgeDocumentListResponse: {description: Documents with independently verified indexing evidence., content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/KnowledgeDocumentListEnvelope}}}}
+    KnowledgeGraphResponse: {description: Knowledge graph query result., content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/KnowledgeGraphEnvelope}}}}
+    KnowledgeValueResponse: {description: Successful command or query., content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/KnowledgeValueEnvelope}}}}
+    KnowledgeListResponse: {description: Exact-total paginated query result., content: {application/json: {schema: {$ref: ../schemas/knowledge.yaml#/KnowledgeListEnvelope}}}}
+    KnowledgeFailureResponse: {description: Classified failure., content: {application/json: {schema: {$ref: ../schemas/error-envelope.yaml}}}}
+
+personalMemoryList:
+  get:
+    tags:
+    - personal-memory
+    operationId: personalMemoryList
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    - name: query
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: state
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: category
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: id
+      in: query
+      required: false
+      schema:
+        type: string
+    responses:
+      '200':
+        description: Current authorized memories.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/PersonalMemoryPageEnvelope
+      '400':
+        $ref: '#/components/responses/KnowledgeFailureResponse'
+      '401':
+        $ref: '#/components/responses/KnowledgeFailureResponse'
+      '404':
+        $ref: '#/components/responses/KnowledgeFailureResponse'
+
+personalMemoryGet:
+  get:
+    tags:
+    - personal-memory
+    operationId: personalMemoryGet
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: memoryId
+      in: query
+      required: true
+      schema:
+        type: string
+    responses:
+      '200':
+        description: Current authorized memories.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/PersonalMemoryRecordEnvelope
+      '400':
+        $ref: '#/components/responses/KnowledgeFailureResponse'
+      '401':
+        $ref: '#/components/responses/KnowledgeFailureResponse'
+      '404':
+        $ref: '#/components/responses/KnowledgeFailureResponse'

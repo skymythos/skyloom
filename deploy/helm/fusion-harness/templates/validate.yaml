@@ -1,0 +1,108 @@
+{{- include "fusion.maasValidate" . -}}
+{{- if ne (empty .Values.controlPlane.workspaceSource.localProvisioners) (empty .Values.controlPlane.workspaceSource.localStorageRoot) -}}{{- fail "workspaceSource.localProvisioners 与 localStorageRoot 必须同时配置" -}}{{- end -}}
+{{- if hasKey .Values.sandbox "writerIsolation" -}}{{- fail "sandbox.writerIsolation 已移除；Sandbox 本身是执行隔离边界，请删除该旧配置" -}}{{- end -}}
+{{- if not (regexMatch "^\\S+@sha256:[a-f0-9]{64}$" (include "fusion.capabilityMaterializerImage" .)) -}}
+{{- fail "images.capabilityMaterializer（默认 images.controlPlane）必须固定 @sha256 digest；Skill 任务需要物化镜像，请先发布镜像再安装" -}}
+{{- end -}}
+{{- if not (regexMatch "^\\S+@sha256:[a-f0-9]{64}$" (include "fusion.runtimeImage" .)) -}}{{- fail "images.runtime 必须固定 @sha256 digest；任务 Pod 与开发机使用该镜像，请先发布镜像再安装" -}}{{- end -}}
+{{- if not (regexMatch "^\\S+@sha256:[a-f0-9]{64}$" (include "fusion.developmentEnvironmentImage" .)) -}}{{- fail "images.developmentEnvironment 必须固定 @sha256 digest" -}}{{- end -}}
+{{- if eq .Values.images.runtime .Values.images.controlPlane -}}{{ fail "images.runtime 不能等于 images.controlPlane；控制面镜像不含任务运行时" }}{{- end -}}
+{{- if eq (include "fusion.developmentEnvironmentImage" .) .Values.images.controlPlane -}}{{ fail "images.developmentEnvironment 不能等于 images.controlPlane；控制面镜像不含开发工具" }}{{- end -}}
+{{- if eq .Values.sandbox.taskProvider.type "agent-sandbox" -}}{{ fail "sandbox.taskProvider.type=agent-sandbox 已下线；Task Flow 与 Automations 统一使用标准 E2B，请设置 sandbox.taskProvider.type=e2b 并配置 managedAgents.e2b" }}{{- end -}}
+{{- if eq .Values.sandbox.taskProvider.type "kubernetes" -}}{{ fail "sandbox.taskProvider.type=kubernetes 已停用；Task Flow 与 Automations 统一使用标准 E2B，请设置 sandbox.taskProvider.type=e2b 并配置 managedAgents.e2b" }}{{- end -}}
+{{- if eq .Values.sandbox.taskProvider.type "external" -}}{{ fail "sandbox.taskProvider.type=external 已退役；请迁移至 sandbox.taskProvider.type=e2b（标准 E2B / OpenKruise Agents）" }}{{- end -}}
+{{- if ne .Values.sandbox.taskProvider.type "e2b" -}}{{ fail "sandbox.taskProvider.type 只支持 e2b（标准 E2B / OpenKruise Agents）" }}{{- end -}}
+{{- if not .Values.managedAgents.e2b.enabled -}}{{- fail "managedAgents.e2b.enabled=false 已下线；Task Flow 与 Automations 统一使用标准 E2B，请保持 managedAgents.e2b.enabled=true" }}{{- end -}}
+{{- if hasKey .Values.sandbox.taskProvider "protocol" -}}{{- fail "sandbox.taskProvider.protocol 已移除，请删除该旧配置" -}}{{- end -}}
+{{- if empty (trim (default "" .Values.managedAgents.e2b.apiURL)) -}}{{- fail "managedAgents.e2b.apiURL 不能为空" }}{{- end -}}
+{{- if empty (trim (default "" .Values.managedAgents.e2b.existingSecret)) -}}{{- fail "managedAgents.e2b.existingSecret 不能为空" }}{{- end -}}
+{{- range .Values.controlPlane.extraArgs -}}
+{{- if regexMatch "^-{1,2}sandbox-writer-seccomp-profile(=|$)" . -}}{{- fail "sandbox-writer-seccomp-profile 已移除，请从 controlPlane.extraArgs 删除" -}}{{- end -}}
+{{- if regexMatch "^-{1,2}task-sandbox-provider-protocol(=|$)" . -}}{{- fail "task-sandbox-provider-protocol 已移除，请从 controlPlane.extraArgs 删除" -}}{{- end -}}
+{{- if regexMatch "^-{1,2}task-sandbox-provider(=|$)" . -}}{{- fail "controlPlane.extraArgs 不得覆盖 task-sandbox-provider；Task Flow 与 Automations 统一使用 e2b" -}}{{- end -}}
+{{- if regexMatch "^-{1,2}runner-image(=|$)" . -}}{{- fail "controlPlane.extraArgs 不得覆盖 runner-image；请使用 images.runtime" -}}{{- end -}}
+{{- if regexMatch "^-{1,2}development-environment-image(=|$)" . -}}{{- fail "controlPlane.extraArgs 不得覆盖 development-environment-image；请使用 images.developmentEnvironment" -}}{{- end -}}
+{{- if regexMatch "^-{1,2}capability-materializer-image(=|$)" . -}}
+{{- fail "controlPlane.extraArgs 不得覆盖 capability-materializer-image；请使用 images.capabilityMaterializer" -}}
+{{- end -}}
+{{- end -}}
+{{- if and (not .Values.secrets.encryptionExistingSecret) (ne (len (.Values.secrets.encryptionKeyBase64 | b64dec)) 32) -}}
+{{- fail "secrets.encryptionKeyBase64 必须解码为 32 字节；可运行 deploy/helm/prepare-values.py 生成" -}}
+{{- end -}}
+{{- if and (not .Values.secrets.existingSecret) (lt (len (default "" .Values.secrets.namespaceAssertionKey)) 32) -}}
+{{- fail "secrets.namespaceAssertionKey 至少 32 字节" -}}
+{{- end -}}
+{{- if not (has .Values.environment (list "local" "kubernetes")) -}}{{ fail "environment 必须是 local 或 kubernetes" }}{{- end -}}
+{{- if and .Values.lightrag.required (not .Values.lightrag.enabled) -}}{{ fail "当前交付配置要求 LightRAG，不能关闭 lightrag.enabled；首次创建组织的临时 bootstrap 须同时设置 lightrag.required=false 和 lightrag.enabled=false，之后完成安装" }}{{- end -}}
+{{- if and .Values.publicAccess.allowInsecureLoadBalancerIP (eq .Values.environment "local") -}}{{ fail "allowInsecureLoadBalancerIP 仅适用于无域名的云端 LoadBalancer 验收" }}{{- end -}}
+{{- if and .Values.gateway.imTransport.enabled (has (int .Values.gateway.imTransport.port) (list 8083 8084)) -}}
+{{- fail "gateway.imTransport.port 不得与 Gateway HTTP/runner 端口 8083、8084 冲突" -}}
+{{- end -}}
+{{- $gwTopology := default "split" .Values.gateway.topology -}}
+{{- if not (has $gwTopology (list "split" "unified" "sidecar")) -}}
+{{- fail "gateway.topology 必须是 split、unified 或 sidecar" -}}
+{{- end -}}
+{{- if eq $gwTopology "sidecar" -}}
+{{- $kubeMinor := int (regexReplaceAll "[^0-9].*$" (toString .Capabilities.KubeVersion.Minor) "") -}}
+{{- if lt $kubeMinor 29 -}}
+{{- fail "gateway.topology=sidecar 需要 Kubernetes >= 1.29（Native Sidecar initContainers restartPolicy=Always）" -}}
+{{- end -}}
+{{- end -}}
+{{- if and .Values.gateway.egress .Values.gateway.egress.enabled (empty (trim (default "" .Values.gateway.egress.existingSecret))) -}}
+{{- fail "启用 gateway.egress 时必须配置 gateway.egress.existingSecret（用于访问控制面 :8086 占位符交换）" -}}
+{{- end -}}
+{{- if and .Values.gateway.ingress .Values.gateway.ingress.enabled (empty (trim (default "" .Values.gateway.ingress.existingSecret))) -}}
+{{- fail "启用 gateway.ingress 时必须配置 gateway.ingress.existingSecret（用于无状态预览签名密钥）" -}}
+{{- end -}}
+{{- if .Values.edge.enabled -}}
+{{- fail "edge.enabled（单副本 Caddy）已下线，请迁移至标准 K8s Gateway API httpRoute 与 fusion-gateway" -}}
+{{- end -}}
+{{- if ne .Values.environment "local" -}}
+{{- if or .Values.gateway.insecureCookie .Values.networkPolicy.localCompatibility -}}{{ fail "云环境必须关闭 insecureCookie 和 localCompatibility" }}{{- end -}}
+{{- if .Values.publicAccess.allowInsecureLoadBalancerIP -}}
+{{- if ne .Values.service.type "LoadBalancer" -}}{{ fail "无域名 IP 验收必须将 service.type 设为 LoadBalancer" }}{{- end -}}
+{{- if .Values.ingress.enabled -}}{{ fail "无域名 IP 验收不得启用 Ingress" }}{{- end -}}
+{{- if not (regexMatch "^http://((25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})\\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})(?::[1-9][0-9]{0,4})?/?$" .Values.publicURL) -}}{{ fail "无域名 IP 验收的 publicURL 必须是 http://IPv4[:端口]" }}{{- end -}}
+{{- else if not (hasPrefix "https://" .Values.publicURL) -}}{{ fail "云环境 publicURL 必须为 HTTPS；无域名短期验收需显式开启 allowInsecureLoadBalancerIP" }}{{- end -}}
+{{- range $image := list .Values.images.controlPlane (include "fusion.runtimeImage" .) (include "fusion.developmentEnvironmentImage" .) -}}
+{{- if not (regexMatch "@sha256:[a-f0-9]{64}$" $image) -}}{{ fail "云环境必须提供已发布且 digest 固定的控制面和运行时镜像" }}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if and .Values.observability.enabled (not .Values.observability.collector.enabled) -}}{{ fail "启用 observability 时必须启用 collector，以保证 OTLP 端点存在" }}{{- end -}}
+
+{{- if and .Values.observability.enabled .Values.observability.greptimeDB.enabled -}}
+{{- if .Values.observability.greptimeDB.queryEndpoint -}}{{ fail "填写 GreptimeDB 外部 queryEndpoint 时请关闭 greptimeDB.enabled" }}{{- end -}}
+{{- if ne .Values.observability.greptimeDB.database "public" -}}{{ fail "内置 GreptimeDB 使用 public 数据库；自定义数据库请预建并使用外部模式" }}{{- end -}}
+{{- end -}}
+{{- if and .Values.knowledge.lightrag.modelBridgeToken (not .Values.knowledge.lightrag.baseURL) -}}{{ fail "启用 LightRAG 模型桥接时必须同时配置完整 runtime" }}{{- end -}}
+
+{{- if not .Values.memory.existingSecret -}}
+{{ fail "原生记忆引擎必须配置 memory.existingSecret（project-memory-master）" }}
+{{- end -}}
+{{- range .Values.controlPlane.extraEnv -}}
+{{- if has .name (list "FUSION_OIDC_ENABLED" "FUSION_OIDC_ISSUER" "FUSION_OIDC_CLIENTS_JSON" "FUSION_OIDC_ALLOW_INSECURE_HTTP") -}}{{- fail "controlPlane.extraEnv 不得覆盖 OIDC；请使用 oidcProvider" -}}{{- end -}}
+{{- if hasPrefix "FUSION_MAAS_" .name -}}{{- fail "controlPlane.extraEnv 不得覆盖内置 MaaS；请使用 maas" -}}{{- end -}}
+{{- if has .name (list "FUSION_IM_TRANSPORT_ENDPOINT" "FUSION_IM_TRANSPORT_TOKEN" "FUSION_IM_TRANSPORT_ADDRESS") -}}
+{{- fail "controlPlane.extraEnv 不得覆盖 IM transport 配置；请使用 gateway.imTransport" -}}
+{{- end -}}
+{{- if or (hasPrefix "FUSION_MEM0_" .name) (hasPrefix "MEM0_" .name) (hasPrefix "FUSION_EVEROS_" .name) (hasPrefix "EVEROS_" .name) (eq .name "FUSION_MEMORY_ENABLED") -}}
+{{- fail "controlPlane.extraEnv 不得注入已废弃环境变量或覆盖 memory.enabled" -}}
+{{- end -}}
+{{- end -}}
+{{- if not (has .Values.sandbox.developmentProvider.type (list "e2b" "agent-sandbox")) -}}{{ fail "sandbox.developmentProvider.type 仅支持 e2b（统一目标）或 agent-sandbox（存量 PVC 迁移过渡）" }}{{- end -}}
+{{- if .Values.httpRoute.enabled -}}
+{{- if .Values.publicAccess.allowInsecureLoadBalancerIP -}}{{ fail "httpRoute 不得与无域名 IP 验收同时启用" }}{{- end -}}
+{{- if empty .Values.httpRoute.hostnames -}}{{ fail "启用 httpRoute 时 httpRoute.hostnames 不能为空" }}{{- end -}}
+{{- if empty .Values.httpRoute.parentRefs -}}{{ fail "启用 httpRoute 时 httpRoute.parentRefs 不能为空" }}{{- end -}}
+{{- end -}}
+{{- if .Values.httpRoute.webhook.enabled -}}
+{{- if empty .Values.httpRoute.webhook.hostnames -}}{{ fail "启用 httpRoute.webhook 时 httpRoute.webhook.hostnames 不能为空" }}{{- end -}}
+{{- if and (empty .Values.httpRoute.webhook.parentRefs) (empty .Values.httpRoute.parentRefs) -}}{{ fail "启用 httpRoute.webhook 时必须提供 webhook.parentRefs 或 httpRoute.parentRefs" }}{{- end -}}
+{{- end -}}
+{{- if and .Values.httpRoute.preview .Values.httpRoute.preview.enabled -}}
+{{- if empty .Values.httpRoute.preview.hostnames -}}{{ fail "启用 httpRoute.preview 时 httpRoute.preview.hostnames 不能为空" }}{{- end -}}
+{{- if and (empty .Values.httpRoute.preview.parentRefs) (empty .Values.httpRoute.parentRefs) -}}{{ fail "启用 httpRoute.preview 时必须提供 preview.parentRefs 或 httpRoute.parentRefs" }}{{- end -}}
+{{- range $ph := .Values.httpRoute.preview.hostnames -}}
+{{- if has $ph $.Values.httpRoute.hostnames -}}{{ fail "httpRoute.preview.hostnames 不得与 Console 主站 httpRoute.hostnames 同源（L2 源站隔离红线）" }}{{- end -}}
+{{- end -}}
+{{- end -}}

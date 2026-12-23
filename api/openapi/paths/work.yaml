@@ -1,0 +1,46 @@
+list:
+  get:
+    tags: [work]
+    operationId: workList
+    summary: 读取本人持续工作的分页投影及最新报告交付状态。
+    security: [{sessionCookie: []}]
+    parameters:
+    - {name: workspaceId, in: query, required: true, schema: {type: string, minLength: 1}}
+    - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+    - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+    - {name: query, in: query, schema: {type: string}}
+    - {name: state, in: query, schema: {type: string, enum: [active, paused, cancelling, completed, failed, cancelled, expired]}}
+    responses:
+      '200':
+        description: 同一授权查询范围的工作及总数。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/work.yaml#/WorkListEnvelope}
+      default:
+        description: 授权或读取失败。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}
+
+materialDecision:
+  post:
+    tags: [work]
+    operationId: workMaterialDecision
+    summary: 发起人重试材料或明确允许部分交付。
+    security: [{sessionCookie: []}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/work.yaml#/WorkMaterialDecision}
+    responses:
+      '200':
+        description: 决策持久化后的同一工作。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/work.yaml#/WorkEnvelope}
+      default:
+        description: 身份、权限、版本或状态不符合要求。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}

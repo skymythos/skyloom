@@ -1,0 +1,81 @@
+name: fusion-lightrag-dev
+
+# This is an operator-only local data-plane surface.  Fusion owns the product
+# API, authorization, object storage and namespace routing; LightRAG is never
+# exposed through a browser-accessible product route.
+services:
+  lightrag:
+    # Built from the reviewed HKUDS/LightRAG v1.5.6 baseline plus Fusion's
+    # request-scoped namespace middleware. An upstream image cannot satisfy the
+    # namespace boundary.
+    image: ${LIGHTRAG_IMAGE:?set the immutable Fusion LightRAG fork image with @sha256}
+    # `missing` permits the reproducible locally-built fork image to be smoked
+    # before it is pushed. Production still supplies an immutable @sha256 image.
+    pull_policy: ${LIGHTRAG_PULL_POLICY:-missing}
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "9621"
+      WORKERS: "1"
+      # Empty is intentional. The fork rejects non-operator data requests that
+      # lack a verified Fusion namespace assertion; it never uses this default
+      # to select a product namespace.
+      WORKSPACE: ""
+      FUSION_NAMESPACE_GATEWAY_ENABLED: "true"
+      FUSION_NAMESPACE_ASSERTION_KEY: ${LIGHTRAG_NAMESPACE_ASSERTION_KEY:?set the Fusion-to-LightRAG assertion key}
+      LIGHTRAG_KV_STORAGE: PGKVStorage
+      LIGHTRAG_DOC_STATUS_STORAGE: PGDocStatusStorage
+      LIGHTRAG_VECTOR_STORAGE: PGVectorStorage
+      LIGHTRAG_GRAPH_STORAGE: PGTableGraphStorage
+      POSTGRES_HOST: ${LIGHTRAG_POSTGRES_HOST:?set the shared PostgreSQL hostname}
+      POSTGRES_PORT: ${LIGHTRAG_POSTGRES_PORT:-5432}
+      POSTGRES_DATABASE: ${LIGHTRAG_POSTGRES_DATABASE:-fusion}
+      POSTGRES_USER: lightrag
+      POSTGRES_PASSWORD: ${LIGHTRAG_POSTGRES_PASSWORD:?set the dedicated lightrag role password}
+      POSTGRES_MAX_CONNECTIONS: "12"
+      POSTGRES_VECTOR_INDEX_TYPE: HNSW
+      FUSION_S3_ENDPOINT: ${LIGHTRAG_S3_ENDPOINT:?set the private MinIO/S3 endpoint}
+      FUSION_S3_BUCKET: ${LIGHTRAG_S3_BUCKET:?set the private Knowledge bucket}
+      FUSION_S3_ACCESS_KEY: ${LIGHTRAG_S3_ACCESS_KEY:?set the read-only object-storage key}
+      FUSION_S3_SECRET_KEY: ${LIGHTRAG_S3_SECRET_KEY:?set the read-only object-storage secret}
+      FUSION_S3_REGION: ${LIGHTRAG_S3_REGION:-us-east-1}
+      LLM_BINDING: openai
+      LLM_BINDING_HOST: ${LIGHTRAG_MODEL_BRIDGE_URL:?set the private Fusion model bridge /internal/lightrag/v1 URL}
+      LLM_BINDING_API_KEY: ${LIGHTRAG_MODEL_BRIDGE_TOKEN:?set the dedicated Fusion model bridge service token}
+      LLM_MODEL: fusion-knowledge
+      EMBEDDING_BINDING: openai
+      EMBEDDING_BINDING_HOST: ${LIGHTRAG_EMBEDDING_GATEWAY_URL:?set the OpenAI-compatible Embedding Gateway /v1 URL}
+      EMBEDDING_BINDING_API_KEY: ${LIGHTRAG_EMBEDDING_GATEWAY_API_KEY:?set the Embedding Gateway credential}
+      EMBEDDING_MODEL: BAAI/bge-m3
+      EMBEDDING_DIM: "1024"
+      EMBEDDING_SEND_DIM: "false"
+      VLM_PROCESS_ENABLE: "true"
+      VLM_LLM_BINDING: ${LIGHTRAG_VLM_BINDING:-openai}
+      VLM_LLM_BINDING_HOST: ${LIGHTRAG_VLM_GATEWAY_URL:?set the OpenAI-compatible VLM Gateway /v1 base URL}
+      VLM_LLM_BINDING_API_KEY: ${LIGHTRAG_VLM_GATEWAY_API_KEY:?set the VLM Gateway credential}
+      VLM_LLM_MODEL: ${LIGHTRAG_VLM_MODEL:-gemini-3-flash-preview}
+      # API traffic is limited to the control plane network; WebUI login remains
+      # a separate operator-only break-glass credential.
+      LIGHTRAG_API_KEY: ${LIGHTRAG_DATA_PLANE_API_KEY:?set the control-plane-to-LightRAG API key}
+      AUTH_ACCOUNTS: ${LIGHTRAG_OPERATOR_AUTH_ACCOUNTS:?set one or more operator accounts}
+      TOKEN_SECRET: ${LIGHTRAG_OPERATOR_TOKEN_SECRET:?set a dedicated operator token secret}
+      WHITELIST_PATHS: /health
+      CORS_ORIGINS: ""
+      INPUT_DIR: /app/data/inputs
+      WORKING_DIR: /app/data/rag_storage
+      PROMPT_DIR: /app/data/prompts
+    ports:
+      - "127.0.0.1:${LIGHTRAG_OPERATOR_PORT:-19621}:9621"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - lightrag-runtime:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9621/health', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  lightrag-runtime:

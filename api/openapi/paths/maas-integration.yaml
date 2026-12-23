@@ -1,0 +1,88 @@
+platformMaaSGet:
+  get:
+    tags: [maas-integration]
+    operationId: platformMaaSGet
+    summary: 查询可选内置 MaaS 部署与平台接入状态。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: 平台管理员可见的接入状态，不含任何凭据。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/maas-integration.yaml#/MaaSPlatformEnvelope
+      default:
+        $ref: '#/components/responses/MaaSError'
+platformMaaSSelect:
+  post:
+    tags: [maas-integration]
+    operationId: platformMaaSSelect
+    summary: 明确选择内置 MaaS，并持久安排成员与凭据对账。
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/maas-integration.yaml#/MaaSSelectRequest
+    responses:
+      '200':
+        description: 已持久保存的选择与当前准备状态；不表示后台同步全部完成。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/maas-integration.yaml#/MaaSPlatformEnvelope
+      default:
+        $ref: '#/components/responses/MaaSError'
+accountMaaSGet:
+  get:
+    tags: [maas-integration]
+    operationId: accountMaaSGet
+    summary: 查询当前账号的托管模型凭据准备状态。
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: 仅返回当前账号的状态和网关引用，不返回明文 Key。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/maas-integration.yaml#/MaaSAccountEnvelope
+      default:
+        $ref: '#/components/responses/MaaSError'
+accountMaaSRetry:
+  post:
+    tags: [maas-integration]
+    operationId: accountMaaSRetry
+    summary: 重试当前账号的幂等成员和凭据准备，不隐式轮换 Key。
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+    responses:
+      '200':
+        description: 当前准备状态，远端或本地失败时可安全重试。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/maas-integration.yaml#/MaaSAccountEnvelope
+      default:
+        $ref: '#/components/responses/MaaSError'
+components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, minLength: 1}
+  responses:
+    MaaSError:
+      description: 权限不足、版本冲突、不可用依赖或无效请求。
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/platform-config.yaml#/PlatformConfigErrorEnvelope

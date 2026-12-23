@@ -1,0 +1,85 @@
+# 操作系统文件
+.DS_Store
+Thumbs.db
+
+# 本地环境配置；示例配置需要保留
+.env
+.env.*
+!.env.example
+
+# 开发者本机配置；不提交个人身份、代理和凭据设置
+.gitconfig
+.gitconfig.*
+.git-credentials
+.npmrc.local
+
+# 编辑器临时文件
+*.swp
+*.swo
+*~
+
+# 依赖与工具缓存
+node_modules/
+.pnpm-store/
+__pycache__/
+*.py[cod]
+.venv/
+/.codegraph/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+
+# 构建产物
+/bin/
+/components/console/web/dist/
+*.tsbuildinfo
+/deploy/images/.local-overlay/
+# 本机安装状态：私密 values、测试凭据和镜像 digest
+/deploy/.local/
+
+# 日志、测试报告与浏览器临时预览
+*.log
+coverage/
+playwright-report/
+test-results/
+.playwright-cli/
+/output/playwright/
+/artifacts/
+/components/console/web/.workspace-sandbox-preview/
+
+# 自动生成的 System Skill 导入包；源码与目录清单需要保留
+/templates/**/zips/
+
+# Fusion 本地运行数据
+/.fusion/
+/var/
+
+# .handoff/ 与 .worktree/ 按 AGENTS.md 在 .git/info/exclude 本地排除
+
+# 本地生成的设计预览、验收截图与检查报告；已有正式原型源码和定稿资产继续跟踪
+/output/
+/components/console/web/output/
+
+# Impeccable 本机配置与运行缓存；正式设计配置继续跟踪
+**/.impeccable/config.local.json
+**/.impeccable/hook.cache.json
+
+# 原型与组件的可再生成构建目录
+**/dist/
+**/build/
+
+# 本地测试与性能剖析产物
+*.test
+*.prof
+coverage.out
+
+# 本地内部知识库（仅在企业研发仓维护；开源仓忽略残留本机目录）
+/context-kg/
+# 在组件目录直接 go build 生成的本机二进制
+/components/control-plane/control-plane
+/components/helpers/lark-cli/lark-cli
+# Claude Code 本机文件：worktree、个人设置和桌面 app 预览服务器列表
+.claude/worktrees/
+.claude/settings.local.json
+.claude/launch.json

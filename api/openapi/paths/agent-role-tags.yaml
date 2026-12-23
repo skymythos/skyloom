@@ -1,0 +1,90 @@
+list:
+  get:
+    tags: [marketplace]
+    operationId: marketplaceAgentRoleTagList
+    summary: 读取平台公开共享的员工角色标签目录
+    description: 返回平台公开共享的员工协作角色标签列表，所有已登录用户均可读取。
+    security: [{sessionCookie: []}]
+    responses:
+      '200':
+        description: 员工角色标签列表
+        content:
+          application/json:
+            schema: {$ref: ../schemas/agent-role-tags.yaml#/AgentRoleTagListEnvelope}
+      '401': {description: 需要登录}
+      '403': {description: 无权访问}
+      '503': {description: 市场服务不可用}
+create:
+  post:
+    tags: [marketplace]
+    operationId: marketplaceAgentRoleTagCreate
+    summary: 创建新的公开员工角色标签
+    description: 仅平台管理员或指定工作区管理员可创建。新建标签在全平台公开可见。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: ./mcp-connection.yaml#/idempotency}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/agent-role-tags.yaml#/AgentRoleTagCreateRequest}
+    responses:
+      '201':
+        description: 已创建的角色标签
+        content:
+          application/json:
+            schema: {$ref: ../schemas/agent-role-tags.yaml#/AgentRoleTagEnvelope}
+      '400': {description: 输入格式或 ID 无效}
+      '401': {description: 需要登录}
+      '403': {description: 仅平台或工作区管理员可管理角色标签}
+      '409': {description: 角色标签 ID 或名称已存在}
+      '503': {description: 市场服务不可用}
+save:
+  post:
+    tags: [marketplace]
+    operationId: marketplaceAgentRoleTagSave
+    summary: 重命名现有员工角色标签
+    description: 仅平台管理员或指定工作区管理员可修改。使用 expectedRevision 进行 CAS 并发控制。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: ./mcp-connection.yaml#/idempotency}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/agent-role-tags.yaml#/AgentRoleTagSaveRequest}
+    responses:
+      '200':
+        description: 更新后的角色标签
+        content:
+          application/json:
+            schema: {$ref: ../schemas/agent-role-tags.yaml#/AgentRoleTagEnvelope}
+      '400': {description: 输入格式无效}
+      '401': {description: 需要登录}
+      '403': {description: 仅平台或工作区管理员可管理角色标签}
+      '404': {description: 角色标签不存在}
+      '409': {description: 版本冲突或同名角色标签已存在}
+      '503': {description: 市场服务不可用}
+delete:
+  post:
+    tags: [marketplace]
+    operationId: marketplaceAgentRoleTagDelete
+    summary: 删除员工角色标签
+    description: 仅平台管理员或指定工作区管理员可删除。仅从标签目录移除，不修改已发布员工资产快照。
+    security: [{sessionCookie: []}]
+    parameters: [{$ref: ./mcp-connection.yaml#/idempotency}]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: ../schemas/agent-role-tags.yaml#/AgentRoleTagDeleteRequest}
+    responses:
+      '200':
+        description: 删除结果
+        content:
+          application/json:
+            schema: {$ref: ../schemas/agent-role-tags.yaml#/AgentRoleTagDeleteEnvelope}
+      '400': {description: 输入格式无效}
+      '401': {description: 需要登录}
+      '403': {description: 仅平台或工作区管理员可管理角色标签}
+      '404': {description: 角色标签不存在}
+      '409': {description: 版本冲突}
+      '503': {description: 市场服务不可用}

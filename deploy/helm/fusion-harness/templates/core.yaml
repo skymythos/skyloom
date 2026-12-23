@@ -1,0 +1,1030 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fusion-control-plane
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: fusion-control-plane
+    app.kubernetes.io/part-of: fusion
+spec:
+  replicas: {{ default 1 .Values.controlPlane.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: fusion-control-plane
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: fusion-control-plane
+        app.kubernetes.io/part-of: fusion
+      annotations:
+        checksum/secrets: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
+        checksum/integrations: {{ include (print $.Template.BasePath "/integrations.yaml") . | sha256sum }}
+        checksum/lightrag: {{ toJson .Values.lightrag | sha256sum }}
+        checksum/maas: {{ toJson .Values.maas | sha256sum }}
+        checksum/oidc-provider: {{ toJson .Values.oidcProvider | sha256sum }}
+        checksum/tls-trust: {{ toJson .Values.tlsTrust | sha256sum }}
+        checksum/automation: {{ toJson (omit .Values.automation "artifacts") | sha256sum }}
+        checksum/managed-agents: {{ toJson .Values.managedAgents | sha256sum }}
+        checksum/postgres: {{ include (print $.Template.BasePath "/postgresql.yaml") . | sha256sum }}
+    spec:
+      terminationGracePeriodSeconds: 40
+      serviceAccountName: fusion-control-plane
+      {{- with .Values.tlsTrust.hostAliases }}
+      hostAliases: {{ toJson . }}
+      {{- end }}
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+{{ if .Values.ministack.enabled }}
+      initContainers:
+{{ include "fusion.integrationInitContainers" . | indent 8 }}
+{{ end }}
+      containers:
+      - name: control-plane
+        image: {{ .Values.images.controlPlane | quote }}
+        imagePullPolicy: {{ .Values.images.pullPolicy | quote }}
+        args: {{ include "fusion.controlPlaneArgs" . }}
+        env:
+        {{- include "fusion.embeddingBootstrapEnv" . | nindent 8 }}
+        {{- include "fusion.maasEnv" . | nindent 8 }}
+        {{- include "fusion.oidcProviderEnv" . | nindent 8 }}
+        - name: FUSION_POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: FUSION_POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: FUSION_ALLOW_ANONYMOUS_PUBLIC_GIT
+          value: '1'
+        - name: FUSION_WORKSPACE_SOURCE_CSI_DRIVERS
+          value: {{ join "," .Values.controlPlane.workspaceSource.csiDrivers | quote }}
+        - name: FUSION_WORKSPACE_SOURCE_LOCAL_PROVISIONERS
+          value: {{ join "," .Values.controlPlane.workspaceSource.localProvisioners | quote }}
+        - name: FUSION_WORKSPACE_SOURCE_LOCAL_STORAGE_ROOT
+          value: {{ .Values.controlPlane.workspaceSource.localStorageRoot | quote }}
+        - name: FUSION_WORKSPACE_SOURCE_RUNNER_IMAGES
+          value: {{ join "," .Values.controlPlane.workspaceSource.runnerImages | quote }}
+        - name: FUSION_SANDBOX_TOKEN_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "fusion.secretName" . | quote }}
+              key: sandbox-token-key
+        - name: FUSION_DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "fusion.postgresSecretName" . | quote }}
+              key: database-url
+{{- if .Values.mcpGateway.enabled }}
+        - name: FUSION_MCP_GATEWAY_URL
+          value: {{ printf "http://fusion-mcp-gateway.%s.svc:8093" .Release.Namespace | quote }}
+        - name: FUSION_CONTROL_PLANE_INTERNAL_URL
+          value: {{ printf "http://fusion-control-plane.%s.svc:8080" .Release.Namespace | quote }}
+        - name: FUSION_MCP_GATEWAY_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ required "mcpGateway.existingSecret is required" .Values.mcpGateway.existingSecret | quote }}
+              key: management-token
+{{- end }}
+        - name: FUSION_AGENT_BOT_ENDPOINT
+          value: http://127.0.0.1:8090
+        - name: FUSION_AGENT_BOT_TOKEN_FILE
+          value: /var/run/secrets/fusion-agent-bot/token
+        - {name: FUSION_DIAGNOSTIC_ROOT, value: /var/lib/fusion/runtime-diagnostics}
+        - {name: FUSION_PROJECT_MEMORY_URL, value: "http://fusion-memory:8085"}
+        - {name: FUSION_PROJECT_MEMORY_MASTER_TOKEN_FILE, value: /var/run/secrets/fusion-memory/master}
+        - {name: FUSION_MEMORY_ENABLED, value: {{ .Values.memory.enabled | toString | quote }}}
+        - name: FUSION_ENCRYPTION_KEY_FILE
+          value: /var/run/secrets/fusion-platform/encryption.key
+        - name: FUSION_SETUP_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "fusion.secretName" . | quote }}
+              key: setup-token
+        - name: FUSION_SANDBOX_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "fusion.secretName" . | quote }}
+              key: sandbox-access-key
+        - name: FUSION_SANDBOX_GATEWAY_RESOLVER_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "fusion.secretName" . | quote }}
+              key: sandbox-gateway-resolver-token
+{{- if .Values.gateway.imTransport.enabled }}
+        - name: FUSION_IM_TRANSPORT_ENDPOINT
+          value: {{ printf "http://fusion-sandbox-gateway:%v" .Values.gateway.imTransport.port | quote }}
+        - name: FUSION_IM_TRANSPORT_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "fusion.secretName" . | quote }}
+              key: sandbox-gateway-resolver-token
+{{- end }}
+        - name: FUSION_LARK_APP_ID
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "fusion.secretName" . | quote }}
+              key: lark-app-id
+              optional: true
+        - name: FUSION_LARK_APP_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "fusion.secretName" . | quote }}
+              key: lark-app-secret
+              optional: true
+        - name: TZ
+          value: {{ .Values.controlPlane.timezone | default "UTC" | quote }}
+        - name: FUSION_PUBLIC_BASE_URL
+          value: {{ ternary "" .Values.publicURL .Values.publicAccess.allowInsecureLoadBalancerIP | quote }}
+        - name: FUSION_WEBHOOK_ADDRESS
+          value: "0.0.0.0:8081"
+        - name: FUSION_LARK_AUTO_PROVISION
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "fusion.secretName" . | quote }}
+              key: lark-auto-provision
+              optional: true
+        - name: FUSION_LARK_TENANT_ID
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "fusion.secretName" . | quote }}
+              key: lark-tenant-id
+              optional: true
+        - name: FUSION_LARK_LONG_CONNECTION_ENABLED
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "fusion.secretName" . | quote }}
+              key: lark-long-connection-enabled
+              optional: true
+{{ include "fusion.automationEnv" . | indent 8 }}
+{{ include "fusion.mcpEnv" . | indent 8 }}
+{{- if include "fusion.automationArtifactsEnabled" . }}
+{{ include "fusion.automationArtifactEnv" . | indent 8 }}
+{{- end }}
+{{- if .Values.managedAgents.e2b.enabled }}
+        - name: FUSION_MANAGED_E2B_ENABLED
+          value: "true"
+        - name: FUSION_MANAGED_E2B_API_URL
+          value: {{ .Values.managedAgents.e2b.apiURL | quote }}
+        - name: FUSION_MANAGED_E2B_SANDBOX_DOMAIN
+          value: {{ .Values.managedAgents.e2b.sandboxDomain | quote }}
+        - name: FUSION_MANAGED_E2B_DATA_PROXY_ADDR
+          value: {{ .Values.managedAgents.e2b.dataProxyAddr | quote }}
+        - name: FUSION_MANAGED_E2B_DATA_SCHEME
+          value: {{ .Values.managedAgents.e2b.dataScheme | quote }}
+        - name: FUSION_MANAGED_E2B_SUPPORTS_PAUSE
+          value: {{ .Values.managedAgents.e2b.supportsPause | toString | quote }}
+        - name: FUSION_MANAGED_E2B_TASK_CLUSTER_ID
+          value: {{ .Values.managedAgents.e2b.taskClusterID | quote }}
+        - name: FUSION_MANAGED_E2B_TASK_TEMPLATE_ID
+          value: {{ .Values.managedAgents.e2b.taskTemplateID | quote }}
+        - name: FUSION_MANAGED_E2B_AGENTS_CLUSTER_ID
+          value: {{ .Values.managedAgents.e2b.agentsClusterID | quote }}
+        - name: FUSION_MANAGED_E2B_AGENTS_TEMPLATE_ID
+          value: {{ .Values.managedAgents.e2b.agentsTemplateID | quote }}
+        - name: FUSION_MANAGED_TRANSCRIPT_RETENTION_DAYS
+          value: {{ .Values.managedAgents.e2b.transcriptRetentionDays | toString | quote }}
+        - name: FUSION_MANAGED_E2B_API_KEY_FILE
+          value: /var/run/secrets/fusion-e2b/api-key
+{{- end }}
+        - name: FUSION_AUTOMATION_EVENT_SOURCES_JSON
+          valueFrom:
+            secretKeyRef:
+              name: fusion-automation-control-plane
+              key: sources
+              optional: true
+        # 仅兼容旧部署的签名密钥；新部署从平台签名密钥派生。
+        - name: FUSION_AUTOMATION_ROUTINE_INGRESS_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: fusion-automation-control-plane
+              key: routine-ingress-secret
+              optional: true
+        - name: FUSION_AUTOMATION_ROUTINE_PRODUCER_IMAGE
+          value: {{ .Values.images.controlPlane | quote }}
+{{ if .Values.observability.enabled }}
+{{- $hasGreptimeBundle := ne (.Files.Get "files/observability/collector-greptimedb.yaml") "" }}
+        - name: OTEL_EXPORTER_OTLP_ENDPOINT
+          value: {{ printf "http://fusion-otel-collector.%s.svc:4318" .Release.Namespace | quote }}
+        - name: OTEL_EXPORTER_OTLP_PROTOCOL
+          value: http/protobuf
+        - name: OTEL_TRACES_EXPORTER
+          value: otlp
+        - name: OTEL_METRICS_EXPORTER
+          value: otlp
+        - name: OTEL_LOGS_EXPORTER
+          value: otlp
+        - name: OTEL_METRIC_EXPORT_INTERVAL
+          value: '5000'
+{{- if $hasGreptimeBundle }}
+        - name: FUSION_OBSERVABILITY_CAPTURE_CONTENT
+          value: {{ .Values.observability.captureContent | toString | quote }}
+        - name: FUSION_OBSERVABILITY_BACKEND
+          value: greptimedb
+        - name: FUSION_OBSERVABILITY_QUERY_ENDPOINT
+          value: {{ include "fusion.greptimeEndpoint" . | quote }}
+        - name: FUSION_OBSERVABILITY_DATABASE
+          value: {{ .Values.observability.greptimeDB.database | quote }}
+        - name: FUSION_OBSERVABILITY_CONTENT_TABLE
+          value: fusion_observation_content_v1
+{{- end }}
+{{ end }}
+{{- if .Values.tlsTrust.configMapName }}
+        - {name: SSL_CERT_FILE, value: {{ printf "/etc/fusion-tls-trust/%s" .Values.tlsTrust.key | quote }}}
+{{- end }}
+{{ include "fusion.integrationEnv" . | indent 8 }}
+{{- if .Values.controlPlane.goMemLimit }}
+        - name: GOMEMLIMIT
+          value: {{ .Values.controlPlane.goMemLimit | quote }}
+{{- end }}
+{{ with .Values.controlPlane.extraEnv }}{{ toYaml . | indent 8 }}{{ end }}
+        ports:
+        - name: http
+          containerPort: 8080
+        - name: webhook
+          containerPort: 8081
+        - name: task-egress
+          containerPort: 8082
+        - name: knowledge-llm
+          containerPort: 8083
+        - name: project-memory
+          containerPort: 8085
+        startupProbe:
+          httpGet: {path: /readyz, port: http}
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: http
+          initialDelaySeconds: 1
+          periodSeconds: 3
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          initialDelaySeconds: 5
+          periodSeconds: 10
+{{- if gt (int (default 0 .Values.controlPlane.preStopSleepSeconds)) 0 }}
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/bin/sh", "-c", {{ printf "sleep %d" (int .Values.controlPlane.preStopSleepSeconds) | quote }}]
+{{- end }}
+        resources: {{ .Values.controlPlane.resources | toJson }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 10001
+          runAsGroup: 10001
+        volumeMounts:
+{{- if .Values.maas.enabled }}
+        - {name: maas-integration, mountPath: /var/run/secrets/fusion-maas, readOnly: true}
+{{- end }}
+{{- if .Values.tlsTrust.configMapName }}
+        - {name: tls-trust, mountPath: /etc/fusion-tls-trust, readOnly: true}
+{{- end }}
+        - {name: memory-token, mountPath: /var/run/secrets/fusion-memory, readOnly: true}
+        - name: runtime
+          mountPath: /var/lib/fusion
+        - name: platform-encryption-key
+          mountPath: /var/run/secrets/fusion-platform
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+        - name: agent-bot-token
+          mountPath: /var/run/secrets/fusion-agent-bot
+          readOnly: true
+{{- if include "fusion.automationArtifactsEnabled" . }}
+{{ include "fusion.automationArtifactMount" . | indent 8 }}
+{{- end }}
+{{- if .Values.managedAgents.e2b.enabled }}
+        - name: managed-e2b-credentials
+          mountPath: /var/run/secrets/fusion-e2b
+          readOnly: true
+{{- end }}
+      - name: agent-bot
+        image: {{ .Values.images.controlPlane | quote }}
+        imagePullPolicy: {{ .Values.images.pullPolicy | quote }}
+        command:
+        - /app/fusion-agent-bot
+        args:
+        - -address=127.0.0.1:8090
+        - -max-concurrent=16
+        env:
+        - name: FUSION_AGENT_BOT_TOKEN_FILE
+          value: /var/run/secrets/fusion-agent-bot/token
+        startupProbe:
+          exec:
+            command:
+            - /app/fusion-agent-bot
+            - -check-address=127.0.0.1:8090
+          periodSeconds: 2
+          failureThreshold: 30
+        readinessProbe:
+          exec:
+            command:
+            - /app/fusion-agent-bot
+            - -check-address=127.0.0.1:8090
+          periodSeconds: 5
+        livenessProbe:
+          exec:
+            command:
+            - /app/fusion-agent-bot
+            - -check-address=127.0.0.1:8090
+          periodSeconds: 15
+          failureThreshold: 4
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: '2'
+            memory: 4Gi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 10001
+          runAsGroup: 10001
+        volumeMounts:
+        - name: agent-bot-token
+          mountPath: /var/run/secrets/fusion-agent-bot
+          readOnly: true
+      volumes:
+{{- if .Values.maas.enabled }}
+      - name: maas-integration
+        secret:
+          secretName: {{ include "fusion.maasIntegrationSecretName" . | quote }}
+          defaultMode: 288
+          items:
+            - {key: {{ .Values.maas.integrationTokenKey | quote }}, path: integration-token}
+{{- end }}
+{{- if .Values.tlsTrust.configMapName }}
+      - name: tls-trust
+        configMap:
+          name: {{ .Values.tlsTrust.configMapName | quote }}
+{{- end }}
+      - name: memory-token
+        secret:
+          secretName: {{ .Values.memory.existingSecret | quote }}
+          defaultMode: 288
+          items:
+            - {key: project-memory-master, path: master}
+      - name: runtime
+        emptyDir: {}
+      - name: platform-encryption-key
+        secret:
+          secretName: {{ include "fusion.encryptionSecretName" . | quote }}
+          defaultMode: 288
+      - name: tmp
+        emptyDir: {}
+      - name: agent-bot-token
+        secret:
+          secretName: {{ include "fusion.secretName" . | quote }}
+          defaultMode: 288
+          items:
+          - key: agent-bot-token
+            path: token
+{{- if include "fusion.automationArtifactsEnabled" . }}
+{{ include "fusion.automationArtifactVolume" . | indent 6 }}
+{{- end }}
+{{- if .Values.managedAgents.e2b.enabled }}
+      - name: managed-e2b-credentials
+        secret:
+          secretName: {{ required "managedAgents.e2b.existingSecret is required" .Values.managedAgents.e2b.existingSecret | quote }}
+          defaultMode: 288
+          items:
+          - key: {{ .Values.managedAgents.e2b.secretKey | quote }}
+            path: api-key
+{{- end }}
+      imagePullSecrets: {{ .Values.images.pullSecrets | toJson }}
+      nodeSelector: {{ .Values.controlPlane.nodeSelector | toJson }}
+      tolerations: {{ .Values.controlPlane.tolerations | toJson }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fusion-sandbox-gateway
+  namespace: {{ .Release.Namespace | quote }}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fusion-control-plane
+  namespace: {{ .Release.Namespace | quote }}
+automountServiceAccountToken: true
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fusion-runner
+  namespace: {{ .Release.Namespace | quote }}
+imagePullSecrets: {{ .Values.images.pullSecrets | toJson }}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: fusion-sandbox-manager
+  namespace: {{ .Release.Namespace | quote }}
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - pods
+  - services
+  - persistentvolumeclaims
+  verbs:
+  - create
+  - get
+  - list
+  - delete
+  - patch
+- apiGroups:
+  - ''
+  resources:
+  - secrets
+  verbs:
+  - create
+  - get
+  - delete
+  - patch
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  verbs:
+  - create
+  - get
+- apiGroups:
+  - agents.x-k8s.io
+  resources:
+  - sandboxes
+  verbs:
+  - create
+  - get
+  - list
+  - delete
+  - patch
+- apiGroups:
+  - networking.k8s.io
+  resources:
+  - networkpolicies
+  verbs:
+  - create
+  - get
+  - delete
+  - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: fusion-routine-scheduler
+  namespace: {{ .Release.Namespace | quote }}
+rules:
+- apiGroups:
+  - batch
+  resources:
+  - cronjobs
+  verbs:
+  - create
+  - patch
+  - delete
+  - deletecollection
+  - list
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - get
+- apiGroups:
+  - ''
+  resources:
+  - secrets
+  - serviceaccounts
+  - configmaps
+  verbs:
+  - create
+  - patch
+  - delete
+  - deletecollection
+- apiGroups:
+  - rbac.authorization.k8s.io
+  resources:
+  - roles
+  - rolebindings
+  verbs:
+  - create
+  - patch
+  - delete
+  - deletecollection
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: fusion-control-plane-routine-scheduler
+  namespace: {{ .Release.Namespace | quote }}
+subjects:
+- kind: ServiceAccount
+  name: fusion-control-plane
+  namespace: {{ .Release.Namespace | quote }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: fusion-routine-scheduler
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: fusion-control-plane-sandbox-manager
+  namespace: {{ .Release.Namespace | quote }}
+subjects:
+- kind: ServiceAccount
+  name: fusion-control-plane
+  namespace: {{ .Release.Namespace | quote }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: fusion-sandbox-manager
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ printf "%s-fusion-workspace-source" .Release.Namespace | quote }}
+rules:
+- apiGroups: ['']
+  resources: [persistentvolumes]
+  verbs: [get]
+- apiGroups: [storage.k8s.io]
+  resources: [storageclasses]
+  verbs: [get]
+{{- if .Values.controlPlane.workspaceSource.localProvisioners }}
+- apiGroups: ['']
+  resources: [nodes]
+  verbs: [get]
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ printf "%s-fusion-workspace-source" .Release.Namespace | quote }}
+subjects:
+- kind: ServiceAccount
+  name: fusion-control-plane
+  namespace: {{ .Release.Namespace | quote }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ printf "%s-fusion-workspace-source" .Release.Namespace | quote }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ printf "%s-%s" .Release.Namespace "fusion-platform-telemetry" | quote }}
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - nodes
+  verbs:
+  - get
+  - list
+- apiGroups:
+  - metrics.k8s.io
+  resources:
+  - nodes
+  verbs:
+  - get
+  - list
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ printf "%s-%s" .Release.Namespace "fusion-control-plane-platform-telemetry" | quote }}
+subjects:
+- kind: ServiceAccount
+  name: fusion-control-plane
+  namespace: {{ .Release.Namespace | quote }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ printf "%s-fusion-platform-telemetry" .Release.Namespace | quote }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fusion-sandbox-runner-ingress
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  podSelector:
+    matchExpressions:
+    - key: fusion.io/task-id
+      operator: Exists
+    - key: fusion.io/sandbox-purpose
+      operator: DoesNotExist
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+{{ if .Values.networkPolicy.localCompatibility }}
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: fusion-control-plane
+    ports:
+    - protocol: TCP
+      port: 32768
+      endPort: 65535
+{{ end }}
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: fusion-sandbox-gateway
+    ports:
+    - protocol: TCP
+      port: 8081
+    - protocol: TCP
+      port: 8082
+    - protocol: TCP
+      port: 8085
+{{ if .Values.networkPolicy.localCompatibility }}
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+{{ end }}
+  egress:
+  - {}
+---
+# Agents Run Sandbox 只运行一个 Run 的 Worker。只有控制面能访问 Worker 端口；出站暂时与任务 Sandbox 相同，不限制。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fusion-agent-run-sandbox
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  podSelector:
+    matchLabels:
+      fusion.io/sandbox-purpose: agent-run
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: fusion-control-plane
+    ports:
+    - protocol: TCP
+      port: 8081
+{{ if .Values.networkPolicy.localCompatibility }}
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+{{ end }}
+  egress:
+  - {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fusion-control-plane
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: fusion-control-plane
+    app.kubernetes.io/part-of: fusion
+spec:
+  selector:
+    app.kubernetes.io/name: fusion-control-plane
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+  - name: webhook
+    port: 8081
+    targetPort: webhook
+  - name: task-egress
+    port: 8082
+    targetPort: task-egress
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fusion-sandbox-gateway
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: fusion-sandbox-gateway
+    app.kubernetes.io/part-of: fusion
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: fusion-sandbox-gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: fusion-sandbox-gateway
+        app.kubernetes.io/part-of: fusion
+    spec:
+      terminationGracePeriodSeconds: 40
+      serviceAccountName: fusion-sandbox-gateway
+      containers:
+      - name: sandbox-gateway
+        image: {{ .Values.images.controlPlane | quote }}
+        imagePullPolicy: {{ .Values.images.pullPolicy | quote }}
+        command:
+        - /app/fusion-sandbox-gateway
+        args: {{ include "fusion.gatewayArgs" . }}
+        env:
+        - name: FUSION_SANDBOX_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "fusion.secretName" . | quote }}
+              key: sandbox-access-key
+        - name: FUSION_SANDBOX_GATEWAY_RESOLVER_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "fusion.secretName" . | quote }}
+              key: sandbox-gateway-resolver-token
+{{- if .Values.gateway.imTransport.enabled }}
+        - name: FUSION_IM_TRANSPORT_ADDRESS
+          value: {{ printf "0.0.0.0:%v" .Values.gateway.imTransport.port | quote }}
+        - name: FUSION_IM_TRANSPORT_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "fusion.secretName" . | quote }}
+              key: sandbox-gateway-resolver-token
+{{- end }}
+{{- if .Values.gateway.goMemLimit }}
+        - name: GOMEMLIMIT
+          value: {{ .Values.gateway.goMemLimit | quote }}
+{{- end }}
+        ports:
+        - name: http
+          containerPort: 8083
+        - name: runner
+          containerPort: 8084
+{{- if .Values.gateway.imTransport.enabled }}
+        - name: im-transport
+          containerPort: {{ .Values.gateway.imTransport.port }}
+{{- end }}
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          initialDelaySeconds: 1
+          periodSeconds: 3
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          initialDelaySeconds: 5
+          periodSeconds: 10
+{{- if gt (int (default 0 .Values.gateway.preStopSleepSeconds)) 0 }}
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/bin/sh", "-c", {{ printf "sleep %d" (int .Values.gateway.preStopSleepSeconds) | quote }}]
+{{- end }}
+        resources: {{ .Values.gateway.resources | toJson }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 10001
+          runAsGroup: 10001
+      imagePullSecrets: {{ .Values.images.pullSecrets | toJson }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fusion-sandbox-gateway
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: fusion-sandbox-gateway
+    app.kubernetes.io/part-of: fusion
+spec:
+  selector:
+    app.kubernetes.io/name: fusion-sandbox-gateway
+  ports:
+  - name: http
+    port: 8083
+    targetPort: http
+  - name: runner
+    port: 8084
+    targetPort: runner
+{{- if .Values.gateway.imTransport.enabled }}
+  - name: im-transport
+    port: {{ .Values.gateway.imTransport.port }}
+    targetPort: im-transport
+{{- end }}
+---
+{{- $compatPorts := list (dict "protocol" "TCP" "port" 32768 "endPort" 65535) }}
+{{- $imPort := int .Values.gateway.imTransport.port }}
+{{- if and .Values.gateway.imTransport.enabled (ge $imPort 32768) }}
+{{- $compatPorts = list }}
+{{- if gt $imPort 32768 }}
+{{- $compatPorts = append $compatPorts (dict "protocol" "TCP" "port" 32768 "endPort" (sub $imPort 1)) }}
+{{- end }}
+{{- if lt $imPort 65535 }}
+{{- $compatPorts = append $compatPorts (dict "protocol" "TCP" "port" (add $imPort 1) "endPort" 65535) }}
+{{- end }}
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fusion-sandbox-gateway
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: fusion-sandbox-gateway
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: envoy-gateway-system
+    ports:
+    - protocol: TCP
+      port: 8083
+    - protocol: TCP
+      port: 8084
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: fusion-control-plane
+    ports:
+    - protocol: TCP
+      port: 8083
+    - protocol: TCP
+      port: 8084
+{{- if .Values.gateway.imTransport.enabled }}
+    - protocol: TCP
+      port: {{ .Values.gateway.imTransport.port }}
+{{- end }}
+{{ if .Values.networkPolicy.localCompatibility }}
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: fusion-control-plane
+    ports: {{ $compatPorts | toJson }}
+  - from:
+    - podSelector:
+        matchExpressions:
+        - key: fusion.io/task-id
+          operator: Exists
+    ports: {{ $compatPorts | toJson }}
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: TCP
+      port: 8083
+    - protocol: TCP
+      port: 8084
+{{ $compatPorts | toYaml | indent 4 }}
+{{ end }}
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: fusion-control-plane
+    ports:
+    - protocol: TCP
+      port: 8080
+{{ if .Values.networkPolicy.localCompatibility }}
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: fusion-control-plane
+    ports:
+    - protocol: TCP
+      port: 32768
+      endPort: 65535
+{{ end }}
+  - to:
+    - podSelector:
+        matchExpressions:
+        - key: fusion.io/task-id
+          operator: Exists
+    ports:
+    - protocol: TCP
+      port: 8081
+    - protocol: TCP
+      port: 8082
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: envoy-gateway-system
+{{- if .Values.gateway.imTransport.enabled }}
+  # IM 协议宿主需要访问供应商 HTTPS API 和 WebSocket，内网仍走上面的显式规则。
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        {{- range $cidr := (include "fusion.nonPublicIPv4CIDRs" . | fromJsonArray) }}
+        - {{ $cidr }}
+        {{- end }}
+    ports:
+    - protocol: TCP
+      port: 443
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fusion-knowledge-model
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: fusion-control-plane
+  ports:
+  - name: knowledge-llm
+    port: 8083
+    targetPort: knowledge-llm
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fusion-control-plane-model-bridge
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: fusion-control-plane
+  policyTypes:
+  - Ingress
+  ingress:
+  - ports:
+    - protocol: TCP
+      port: 8080
+    - protocol: TCP
+      port: 8082
+{{ if .Values.networkPolicy.localCompatibility }}
+  - ports:
+    - protocol: TCP
+      port: 32768
+      endPort: 65535
+    - protocol: UDP
+      port: 32768
+      endPort: 65535
+{{ end }}
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: lightrag-data-plane
+    ports:
+    - protocol: TCP
+      port: 8083
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app.kubernetes.io/name: fusion-control-plane
+    app.kubernetes.io/part-of: fusion
+  name: {{ default "fusion-http" .Values.service.name | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  annotations: {{ .Values.service.annotations | toJson }}
+spec:
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+  selector:
+    app.kubernetes.io/name: fusion-control-plane
+  type: {{ .Values.service.type | quote }}

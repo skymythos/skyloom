@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""检查 PR 正文是否包含五个固定二级标题。改到 Run 代码时还要有旅程编号和脚本输出。不访问 GitHub。"""
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+SECTIONS = (
+    "对用户的变化",
+    "改动前后对比",
+    "预览链接",
+    "验证方式与日志",
+    "风险与待决定事项",
+)
+
+
+def h2_title(line):
+    text = line.strip()
+    if not text.startswith("## ") and not text.startswith("##\t"):
+        return None
+    return text[3:].strip()
+
+
+def content_lines(text):
+    lines = []
+    fence = ""
+    comment = False
+    for raw in text.splitlines():
+        line = raw
+        if comment:
+            end = line.find("-->")
+            if end < 0:
+                continue
+            line = line[end + 3 :]
+            comment = False
+        if fence:
+            if line.lstrip().startswith(fence):
+                fence = ""
+            continue
+        marker = line.lstrip()[:3]
+        if marker in ("```", "~~~"):
+            fence = marker
+            continue
+        line, comment = _strip_comment(line)
+        lines.append(line)
+    return lines
+
+
+def _strip_comment(line):
+    start = line.find("<!--")
+    if start < 0:
+        return line, False
+    end = line.find("-->", start + 4)
+    if end < 0:
+        return line[:start], True
+    return line[:start] + line[end + 3 :], False
+
+
+RUN_MARKERS = (
+    "components/console/web/src/lib/fusion-agents/run-projection.ts",
+    "components/console/web/src/pages/fusion-agents/run-",
+    "components/control-plane/internal/agents/read_models_postgres.go",
+    "components/control-plane/internal/agents/sandbox_lifecycle.go",
+    "components/control-plane/internal/agents/sandbox.go",
+)
+JOURNEY = re.compile(r"\bJ(?:[1-9]|1[01])\b")
+SCRIPT_DIR = "scripts/local-verify/accept/"
+
+
+def touches_run(path):
+    name = path.strip().replace("\\", "/")
+    return any(name == marker or name.startswith(marker) for marker in RUN_MARKERS)
+
+
+def _heading_state(line, fence, comment):
+    if comment:
+        end = line.find("-->")
+        if end < 0:
+            return None, fence, True
+        line = line[end + 3:]
+        comment = False
+    if fence:
+        if line.lstrip().startswith(fence):
+            return None, "", False
+        return None, fence, False
+    marker = line.lstrip()[:3]
+    if marker in ("```", "~~~"):
+        return None, marker, False
+    line, comment = _strip_comment(line)
+    return h2_title(line), fence, comment
+
+
+def section_raw(text, title):
+    """取出某一节的原文，含代码块。节边界仍忽略代码块和注释里的标题。"""
+    lines = text.splitlines()
+    fence, comment, start = "", False, None
+    for index, raw in enumerate(lines):
+        heading, fence, comment = _heading_state(raw, fence, comment)
+        if heading is None:
+            continue
+        if start is not None:
+            return "\n".join(lines[start:index])
+        if heading == title:
+            start = index + 1
+    if start is None:
+        return ""
+    return "\n".join(lines[start:])
+
+
+def run_change_error(text, paths):
+    if not any(touches_run(path) for path in paths):
+        return None
+    visible = "\n".join(content_lines(text))
+    if JOURNEY.search(visible) is None:
+        return "未写明覆盖的旅程编号"
+    evidence = section_raw(text, "验证方式与日志")
+    if SCRIPT_DIR not in evidence or "退出码" not in evidence:
+        return "未带上验收脚本输出"
+    return None
+
+
+def section_error(text):
+    if text.strip() == "":
+        return "正文为空"
+    found = []
+    for line in content_lines(text):
+        title = h2_title(line)
+        if title in SECTIONS and title not in found:
+            found.append(title)
+    missing = [name for name in SECTIONS if name not in found]
+    if missing:
+        return "缺少小节：" + "、".join(missing)
+    if found != list(SECTIONS):
+        return "小节顺序不对"
+    return None
+
+
+def read_changed(path):
+    try:
+        return path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        print("改动列表无法读取", file=sys.stderr)
+        raise SystemExit(1)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("body_file", type=Path, help="本地 PR 正文文件")
+    parser.add_argument("--changed-files", type=Path, help="改动路径，一行一个。不访问 GitHub。")
+    args = parser.parse_args(argv)
+    try:
+        text = args.body_file.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        print("正文无法读取", file=sys.stderr)
+        raise SystemExit(1)
+    error = section_error(text)
+    if error is None and args.changed_files is not None:
+        error = run_change_error(text, read_changed(args.changed_files))
+    if error:
+        print(error, file=sys.stderr)
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

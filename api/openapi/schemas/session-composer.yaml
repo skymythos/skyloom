@@ -1,0 +1,85 @@
+Reference:
+  type: object
+  additionalProperties: false
+  required: [id, version]
+  properties:
+    id: {type: string, minLength: 1}
+    version: {type: string, minLength: 1}
+Selection:
+  type: object
+  additionalProperties: false
+  properties:
+    documents:
+      type: array
+      maxItems: 8
+      items:
+        type: object
+        additionalProperties: false
+        required: [name, text]
+        properties:
+          name: {type: string, minLength: 1, maxLength: 256}
+          text: {type: string, maxLength: 65536}
+    thinking: {$ref: ./task-runtime.yaml#/ThinkingSelection}
+    actionMode: {type: string, enum: [confirm_each, smart_approval, automatic]}
+    workMode: {type: string, enum: [default, plan]}
+    skills: {type: array, maxItems: 8, items: {$ref: '#/Reference'}}
+    agents: {type: array, maxItems: 8, items: {$ref: '#/Reference'}}
+    mcpSelection: {$ref: ./task-runtime.yaml#/ChatMCPSelection}
+    workspaceReferences:
+      type: array
+      maxItems: 8
+      items: {$ref: '#/WorkspaceReference'}
+WorkspaceReference:
+  type: object
+  additionalProperties: false
+  required: [target, area, path, revision, content, sha256]
+  properties:
+    target: {$ref: ./task-runtime.yaml#/TaskWorkspaceScope}
+    area: {type: string, enum: [inputs, code, artifacts]}
+    path: {type: string, minLength: 1, maxLength: 4096}
+    revision: {type: string, pattern: '^[a-f0-9]{64}$'}
+    content: {type: string, maxLength: 24576}
+    sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+    startLine: {type: integer, minimum: 0}
+    endLine: {type: integer, minimum: 0}
+    useSnapshot: {type: boolean}
+    unsaved: {type: boolean}
+Message:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId, workNodeId, sessionId, messageId, message]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    workNodeId: {type: string, minLength: 1}
+    sessionId: {type: string, minLength: 1}
+    expectedAttempt: {type: integer, minimum: 1}
+    expectedExecutionGeneration: {type: integer, minimum: 1}
+    expectedRuntimeGeneration: {type: integer, minimum: 1}
+    messageId: {type: string, minLength: 1, maxLength: 128}
+    message: {type: string, minLength: 1, maxLength: 4000}
+    force: {type: boolean}
+    modelRef:
+      type: object
+      additionalProperties: false
+      required: [gatewayId, model]
+      properties:
+        gatewayId: {type: string, minLength: 1}
+        model: {type: string, minLength: 1}
+    composer: {$ref: '#/Selection'}
+Control:
+  type: object
+  additionalProperties: false
+  required: [workspaceId, taskId, workNodeId, expectedSessionId, expectedCurrentSessionId, expectedAttempt, action, expectedQueueRevision]
+  properties:
+    workspaceId: {type: string, minLength: 1}
+    taskId: {type: string, minLength: 1}
+    workNodeId: {type: string, minLength: 1}
+    expectedSessionId: {type: string, minLength: 1}
+    expectedCurrentSessionId: {type: string, minLength: 1}
+    expectedAttempt: {type: integer, minimum: 1}
+    action: {type: string, enum: [pause, resume, begin_edit, end_edit, edit, remove, insert]}
+    turnId: {type: string}
+    text: {type: string, minLength: 1, maxLength: 4000}
+    expectedRevision: {type: integer, minimum: 1}
+    expectedQueueRevision: {type: integer, minimum: 1}

@@ -1,0 +1,191 @@
+itemList:
+  get:
+    tags:
+    - interactions
+    operationId: interactionItemList
+    security:
+    - sessionCookie: []
+    parameters:
+    - {name: X-Fusion-Inbox-View, in: header, schema: {type: string, enum: [summary-v1]}, description: 无 taskId 时允许读取已授权的只读投影。执行操作前须重新读取详情。}
+    - {name: If-None-Match, in: header, schema: {type: string}, description: 仅校验相同范围、游标和大小的摘要页。}
+    - name: X-Fusion-Inbox-Window
+      in: header
+      schema: {type: string, maxLength: 73}
+      description: 仅限无游标、无 taskId 的摘要首页。v1.百条页数.上次来源修订 支持 2 至 20 个百条页。v2.百条页数.二十条页数.上次来源修订 支持零个或多个百条页后接至少一个二十条页。总计至少两页，最多 2000 条，limit 必须与首页大小一致，修订为 64 位小写十六进制字符串。缺少证明时按普通分页读取。
+    - name: workspaceId
+      in: query
+      required: true
+      schema:
+        type: string
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    - name: taskId
+      in: query
+      required: false
+      schema:
+        type: string
+    responses:
+      '200':
+        description: 统一交互结果。
+        headers:
+          X-Fusion-Inbox-Revision: {schema: {type: string}, description: 当前授权范围的来源修订。仅在所有分页面均返回同一非空修订时可复用。}
+          ETag: {schema: {type: string}, description: 当前授权后的页内容弱校验值。}
+          X-Fusion-Inbox-Window: {schema: {type: string, maxLength: 3302}, description: 同一修订下从首页开始的逐页校验值，以点分隔。v1 后接最多 20 个完整 SHA-256 十六进制摘要，v2 后接最多 100 个摘要的前 32 位十六进制字符。仅当对应输入游标、页大小和摘要均匹配时可以复用。}
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/interaction.yaml#/InteractionItemPageEnvelope
+      '304':
+        description: 已重新授权且本页内容未变。须另行核对来源修订与后续页。
+        headers:
+          ETag: {schema: {type: string}}
+          X-Fusion-Inbox-Revision: {schema: {type: string}}
+          X-Fusion-Inbox-Window: {schema: {type: string, maxLength: 3302}}
+      default:
+        description: 统一交互结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/interaction.yaml#/InteractionErrorEnvelope
+itemGet:
+  get:
+    tags:
+    - interactions
+    operationId: interactionItemGet
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: workspaceId
+      in: query
+      required: true
+      schema:
+        type: string
+    - name: itemId
+      in: query
+      required: true
+      schema:
+        type: string
+    responses:
+      '200':
+        description: 统一交互结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/interaction.yaml#/InteractionItemEnvelope
+      default:
+        description: 统一交互结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/interaction.yaml#/InteractionErrorEnvelope
+actionSubmit:
+  post:
+    tags:
+    - interactions
+    operationId: interactionActionSubmit
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+    responses:
+      '200':
+        description: 统一交互结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/interaction.yaml#/InteractionReceiptEnvelope
+      default:
+        description: 统一交互结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/interaction.yaml#/InteractionErrorEnvelope
+      '202':
+        description: 统一交互结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/interaction.yaml#/InteractionReceiptEnvelope
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/interaction.yaml#/InteractionSubmitInput
+operationGet:
+  get:
+    tags:
+    - interactions
+    operationId: interactionOperationGet
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: workspaceId
+      in: query
+      required: true
+      schema:
+        type: string
+    - name: operationId
+      in: query
+      required: true
+      schema:
+        type: string
+    responses:
+      '200':
+        description: 统一交互结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/interaction.yaml#/InteractionReceiptEnvelope
+      default:
+        description: 统一交互结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/interaction.yaml#/InteractionErrorEnvelope
+operationLookup:
+  get:
+    tags:
+    - interactions
+    operationId: interactionOperationLookup
+    security:
+    - sessionCookie: []
+    parameters:
+    - name: workspaceId
+      in: query
+      required: true
+      schema:
+        type: string
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+    responses:
+      '200':
+        description: 统一交互结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/interaction.yaml#/InteractionReceiptEnvelope
+      default:
+        description: 统一交互结果。
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/interaction.yaml#/InteractionErrorEnvelope
