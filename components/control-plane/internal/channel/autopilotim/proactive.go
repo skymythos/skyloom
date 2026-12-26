@@ -17,6 +17,14 @@ func (s *Supervisor) SetGroupCollaborationHooks(hooks GroupCollaborationHooks) e
 	return nil
 }
 
+func (s *Supervisor) HasTrackedCard(connectionID, replyID string) bool {
+	if s == nil || s.bridge == nil || s.bridge.cards == nil {
+		return false
+	}
+	rec := s.bridge.cards.getByReplyOrMessage(strings.TrimSpace(connectionID), strings.TrimSpace(replyID), "")
+	return rec != nil && rec.hasExternalMessage()
+}
+
 func (s *Supervisor) SendProactiveReply(ctx context.Context, connectionID string, reply imgateway.Reply) (string, error) {
 	conn, err := s.loadActiveConnection(ctx, connectionID)
 	if err != nil {
@@ -24,6 +32,16 @@ func (s *Supervisor) SendProactiveReply(ctx context.Context, connectionID string
 	}
 	prepared := decorateProactiveReply(conn, reply)
 	proactiveRec := s.stageProactiveCardRecord(conn, prepared)
+	proactiveRec.sendMu.Lock()
+	defer proactiveRec.sendMu.Unlock()
+	proactiveRec.mu.Lock()
+	if len(prepared.Delivery) == 0 && len(proactiveRec.Delivery) > 0 {
+		prepared.Delivery = append(json.RawMessage(nil), proactiveRec.Delivery...)
+	}
+	if prepared.ExternalMessageID == "" && proactiveRec.ExternalMessageID != "" {
+		prepared.ExternalMessageID = proactiveRec.ExternalMessageID
+	}
+	proactiveRec.mu.Unlock()
 	var capturedMsgID string
 	captureStore := proactiveDeliveryCapture{
 		inner: s.bridge.deliveryStore(),
@@ -71,6 +89,9 @@ func decorateProactiveReply(conn autopilot.IMConnection, reply imgateway.Reply) 
 }
 
 func (s *Supervisor) stageProactiveCardRecord(conn autopilot.IMConnection, reply imgateway.Reply) *cardRecord {
+	if existing := s.bridge.cards.getByReplyOrMessage(conn.ID, reply.ID, ""); existing != nil {
+		return existing
+	}
 	rec := &cardRecord{
 		ReplyID:       reply.ID,
 		ConnectionID:  conn.ID,

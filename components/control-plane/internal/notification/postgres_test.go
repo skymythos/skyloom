@@ -270,3 +270,22 @@ func TestScopeFollowerAndSlowConsumer(t *testing.T) {
 		t.Fatal("watcher not stopped")
 	}
 }
+
+func TestReadScopesBatchAndNonUUIDUserID(t *testing.T) {
+	pool := notificationPool(t)
+	badScope := Scope{UserID: "not-a-uuid", WorkspaceID: "w1"}
+	deniedScope := Scope{UserID: userA, WorkspaceID: "w2"}
+	values, err := readScopes(t.Context(), pool, []Scope{scopeA, deniedScope, badScope})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if values[scopeA].Err != nil || values[scopeA].Snapshot.Epoch == "" {
+		t.Fatalf("expected allowed snapshot for scopeA, got %+v", values[scopeA])
+	}
+	if !errors.Is(values[deniedScope].Err, ErrForbidden) {
+		t.Fatalf("expected ErrForbidden for deniedScope, got %v", values[deniedScope].Err)
+	}
+	if !errors.Is(values[badScope].Err, ErrForbidden) {
+		t.Fatalf("expected ErrForbidden for badScope, got %v", values[badScope].Err)
+	}
+}

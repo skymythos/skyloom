@@ -79,7 +79,7 @@ func (adapter *SDKAdapter) SendBotReply(ctx context.Context, reply imgateway.Rep
 }
 
 func mutableConversationCard(reply imgateway.Reply) bool {
-	return reply.Interaction != nil || conversationCardCount(reply.View) > 0
+	return reply.Interaction != nil || reply.ScheduleProposal != nil || conversationCardCount(reply.View) > 0
 }
 
 func (adapter *SDKAdapter) sendCardKitReply(ctx context.Context, reply imgateway.Reply) error {

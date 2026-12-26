@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"embed"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"maps"
 
@@ -180,20 +179,28 @@ func validTopicScope(kind string, scope Scope) bool {
 // scopesQuery 为实例全部活跃范围一次读取版本和权限，不为每条 SSE 建立 DB 轮询。
 // 私人范围始终用服务器身份选择；共享 topic 只携带水位，不包含其他用户的资源 ID。
 const scopesQuery = `WITH scopes AS (
- SELECT * FROM jsonb_to_recordset($1::jsonb) AS s("userId" text,"workspaceId" text)
-), access AS (
- SELECT s.*, EXISTS(SELECT 1 FROM users u JOIN workspaces w ON w.id=s."workspaceId"
- WHERE u.id::text=s."userId" AND u.status='active' AND w.status='active' AND (
- EXISTS(SELECT 1 FROM system_admins a WHERE a.user_id=u.id) OR
- EXISTS(SELECT 1 FROM workspace_memberships m WHERE m.user_id=u.id AND m.workspace_id=w.id) OR
- EXISTS(SELECT 1 FROM organization_memberships m WHERE m.user_id=u.id AND m.organization_id=w.organization_id
- AND (w.is_public OR m.role IN ('admin','operations'))))) AS allowed FROM scopes s
+ SELECT * FROM unnest($1::text[], $2::text[]) AS s("userId", "workspaceId")
+), parsed_scopes AS (
+ SELECT s."userId", s."workspaceId",
+  CASE WHEN s."userId" ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s."userId"::uuid END AS user_uuid
+ FROM scopes s
+), access AS MATERIALIZED (
+ SELECT s."userId", s."workspaceId", (s.user_uuid IS NOT NULL AND EXISTS(
+  SELECT 1 FROM users u JOIN workspaces w ON w.id=s."workspaceId"
+  WHERE u.id=s.user_uuid AND u.status='active' AND w.status='active' AND (
+   EXISTS(SELECT 1 FROM system_admins a WHERE a.user_id=u.id) OR
+   EXISTS(SELECT 1 FROM workspace_memberships m WHERE m.user_id=u.id AND m.workspace_id=w.id) OR
+   EXISTS(SELECT 1 FROM organization_memberships m WHERE m.user_id=u.id AND m.organization_id=w.organization_id
+    AND (w.is_public OR m.role IN ('admin','operations')))))) AS allowed
+ FROM parsed_scopes s
 )
 SELECT a."userId",a."workspaceId",a.allowed,m.epoch,m.config_revision::text,
  jsonb_object_agg(t.topic,COALESCE(v.version,0)::text),
  jsonb_object_agg(t.topic,CASE WHEN t.enabled AND t.producer_ready THEN t.mode ELSE 'legacy' END),
  jsonb_object_agg(t.topic,t.enabled AND t.producer_ready)
-FROM access a CROSS JOIN console_state_metadata m CROSS JOIN console_state_topics t
+FROM access a
+CROSS JOIN (SELECT epoch, config_revision FROM console_state_metadata LIMIT 1) m
+CROSS JOIN console_state_topics t
 LEFT JOIN console_state_versions v ON v.topic=t.topic
  AND v.user_id=CASE WHEN t.scope_kind IN ('user','user_workspace') THEN a."userId" ELSE '' END
  AND v.workspace_id=CASE WHEN t.scope_kind IN ('workspace','user_workspace') THEN a."workspaceId" ELSE '' END
@@ -201,11 +208,13 @@ WHERE t.topic <> 'voice.capabilities'
 GROUP BY a."userId",a."workspaceId",a.allowed,m.epoch,m.config_revision`
 
 func readScopes(ctx context.Context, pool *pgxpool.Pool, scopes []Scope) (map[Scope]Update, error) {
-	encoded, err := json.Marshal(scopes)
-	if err != nil {
-		return nil, err
+	userIDs := make([]string, len(scopes))
+	workspaceIDs := make([]string, len(scopes))
+	for i, s := range scopes {
+		userIDs[i] = s.UserID
+		workspaceIDs[i] = s.WorkspaceID
 	}
-	rows, err := pool.Query(ctx, scopesQuery, string(encoded))
+	rows, err := pool.Query(ctx, scopesQuery, userIDs, workspaceIDs)
 	if err != nil {
 		return nil, err
 	}

@@ -87,4 +87,5 @@ type InteractionButton struct {
 type ScheduleProposalCard struct {
 	ProposalID string `json:"proposalId"`
 	Title      string `json:"title,omitempty"`
+	State      string `json:"state,omitempty"`
 }

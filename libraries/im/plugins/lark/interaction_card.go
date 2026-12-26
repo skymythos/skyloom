@@ -188,6 +188,21 @@ func renderInteractionCard(reply imgateway.Reply) (string, error) {
 	return string(raw), nil
 }
 
+func scheduleProposalStateMeta(baseTitle, rawState string) (string, string, bool, bool) {
+	switch strings.TrimSpace(rawState) {
+	case "", "pending":
+		return cardHeaderRunning, baseTitle + " · 待确认", true, true
+	case "confirmed":
+		return cardHeaderSucceeded, baseTitle + " · 已确认", false, true
+	case "rejected":
+		return cardHeaderFailed, baseTitle + " · 已拒绝", false, true
+	case "expired":
+		return cardHeaderCanceled, baseTitle + " · 已过期", false, true
+	default:
+		return "", "", false, false
+	}
+}
+
 func validScheduleProposalReply(reply imgateway.Reply) (string, bool) {
 	card := reply.ScheduleProposal
 	if card == nil || reply.Streaming || reply.Setup != nil || reply.Interaction != nil || reply.View != nil {
@@ -197,7 +212,31 @@ func validScheduleProposalReply(reply imgateway.Reply) (string, bool) {
 	if id == "" || strings.TrimSpace(reply.Text) == "" {
 		return "", false
 	}
+	if _, _, _, ok := scheduleProposalStateMeta("", card.State); !ok {
+		return "", false
+	}
 	return id, true
+}
+
+func scheduleProposalActionElements(proposalID string) larkColumnSet {
+	rejectBtn := larkCallbackButton("拒绝", "default", map[string]string{
+		"action":    "group_schedule_reject",
+		"requestId": proposalID,
+	})
+	rejectBtn.Confirm = larkConfirmDialog(
+		"拒绝该定时任务提案？",
+		"拒绝后该提案将立即失效，不会创建或变更群定时任务。",
+	)
+	return larkColumnSet{
+		Tag: "column_set",
+		Columns: []larkColumn{
+			larkActionColumn(larkCallbackButton("确认生效", "primary", map[string]string{
+				"action":    "group_schedule_confirm",
+				"requestId": proposalID,
+			})),
+			larkActionColumn(rejectBtn),
+		},
+	}
 }
 
 func renderScheduleProposalCard(reply imgateway.Reply) (string, error) {
@@ -205,31 +244,23 @@ func renderScheduleProposalCard(reply imgateway.Reply) (string, error) {
 	if !ok {
 		return "", imgateway.ErrInvalid
 	}
-	title := strings.TrimSpace(reply.ScheduleProposal.Title)
-	if title == "" {
-		title = "群定时任务变更提案"
+	baseTitle := strings.TrimSpace(reply.ScheduleProposal.Title)
+	if baseTitle == "" {
+		baseTitle = "群定时任务变更提案"
 	}
-	elements := []any{
-		larkMarkdownBlock(platformCardVisibleText(reply.Text)),
-		larkColumnSet{
-			Tag: "column_set",
-			Columns: []larkColumn{
-				larkActionColumn(larkCallbackButton("确认生效", "primary", map[string]string{
-					"action":    "group_schedule_confirm",
-					"requestId": id,
-				})),
-				larkActionColumn(larkCallbackButton("拒绝", "default", map[string]string{
-					"action":    "group_schedule_reject",
-					"requestId": id,
-				})),
-			},
-		},
+	template, title, pending, valid := scheduleProposalStateMeta(baseTitle, reply.ScheduleProposal.State)
+	if !valid {
+		return "", imgateway.ErrInvalid
+	}
+	elements := []any{larkMarkdownBlock(platformCardVisibleText(reply.Text))}
+	if pending {
+		elements = append(elements, scheduleProposalActionElements(id))
 	}
 	raw, err := json.Marshal(larkCardDocument{
 		Schema: "2.0",
 		Config: larkCardConfig{UpdateMulti: true},
 		Header: &larkCardHeader{
-			Template: cardHeaderRunning,
+			Template: template,
 			Title:    larkText(title),
 		},
 		Body: larkCardBody{Elements: elements},
