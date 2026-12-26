@@ -124,7 +124,6 @@ export function useWorkspaceChatModelRuntime(input: WorkspaceChatModelRuntimeInp
   const isNewDiscussionScope = Boolean(
     isAgentSession &&
       !assistant &&
-      !selectedEmployeeId &&
       !searchParams.get("groupChat") &&
       executionEnvironment.kind !== "machine" &&
       (newDiscussion ||
@@ -176,7 +175,6 @@ export function useWorkspaceChatModelRuntime(input: WorkspaceChatModelRuntimeInp
       !assistant &&
       !projectId &&
       !threadChat &&
-      !selectedEmployeeId &&
       !searchParams.get("groupChat") &&
       executionEnvironment.kind !== "machine" &&
       (!conversationBinding ||

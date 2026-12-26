@@ -142,6 +142,42 @@ function ImportFields({ preview, selected, capabilityLabels, onSelect }: {
   </>;
 }
 
+export function ManagedAgentImportAction({ workspaceId, draft, busy, hasUnsavedFields, onOpen }: {
+  workspaceId: string;
+  draft: AutopilotManagedAgent;
+  busy: boolean;
+  hasUnsavedFields: boolean;
+  onOpen: () => void;
+}) {
+  const { t } = useI18n();
+  const identity = useCurrentIdentity();
+  const ownerId = identity.data?.userId ?? "";
+  const sourceEmployeeId = (draft.employeeSource?.employeeId || (draft.sourceMode === "employee" ? draft.employeeRefId : "") || "").trim();
+  const employeeNamesQuery = useQuery({
+    queryKey: ["managed-agents-employee-names", workspaceId, ownerId],
+    queryFn: ({ signal }) => colleagueApi.list({ ownerId, workspaceId, page: 1, size: 100, kind: "professional" }, signal),
+    enabled: Boolean(workspaceId && ownerId && sourceEmployeeId),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const matchedName = employeeNamesQuery.data?.items?.find((item) => item.id === sourceEmployeeId)?.name
+    || sourceEmployeeId.slice(0, 8);
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Button type="button" variant="outline" disabled={busy || hasUnsavedFields} onClick={onOpen}>
+        {t(sourceEmployeeId ? "autopilot.import.refresh" : "autopilot.import.title")}
+      </Button>
+      {sourceEmployeeId && (
+        <span className="text-xs text-muted-foreground">
+          {t("autopilot.agents.sourceEmployee", { id: matchedName })}
+          {draft.employeeSource ? ` · ${t("autopilot.import.sourceRevision", { revision: draft.employeeSource.revision })}` : ""}
+        </span>
+      )}
+      {hasUnsavedFields && <span className="text-xs text-muted-foreground">{t("autopilot.import.saveFirst")}</span>}
+    </div>
+  );
+}
+
 export function ManagedAgentEmployeeImport({ workspaceId, draft, initialEmployeeId, onClose, onImported }: {
   workspaceId: string;
   draft: AutopilotManagedAgent;

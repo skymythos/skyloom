@@ -37,7 +37,7 @@ func skybotCapabilityToolDefinitions() []agentruntime.RuntimeToolDefinition {
 		{
 			Name:        "skybot_capability_search",
 			Kind:        agentruntime.RuntimeToolQuery,
-			Description: "Search Marketplace Skills/MCPs available to the current user and inspect which ones are already installed in their SkyBot.",
+			Description: "Search Capabilities Skills/MCPs available to the current user and inspect which ones are already installed in their SkyBot.",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{"query":{"type":"string","maxLength":256},"kind":{"type":"string","enum":["skill","mcp",""]}},"additionalProperties":false}`),
 			Timeout:     60 * time.Second,
 		},
@@ -45,7 +45,7 @@ func skybotCapabilityToolDefinitions() []agentruntime.RuntimeToolDefinition {
 			Name:        "skybot_capability_install",
 			Kind:        agentruntime.RuntimeToolCommand,
 			Interaction: agentruntime.RuntimeInteractionUserQuestion,
-			Description: "Install a Marketplace Skill or MCP into the current user's personal SkyBot (auto-synced across all CLIs and available in new sessions). Shows a confirmation card first.",
+			Description: "Install a Capabilities Skill or MCP into the current user's personal SkyBot (auto-synced across all CLIs and available in new sessions). Shows a confirmation card first.",
 			InputSchema: json.RawMessage(`{"type":"object","required":["kind","id"],"properties":{"kind":{"type":"string","enum":["skill","mcp"]},"id":{"type":"string","minLength":1,"maxLength":256}},"additionalProperties":false}`),
 			Timeout:     time.Hour,
 		},

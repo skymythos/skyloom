@@ -4,8 +4,8 @@
 
 1. **名称（`name`）与职责（`responsibility`）**：简明准确地概括该 7×24 云端托管智能体对外提供的服务定位与核心职责。
 2. **来源模式（`sourceMode`）**：
-   - 默认使用 `"direct"`（独立定义，直接配置指令、模型、Skills 与 MCP）；
-   - 仅当用户明确指定基于已有 Employee 角色托管且已提供真实 `employeeRefId` 时，才使用 `"employee"` 并填写对应 `employeeRefId`。
+   - 统一使用 `"direct"`（独立定义，直接配置指令、模型、Skills 与 MCP）；
+   - 如用户希望复用已有数字员工，指引其切到表单点击「从员工导入」（或从数字员工详情页发起创建），**不要**向用户索要 `employeeRefId`。
 3. **系统指令（`instructions`）**：至少包含：
    - 角色定位、多轮会话交互规范与核心工作流程；
    - 输入边界与结构化输出要求；
@@ -13,6 +13,7 @@
 4. **模型、Skills 与 MCP 绑定（`model` / `skills` / `mcpBindings`）**：
    - 先用可用目录工具查询真实 Skill / MCP；存在精确匹配且确有需要时再引用，**绝不编造**名称、版本号或 `mcpId`。
    - `mcpBindings` 只允许包含 `mcpId`、`credentialMode`（`"workspace"` 或 `"obo"`）以及可选的 `toolPolicies`（工具名到 `"allow" | "ask" | "deny"` 映射）。
+   - 凡涉及个人 OAuth 或企业连接（如飞书 / Lark 等 `authType` 为 `oauth` 或 `enterprise_connector`）的 MCP，**必须**将 `credentialMode` 设为 `"obo"`，否则保存草稿会被拒绝。
    - 若用户需要新沉淀一套专属工作方法（如排查手册或校验清单）且目录尚无对应 Skill：先以当前 `managed_agent` 草稿 ID 作为 `parentDraftId`，再额外调用 `prepare_resource_create__v1` 起草一个 `resourceKind: "skill"` 的配套草稿供用户一并审阅与保存。
 5. **对外通道与记忆策略（`channels` / `memory`）**：
    - `channels` 仅可设置 `openApiEnabled`（布尔值）、`imVersionMode`（`"follow_latest"` 或 `"pinned"`）和可选 `imPinnedVersion`（正整数）。

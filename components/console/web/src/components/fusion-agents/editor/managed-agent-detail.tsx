@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import type { AutopilotManagedAgent } from "../../../api/generated/models";
 import { activeEdition } from "../../../edition";
 import { usePublishedManagedAgents } from "../../../lib/autopilot/queries";
+import { useCurrentIdentity } from "../../../lib/auth-api";
+import { canDeleteByOwnership } from "../../../lib/permissions";
 import { listManagedRoleModels } from "../../../lib/http-api";
 import { useAgentCapabilityCatalog } from "../../../pages/agent-capability-data";
 import { sameCapabilityReference } from "../../capability-multi-select";
@@ -79,6 +81,8 @@ export function ManagedAgentDetail({
   deployment: ReactNode;
 }) {
   const { t } = useI18n();
+  const identity = useCurrentIdentity();
+  const canDelete = canDeleteByOwnership(identity.data, draft.workspaceId, "agent.managed:delete_any", "agent.managed:delete_own", draft.createdBy).allowed;
   const href = useAgentsHref();
   const pending = draft.hasDraftChanges || !draft.publishedVersion;
   const StateIcon = dirty ? PencilLine : pending ? FileCheck2 : CheckCheck;
@@ -101,10 +105,12 @@ export function ManagedAgentDetail({
         </>}
         description={draft.responsibility && <span className="break-all">{draft.responsibility}</span>}
         actions={<>
-          <Button type="button" variant="destructive-ghost" size="sm" disabled={busy} onClick={onDelete}>
-            <Trash2 className="size-4" aria-hidden="true" />
-            {t("autopilot.agents.actionDelete")}
-          </Button>
+          {canDelete && (
+            <Button type="button" variant="destructive-ghost" size="sm" disabled={busy} onClick={onDelete}>
+              <Trash2 className="size-4" aria-hidden="true" />
+              {t("autopilot.agents.actionDelete")}
+            </Button>
+          )}
           {tab === "config" || dirty || pending ? actions : (
             <Button type="button" disabled={busy} onClick={() => onTab("config")}>
               <PencilLine className="size-4" aria-hidden="true" />{t("managedDetail.edit")}

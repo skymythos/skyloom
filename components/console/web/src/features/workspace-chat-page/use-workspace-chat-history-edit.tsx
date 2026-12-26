@@ -78,6 +78,7 @@ export function useWorkspaceChatHistoryEdit({
   locateConversationMessage,
   verifyThreadConversation,
   roleAgentSessions,
+  selectedEmployeeId,
   sendChatMessage,
 }: {
   workspaceId: string;
@@ -117,6 +118,7 @@ export function useWorkspaceChatHistoryEdit({
   locateConversationMessage: (id: string) => void;
   verifyThreadConversation: (detail: ChatConversationDetail) => ChatConversationDetail;
   roleAgentSessions?: RoleAgentConversationState["sessions"];
+  selectedEmployeeId?: string;
   sendChatMessage: (...args: any[]) => Promise<ChatConversationDetail>;
 }) {
   const { t } = useI18n();
@@ -228,12 +230,16 @@ export function useWorkspaceChatHistoryEdit({
       if (scope === conversationScopeRef.current) setSearchParams(next, { replace: true });
       const { finalPrompt, effectiveAssistantContext } = buildEditedForkPrompt(trimmed, message.text, references, fileContext, isAgentSession, assistantContext);
       const activeRecipient = recipient ?? message.recipient;
+      const messageTurnId = turnForMessage.get(message.id) ?? message.turnId;
+      const messageTurn = messageTurnId ? acpTurnByID.get(messageTurnId) : undefined;
       if (isAgentSession && activeRecipient?.kind === "role_agent") {
         const sent = await dispatchRoleAgentTurn({
           workspaceId, forked, recipient: activeRecipient, prompt: finalPrompt, actionMode, roleAgentSessions, queryClient,
         });
         return { forked, sent };
       }
+      const platformMember = platformAssistantTurnMember(messageTurn, t);
+      const targetEmployeeId = isAgentSession ? (platformMember?.agentAssetId ?? selectedEmployeeId) : undefined;
       const preservedSkills = skillReferences?.length
         ? skillReferences.map(({ capabilityId, releaseVersion }) => ({ capabilityId, releaseVersion }))
         : undefined;
@@ -245,7 +251,7 @@ export function useWorkspaceChatHistoryEdit({
         !isAgentSession ? assistantContext?.designSession : undefined, actionMode, forked.conversation.type,
         preservedSkills, undefined, isAgentSession ? requestedModel : undefined, undefined, isAgentSession ? runtimeId : undefined,
         isAgentSession && workMode === "plan" ? workMode : undefined, !isAgentSession ? effectiveAssistantContext?.feature : undefined,
-        forked.conversation.projectId || undefined, executionEnvironment, undefined, isAgentSession ? nativeSelectedThinking : undefined,
+        forked.conversation.projectId || undefined, executionEnvironment, targetEmployeeId, isAgentSession ? nativeSelectedThinking : undefined,
         preservedMcp, forkedProjectRole, preservedReferencedMessageId,
       );
       return { forked, sent };
@@ -338,10 +344,10 @@ function buildEditedForkPrompt(
   if (fileContext && (fileContext.repository || fileContext.paths.length > 0)) {
     composedPrompt = promptWithWorkspaceFiles(composedPrompt, fileContext.repository, fileContext.paths);
   }
-  const effectiveAssistantContext = assistantContext ?? (!isAgentSession ? (() => {
+  const effectiveAssistantContext = assistantContext ?? (() => {
     const frozenPage = readAssistantMessageContext(originalMessageText)?.context;
     return frozenPage ? { title: frozenPage.title ?? "", feature: frozenPage.feature ?? "workspace", page: frozenPage.page } : undefined;
-  })() : undefined);
+  })();
   const finalPrompt = effectiveAssistantContext ? withAssistantMessageContext(composedPrompt, effectiveAssistantContext) : composedPrompt;
   return { finalPrompt, effectiveAssistantContext };
 }

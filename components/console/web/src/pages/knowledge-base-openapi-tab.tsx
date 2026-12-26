@@ -15,8 +15,8 @@ function knowledgeEndpoints(workspaceId: string, knowledgeBaseId: string, t: Ret
       title: t("openApiKeys.endpoint.kbSearchTitle"),
       description: t("openApiKeys.endpoint.kbSearchDesc"),
       curlExample: [
-        `curl -X POST "$FUSION_URL/api/v1/knowledge-base/search" \\`,
-        `  -H "Authorization: Bearer $FUSION_OPENAPI_KEY" \\`,
+        `curl -X POST "$SKYMYTHOS_URL/api/v1/knowledge-base/search" \\`,
+        `  -H "Authorization: Bearer $SKYMYTHOS_OPENAPI_KEY" \\`,
         `  -H "Content-Type: application/json" \\`,
         `  -d '${searchBody}'`,
       ].join("\n"),
@@ -28,8 +28,8 @@ function knowledgeEndpoints(workspaceId: string, knowledgeBaseId: string, t: Ret
       title: t("openApiKeys.endpoint.kbListTitle"),
       description: t("openApiKeys.endpoint.kbListDesc"),
       curlExample: [
-        `curl -H "Authorization: Bearer $FUSION_OPENAPI_KEY" \\`,
-        `  "$FUSION_URL/api/v1/knowledge-base/list-workspace?workspaceId=${ws}&page=1&size=20"`,
+        `curl -H "Authorization: Bearer $SKYMYTHOS_OPENAPI_KEY" \\`,
+        `  "$SKYMYTHOS_URL/api/v1/knowledge-base/list-workspace?workspaceId=${ws}&page=1&size=20"`,
       ].join("\n"),
     },
     {
@@ -39,8 +39,8 @@ function knowledgeEndpoints(workspaceId: string, knowledgeBaseId: string, t: Ret
       title: t("openApiKeys.endpoint.docListTitle"),
       description: t("openApiKeys.endpoint.docListDesc"),
       curlExample: [
-        `curl -H "Authorization: Bearer $FUSION_OPENAPI_KEY" \\`,
-        `  "$FUSION_URL/api/v1/knowledge-document/list?knowledgeBaseId=${kb}&page=1&size=20"`,
+        `curl -H "Authorization: Bearer $SKYMYTHOS_OPENAPI_KEY" \\`,
+        `  "$SKYMYTHOS_URL/api/v1/knowledge-document/list?knowledgeBaseId=${kb}&page=1&size=20"`,
       ].join("\n"),
     },
     {
@@ -50,8 +50,8 @@ function knowledgeEndpoints(workspaceId: string, knowledgeBaseId: string, t: Ret
       title: t("openApiKeys.endpoint.docGetTitle"),
       description: t("openApiKeys.endpoint.docGetDesc"),
       curlExample: [
-        `curl -H "Authorization: Bearer $FUSION_OPENAPI_KEY" \\`,
-        `  "$FUSION_URL/api/v1/knowledge-document/get?knowledgeBaseId=${kb}&documentId=<DOCUMENT_ID>"`,
+        `curl -H "Authorization: Bearer $SKYMYTHOS_OPENAPI_KEY" \\`,
+        `  "$SKYMYTHOS_URL/api/v1/knowledge-document/get?knowledgeBaseId=${kb}&documentId=<DOCUMENT_ID>"`,
       ].join("\n"),
     },
     {
@@ -61,8 +61,8 @@ function knowledgeEndpoints(workspaceId: string, knowledgeBaseId: string, t: Ret
       title: t("openApiKeys.endpoint.docContentTitle"),
       description: t("openApiKeys.endpoint.docContentDesc"),
       curlExample: [
-        `curl -H "Authorization: Bearer $FUSION_OPENAPI_KEY" \\`,
-        `  "$FUSION_URL/api/v1/knowledge-document/content?knowledgeBaseId=${kb}&documentId=<DOCUMENT_ID>"`,
+        `curl -H "Authorization: Bearer $SKYMYTHOS_OPENAPI_KEY" \\`,
+        `  "$SKYMYTHOS_URL/api/v1/knowledge-document/content?knowledgeBaseId=${kb}&documentId=<DOCUMENT_ID>"`,
       ].join("\n"),
     },
   ];

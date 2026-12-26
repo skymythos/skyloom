@@ -12,7 +12,7 @@ export function EmployeeManagedAgents({ workspaceId, employeeId, active }: { wor
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const agents = useAutopilotAgents(workspaceId, open);
-  const items = (agents.data ?? []).filter((agent) => agent.employeeSource?.employeeId === employeeId);
+  const items = (agents.data ?? []).filter((agent) => (agent.employeeSource?.employeeId || (agent.sourceMode === "employee" ? agent.employeeRefId : "")) === employeeId);
 
   return <>
     <ResourceActions>

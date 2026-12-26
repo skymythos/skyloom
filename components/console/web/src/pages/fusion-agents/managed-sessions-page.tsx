@@ -17,12 +17,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { Textarea } from "../../components/ui/textarea";
 import { useI18n } from "../../components/use-i18n";
 import { useAutopilotAgents, useAutopilotSessions, useCreateAutopilotSession } from "../../lib/autopilot/queries";
+import { classifySessionError } from "../../lib/autopilot/session-error";
 import { MANAGED_SESSION_STATUS_BADGE } from "../../lib/autopilot/session-status";
 import { useEnvironments } from "../../lib/fusion-agents/api-context";
 import { formatDateTime } from "../../lib/i18n";
 import { describeError } from "../../lib/query-feedback";
 
-const QUICK_STATUSES = ["all", "running", "waiting_approval", "idle_warm", "failed", "succeeded"] as const;
+const QUICK_STATUSES = ["all", "running", "waiting_approval", "idle_warm", "failed", "completed"] as const;
 
 function sessionTokens(session: AutopilotSession): number {
   return (session.inputTokens ?? 0) + (session.outputTokens ?? 0);
@@ -135,7 +136,7 @@ export function ManagedSessionsPage() {
                 value={statusFilter}
                 options={[
                   { value: "all", label: t("autopilot.sessions.statusAll") },
-                  ...Object.entries(STATUS_BADGE).map(([val, meta]) => ({ value: val, label: t(meta.label) })),
+                  ...Object.entries(STATUS_BADGE).filter(([val]) => val !== "succeeded").map(([val, meta]) => ({ value: val, label: t(meta.label) })),
                 ]}
                 onChange={(value) => updateParams({ status: value })}
               />
@@ -249,6 +250,10 @@ export function ManagedSessionsPage() {
                       </TableCell>
                       <TableCell>
                         <Badge tone={badge?.tone ?? "default"}>{badge ? t(badge.label) : s.status}</Badge>
+                        {s.status === "failed" && s.errorMessage && (() => {
+                          const summary = classifySessionError(s.errorMessage);
+                          return summary ? <div className="mt-1 max-w-48 break-words text-3xs text-destructive">{t(summary.headlineKey)}</div> : null;
+                        })()}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         <div>{t("autopilot.sessions.turnsShort", { count: s.turnCount })}</div>

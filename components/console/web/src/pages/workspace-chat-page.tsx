@@ -267,7 +267,7 @@ function WorkspaceChatContent({ assistant, threadChat }: { assistant?: EmbeddedA
       if (args.length === 16) args.pop();
       while (args.length > 4 && args.at(-1) === undefined) args.pop();
 
-    if (selectedEmployeeId) {
+    if (selectedEmployeeId && !args[16]) {
       while (args.length < 16) args.push(undefined);
       args[16] = selectedEmployeeId;
     }

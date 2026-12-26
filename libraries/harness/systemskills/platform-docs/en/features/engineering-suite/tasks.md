@@ -74,7 +74,7 @@ When an MR/PR link is produced, inspect the full diff and target branch in your 
 ## Handling Prompts, Failures & Recovery
 
 - **Waiting for Input**: Respond directly on the active node prompt or approval card when execution pauses for clarification.
-- **Stage Failures & `Fusion Resume`**: Fix expired credentials first; for code or check failures, preserve prior attempt logs and use the recovery control on the detail page to resume from a selected WorkNode or supply targeted rework instructions.
+- **Stage Failures & `Targeted Resume`**: Fix expired credentials first; for code or check failures, preserve prior attempt logs and use the recovery control on the detail page to resume from a selected WorkNode or supply targeted rework instructions.
 - **Changing Scope or Baseline**: When requirements or base branches change fundamentally, create a new Task and re-verify every binding—neither retries nor new tasks automatically undo prior external side effects.
 
 To design custom multi-stage workflows and deterministic gates, continue to [Engineering Flows & WorkNode Authoring](en/features/engineering-suite/flows-worknodes.md).

@@ -1,14 +1,34 @@
 import { useInteractionBlocked } from "./interaction-boundary";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
-import { forwardRef, useRef, type ComponentPropsWithoutRef, type ElementRef, type RefObject } from "react";
+import { forwardRef, useEffect, useRef, useState, type ComponentPropsWithoutRef, type ElementRef, type RefObject } from "react";
 import { cn } from "../../lib/utils";
-import { OverlayLayerProvider, useModalOverlay, useOverlayLayer } from "./overlay-layer-context";
+import { OverlayLayerProvider, useComposerToolbarDismissSignal, useModalOverlay, useOverlayLayer } from "./overlay-layer-context";
 
-export function Popover({ modal = false, ...props }: ComponentPropsWithoutRef<typeof PopoverPrimitive.Root>) {
+export function Popover({ modal = false, open: controlledOpen, defaultOpen = false, onOpenChange, ...props }: ComponentPropsWithoutRef<typeof PopoverPrimitive.Root>) {
   const parentModal = useModalOverlay();
   const layer = useOverlayLayer();
+  const dismissSignal = useComposerToolbarDismissSignal();
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
+  const openRef = useRef(open);
+  openRef.current = open;
+  const prevDismissRef = useRef(dismissSignal);
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+  useEffect(() => {
+    if (prevDismissRef.current === dismissSignal) return;
+    prevDismissRef.current = dismissSignal;
+    if (!openRef.current) return;
+    if (!isControlled) setUncontrolledOpen(false);
+    onOpenChangeRef.current?.(false);
+  }, [dismissSignal, isControlled]);
+  const handleOpenChange = (next: boolean) => {
+    if (!isControlled) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
   // 信息面板保留 Radix 的非模态默认值；值选择器显式接管父层滚动锁。
-  return <OverlayLayerProvider layer={layer} modal={parentModal || modal}><PopoverPrimitive.Root modal={modal} {...props} /></OverlayLayerProvider>;
+  return <OverlayLayerProvider layer={layer} modal={parentModal || modal}><PopoverPrimitive.Root modal={modal} open={open} onOpenChange={handleOpenChange} {...props} /></OverlayLayerProvider>;
 }
 
 /** 值选择面板统一继承父弹窗的滚动锁；信息面板继续使用 Popover。 */

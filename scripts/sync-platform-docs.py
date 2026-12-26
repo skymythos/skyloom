@@ -202,6 +202,25 @@ def dedent_block(lines: list[str]) -> list[str]:
     return textwrap.dedent(joined).splitlines()
 
 
+def sanitize_platform_copy(text: str, lang: str) -> str:
+    if not text:
+        return text
+    url_segments = re.split(r"(\]\([^)]*\))", text)
+    for idx in range(0, len(url_segments), 2):
+        url_segments[idx] = url_segments[idx].replace("Fusion Resume", "定向恢复" if lang == "zh" else "Targeted Resume")
+    text = "".join(url_segments)
+    segments = re.split(r"(`[^`]*`|\]\([^)]*\))", text)
+    for idx in range(0, len(segments), 2):
+        seg = segments[idx]
+        if lang == "zh":
+            seg = re.sub(r"能力市场\s*[（(]\s*Marketplace\s*[）)]", "能力市场", seg)
+            seg = re.sub(r"\bMarketplace\b", "能力市场", seg)
+        else:
+            seg = re.sub(r"\bMarketplace\b", "Capabilities", seg)
+        segments[idx] = seg
+    return "".join(segments)
+
+
 def transform_mdx_body(body: str, lang: str, slug_map: dict[str, str]) -> str:
     lines = body.splitlines()
     out: list[str] = []
@@ -355,6 +374,7 @@ def transform_mdx_body(body: str, lang: str, slug_map: dict[str, str]) -> str:
 
         line = HEADING_ANCHOR_RE.sub(r"\1", line)
         line = rewrite_links(line)
+        line = sanitize_platform_copy(line, lang)
         out.append(line)
         i += 1
 
@@ -468,6 +488,9 @@ def build_outputs(source_dir: Path) -> dict[str, bytes]:
         for rel_mdx, group_title in ordered_by_lang[lang]:
             raw = (lang_dir / rel_mdx).read_text(encoding="utf-8")
             title, description, body = parse_frontmatter(raw, lang_dir / rel_mdx)
+            title = sanitize_platform_copy(title, lang)
+            description = sanitize_platform_copy(description, lang)
+            group_title = sanitize_platform_copy(group_title, lang)
             cleaned_body = transform_mdx_body(body, lang, slug_map)
             url = public_doc_url(lang, rel_mdx)
             url_line = f"> 官方文档：{url}" if lang == "zh" else f"> Official URL: {url}"

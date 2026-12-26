@@ -384,3 +384,24 @@ it("无 frontmatter version 时保存后自动递增已发布版本号，并精�
   await user.click(await screen.findByRole("button", { name: "发布正式版本" }));
   expect((await screen.findByLabelText<HTMLInputElement>("目标版本号")).value).toBe("1.0.2");
 });
+
+it("已有正式版本且存在 tags.preview 草稿快照时保留正式版本号并展示含未发布修改提示", async () => {
+  const user = userEvent.setup();
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>
+      <SkillWorkspace
+        workspaceId="viewing-workspace"
+        initialDraft={draft}
+        currentVersion="0.0.0-saved.abc123def456"
+        publishedVersions={["1.0.0"]}
+        onClose={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByText("1.0.0")).toBeTruthy();
+  expect(screen.getByText("含未发布修改")).toBeTruthy();
+  expect(screen.getByText(/线上正式版本为 1\.0\.0/)).toBeTruthy();
+  expect(screen.queryByText("草稿快照 · 未发布")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "发布正式版本" }));
+  expect((await screen.findByLabelText<HTMLInputElement>("目标版本号")).value).toBe("1.0.1");
+});

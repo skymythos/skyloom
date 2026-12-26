@@ -43,15 +43,31 @@ export function toManagedAgentCapabilities(draft: AutopilotManagedAgent, options
   return [...skillRefs, ...mcpRefs];
 }
 
-function defaultMcpCredentialMode(ref: FusionManagedCapabilityRef, options: AgentCapabilityOption[]): "obo" | "workspace" {
+export function defaultMcpCredentialMode(ref: FusionManagedCapabilityRef, options: AgentCapabilityOption[]): "obo" | "workspace" {
   const matched = options.find((opt) => opt.reference && sameCapabilityReference(opt.reference, ref))
-    ?? options.find((opt) => opt.kind === "mcp" && opt.name === ref.name);
+    ?? options.find((opt) => opt.kind === "mcp" && opt.name === ref.name)
+    ?? options.find((opt) => opt.kind === "mcp" && ref.assetId && opt.reference?.assetId === ref.assetId);
   const name = (matched?.name || ref.name).trim().toLowerCase();
   const authType = matched?.authType?.trim().toLowerCase();
   if (name === "lark" || authType === "oauth" || authType === "enterprise_connector") {
     return "obo";
   }
   return "workspace";
+}
+
+export function normalizeMcpBindingsForCatalog(
+  bindings: AutopilotMCPBinding[] | undefined,
+  options: AgentCapabilityOption[],
+): AutopilotMCPBinding[] {
+  if (!bindings?.length) return [];
+  return bindings.map((binding) => {
+    const parsed = parseStoredCapabilityRef("mcp", binding.mcpId);
+    const required = defaultMcpCredentialMode(parsed, options);
+    if (required === "obo" && binding.credentialMode !== "obo") {
+      return { ...binding, credentialMode: "obo" };
+    }
+    return binding;
+  });
 }
 
 export function applyCapabilitiesToDraft(

@@ -1,4 +1,4 @@
-import { MemoryEntryActions } from "../memory-entry-actions";
+import { activeEdition } from "../../edition";import { MemoryEntryActions } from "../memory-entry-actions";
 import { CursorPagination, useCursorPagination } from "../cursor-pagination";
 import { MemoryEntryCard } from "../memory-entry-card";import { localizeColleague } from "../../lib/i18n/chat-colleague-projection";
 import { useI18n } from "../use-i18n";
@@ -151,7 +151,7 @@ export function EmployeeHeader({
     {identityOpen && <Dialog open title={t("employee.platform.header.manageEmployee")} className="w-[min(36rem,calc(100vw-2rem))]" onClose={() => setIdentityOpen(false)}>
       <EmployeeIdentityForm employee={employee} scope={scope} api={api} onSaved={() => setIdentityOpen(false)} />
     </Dialog>}
-    {workOpen && <EmployeeWorkFeedbackDialog employee={employee} scope={scope} api={api} onClose={() => { setWorkOpen(false); if (params.get("panel") === "work") { const next = new URLSearchParams(params); next.delete("panel"); setParams(next, { replace: true }); } }} onTraining={openTraining} onShare={editable ? () => { setWorkOpen(false); setShareOpen(true); } : undefined} />}
+    {workOpen && <EmployeeWorkFeedbackDialog employee={employee} scope={scope} api={api} onClose={() => { setWorkOpen(false); if (params.get("panel") === "work") { const next = new URLSearchParams(params); next.delete("panel"); setParams(next, { replace: true }); } }} onTraining={activeEdition().capabilities.employeeAutonomousTraining ? openTraining : undefined} onShare={editable ? () => { setWorkOpen(false); setShareOpen(true); } : undefined} />}
     {shareOpen && api.share && <EmployeeShareDialog assetId={employee.shareAssetId} onClose={() => setShareOpen(false)} onShare={async next => { await share.mutateAsync(next); }} busy={share.isPending} error={share.error ? colleagueFailure(share.error, t) : undefined} />}
     {copyOpen && <EmployeeCopyDialog employee={employee} scope={scope} api={api} onClose={() => setCopyOpen(false)} onCopied={copied => { setCopyOpen(false); navigate(`/w/${encodeURIComponent(workspaceId)}/my-ai?section=employees&employee=${encodeURIComponent(copied.id)}`); }} />}
     </>

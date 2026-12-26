@@ -469,3 +469,42 @@ func TestRBACMiddlewareCECoreRoutesAndEEBoundaries(t *testing.T) {
 		}
 	}
 }
+
+func TestRBACMiddlewareWorkspaceGovernanceRoutes(t *testing.T) {
+	realAuthz := rbac.NewStaticAuthorizer(rbac.EditionEE)
+	handler := RBACMiddleware(realAuthz, nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !iam.HasAuthorizerGrant(r.Context(), iam.GrantWorkspaceSettingsManage, "ws-1") {
+			http.Error(w, "missing GrantWorkspaceSettingsManage", http.StatusForbidden)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	run := func(path, body string, role iam.WorkspaceRole) int {
+		p := iam.Principal{
+			SubjectID: "u-ws", Status: iam.UserActive, PlatformRole: iam.PlatformRoleMember,
+			WorkspaceIDs: []string{"ws-1"}, Memberships: []iam.Membership{{WorkspaceID: "ws-1", Role: role}},
+		}
+		req := httptest.NewRequest(http.MethodPost, path, bytes.NewBufferString(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req.WithContext(iam.WithPrincipal(req.Context(), p)))
+		return rec.Code
+	}
+	for _, tc := range []struct {
+		name, path, body string
+		role             iam.WorkspaceRole
+		want             int
+	}{
+		{"model-policy-save admin", "/api/v1/governance/model-policy-save", `{"workspaceId":"ws-1","modelKey":"gw:m"}`, iam.WorkspaceAdmin, http.StatusOK},
+		{"model-policy-save member denied", "/api/v1/governance/model-policy-save", `{"workspaceId":"ws-1","modelKey":"gw:m"}`, iam.WorkspaceMember, http.StatusForbidden},
+		{"model-default-select admin", "/api/v1/governance/model-default-select", `{"workspaceId":"ws-1","modelKey":"gw:m"}`, iam.WorkspaceAdmin, http.StatusOK},
+		{"model-default-select member denied", "/api/v1/governance/model-default-select", `{"workspaceId":"ws-1","modelKey":"gw:m"}`, iam.WorkspaceMember, http.StatusForbidden},
+		{"connector-save nested workspace admin", "/api/v1/governance/connector-save", `{"connector":{"workspaceId":"ws-1","id":"c-1"}}`, iam.WorkspaceAdmin, http.StatusOK},
+		{"connector-save nested workspace member denied", "/api/v1/governance/connector-save", `{"connector":{"workspaceId":"ws-1","id":"c-1"}}`, iam.WorkspaceMember, http.StatusForbidden},
+		{"connector-delete admin", "/api/v1/governance/connector-delete", `{"workspaceId":"ws-1","connectorId":"c-1"}`, iam.WorkspaceAdmin, http.StatusOK},
+	} {
+		if got := run(tc.path, tc.body, tc.role); got != tc.want {
+			t.Fatalf("%s: got %d want %d", tc.name, got, tc.want)
+		}
+	}
+}

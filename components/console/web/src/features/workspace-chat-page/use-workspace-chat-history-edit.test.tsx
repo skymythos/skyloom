@@ -4,6 +4,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import * as api from "../../lib/http-api";
+import { withAssistantMessageContext } from "../../lib/assistant-message-context";
 import type { ChatConversationDetail, ChatConversationMessage } from "../../lib/types";
 import { useWorkspaceChatHistoryEdit } from "./use-workspace-chat-history-edit";
 
@@ -266,5 +267,64 @@ describe("useWorkspaceChatHistoryEdit", () => {
       instruction: "@安全审查 请检查权限与鉴权",
     }));
     expect(sendChatMessage).not.toHaveBeenCalled();
+  });
+
+  it("preserves selectedEmployeeId and assistant context envelope when editing SkyBot messages", async () => {
+    const editedUser = makeMessage({
+      id: "m-u-emp",
+      text: withAssistantMessageContext("帮我创建一个技能", {
+        title: "Skills",
+        feature: "marketplace",
+        page: {
+          pageId: "marketplace",
+          title: "Skills",
+          description: "Skills catalog",
+          feature: "marketplace",
+          help: [],
+          suggestions: [],
+          resources: [],
+          links: [],
+          view: {},
+        },
+      }),
+    });
+    const forked: ChatConversationDetail = {
+      conversation: {
+        id: "conv-fork-emp",
+        workspaceId: "ws-1",
+        userId: "u-1",
+        type: "agent_session",
+        title: "分支会话",
+        createdAt: "2026-12-01T00:01:00Z",
+        updatedAt: "2026-12-01T00:01:00Z",
+      },
+      messages: [],
+      turns: [],
+      events: [],
+    };
+    const sendChatMessage = vi.fn().mockResolvedValue(forked);
+    vi.mocked(api.forkChatConversation).mockResolvedValue(forked);
+    const { result } = renderHook(
+      () => useWorkspaceChatHistoryEdit(baseProps({
+        allMessages: [editedUser],
+        selectedEmployeeId: "emp-123",
+        sendChatMessage,
+      })),
+      { wrapper },
+    );
+
+    await act(async () => {
+      await result.current.submitEditedHistoryMessage.mutateAsync({
+        message: editedUser,
+        editedText: "帮我创建一个只读技能",
+        scope: "ws-1:conv-1",
+      });
+    });
+
+    await waitFor(() => expect(sendChatMessage).toHaveBeenCalledTimes(1));
+    const args = sendChatMessage.mock.calls[0];
+    expect(args[1]).toContain("fusion-assistant-page-context");
+    expect(args[1]).toContain("帮我创建一个只读技能");
+    expect(args[16]).toBe("emp-123");
   });
 });

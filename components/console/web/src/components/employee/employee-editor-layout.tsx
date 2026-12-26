@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
+import { activeEdition } from "../../edition";
 import { TabsList, TabsTrigger } from "../ui/tabs";
 import { useI18n } from "../use-i18n";
 
@@ -20,7 +21,7 @@ export function useEmployeeEditorSections(order: "detail" | "creation"): Employe
     training: { id: "training", title: t("employee.platform.editor.training"), description: t("employee.platform.editor.trainingHint") },
     trial: { id: "trial", title: t("employee.platform.editor.trial"), description: t("employee.platform.editor.trialHint") },
   };
-  return order === "creation"
+  return order === "creation" || !activeEdition().capabilities.employeeAutonomousTraining
     ? [sections.teach, sections.mcp, sections.trial]
     : [sections.teach, sections.mcp, sections.training, sections.trial];
 }

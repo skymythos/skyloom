@@ -69,7 +69,7 @@ func TestEmbeddedBuiltinDigestsMatchGolden(t *testing.T) {
 		}
 	}
 	authoring := AuthoringSkill()
-	const wantAuthoring = "964eca7d09811bd4010732868170822b1a7edb88082398291f5a1bc709317ad4"
+	const wantAuthoring = "6b5bf9c5fb0fd1a7b29099a105e3ff92753abe559421b282a31c4c0734de8dad"
 	if authoring.Digest != wantAuthoring {
 		t.Fatalf("AuthoringSkill digest = %q, want %q", authoring.Digest, wantAuthoring)
 	}

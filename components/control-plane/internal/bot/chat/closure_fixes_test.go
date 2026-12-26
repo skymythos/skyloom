@@ -31,6 +31,14 @@ func TestDeriveConversationStickyRecipient(t *testing.T) {
 	}); got != nil {
 		t.Fatalf("conversation targeting platform assistant = %#v, want nil", got)
 	}
+
+	builtinAssistant := &MessageAgent{Kind: "assistant", AgentAssetID: PlatformAssistantEmployeeID, SessionID: "bot-2", DisplayName: "平台助手"}
+	if got := deriveConversationStickyRecipient([]Message{
+		{Role: "user", Text: "@研发助手 hi", Recipient: emp},
+		{Role: "user", Text: "to builtin platform assistant", Recipient: builtinAssistant},
+	}); got != nil {
+		t.Fatalf("conversation targeting builtin platform assistant = %#v, want nil", got)
+	}
 }
 
 func TestEmployeeInstructionsAcceptChineseUpToMaxRunes(t *testing.T) {

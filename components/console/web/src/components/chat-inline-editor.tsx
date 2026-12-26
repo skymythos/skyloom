@@ -1,5 +1,5 @@
 import { Plug, Sparkles } from "lucide-react";
-import { forwardRef, useImperativeHandle, useLayoutEffect, useEffect, useRef, type KeyboardEventHandler, type CompositionEventHandler } from "react";
+import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEventHandler, type CompositionEventHandler } from "react";
 import { type Value, type TElement, type TText, type Point } from "platejs";
 import { Plate, PlateContent, PlateElement, createPlatePlugin, usePlateEditor, type PlateElementProps } from "platejs/react";
 import { parsePromptReferences, promptReferenceKey, type PromptCapabilityReference } from "../lib/prompt-capability-reference";
@@ -94,14 +94,57 @@ interface Props {
   onPasteFiles?: (files: File[]) => void;
 }
 
-/** Plate 管理原子引用、选区和撤销；正文以可恢复的 Markdown 保存，不重建受控输入。 */
+const hasIntactSlateDOM = (node: HTMLDivElement | null) => !node || node.querySelector('[data-slate-node="element"]') !== null;
+
+/** Plate 管理原子引用、选区和撤销；正文以可恢复的 Markdown 保存，并在外部破坏 contenteditable DOM 时安全重建。 */
 export const ChatInlineEditor = forwardRef<PromptEditorHandle, Props>((props, ref) => {
+  const [epoch, setEpoch] = useState(0);
+  const innerRef = useRef<PromptEditorHandle>(null);
+  const pendingFocusRef = useRef(false);
+  const remountingRef = useRef(false);
+  const remount = (restoreFocus: boolean) => {
+    remountingRef.current = true;
+    if (restoreFocus) pendingFocusRef.current = true;
+    setEpoch((n) => n + 1);
+  };
+  useLayoutEffect(() => {
+    remountingRef.current = false;
+    if (pendingFocusRef.current) {
+      pendingFocusRef.current = false;
+      innerRef.current?.focus();
+    }
+  }, [epoch]);
+  useImperativeHandle(ref, () => ({
+    focus: () => {
+      if (remountingRef.current || !innerRef.current) pendingFocusRef.current = true;
+      else innerRef.current.focus();
+    },
+    get value() { return innerRef.current?.value ?? props.value; },
+    get selectionStart() { return innerRef.current?.selectionStart ?? props.value.length; },
+    setSelectionRange: (start, end) => innerRef.current?.setSelectionRange(start, end),
+  }), [props.value]);
+  return <div key={epoch}><ChatInlineEditorCore {...props} ref={innerRef} onCorruptDOM={remount} /></div>;
+});
+ChatInlineEditor.displayName = "ChatInlineEditor";
+
+const ChatInlineEditorCore = forwardRef<PromptEditorHandle, Props & { onCorruptDOM: (restoreFocus: boolean) => void }>((props, ref) => {
   const root = useRef<HTMLDivElement>(null);
   const editor = usePlateEditor({ plugins: [ReferencePlugin], value: promptDocument(props.value, props.references, props.mention) });
   const latest = useRef(props); latest.current = props;
   const syncing = useRef(false);
   const alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const syncedValueRef = useRef(serializePromptDocument(editor.children));
+  const pendingPropSyncRef = useRef(false);
+  if (props.value !== syncedValueRef.current) {
+    pendingPropSyncRef.current = true;
+  }
+  useLayoutEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const failOverToRemount = (restoreFocus: boolean) => {
+    if (!alive.current) return;
+    alive.current = false;
+    syncing.current = true;
+    latest.current.onCorruptDOM(restoreFocus);
+  };
   const identity = props.references.map(promptReferenceKey).join("\0");
   const selectSafe = (target: Parameters<typeof editor.tf.select>[0]) => {
     try {
@@ -131,8 +174,18 @@ export const ChatInlineEditor = forwardRef<PromptEditorHandle, Props>((props, re
     }
   };
   useLayoutEffect(() => {
+    if (!alive.current) return;
+    const restoreFocus = typeof document !== "undefined" && Boolean(root.current?.contains(document.activeElement));
+    if (!hasIntactSlateDOM(root.current)) {
+      failOverToRemount(restoreFocus);
+      return;
+    }
     const expected = promptDocument(props.value, props.references, props.mention);
-    if (serializePromptDocument(editor.children) === props.value && documentMentionKey(editor.children) === documentMentionKey(expected) && JSON.stringify(documentReferenceKeys(editor.children)) === JSON.stringify(documentReferenceKeys(expected))) return;
+    if (serializePromptDocument(editor.children) === props.value && documentMentionKey(editor.children) === documentMentionKey(expected) && JSON.stringify(documentReferenceKeys(editor.children)) === JSON.stringify(documentReferenceKeys(expected))) {
+      syncedValueRef.current = props.value;
+      pendingPropSyncRef.current = false;
+      return;
+    }
     const prevText = serializePromptDocument(editor.children);
     const offset = pointOffset(editor.children, editor.selection?.focus);
     const addedMentionPrefix = documentMentionKey(editor.children) !== documentMentionKey(expected) && documentMentionKey(expected)
@@ -140,10 +193,17 @@ export const ChatInlineEditor = forwardRef<PromptEditorHandle, Props>((props, re
       : 0;
     const hadSelection = Boolean(editor.selection);
     syncing.current = true;
-    try { editor.tf.deselect(); } catch {}
-    editor.tf.withNewBatch(() => editor.tf.setValue(expected));
-    if (hadSelection || (typeof document !== "undefined" && root.current?.contains(document.activeElement))) {
-      selectSafe(offsetPoint(editor.children, Math.min(offset + addedMentionPrefix, props.value.length)));
+    try {
+      try { editor.tf.deselect(); } catch {}
+      editor.tf.withNewBatch(() => editor.tf.setValue(expected));
+      if (hadSelection || restoreFocus) {
+        selectSafe(offsetPoint(editor.children, Math.min(offset + addedMentionPrefix, props.value.length)));
+      }
+      syncedValueRef.current = serializePromptDocument(editor.children);
+      pendingPropSyncRef.current = false;
+    } catch {
+      failOverToRemount(restoreFocus);
+      return;
     }
     syncing.current = false;
   }, [editor, props.value, props.references, props.mention, identity]);
@@ -161,15 +221,28 @@ export const ChatInlineEditor = forwardRef<PromptEditorHandle, Props>((props, re
   }), [editor]);
   // Slate 内联 opacity=0.333 会再次淡化语义提示色；仅覆盖提示透明度，定位和选区仍由编辑器管理。
   return <Plate editor={editor} readOnly={props.disabled}
-    onSelectionChange={({ selection }) => { if (!syncing.current && selection) latest.current.onCaretChange(pointOffset(editor.children, selection.focus)); }}
+    onSelectionChange={({ selection }) => { if (alive.current && !syncing.current && !pendingPropSyncRef.current && selection) latest.current.onCaretChange(pointOffset(editor.children, selection.focus)); }}
     onValueChange={({ value }) => {
       const serialized = serializePromptDocument(value);
-      if (alive.current && !syncing.current && serialized !== latest.current.value && serialized === serializePromptDocument(editor.children)) {
+      if (
+        alive.current &&
+        !syncing.current &&
+        !pendingPropSyncRef.current &&
+        serialized !== syncedValueRef.current &&
+        serialized !== latest.current.value &&
+        serialized === serializePromptDocument(editor.children)
+      ) {
+        syncedValueRef.current = serialized;
         latest.current.onChange(serialized, pointOffset(value, editor.selection?.focus), documentReferenceKeys(value), documentMentionKey(value));
       }
     }}>
     <PlateContent data-interaction-draft ref={root} id={props.id} role="textbox" aria-multiline="true" aria-label={props.ariaLabel} aria-disabled={props.disabled} aria-controls={props.controls} aria-describedby={props.describedBy} aria-activedescendant={props.activeDescendant}
       placeholder={props.placeholder} className="block max-h-40 min-h-12 w-full min-w-0 overflow-y-auto whitespace-pre-wrap break-words bg-transparent px-1 text-chat leading-6 text-foreground outline-none [&_[data-slate-placeholder]]:text-muted-foreground [&_[data-slate-placeholder]]:opacity-100!"
+      onInput={() => {
+        if (alive.current && !syncing.current && !hasIntactSlateDOM(root.current)) {
+          failOverToRemount(typeof document !== "undefined" && Boolean(root.current?.contains(document.activeElement)));
+        }
+      }}
       onFocus={() => { if (!editor.selection) selectSafe(offsetPoint(editor.children, props.value.length)); }}
       onKeyUp={event => { if (/^(Arrow|Home|End)/.test(event.key) || ((event.metaKey || event.ctrlKey) && event.key === "a")) syncDOMSelection(); }} onPointerUp={syncDOMSelection} onBlur={syncDOMSelection}
       onKeyDown={event => {
@@ -197,4 +270,4 @@ export const ChatInlineEditor = forwardRef<PromptEditorHandle, Props>((props, re
       onCut={event => { if (!editor.selection) return; event.preventDefault(); event.clipboardData.setData("text/plain", serializePromptDocument(editor.api.fragment())); editor.tf.withNewBatch(() => editor.tf.deleteFragment()); return true; }} />
   </Plate>;
 });
-ChatInlineEditor.displayName = "ChatInlineEditor";
+ChatInlineEditorCore.displayName = "ChatInlineEditorCore";

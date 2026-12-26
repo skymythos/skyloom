@@ -33,6 +33,7 @@ export const skillLifecycleMessages = {
   "skill.lifecycle.unpublishedDraftBadge": { "zh-CN": "草稿快照 · 未发布", en: "Draft snapshot · Unpublished" },
   "skill.lifecycle.hasUnpublishedChangesBadge": { "zh-CN": "含未发布修改", en: "Unpublished changes" },
   "skill.lifecycle.snapshotBanner": { "zh-CN": "当前运行的是自动保存的临时快照版本，尚无对应正式版本号。建议点击右侧按钮发布正式版本。", en: "Running an auto-saved snapshot without a formal version. Publish a formal version for stable references." },
+  "skill.lifecycle.hasUnpublishedChangesBanner": { "zh-CN": "当前草稿包含未发布修改（线上正式版本为 {{version}}）。验证无误后可发布新正式版本。", en: "This draft contains unpublished changes (current published version: {{version}}). Publish a new version when ready." },
   "skill.lifecycle.publishFormalVersion": { "zh-CN": "发布正式版本", en: "Publish formal version" },
   "skill.lifecycle.syncHint": { "zh-CN": "同步仓库内容后立即生效", en: "Repository updates take effect after synchronization" },
   "skill.lifecycle.sync": { "zh-CN": "同步", en: "Synchronize" },

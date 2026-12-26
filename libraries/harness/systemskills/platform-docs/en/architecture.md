@@ -16,13 +16,13 @@ SkyMythos is architected around three structural separations: **Control Plane vs
 | Knowledge Data Plane | LightRAG & 3-Tier Embedding Service | Parses, chunks, embeds, and indexes published document revisions | Serves retrieval compute only; access decisions always remain with the Control Plane |
 | Persistence & Telemetry | PostgreSQL, RunJournal v2 / SQLite Journal, Git, S3 Storage, OTel + GreptimeDB | Stores authoritative domain state, durable pause/resume journals (`RunJournal v2`), thread checkpoints, Git commits, artifacts, and traces | Cancellation acceptance, process exit, and business acceptance are recorded separately |
 
-## Input Freezing, Artifact Handoff & Fusion Resume
+## Input Freezing, Artifact Handoff & Targeted Resume
 
 To eliminate long-context drift and destructive retries in engineering workflows, SkyMythos relies on three deterministic mechanisms:
 
 1. **Frozen Specifications (`TaskSpec` & `CapabilityLock`)**: Before execution starts, the Control Plane resolves requirements, repository, base branch, Flow snapshot, model bindings, and exact Skill/MCP digests into an immutable `TaskSpec` (with zero plaintext secrets). Active runs never silently pick up unreviewed draft edits.
 2. **Contractual Stage Handoff (`Artifact` & `Unit Gate`)**: Each WorkNode executes in its own isolated Agent Session. Beyond narrative summaries (`result.md`), stages communicate via explicit `artifacts.json` manifests and deterministic `Unit Gate` commands (tests, linters, schema checks).
-3. **Generation-Based Recovery (`Fusion Resume`)**: When a stage fails a gate or requires human steering, all prior Attempts and evidence remain intact. Users or Gate Decisions invoke `Fusion Resume` from a chosen WorkNode to spin up a new Execution Generation and rerun only the affected subgraph.
+3. **Generation-Based Recovery (`Targeted Resume`)**: When a stage fails a gate or requires human steering, all prior Attempts and evidence remain intact. Users or Gate Decisions invoke `Targeted Resume` from a chosen WorkNode to spin up a new Execution Generation and rerun only the affected subgraph.
 
 ## Real-Time Authorized Knowledge Recall
 

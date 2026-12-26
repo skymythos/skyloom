@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { activeEdition } from "../../edition";
 import { useI18n } from "../../components/use-i18n";
 import { PageState } from "../../components/product/page";
 import { Button } from "../../components/ui/button";
@@ -25,13 +26,15 @@ export function EmployeeWorkspace({
 }) {
   const { t } = useI18n();
   const sections = useEmployeeEditorSections("detail");
+  const trainingEnabled = activeEdition().capabilities.employeeAutonomousTraining;
+  const activeTab = !trainingEnabled && tab === "training" ? "teach" : tab;
   return (
-    <Tabs value={tab} onValueChange={value => onTab(value as EmployeeEditorTab)} className="min-w-0">
-      <EmployeeEditorNavigation items={sections} active={tab} label={t("employee.platform.detailTabs")} />
+    <Tabs value={activeTab} onValueChange={value => onTab(value as EmployeeEditorTab)} className="min-w-0">
+      <EmployeeEditorNavigation items={sections} active={activeTab} label={t("employee.platform.detailTabs")} />
       <EmployeeEditorBody>
         <TabsContent value="teach" className="min-w-0">{teach}</TabsContent>
         <TabsContent value="mcp" className="min-w-0">{mcp}</TabsContent>
-        <TabsContent value="training" className="min-w-0">{training}</TabsContent>
+        {trainingEnabled && <TabsContent value="training" className="min-w-0">{training}</TabsContent>}
         <TabsContent value="trial" className="min-w-0">{trial}</TabsContent>
       </EmployeeEditorBody>
     </Tabs>

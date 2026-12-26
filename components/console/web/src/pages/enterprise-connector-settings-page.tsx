@@ -1,4 +1,4 @@
-import { LocalizedError } from "../lib/i18n-errors";
+import { formatTranslatedError, LocalizedError } from "../lib/i18n-errors";
 import { copyTextOrThrow } from "../lib/clipboard";
 import type { Translator } from "../lib/i18n";
 import { useI18n } from "../components/use-i18n";
@@ -377,7 +377,7 @@ export function EnterpriseConnectorSettingsPage({ organization, onChangeOrganiza
 	const actionError = save.isError
 		? autoActivationError
 			? activationErrorCopy(t, autoActivationError.cause)
-			: imOnly(provider) && !(save.error instanceof HTTPClientError && save.error.code === "enterprise_connector.revision_conflict")
+			: imOnly(provider) && !(save.error instanceof HTTPClientError && ["enterprise_connector.revision_conflict", "enterprise_connector.im_app_already_bound"].includes(save.error.code))
 				? t("settings.enterpriseConnectorSettingsPage.imSaveFailed")
 				: saveErrorCopy(t, save.error)
 		: activate.isError
@@ -550,15 +550,14 @@ function validPublicBaseURL(value: string) {
 
 function saveErrorCopy(t: Translator, error: unknown) {
 	if (!(error instanceof HTTPClientError)) return t("settings.enterpriseConnectorSettingsPage.theServiceIsTemporarilyUnavailableTryAgainLater");
-	if (error.code === "enterprise_connector.revision_conflict" || error.status === 409) {
-		return t("settings.enterpriseConnectorSettingsPage.anotherAdministratorChangedTheConfigurationReloadAndMergeYour");
-	}
 	switch (error.code) {
+		case "enterprise_connector.im_app_already_bound": return formatTranslatedError(t, error);
+		case "enterprise_connector.revision_conflict": return t("settings.enterpriseConnectorSettingsPage.anotherAdministratorChangedTheConfigurationReloadAndMergeYour");
 		case "enterprise_connector.credentials_rejected": return t("settings.enterpriseConnectorSettingsPage.theProviderRejectedTheAppIdOrAppSecret");
 		case "enterprise_connector.scope_missing": return t("settings.enterpriseConnectorSettingsPage.credentialsAreValidButTenantTenantReadonlyPermissionIs");
 		case "enterprise_connector.provider_unavailable": return t("settings.enterpriseConnectorSettingsPage.theControlPlaneCannotReachTheProviderCredentialsHave");
 		case "enterprise_connector.secret_unavailable": return t("settings.enterpriseConnectorSettingsPage.noAppSecretIsAvailableEnterItAndSave");
-		default: return t("settings.enterpriseConnectorSettingsPage.checkApplicationCredentialsAndThePublicUrlThenTry");
+		default: return error.status === 409 ? t("settings.enterpriseConnectorSettingsPage.anotherAdministratorChangedTheConfigurationReloadAndMergeYour") : t("settings.enterpriseConnectorSettingsPage.checkApplicationCredentialsAndThePublicUrlThenTry");
 	}
 }
 

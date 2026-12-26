@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AutopilotManagedAgent } from "../../api/generated/models";
 import * as autopilotApi from "../../api/generated/autopilot/autopilot";
+import { AUTH_ME_QUERY_KEY } from "../../lib/auth-api";
 import { MockFusionAgentsApi } from "../../lib/fusion-agents/test/mock-api";
 import { FusionAgentsRoutes } from "./routes";
 
@@ -41,6 +42,7 @@ function sampleAgent(overrides: Partial<AutopilotManagedAgent> = {}): AutopilotM
     mcpBindings: [{ mcpId: "mcp-ops", credentialMode: "workspace", toolPolicies: { restart_pod: "ask" } }],
     memory: { keepPerUserHistory: true, extractSharedInsights: false },
     channels: { openApiEnabled: true, imEnabled: false },
+    createdBy: "u-owner",
     createdAt: "2026-12-04T10:00:00Z",
     updatedAt: "2026-12-04T10:00:00Z",
     ...overrides,
@@ -49,6 +51,12 @@ function sampleAgent(overrides: Partial<AutopilotManagedAgent> = {}): AutopilotM
 
 function renderAgentsRoute(initialPath: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(AUTH_ME_QUERY_KEY, {
+    userId: "u-owner",
+    displayName: "Owner",
+    platformRole: "member",
+    workspaceMemberships: [{ workspaceId: "ws-1", role: "member" }],
+  });
   const api = new MockFusionAgentsApi({ stepMs: 0 });
   return render(
     <QueryClientProvider client={client}>

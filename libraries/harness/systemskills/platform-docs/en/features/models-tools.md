@@ -66,4 +66,4 @@ Once configured, validate connectivity incrementally:
 
 1. Send a basic prompt in SkyBot to confirm LLM Gateway routing and credentials.
 2. Read an authorized repository file or query an indexed knowledge document to verify tool and retrieval paths.
-3. If the model responds but tools or knowledge fail, diagnose credentials in [Marketplace & Connectors](en/features/marketplace-connectors.md) or follow [Troubleshooting & Diagnostics](en/faq-troubleshooting/troubleshooting.md).
+3. If the model responds but tools or knowledge fail, diagnose credentials in [Capabilities & Connectors](en/features/marketplace-connectors.md) or follow [Troubleshooting & Diagnostics](en/faq-troubleshooting/troubleshooting.md).

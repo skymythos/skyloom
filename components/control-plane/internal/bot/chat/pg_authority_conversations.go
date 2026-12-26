@@ -242,13 +242,8 @@ func buildPGConversationDetail(conv Conversation, records pgDetailRecords) Conve
 		}
 	}
 	applyPGConversationDetailStatus(&conv, stats, proposals)
-	return ConversationDetail{
-		Conversation: conv,
-		Messages:     msgs,
-		Turns:        turns,
-		Events:       events,
-		Proposals:    proposals,
-	}
+	conv.StickyRecipient = deriveConversationStickyRecipient(msgs)
+	return ConversationDetail{Conversation: conv, Messages: msgs, Turns: turns, Events: events, Proposals: proposals}
 }
 
 func (r *LocalConversationRepository) preparePGConversation(ctx context.Context, conv Conversation) (Conversation, error) {

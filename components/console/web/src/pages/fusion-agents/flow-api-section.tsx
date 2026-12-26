@@ -17,8 +17,8 @@ function automationEndpoints(flow: FlowDefinition, t: ReturnType<typeof useI18n>
       title: t("openApiKeys.endpoint.runCreateTitle"),
       description: t("openApiKeys.endpoint.runCreateDesc"),
       curlExample: [
-        `curl -X POST "$FUSION_URL/api/v1/agent-flows/run-create" \\`,
-        `  -H "Authorization: Bearer $FUSION_OPENAPI_KEY" \\`,
+        `curl -X POST "$SKYMYTHOS_URL/api/v1/agent-flows/run-create" \\`,
+        `  -H "Authorization: Bearer $SKYMYTHOS_OPENAPI_KEY" \\`,
         `  -H "Idempotency-Key: $(uuidgen)" \\`,
         `  -H "Content-Type: application/json" \\`,
         `  -d '${body}'`,
@@ -31,8 +31,8 @@ function automationEndpoints(flow: FlowDefinition, t: ReturnType<typeof useI18n>
       title: t("openApiKeys.endpoint.runReceiptTitle"),
       description: t("openApiKeys.endpoint.runReceiptDesc"),
       curlExample: [
-        `curl -G "$FUSION_URL/api/v1/agent-flows/run-receipt" \\`,
-        `  -H "Authorization: Bearer $FUSION_OPENAPI_KEY" \\`,
+        `curl -G "$SKYMYTHOS_URL/api/v1/agent-flows/run-receipt" \\`,
+        `  -H "Authorization: Bearer $SKYMYTHOS_OPENAPI_KEY" \\`,
         `  --data-urlencode "workspaceId=${flow.workspaceId}" \\`,
         `  --data-urlencode "requestId=<REQUEST_ID>"`,
       ].join("\n"),
@@ -44,8 +44,8 @@ function automationEndpoints(flow: FlowDefinition, t: ReturnType<typeof useI18n>
       title: t("openApiKeys.endpoint.runGetTitle"),
       description: t("openApiKeys.endpoint.runGetDesc"),
       curlExample: [
-        `curl -H "Authorization: Bearer $FUSION_OPENAPI_KEY" \\`,
-        `  "$FUSION_URL/api/v1/cowork/run-get?workspaceId=${ws}&runId=<RUN_ID>"`,
+        `curl -H "Authorization: Bearer $SKYMYTHOS_OPENAPI_KEY" \\`,
+        `  "$SKYMYTHOS_URL/api/v1/cowork/run-get?workspaceId=${ws}&runId=<RUN_ID>"`,
       ].join("\n"),
     },
     {
@@ -55,8 +55,8 @@ function automationEndpoints(flow: FlowDefinition, t: ReturnType<typeof useI18n>
       title: t("openApiKeys.endpoint.runListTitle"),
       description: t("openApiKeys.endpoint.runListDesc"),
       curlExample: [
-        `curl -H "Authorization: Bearer $FUSION_OPENAPI_KEY" \\`,
-        `  "$FUSION_URL/api/v1/cowork/run-list?workspaceId=${ws}&definitionId=${encodeURIComponent(flow.id)}&page=1&size=20"`,
+        `curl -H "Authorization: Bearer $SKYMYTHOS_OPENAPI_KEY" \\`,
+        `  "$SKYMYTHOS_URL/api/v1/cowork/run-list?workspaceId=${ws}&definitionId=${encodeURIComponent(flow.id)}&page=1&size=20"`,
       ].join("\n"),
     },
   ];

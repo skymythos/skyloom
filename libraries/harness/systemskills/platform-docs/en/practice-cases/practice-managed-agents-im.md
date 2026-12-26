@@ -30,7 +30,7 @@ Open **`Managed Agents → Shared Resources → Environments`** (`agents/environ
 
 ### 3. Tier MCP Tool Gates (`Allow` / `Ask` / `Deny`) and Credentials
 
-In Step 2 of the wizard, attach Marketplace MCP servers and configure both credential mode and per-tool policies:
+In Step 2 of the wizard, attach Capabilities MCP servers and configure both credential mode and per-tool policies:
 - **Credential mode**: OAuth and enterprise connector MCPs require **OBO (On-Behalf-Of)** delegation. For other MCPs that support shared credentials, use **Workspace** mode with a workspace environment. Only Feishu and Lark support per-user OBO mapping in IM. Callers must bind and authorize their accounts. Unattended group schedules and delegations do not support OBO.
 - **Tool gate policies**:
   - **`Allow`** for safe read-only retrieval and ticket status lookups.

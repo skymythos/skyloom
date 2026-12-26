@@ -1,9 +1,10 @@
 import { createPortal } from "react-dom";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Settings2 } from "lucide-react";
 import { useI18n } from "../use-i18n";
 import { Button } from "./button";
 import { SelectionPopover, SelectionPopoverContent, PopoverTrigger } from "./popover";
+import { ComposerToolbarDismissContext, useComposerToolbarDismissSignal } from "./overlay-layer-context";
 import { cn } from "../../lib/utils";
 import { AssistantComposer, type AssistantComposerProps } from "../assistant-ui/assistant-composer";
 
@@ -31,12 +32,7 @@ export function ConversationComposer({ className, children, queue, toolbar, foot
   </div>;
 }
 
-const ComposerToolbarDismissContext = createContext(0);
-
-/** 当工具栏跨紧凑断点或外层设置 Popover 关闭时递增，通知内层受控 Popover 立即收起，避免宿主隐藏后锚点归零漂移。 */
-export function useComposerToolbarDismissSignal(): number {
-  return useContext(ComposerToolbarDismissContext);
-}
+export { useComposerToolbarDismissSignal };
 
 export function ConversationComposerToolbar({ leading, trailing }: { leading?: ReactNode; trailing?: ReactNode }) {
   const { t } = useI18n();
@@ -75,7 +71,7 @@ export function ConversationComposerToolbar({ leading, trailing }: { leading?: R
     if (!nextOpen) setDismissSignal((count) => count + 1);
   }, []);
   const preventNestedPopoverDismiss = (event: { target: EventTarget | null; preventDefault: () => void }) => {
-    if (event.target instanceof Element && event.target.closest('[data-slot="popover-content"]')) {
+    if (event.target instanceof Element && event.target.closest('[data-slot="popover-content"], [data-slot="select-content"], [data-slot="dropdown-menu-content"]')) {
       event.preventDefault();
     }
   };

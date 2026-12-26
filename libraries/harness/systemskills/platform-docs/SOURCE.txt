@@ -1,6 +1,6 @@
 version: 0.6.1
 source_repo: skymythos-website
-source_commit: 585c204
+source_commit: e24186b
 docs_zh: 53
 docs_en: 53
 sync_command: python3 scripts/sync-platform-docs.py

@@ -9,7 +9,7 @@ The real payoff of an enterprise AI Harness is not a single lucky run—it is **
 ## Goal & Prerequisites
 
 - **Expected Deliverable**: A configured "API Convention Reviewer" AI Employee paired with a reusable workspace `Skill` for teammates.
-- **Prerequisites**: At least one completed SkyBot or engineering run with verified results, plus permission to author AI Employees and Marketplace assets.
+- **Prerequisites**: At least one completed SkyBot or engineering run with verified results, plus permission to author AI Employees and Capabilities assets.
 
 ## Step-by-Step Walkthrough
 

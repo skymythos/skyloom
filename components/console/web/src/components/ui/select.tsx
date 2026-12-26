@@ -1,9 +1,9 @@
 import { useInteractionBlocked } from "./interaction-boundary";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
-import { forwardRef, useId, type ComponentPropsWithoutRef, type ElementRef, type ReactNode } from "react";
+import { forwardRef, useEffect, useId, useRef, useState, type ComponentPropsWithoutRef, type ElementRef, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
-import { useOverlayLayer } from "./overlay-layer-context";
+import { useComposerToolbarDismissSignal, useOverlayLayer } from "./overlay-layer-context";
 
 export const Select = SelectPrimitive.Root;
 export const SelectValue = SelectPrimitive.Value;
@@ -198,8 +198,19 @@ export function SelectControl({
   triggerClassName?: string;
   onChange: (value: string) => void;
 }) {
+  const dismissSignal = useComposerToolbarDismissSignal();
+  const [open, setOpen] = useState(false);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const prevDismissRef = useRef(dismissSignal);
+  useEffect(() => {
+    if (prevDismissRef.current === dismissSignal) return;
+    prevDismissRef.current = dismissSignal;
+    if (!openRef.current) return;
+    setOpen(false);
+  }, [dismissSignal]);
   return (
-    <Select disabled={disabled} value={value} onValueChange={next => {
+    <Select open={open} onOpenChange={setOpen} disabled={disabled} value={value} onValueChange={next => {
       // Radix 的隐藏 select 在新候选尚未注册时会回传空值；候选更新不能清除受控值。
       if (next !== value && options.some(option => option.value === next && !option.disabled)) onChange(next);
     }}>

@@ -63,6 +63,33 @@ func TestPostgresHistoryBudgetIncludesRecoveredContent(t *testing.T) {
 	}
 }
 
+func TestPostgresHistoryAssistantChatGetConversationPageCommits(t *testing.T) {
+	r, _, workspace, user := newPostgresFixture(t, "assistant-chat-history")
+	s, err := workspaceagent.New(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, err := s.StartTurn(t.Context(), workspaceagent.StartTurnRequest{
+		UserID: user, WorkspaceID: workspace, ConversationType: workspaceagent.ConversationTypeAssistantChat,
+		Text: "帮我创建受管 Agent", IdempotencyKey: "rc-page-1",
+		PersonalMemorySnapshotID: "snapshot", PersonalMemorySnapshotSHA256: snapshotSHA256, Model: testModelLock,
+	})
+	if err != nil {
+		t.Fatalf("StartTurn assistant_chat: %v", err)
+	}
+	_, err = r.PoolForTest().Exec(t.Context(), `INSERT INTO workspace_chat_messages(id,conversation_id,role,text,created_at,delivered_at) VALUES('rc-assistant-1',$1,'assistant','草稿已准备',now()+interval '1 second',now()+interval '1 second')`, started.Conversation.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	detail, err := s.GetConversationPage(t.Context(), user, workspace, started.Conversation.ID, api.HistoryQuery{Limit: 50})
+	if err != nil {
+		t.Fatalf("GetConversationPage assistant_chat failed: %v", err)
+	}
+	if detail.Conversation.ID != started.Conversation.ID || detail.Conversation.StickyRecipient != nil {
+		t.Fatalf("unexpected assistant_chat conversation detail: %+v", detail.Conversation)
+	}
+}
+
 type hostedHistoryFixture struct {
 	repository      *workspaceagent.PostgresRepository
 	service         *workspaceagent.Service

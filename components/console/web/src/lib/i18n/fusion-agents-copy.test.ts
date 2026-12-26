@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { messages } from "./catalog-source";
 import { feedbackMessages } from "./feedback";
@@ -71,5 +71,35 @@ describe("Fusion Agents copy", () => {
     const titleMatch = html.match(/<title>([^<]*)<\/title>/i);
     expect(titleMatch?.[1]).toBe("SkyMythos");
     expect(titleMatch?.[1]).not.toMatch(/fusion/i);
+  });
+
+  it("removes legacy Fusion and Marketplace navigation copy from IDE extension and platform docs", () => {
+    const extPkg = readFileSync(new URL("../../../../../agent-runner/extensions/fusion-workspace/package.json", import.meta.url), "utf8");
+    const extJs = readFileSync(new URL("../../../../../agent-runner/extensions/fusion-workspace/extension.js", import.meta.url), "utf8");
+    const skillMd = readFileSync(new URL("../../../../../../libraries/harness/systemskills/platform-docs/SKILL.md", import.meta.url), "utf8");
+    const enMarket = readFileSync(new URL("../../../../../../libraries/harness/systemskills/platform-docs/en/features/marketplace-connectors.md", import.meta.url), "utf8");
+    const zhArch = readFileSync(new URL("../../../../../../libraries/harness/systemskills/platform-docs/zh/architecture.md", import.meta.url), "utf8");
+
+    expect(extPkg).not.toMatch(/Fusion Workspace|添加到 Fusion|Fusion 项目/);
+    expect(extJs).not.toMatch(/Fusion 对话|Fusion 项目/);
+    expect(skillMd).not.toMatch(/Fusion Resume|\bMarketplace\b/);
+    expect(enMarket).not.toMatch(/Open \*\*Marketplace\*\*|\bMarketplace\b/);
+    expect(zhArch).not.toMatch(/Fusion Resume/);
+  });
+
+  it("uses SKYMYTHOS_* instead of legacy FUSION_* variables in OpenAPI and webhook examples", () => {
+    const sharedSamples = [
+      "../../pages/knowledge-base-openapi-tab.tsx",
+      "../../pages/fusion-agents/flow-api-section.tsx",
+      "../fusion-agents/flow-rules.ts",
+    ];
+    for (const rel of sharedSamples) {
+      const text = readFileSync(new URL(rel, import.meta.url), "utf8");
+      expect(text, rel).not.toMatch(/\$FUSION_/);
+    }
+    const eeGuideUrl = new URL("../../pages/knowledge-sync/api-guide.tsx", import.meta.url);
+    if (existsSync(eeGuideUrl)) {
+      expect(readFileSync(eeGuideUrl, "utf8")).not.toMatch(/\$FUSION_/);
+    }
   });
 });

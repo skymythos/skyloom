@@ -37,4 +37,4 @@ For MCP connectors, inspect the list of exposed tools, descriptions, and paramet
 - **Missing Connector Prompt**: If an AI employee, Skill, or Flow requires a `Connector Slot` you have not yet authorized, SkyMythos surfaces an explicit connection prompt rather than falling back to another user's credentials.
 - **Refresh, Rotation & Revocation**: When a token expires or status fails to load, refresh authoritative status and re-authorize. Revoking a grant blocks all new requests immediately, though prior completed external writes cannot be undone automatically.
 
-To learn how Skills and MCP definitions are packaged and version-pinned, read [Skills & Capability Marketplace](en/features/marketplace-connectors.md).
+To learn how Skills and MCP definitions are packaged and version-pinned, read [Skills & Capability Capabilities](en/features/marketplace-connectors.md).

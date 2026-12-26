@@ -15,6 +15,13 @@ describe("Feishu feedback round 2 helpers", () => {
     });
     expect(formatConsoleError("zh-CN", agentErr)).toContain("账单查询助手");
 
+    const tracedAgentErr = Object.assign(new Error("conflict"), {
+      status: 409,
+      code: "enterprise_connector.im_app_already_bound",
+      data: { traceId: "tr-1", details: { holderKind: "managed_agent", holderName: "财务助手", holderId: "agent-2" } },
+    });
+    expect(formatConsoleError("zh-CN", tracedAgentErr)).toContain("财务助手");
+
     const platformErr = Object.assign(new Error("already bound to platform shared IM connector"), {
       status: 409,
       code: "autopilot.im_app_already_bound",

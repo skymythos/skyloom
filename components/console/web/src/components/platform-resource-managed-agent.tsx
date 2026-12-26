@@ -8,7 +8,8 @@ import {
 } from "../lib/autopilot/managed-agent-draft";
 import type { PlatformResourceFormProps } from "../lib/platform-resource-draft";
 import { describeError } from "../lib/query-feedback";
-import { ManagedAgentStepDefine } from "./fusion-agents/managed-agent-step-define";
+import { useAgentCapabilityCatalog } from "../pages/agent-capability-data";
+import { ManagedAgentStepDefine, normalizeMcpBindingsForCatalog } from "./fusion-agents/managed-agent-step-define";
 import { Button } from "./ui/button";
 import { SaveButton } from "./ui/save-button";
 import { Textarea } from "./ui/textarea";
@@ -43,6 +44,7 @@ export function PlatformResourceManagedAgent(props: PlatformResourceFormProps) {
   const { t } = useI18n();
   const parsed = parseManagedAgentProposalSource(props.source);
   const saveMutation = useSaveManagedAgent(props.workspaceId);
+  const capabilityCatalog = useAgentCapabilityCatalog(props.workspaceId);
   const [validationError, setValidationError] = useState("");
   const [draft, setDraft] = useState<AutopilotManagedAgent>(() => {
     const base = emptyPlatformManagedAgent(props.workspaceId);
@@ -97,6 +99,7 @@ export function PlatformResourceManagedAgent(props: PlatformResourceFormProps) {
           responsibility: draft.responsibility?.trim(),
           model: draft.model?.trim(),
           instructions: draft.instructions?.trim(),
+          mcpBindings: normalizeMcpBindingsForCatalog(draft.mcpBindings, capabilityCatalog.data ?? []),
         },
         expectedRevision: 0,
       },

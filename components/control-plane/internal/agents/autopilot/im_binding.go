@@ -25,6 +25,10 @@ var supportedIMRules = map[string]imCredentialRule{
 	"dingtalk": {required: []string{"appKey", "appSecret", "robotCode"}, idKey: "appKey"},
 }
 
+type imClaimPrechecker interface {
+	checkIMAppClaim(ctx context.Context, workspaceID, agentID, provider, providerFamily, appID string) error
+}
+
 // BindIMChannel 校验企业 IM 平台机器人凭据、以平台 AEAD 加密落库并同步脱敏摘要到 ManagedAgent。
 func (s *Service) BindIMChannel(ctx context.Context, p iam.Principal, workspaceID, agentID string, input BindIMChannelInput) (ManagedAgent, error) {
 	if err := s.requireAgentAccess(p, workspaceID, true); err != nil {
@@ -40,6 +44,11 @@ func (s *Service) BindIMChannel(ctx context.Context, p iam.Principal, workspaceI
 	agent, err := s.Store.GetAgent(ctx, workspaceID, agentID)
 	if err != nil {
 		return ManagedAgent{}, err
+	}
+	if checker, ok := s.Store.(imClaimPrechecker); ok {
+		if err := checker.checkIMAppClaim(ctx, workspaceID, agentID, provider, imProviderFamily(provider), creds[rule.idKey]); err != nil {
+			return ManagedAgent{}, err
+		}
 	}
 	verified, err := s.verifyIMCredentials(ctx, provider, rule, creds)
 	if err != nil {

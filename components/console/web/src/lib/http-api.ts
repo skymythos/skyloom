@@ -59,7 +59,7 @@ import { mapSkillDraft, type RawSkillDraft, type RawSkillDraftSummary } from "./
 export { publishSkillDraft } from "./api/skill-draft-api";
 import {
   accountProfileGet, accountProfileSave, adminTeamDeleteUser, adminTeamSetPlatformRole, adminTeamSetUserStatus,
-  adminWorkspaceArchive, adminWorkspaceCreate, adminWorkspaceList, adminWorkspaceRestore, organizationCreate,
+  adminWorkspaceArchive, adminWorkspaceCreate, adminWorkspaceRestore, organizationCreate,
   organizationList, requirementSourceListAvailable,
 } from "../api/generated/identity/identity";
 import {
@@ -86,7 +86,7 @@ import {
   enterpriseConnectorMessageStatus, enterpriseConnectorSave, enterpriseConnectorVerifyCredentials,
   experienceResourceList, experienceResourceSave, gitConnectorAdminList, gitConnectorGetIssue,
   gitConnectorResolveRepository, gitConnectorSave, gitOAuthBegin, gitOAuthConfig, gitOAuthConfigSave,
-  governanceConnectorList, governanceConnectorSave, governanceModelPolicyList,
+  governanceConnectorSave,
   llmAgentModelGet, llmAgentModelSelect, llmGatewayDelete, llmGatewayDiscoverModels, llmGatewayGet,
   llmGatewaySave, platformKnowledgeModelList, platformKnowledgeModelSave, platformLLMCredentialSet,
   platformLLMCredentialStatus, sandboxProviderInstanceSave, sandboxRuntimeGet, sandboxRuntimeOptions,
@@ -530,12 +530,12 @@ export function subscribeToChat(
   });
 }
 
-export async function listWorkspaceModelPolicies(workspaceId: string): Promise<WorkspaceModelPolicy[]> { return (await governanceModelPolicyList({ workspaceId })).data as unknown as WorkspaceModelPolicy[]; }
+export function listWorkspaceModelPolicies(workspaceId: string): Promise<WorkspaceModelPolicy[]> { return listAllPages<WorkspaceModelPolicy>("governance.modelPolicy.list", { workspaceId }); }
 export function saveWorkspaceModelPolicy(input: { workspaceId: string; modelKey: string; enabled: boolean; monthlyTokenLimit: number; monthlyCostLimitUsd: number; expectedRevision: number }): Promise<WorkspaceModelPolicy> {
   const { workspaceId, modelKey, enabled, monthlyTokenLimit, monthlyCostLimitUsd, expectedRevision } = input;
   return requestHTTP("governance.modelPolicy.save", { workspaceId, modelKey, enabled, monthlyTokenLimit, monthlyCostLimitUsd, expectedRevision });
 }
-export async function listWorkspaceConnectorDefinitions(workspaceId: string): Promise<WorkspaceConnectorDefinition[]> { return (await governanceConnectorList({ workspaceId })).data as unknown as WorkspaceConnectorDefinition[]; }
+export function listWorkspaceConnectorDefinitions(workspaceId: string): Promise<WorkspaceConnectorDefinition[]> { return listAllPages<WorkspaceConnectorDefinition>("governance.connector.list", { workspaceId }); }
 export async function saveWorkspaceConnectorDefinition(input: { connector: Omit<WorkspaceConnectorDefinition, "revision" | "updatedBy" | "updatedAt">; expectedRevision: number }): Promise<WorkspaceConnectorDefinition> {
   return (await governanceConnectorSave(input as unknown as Parameters<typeof governanceConnectorSave>[0])).data as unknown as WorkspaceConnectorDefinition;
 }
@@ -588,7 +588,7 @@ export async function listWorkspaceResourceStates(workspaceId: string, kind: str
 export async function saveWorkspaceResourceState(input: { workspaceId: string; kind: string; resourceId: string; favorite: boolean; installed: boolean; markOpened: boolean; expectedRevision: number }): Promise<WorkspaceResourceState> { return (await experienceResourceSave(input as Parameters<typeof experienceResourceSave>[0])).data as unknown as WorkspaceResourceState; }
 export async function listOrganizations(): Promise<Organization[]> { return (await organizationList()).data as unknown as Organization[]; }
 export async function createOrganization(input: { slug: string; name: string; firstAdminId?: string }): Promise<Organization> { return (await organizationCreate(input)).data as unknown as Organization; }
-export async function listManagedWorkspaces(): Promise<ManagedWorkspace[]> { return (await adminWorkspaceList()).data as unknown as ManagedWorkspace[]; }
+export function listManagedWorkspaces(): Promise<ManagedWorkspace[]> { return listAllPages<ManagedWorkspace>("admin.workspace.list", {}); }
 export async function createManagedWorkspace(input: { organizationId: string; name: string; region: string }): Promise<ManagedWorkspace> { return (await adminWorkspaceCreate(input)).data as unknown as ManagedWorkspace; }
 export async function archiveManagedWorkspace(workspaceId: string, expectedRevision: number): Promise<ManagedWorkspace> { return (await adminWorkspaceArchive({ workspaceId, expectedRevision })).data as unknown as ManagedWorkspace; }
 export async function restoreManagedWorkspace(workspaceId: string, expectedRevision: number): Promise<ManagedWorkspace> { return (await adminWorkspaceRestore({ workspaceId, expectedRevision })).data as unknown as ManagedWorkspace; }

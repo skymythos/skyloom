@@ -320,6 +320,9 @@ func (s *Service) GetSession(ctx context.Context, workspaceID, sessionID string)
 	if err != nil {
 		return Session{}, nil, err
 	}
+	if rErr == nil {
+		events = projectSessionEventsFromRun(sess, rec, events)
+	}
 	return sess, events, nil
 }
 
@@ -374,6 +377,7 @@ func (s *Service) postUserTurn(ctx context.Context, sess Session, actorID, text 
 	if strings.TrimSpace(text) == "" {
 		return Session{}, ErrInvalid
 	}
+	persistCompletedTurnEvent(ctx, s, sess)
 	rec, err := s.Orch.AppendSessionTurn(ctx, sess.WorkspaceID, sess.ManagedRunID, text)
 	if err != nil {
 		return Session{}, mapManagedSessionErr(err)
@@ -456,6 +460,7 @@ func (s *Service) postTerminate(ctx context.Context, sess Session, actorID, reas
 	if strings.TrimSpace(reason) == "" {
 		reason = "terminated by caller"
 	}
+	persistCompletedTurnEvent(ctx, s, sess)
 	rec, err := s.Orch.CancelRun(ctx, sess.WorkspaceID, sess.ManagedRunID, reason)
 	if err != nil {
 		return Session{}, mapManagedSessionErr(err)

@@ -30,7 +30,7 @@ import type {
   AutopilotSession,
   AutopilotSessionEvent,
 } from "../../api/generated/models";
-import { currentTranslator } from "../query-feedback";
+import { adaptivePollInterval, currentTranslator } from "../query-feedback";
 import { useSettingsMutation } from "../settings-mutation";
 
 export type SessionStreamEvent = {
@@ -220,6 +220,14 @@ export function useAutopilotSessionDetail(workspaceId: string, sessionId: string
     queryKey: autopilotKeys.session(workspaceId, sessionId ?? ""),
     enabled: Boolean(workspaceId && sessionId),
     queryFn: async ({ signal }) => (await autopilotSessionsGet(sessionId ?? "", { workspaceId }, { signal })).data,
+    refetchInterval: adaptivePollInterval({
+      baseMs: 1_500,
+      maxMs: 10_000,
+      when: (query) => {
+        const st = query.state.data?.session.status;
+        return st === "queued" || st === "running";
+      },
+    }),
   });
 }
 

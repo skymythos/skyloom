@@ -348,12 +348,12 @@ export function dependencyError(steps: FlowStep[], source: string, target: strin
 
 const RUN_CREATE_PATH = "/api/v1/agent-flows/run-create";
 
-/** API 调用示例：不带 revision，运行使用最新保存的有效配置。令牌在 $FUSION_FLOW_TOKEN 中。 */
+/** API 调用示例：不带 revision，运行使用最新保存的有效配置。令牌在 $SKYMYTHOS_FLOW_TOKEN 中。 */
 export function apiRunCommand(flow: FlowDefinition, inputs: Record<string, unknown>): string {
   const body = JSON.stringify({ workspaceId: flow.workspaceId, definitionId: flow.id, inputs });
   return [
-    `curl -X POST "$FUSION_URL${RUN_CREATE_PATH}" \\`,
-    `  -H "Authorization: Bearer $FUSION_FLOW_TOKEN" \\`,
+    `curl -X POST "$SKYMYTHOS_URL${RUN_CREATE_PATH}" \\`,
+    `  -H "Authorization: Bearer $SKYMYTHOS_FLOW_TOKEN" \\`,
     `  -H "Idempotency-Key: $(uuidgen)" \\`,
     `  -H "Content-Type: application/json" \\`,
     `  -d '${body}'`,
@@ -398,17 +398,17 @@ export function deliverTargetIssue(text: string, t: Translator = chinese): FlowI
 }
 
 /**
- * Webhook 调用示例。url 是服务端返回的地址；部署没有公网地址时它是路径，前面加 $FUSION_URL。
- * 还不知道地址时（未发布）用 $FUSION_WEBHOOK_URL 占位。
+ * Webhook 调用示例。url 是服务端返回的地址；部署没有公网地址时它是路径，前面加 $SKYMYTHOS_URL。
+ * 还不知道地址时（未发布）用 $SKYMYTHOS_WEBHOOK_URL 占位。
  */
 export function webhookCommand(flow: FlowDefinition, url?: string): string {
   const data = Object.fromEntries(flowInputs(flow).map((f) => [f.name, ""]));
-  const target = !url ? "$FUSION_WEBHOOK_URL" : url.startsWith("/") ? `$FUSION_URL${url}` : url;
+  const target = !url ? "$SKYMYTHOS_WEBHOOK_URL" : url.startsWith("/") ? `$SKYMYTHOS_URL${url}` : url;
   const body = JSON.stringify({ id: "evt-1001", occurredAt: "2026-10-06T09:00:00Z", data });
   return [
     `BODY='${body}'`,
     "TS=$(date +%s)",
-    `SIG=$(printf '%s.%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac "$FUSION_HOOK_SECRET" -hex | sed 's/^.* //')`,
+    `SIG=$(printf '%s.%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac "$SKYMYTHOS_HOOK_SECRET" -hex | sed 's/^.* //')`,
     `curl -X POST "${target}" \\`,
     `  -H "X-Cowork-Timestamp: $TS" \\`,
     `  -H "X-Cowork-Signature: $SIG" \\`,

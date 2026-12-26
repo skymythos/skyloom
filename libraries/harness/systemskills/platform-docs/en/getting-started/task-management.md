@@ -32,6 +32,6 @@ When multiple Project threads, Engineering Tasks, and Automations are running co
 ## Continue, Resume & Archive Existing Work
 
 1. **Continue in the Same Context**: For SkyBot chats or Projects, reply inside the existing thread to refine direction instead of opening disconnected duplicates.
-2. **Targeted Task Recovery (`Fusion Resume`)**: When an engineering Task fails at a specific WorkNode or Unit Gate, you do not need to rerun earlier passing stages from scratch. Trigger a new Execution Generation from that WorkNode with updated guidance—prior attempt logs stay preserved.
+2. **Targeted Task Recovery (`Targeted Resume`)**: When an engineering Task fails at a specific WorkNode or Unit Gate, you do not need to rerun earlier passing stages from scratch. Trigger a new Execution Generation from that WorkNode with updated guidance—prior attempt logs stay preserved.
 3. **Cancelling a Run vs. Pausing an Automation**: Cancelling an active Automation Run does not undo external tool actions already executed; to stop future scheduled or event triggers, pause the Automation workflow itself.
 4. **Archive Completed Projects**: Use **Archive** in project settings after final sign-off to clean up active sidebars while keeping full audit trails intact (ensure active worker threads have stopped first).
