@@ -3,6 +3,7 @@ package development
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/agentsession"
 
@@ -61,17 +62,19 @@ func (e conversationNativeExecutor) ProjectCapacity(ctx context.Context, workspa
 func conversationHTTPHandler(fallback http.Handler, server *conversations.Server, daemonToken ...string) (http.Handler, func()) {
 	var opts []grpc.ServerOption
 	opts = append(opts, grpc.MaxRecvMsgSize(api.MaxMessageBytes), grpc.MaxSendMsgSize(api.MaxMessageBytes))
+	httpFallback := fallback
 	if len(daemonToken) > 0 && daemonToken[0] != "" {
 		opts = append(opts, grpc.UnaryInterceptor(unaryDaemonAuthInterceptor(daemonToken[0])), grpc.StreamInterceptor(streamDaemonAuthInterceptor(daemonToken[0])))
+		httpFallback = requireDaemonBearer(daemonToken[0], fallback)
 	}
 	rpc := grpc.NewServer(opts...)
 	api.Register(rpc, server)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.ProtoMajor == 2 && r.Header.Get("Content-Type") == "application/grpc" {
+		if r.ProtoMajor == 2 && strings.HasPrefix(r.Header.Get("Content-Type"), "application/grpc") {
 			rpc.ServeHTTP(w, r)
 			return
 		}
-		fallback.ServeHTTP(w, r)
+		httpFallback.ServeHTTP(w, r)
 	})
 	return h2c.NewHandler(handler, &http2.Server{}), rpc.Stop
 }

@@ -355,7 +355,7 @@ func Run(parent context.Context) error {
 	}
 	healthHandler, closeConversationRPC := conversationHTTPHandler(healthMux, conversationServer, daemonToken) //nolint:contextcheck // grpc stream interceptor reads ss.Context()
 	defer closeConversationRPC()
-	healthServer := &http.Server{Addr: "0.0.0.0:" + workspaceAPIPort, Handler: requireDaemonBearer(daemonToken, healthHandler), ReadHeaderTimeout: 5 * time.Second}
+	healthServer := &http.Server{Addr: "0.0.0.0:" + workspaceAPIPort, Handler: healthHandler, ReadHeaderTimeout: 5 * time.Second}
 	terminalServer := &http.Server{Addr: "0.0.0.0:" + terminalPort, Handler: requireDaemonBearer(daemonToken, newTerminalHandler(broker.Handler())), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 15 * time.Minute}
 	return servergroup.Run(ctx, func() { stop(); closeConversationRPC() }, diagnosticbootstrap.Servers(diagnosticServer, healthServer, terminalServer)...)
 

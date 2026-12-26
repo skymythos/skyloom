@@ -54,8 +54,10 @@ func (h *groupHost) groupContextMatches(request *api.Request) bool {
 func (h *groupHost) handler(daemonToken ...string) (http.Handler, func()) {
 	var opts []grpc.ServerOption
 	opts = append(opts, grpc.MaxRecvMsgSize(api.MaxMessageBytes), grpc.MaxSendMsgSize(api.MaxMessageBytes))
+	httpFallback := http.Handler(http.HandlerFunc(h.serveHTTP))
 	if len(daemonToken) > 0 && daemonToken[0] != "" {
 		opts = append(opts, grpc.UnaryInterceptor(unaryDaemonAuthInterceptor(daemonToken[0])), grpc.StreamInterceptor(streamDaemonAuthInterceptor(daemonToken[0])))
+		httpFallback = requireDaemonBearer(daemonToken[0], httpFallback)
 	}
 	rpc := grpc.NewServer(opts...)
 	api.Register(rpc, h)
@@ -64,7 +66,7 @@ func (h *groupHost) handler(daemonToken ...string) (http.Handler, func()) {
 			rpc.ServeHTTP(w, r)
 			return
 		}
-		h.serveHTTP(w, r)
+		httpFallback.ServeHTTP(w, r)
 	})
 	return handler, rpc.Stop
 }

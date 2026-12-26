@@ -47,7 +47,7 @@ func RunGroup(parent context.Context) error {
 	defer host.Close()
 	handler, closeRPC := host.handler(daemonToken) //nolint:contextcheck // grpc stream interceptor reads ss.Context()
 	defer closeRPC()
-	server := newGroupHTTPServer("0.0.0.0:"+port, requireDaemonBearer(daemonToken, handler))
+	server := newGroupHTTPServer("0.0.0.0:"+port, handler)
 	return servergroup.Run(ctx, func() { stop(); closeRPC(); host.Close() }, server)
 }
 
