@@ -102,7 +102,7 @@ const RESOURCE_COLUMNS = [
 
 function ResourceList({ items }: { items: ResourceItem[] }) {
   return (
-    <Table className="text-xs">
+    <Table stickyColumns="none" className="text-xs">
       <TableHeader>
         <TableRow>
           {RESOURCE_COLUMNS.map((column) => (
@@ -129,7 +129,7 @@ type ComparisonRow = { id: string; cells: string[] };
 function Comparison({ title, columns, rows }: { title?: string; columns: ComparisonColumn[]; rows: ComparisonRow[] }) {
   return (
     <Card size="small" title={title} className="min-w-0">
-      <Table className="text-xs">
+      <Table stickyColumns="none" className="text-xs">
         <TableHeader>
           <TableRow>
             {columns.map((column) => (

@@ -48,7 +48,7 @@ function DiffFilePath({ path }: { path: string }) {
 function DiffHunks({ file }: { file: DiffFile }) {
   const { t } = useI18n();
   return <div tabIndex={0} role="region" aria-label={t("task.taskDiffDrawer.fileDiff", { path: file.path })} data-slot="task-diff-code" className="max-w-full overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-    <Table containerClassName="overflow-visible" className="w-full border-collapse font-mono text-xs leading-5"><thead className="sr-only"><tr><th>{t("task.taskDiffDrawer.oldLine")}</th><th>{t("task.taskDiffDrawer.newLine")}</th><th>{t("task.taskDiffDrawer.lineChange")}</th><th>{t("task.taskDiffDrawer.lineContent")}</th></tr></thead><tbody>
+    <Table stickyColumns="none" containerClassName="overflow-visible" className="w-full border-collapse font-mono text-xs leading-5"><thead className="sr-only"><tr><th>{t("task.taskDiffDrawer.oldLine")}</th><th>{t("task.taskDiffDrawer.newLine")}</th><th>{t("task.taskDiffDrawer.lineChange")}</th><th>{t("task.taskDiffDrawer.lineContent")}</th></tr></thead><tbody>
       {file.hunks.map((hunk, index) => <DiffHunkRows key={`${index}/${hunk.header}`} hunk={hunk} previous={file.hunks[index - 1]} />)}
     </tbody></Table>
   </div>;

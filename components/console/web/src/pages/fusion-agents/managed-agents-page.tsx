@@ -141,7 +141,7 @@ export function ManagedAgentsPage() {
                   <TableHead>{t("autopilot.agents.columnSessions")}</TableHead>
                   <TableHead>{t("autopilot.agents.columnUsage")}</TableHead>
                   <TableHead>{t("autopilot.agents.columnUpdated")}</TableHead>
-                  <TableHead className="w-40 text-right">{t("autopilot.agents.columnActions")}</TableHead>
+                  <TableHead className="w-38 text-right">{t("autopilot.agents.columnActions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -149,9 +149,14 @@ export function ManagedAgentsPage() {
                   const metrics = metricsByAgent.get(agent.id);
                   const sessionsTo = href(`sessions?agentId=${encodeURIComponent(agent.id)}`);
                   const usageTo = dashboardHref(`workload=managed_agent&targetId=${encodeURIComponent(agent.id)}`);
+                  const sourceLabel = agent.employeeSource || (agent.sourceMode === "employee" && agent.employeeRefId)
+                    ? t("autopilot.agents.sourceEmployee", {
+                        id: employeeNameMap.get(agent.employeeSource?.employeeId ?? agent.employeeRefId ?? "") ?? (agent.employeeSource?.employeeId ?? agent.employeeRefId ?? "").slice(0, 8),
+                      })
+                    : t("autopilot.agents.sourceDirect");
                   return (
                   <TableRow key={agent.id}>
-                    <TableCell className="min-w-40 whitespace-normal">
+                    <TableCell className="min-w-36 max-w-52 whitespace-normal">
                       <Link to={href(`managed/${agent.id}`)} className="font-semibold hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-focus-soft">
                         {agent.name}
                       </Link>
@@ -162,12 +167,8 @@ export function ManagedAgentsPage() {
                         )}
                       </div>
                     </TableCell>
-                    <TableCell>
-                      {agent.employeeSource || (agent.sourceMode === "employee" && agent.employeeRefId)
-                        ? t("autopilot.agents.sourceEmployee", {
-                            id: employeeNameMap.get(agent.employeeSource?.employeeId ?? agent.employeeRefId ?? "") ?? (agent.employeeSource?.employeeId ?? agent.employeeRefId ?? "").slice(0, 8),
-                          })
-                        : t("autopilot.agents.sourceDirect")}
+                    <TableCell className="max-w-40">
+                      <span className="block truncate" title={sourceLabel}>{sourceLabel}</span>
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -179,7 +180,7 @@ export function ManagedAgentsPage() {
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="max-w-52">
+                    <TableCell className="max-w-40">
                       {agent.environmentId ? (
                         <span className="block truncate" title={envMap.get(agent.environmentId) ?? agent.environmentId}>
                           {envMap.get(agent.environmentId) ?? agent.environmentId}
