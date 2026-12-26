@@ -18,6 +18,9 @@ func newInClusterAgentSandbox(opts Options, broker *secretlease.PostgresBroker) 
 		return nil, configErr
 	}
 	inCluster.DevelopmentTelemetryEnv = developmentTelemetryEnvironment(os.LookupEnv)
+	if rawKey := os.Getenv("FUSION_SANDBOX_TOKEN_KEY"); len(rawKey) >= 32 {
+		inCluster.DevelopmentDaemonTokenKey = []byte(rawKey)
+	}
 	inCluster.SecretLeases = broker
 	inCluster.PersistentWorkspaceStorageClassName = opts.DevelopmentEnvironmentStorageClass
 	inCluster.ProviderInstanceID = builtinMountedInstanceID()

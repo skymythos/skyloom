@@ -97,6 +97,7 @@ func diagnosticArtifacts(executor protocol.Executor) protocol.ArtifactProvider {
 func PrepareEnvironment(expected sandboxidentity.Identity) (*sandboxidentity.Runtime, error) {
 	runtime, err := prepare(sandboxsecrets.LookupEnv, expected)
 	cleanupErr := os.Unsetenv(BootstrapKeyEnv)
+	sandboxsecrets.Delete(BootstrapKeyEnv)
 	if err != nil {
 		return nil, err
 	}

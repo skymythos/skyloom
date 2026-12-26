@@ -3,6 +3,7 @@ package sandboxsecrets
 import (
 	"maps"
 	"os"
+	"slices"
 	"sync"
 )
 
@@ -27,12 +28,21 @@ func Set(values map[string]string) {
 	loaded = true
 }
 
+func Delete(key string) {
+	mu.Lock()
+	defer mu.Unlock()
+	delete(vault, key)
+}
+
 func LookupEnv(key string) (string, bool) {
 	mu.RLock()
 	if loaded {
 		v, ok := vault[key]
 		mu.RUnlock()
-		return v, ok
+		if ok || slices.Contains(ProtectedEnvVars, key) {
+			return v, ok
+		}
+		return os.LookupEnv(key)
 	}
 	mu.RUnlock()
 	return os.LookupEnv(key)

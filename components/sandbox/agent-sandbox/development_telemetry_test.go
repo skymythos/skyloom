@@ -1,10 +1,14 @@
 package agentsandbox
 
 import (
+	"encoding/base64"
+	"net/http"
+	"strings"
+	"testing"
+
 	"github.com/SkyMythos-ai/fusion-harness/components/sandbox/agent-sandbox/internal/kubeworkload"
 	sandbox "github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/lifecycle"
-	"net/http"
-	"testing"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/security/sandboxtoken"
 )
 
 func testDevelopmentTelemetry() []sandbox.EnvVar {
@@ -108,5 +112,54 @@ func TestDevelopmentTelemetryReplacementPreservesSecretReferences(t *testing.T) 
 	}
 	if a.developmentTelemetryMatches(nil) {
 		t.Fatal("missing runner accepted")
+	}
+}
+
+func TestDevelopmentUpgradeBackfillsDaemonTokenSecretAndEnv(t *testing.T) {
+	a, api, handle := newRuntimeProjectionFixture(t)
+	tokenKey := []byte(strings.Repeat("k", 32))
+	a.developmentDaemonTokenKey = tokenKey
+	secretName := handle.Properties["secret"]
+	secretPath := a.coreResourcePath("secrets", secretName)
+	sandboxPath := a.sandboxResourcePath(handle.Properties["sandbox"])
+	if api.objects[secretPath] == nil {
+		t.Fatalf("missing fixture secret at %s", secretPath)
+	}
+	from, err := a.InspectDevelopmentRuntime(t.Context(), handle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secretPatches, sandboxPatches := 0, 0
+	api.before = func(method, path string, _ map[string]any) {
+		if method != http.MethodPatch {
+			return
+		}
+		if path == secretPath {
+			secretPatches++
+		}
+		if path == sandboxPath {
+			sandboxPatches++
+		}
+	}
+	for range 2 {
+		if err = a.UpgradeDevelopmentRuntime(t.Context(), handle, from, runtimeTestImage("b")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if secretPatches != 1 || sandboxPatches != 1 {
+		t.Fatalf("expected 1 secret patch and 1 sandbox patch, got secret=%d sandbox=%d", secretPatches, sandboxPatches)
+	}
+	rawEncoded, _ := api.objects[secretPath]["data"].(map[string]any)[sandboxtoken.DaemonTokenEnv].(string)
+	decoded, err := base64.StdEncoding.DecodeString(rawEncoded)
+	if err != nil {
+		t.Fatalf("invalid base64 daemon token: %v", err)
+	}
+	expected := sandboxtoken.DeriveDaemonToken(tokenKey, "development", handle.TaskID, 1)
+	if string(decoded) != expected {
+		t.Fatalf("decoded daemon token mismatch")
+	}
+	runner := api.objects[sandboxPath]["spec"].(map[string]any)["podTemplate"].(map[string]any)["spec"].(map[string]any)["containers"].([]any)[0].(map[string]any)
+	if !a.developmentDaemonAuthMatches([]map[string]any{runner}, secretName) {
+		t.Fatalf("runner env missing daemon token secretKeyRef: %v", runner["env"])
 	}
 }

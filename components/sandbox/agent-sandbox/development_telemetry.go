@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	sandbox "github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/lifecycle"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/security/sandboxtoken"
 )
 
 // validateDevelopmentTelemetry 限定 provider 可投影的无凭据 OTLP 配置。
@@ -104,10 +105,60 @@ func (a *Adapter) developmentTelemetryMatches(containers []map[string]any) bool 
 	return false
 }
 
-// developmentRuntimeState 将遥测配置纳入镜像升级的完整目标判定。
-// 缺失 OTLP 字段的 target 镜像不能当作已完成；只有授权的 source 才会进入原子 CAS。
+func expectedDaemonSecretEnv(secretName string) map[string]any {
+	return map[string]any{
+		"name": sandboxtoken.DaemonTokenEnv,
+		"valueFrom": map[string]any{
+			"secretKeyRef": map[string]any{
+				"name": secretName,
+				"key":  sandboxtoken.DaemonTokenEnv,
+			},
+		},
+	}
+}
+
+func (a *Adapter) projectDaemonAuthContainer(container map[string]any, secretName string) {
+	if len(a.developmentDaemonTokenKey) < 32 || secretName == "" {
+		return
+	}
+	env, _ := container["env"].([]any)
+	result := make([]any, 0, len(env)+1)
+	for _, value := range env {
+		if entry, ok := value.(map[string]any); !ok || entry["name"] != sandboxtoken.DaemonTokenEnv {
+			result = append(result, value)
+		}
+	}
+	result = append(result, expectedDaemonSecretEnv(secretName))
+	container["env"] = result
+}
+
+func (a *Adapter) developmentDaemonAuthMatches(containers []map[string]any, secretName string) bool {
+	if len(a.developmentDaemonTokenKey) < 32 || secretName == "" {
+		return true
+	}
+	expected := []any{expectedDaemonSecretEnv(secretName)}
+	for _, c := range containers {
+		if c["name"] != "runner" {
+			continue
+		}
+		var current []any
+		env, _ := c["env"].([]any)
+		for _, v := range env {
+			if e, ok := v.(map[string]any); ok && e["name"] == sandboxtoken.DaemonTokenEnv {
+				current = append(current, e)
+			}
+		}
+		return reflect.DeepEqual(current, expected)
+	}
+	return false
+}
+
+// developmentRuntimeState 将遥测配置与 Daemon Bearer Secret 引用纳入镜像升级的完整目标判定。
+// 缺失 OTLP 字段或 Daemon Bearer 引用的 target 镜像不能当作已完成；只有授权的 source 才会进入原子 CAS。
 func (a *Adapter) developmentRuntimeState(resource sandboxRead, from sandbox.DevelopmentRuntimeImages, image string) (string, []map[string]any, []map[string]any) {
-	matches := a.developmentTelemetryMatches(resource.Spec.PodTemplate.Spec.Containers)
+	secretName := resource.Metadata.Name
+	matches := a.developmentTelemetryMatches(resource.Spec.PodTemplate.Spec.Containers) &&
+		a.developmentDaemonAuthMatches(resource.Spec.PodTemplate.Spec.Containers, secretName)
 	state, containers, inits := runtimeImageState(resource, from, image)
 	if state == "target" && !matches {
 		state = "mixed"
@@ -115,6 +166,7 @@ func (a *Adapter) developmentRuntimeState(resource sandboxRead, from sandbox.Dev
 	for _, c := range containers {
 		if c["name"] == "runner" {
 			a.projectTelemetryContainer(c)
+			a.projectDaemonAuthContainer(c, secretName)
 		}
 	}
 	return state, containers, inits
@@ -122,9 +174,12 @@ func (a *Adapter) developmentRuntimeState(resource sandboxRead, from sandbox.Dev
 
 func (a *Adapter) developmentRuntimeFence(image string) string {
 	base := imageFence(image)
-	if len(a.developmentTelemetryEnv) == 0 {
-		return base
+	if len(a.developmentTelemetryEnv) > 0 {
+		env, _ := json.Marshal(a.developmentTelemetryEnv)
+		base = imageFence(base + "\notlp=" + string(env))
 	}
-	env, _ := json.Marshal(a.developmentTelemetryEnv)
-	return imageFence(base + "\notlp=" + string(env))
+	if len(a.developmentDaemonTokenKey) >= 32 {
+		base = imageFence(base + "\ndaemon-auth=" + sandboxtoken.DaemonTokenEnv)
+	}
+	return base
 }

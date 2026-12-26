@@ -3,6 +3,7 @@ package agentsandbox
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"net/url"
@@ -11,7 +12,13 @@ import (
 	"github.com/SkyMythos-ai/fusion-harness/components/sandbox/agent-sandbox/internal/kubeworkload"
 	workspacesourcev1 "github.com/SkyMythos-ai/fusion-harness/contracts/workspace/source/v1"
 	sandbox "github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/lifecycle"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/security/sandboxtoken"
 )
+
+type secretRead struct {
+	Metadata objectMetadata    `json:"metadata"`
+	Data     map[string]string `json:"data"`
+}
 
 // InspectDevelopmentRuntime 返回已停止个人环境的镜像及 runner seccomp 快照。
 // 无效安全投影直接拒绝；后续升级以该快照及资源身份执行 CAS。
@@ -74,6 +81,9 @@ func (a *Adapter) UpgradeDevelopmentRuntime(ctx context.Context, handle sandbox.
 		return errors.New("development environment upgrade fence mismatch")
 	}
 	if err := a.requireDevelopmentPodAbsent(ctx, handle); err != nil {
+		return err
+	}
+	if err := a.ensureDevelopmentDaemonSecret(ctx, handle); err != nil {
 		return err
 	}
 	state, containers, initContainers := a.developmentRuntimeState(resource, from, toImage)
@@ -172,4 +182,35 @@ func validRuntimeUpgrade(handle sandbox.Handle, from sandbox.DevelopmentRuntimeI
 
 func (a *Adapter) runtimeUpgradeIdentityMatches(resource sandboxRead, handle sandbox.Handle, uid string) bool {
 	return a.isPersonalDevelopmentSandbox(resource, handle) && resource.Metadata.UID == uid && resource.Metadata.Annotations[kubeworkload.SpecDigestKey] == string(handle.SpecDigest) && strings.EqualFold(resource.Spec.OperatingMode, "Suspended")
+}
+
+func (a *Adapter) ensureDevelopmentDaemonSecret(ctx context.Context, handle sandbox.Handle) error {
+	if len(a.developmentDaemonTokenKey) < 32 {
+		return nil
+	}
+	secretName := handle.Properties["secret"]
+	if secretName == "" {
+		secretName = handle.Properties["sandbox"]
+	}
+	secretPath := a.coreResourcePath("secrets", secretName)
+	var secret secretRead
+	if err := a.get(ctx, secretPath, &secret); err != nil {
+		return err
+	}
+	if err := checkResourceLifecycleVersion(ctx, secret.Metadata); err != nil {
+		return err
+	}
+	if secret.Metadata.Name != secretName || !a.ownsLifecycleResource(secret.Metadata, handle.TaskID, string(handle.SpecDigest), "") {
+		return errors.New("development environment secret ownership mismatch")
+	}
+	if strings.TrimSpace(secret.Data[sandboxtoken.DaemonTokenEnv]) != "" {
+		return nil
+	}
+	tok := sandboxtoken.DeriveDaemonToken(a.developmentDaemonTokenKey, "development", handle.TaskID, 1)
+	encoded := base64.StdEncoding.EncodeToString([]byte(tok))
+	patch := map[string]any{
+		"metadata": map[string]any{"resourceVersion": secret.Metadata.ResourceVersion},
+		"data":     map[string]any{sandboxtoken.DaemonTokenEnv: encoded},
+	}
+	return a.patch(ctx, secretPath, patch)
 }

@@ -55,11 +55,12 @@ type Config struct {
 	RunnerWebPort      int
 	RuntimeClassName   string
 	// DevelopmentTelemetryEnv 仅投影标准 OTLP 配置到个人环境，禁止任意凭据透传。
-	DevelopmentTelemetryEnv []sandbox.EnvVar
-	BearerToken             string
-	HTTPClient              *http.Client
-	SecretLeases            sandbox.SecretLeaseBroker
-	AdvertisedNodeHost      string
+	DevelopmentTelemetryEnv   []sandbox.EnvVar
+	DevelopmentDaemonTokenKey []byte
+	BearerToken               string
+	HTTPClient                *http.Client
+	SecretLeases              sandbox.SecretLeaseBroker
+	AdvertisedNodeHost        string
 	// PersistentWorkspaceStorageClassName optionally selects the StorageClass
 	// for user-owned development workspace PVCs. An empty value leaves class
 	// selection to the cluster default.
@@ -90,6 +91,7 @@ type Adapter struct {
 	runnerWebPort                       int
 	runtimeClassName                    string
 	developmentTelemetryEnv             []sandbox.EnvVar
+	developmentDaemonTokenKey           []byte
 	bearerToken                         string
 	httpClient                          *http.Client
 	secretLeases                        sandbox.SecretLeaseBroker
@@ -159,6 +161,9 @@ func New(config Config) (*Adapter, error) {
 	if err := validateDevelopmentTelemetry(config.DevelopmentTelemetryEnv); err != nil {
 		return nil, err
 	}
+	if len(config.DevelopmentDaemonTokenKey) > 0 && len(config.DevelopmentDaemonTokenKey) < 32 {
+		return nil, errors.New("development daemon token key must be at least 32 bytes")
+	}
 	client := safehttp.CloneWithTimeout(config.HTTPClient, safehttp.DefaultTimeout, false)
 	serviceAccount := strings.TrimSpace(config.ServiceAccount)
 	if serviceAccount == "" {
@@ -169,7 +174,7 @@ func New(config Config) (*Adapter, error) {
 		copyMeta := *config.CheckpointExpectedMetadata
 		expectedMeta = &copyMeta
 	}
-	return &Adapter{workspaceSourceLocalProvisioners: append([]string(nil), config.WorkspaceSourceLocalProvisioners...), workspaceSourceLocalStorageRoot: config.WorkspaceSourceLocalStorageRoot, workspaceSourceRunnerImages: append([]string(nil), config.WorkspaceSourceRunnerImages...), workspaceSourceCSIDrivers: append([]string(nil), config.WorkspaceSourceCSIDrivers...), apiURL: apiURL, namespace: namespace, installationID: installationID, providerInstanceID: providerInstanceID, defaultImage: image, serviceAccount: serviceAccount, runnerPort: port, runnerWebPort: webPort, runtimeClassName: runtimeClass, developmentTelemetryEnv: append([]sandbox.EnvVar(nil), config.DevelopmentTelemetryEnv...), bearerToken: strings.TrimSpace(config.BearerToken), httpClient: client, secretLeases: config.SecretLeases, advertisedNodeHost: strings.TrimSpace(config.AdvertisedNodeHost), persistentWorkspaceStorageClassName: strings.TrimSpace(config.PersistentWorkspaceStorageClassName), supportsMemoryCheckpoint: config.SupportsMemoryCheckpoint, checkpointExpectedMetadata: expectedMeta}, nil
+	return &Adapter{workspaceSourceLocalProvisioners: append([]string(nil), config.WorkspaceSourceLocalProvisioners...), workspaceSourceLocalStorageRoot: config.WorkspaceSourceLocalStorageRoot, workspaceSourceRunnerImages: append([]string(nil), config.WorkspaceSourceRunnerImages...), workspaceSourceCSIDrivers: append([]string(nil), config.WorkspaceSourceCSIDrivers...), apiURL: apiURL, namespace: namespace, installationID: installationID, providerInstanceID: providerInstanceID, defaultImage: image, serviceAccount: serviceAccount, runnerPort: port, runnerWebPort: webPort, runtimeClassName: runtimeClass, developmentTelemetryEnv: append([]sandbox.EnvVar(nil), config.DevelopmentTelemetryEnv...), developmentDaemonTokenKey: append([]byte(nil), config.DevelopmentDaemonTokenKey...), bearerToken: strings.TrimSpace(config.BearerToken), httpClient: client, secretLeases: config.SecretLeases, advertisedNodeHost: strings.TrimSpace(config.AdvertisedNodeHost), persistentWorkspaceStorageClassName: strings.TrimSpace(config.PersistentWorkspaceStorageClassName), supportsMemoryCheckpoint: config.SupportsMemoryCheckpoint, checkpointExpectedMetadata: expectedMeta}, nil
 }
 
 // Create fences network access, creates the Sandbox CR, then persists its task
