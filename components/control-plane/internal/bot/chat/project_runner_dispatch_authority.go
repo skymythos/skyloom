@@ -101,6 +101,9 @@ func (a *Application) RunnerDispatchAuthority(ctx context.Context, p iam.Princip
 
 // RunnerDispatchAuthorities 有界轮转已确定由 Runner 拥有的主会话，不按 owner 合并机器。
 func (a *Application) RunnerDispatchAuthorities(ctx context.Context) ([]native.ProjectDispatchAuthority, error) {
+	if a == nil || a.isPGAuthorityActive() {
+		return nil, nil
+	}
 	repo, ok := a.dispatches.(runnerDispatchRegistry)
 	if !ok {
 		return nil, nil
