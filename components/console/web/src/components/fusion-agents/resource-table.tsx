@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { cva } from "class-variance-authority";
 import { CatalogPagination } from "../catalog-pagination";
 import { PageCount, PageSearch, PageState, PageToolbar } from "../product/page";
 import { SelectControl } from "../ui/select";
+import { TableActions } from "../ui/table";
 import { useI18n } from "../use-i18n";
 
 /**
@@ -60,18 +60,13 @@ export function ResourceTable({ label, searchLabel, search, onSearch, searchPlac
   );
 }
 
-const rowActionsVariants = cva("grid items-center justify-end gap-1", {
-  variants: { variant: { default: "grid-cols-[6rem_2.25rem]", icon: "grid-cols-[2.25rem_2.25rem]", "icon-group": "grid-cols-[auto_2rem]" } },
-  defaultVariants: { variant: "default" },
-});
-
-/** 行操作：主按钮和更多菜单按文字或图标宽度对齐。 */
-export function RowActions({ primary, menu, variant = "default" }: { primary?: ReactNode; menu?: ReactNode; variant?: "default" | "icon" | "icon-group" }) {
+/** 行操作：主动作与末尾更多菜单统一紧凑右对齐。 */
+export function RowActions({ primary, menu }: { primary?: ReactNode; menu?: ReactNode }) {
   return (
-    <div className={rowActionsVariants({ variant })}>
-      <div className={variant === "icon-group" ? "flex items-center justify-end gap-0.5" : "grid [&>button]:w-full"}>{primary}</div>
-      <div className="grid justify-items-center">{menu}</div>
-    </div>
+    <TableActions>
+      {primary}
+      {menu}
+    </TableActions>
   );
 }
 

@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react";
 import { useState, type ComponentProps } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "react-router-dom";
@@ -5,7 +6,7 @@ import type { NotificationConnection } from "../api/generated/models";
 import { PageBackLink, PageFrame, PageHeader, PageState } from "../components/product/page";
 import { QueryState } from "../components/query-state";
 import { ResourceTable, usePagination } from "../components/fusion-agents/resource-table";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
+import { Table, TableActionButton, TableActions, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { SelectControl } from "../components/ui/select";
@@ -53,13 +54,13 @@ function NotificationConnections({ scope, workspaceId, header, onScopeChange }: 
   const content = <QueryState query={query} isEmpty={shown.length === 0}
     empty={{ title: t("automation.notify.managementEmpty"), description: t("automation.notify.managementEmptyHint") }}
     filteredEmpty={search.trim() ? { title: t("automation.notify.noMatches"), onClear: () => setSearch("") } : undefined}>
-    <Table className="text-xs"><TableHeader><TableRow><TableHead>{t("automation.notify.name")}</TableHead><TableHead>{t("automation.notify.status")}</TableHead><TableHead>{t("automation.notify.allowedFields")}</TableHead><TableHead>{t("automation.notify.updated")}</TableHead><TableHead><span className="sr-only">{t("automation.notify.actions")}</span></TableHead></TableRow></TableHeader><TableBody>
+    <Table className="text-xs"><TableHeader><TableRow><TableHead>{t("automation.notify.name")}</TableHead><TableHead>{t("automation.notify.status")}</TableHead><TableHead>{t("automation.notify.allowedFields")}</TableHead><TableHead>{t("automation.notify.updated")}</TableHead><TableHead className="w-24 text-right">{t("automation.notify.actions")}</TableHead></TableRow></TableHeader><TableBody>
       {pager.rows.map(connection => <TableRow key={connection.id}>
         <TableCell className="whitespace-normal break-words"><span className="font-medium">{connection.name}</span><p className="mt-1 text-muted-foreground">{t(`automation.notify.format.${connection.messageFormat}`)}</p></TableCell>
         <TableCell><Badge tone={connection.enabled ? "default" : "muted"}>{t(connection.enabled ? "automation.notify.enabledLabel" : "automation.notify.disabled")}</Badge></TableCell>
         <TableCell className="max-w-64 whitespace-normal break-words">{connection.allowedFields.join(", ") || t("automation.notify.noFields")}</TableCell>
         <TableCell className="whitespace-nowrap tabular-nums">{connection.updatedAt ? <time dateTime={connection.updatedAt}>{formatDateTime(connection.updatedAt, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time> : "—"}</TableCell>
-        <TableCell className="text-right"><Button size="xs" variant="outline" onClick={() => setEditing(connection)}>{t("automation.notify.edit")}</Button></TableCell>
+        <TableCell className="text-right"><TableActions><TableActionButton onClick={() => setEditing(connection)}><Pencil aria-hidden="true" />{t("automation.notify.edit")}</TableActionButton></TableActions></TableCell>
       </TableRow>)}
     </TableBody></Table>
   </QueryState>;

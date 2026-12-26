@@ -1,6 +1,6 @@
 import { RunNotifications } from "../../components/fusion-agents/run-notifications";
 import { useEffect, useRef, useState } from "react";
-import { Download, FileText, MoreHorizontal, RotateCcw } from "lucide-react";
+import { ArrowRight, Ban, Download, FileText, RotateCcw } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { RunDagSection } from "../../components/fusion-agents/run-dag";
 import { RunSnapshotSection } from "../../components/fusion-agents/run-snapshot";
@@ -18,7 +18,7 @@ import { Disclosure } from "../../components/ui/disclosure";
 import { Empty, EmptyAvatar, EmptyContent, EmptyHeader, EmptyTitle } from "../../components/ui/empty";
 import { Input } from "../../components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table";
+import { Table, TableActionButton, TableBody, TableCell, TableHead, TableHeader, TableMoreButton, TableRow } from "../../components/ui/table";
 import { ReadableDocument } from "./run-output-view";
 import { RunResultSource } from "./run-result-source";
 import { RunTraceSection } from "./run-trace-section";
@@ -87,7 +87,7 @@ export function RunsPage() {
                   <TableCell className="whitespace-nowrap tabular-nums">{r.activeMillis == null ? "—" : formatDurationMillis(r.activeMillis)}</TableCell>
                   <TableCell className="whitespace-nowrap tabular-nums">{formatRunCost(r.usage, locale)}</TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">{r.createdAt}</TableCell>
-                  <TableCell onClick={(e) => e.stopPropagation()}><RowActions primary={<RunPrimaryAction run={r} />} menu={<RunMenu run={r} />} /></TableCell>
+                  <TableCell className="text-right" onClick={(e) => e.stopPropagation()}><RowActions primary={<RunPrimaryAction run={r} />} menu={<RunMenu run={r} />} /></TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -104,10 +104,10 @@ function RunPrimaryAction({ run }: { run: RunSummary }) {
   const navigate = useNavigate();
   const href = useAgentsHref();
   const rerun = useRerun(run.trial);
-  if (run.status === "waiting") return <Button size="sm" aria-label={t("agents.runs.action.handleRun", { id: run.id })} onClick={() => navigate(href(`runs/${run.id}`))}>{t("agents.runs.action.handle")}</Button>;
+  if (run.status === "waiting") return <TableActionButton aria-label={t("agents.runs.action.handleRun", { id: run.id })} onClick={() => navigate(href(`runs/${run.id}`))}><ArrowRight aria-hidden="true" />{t("agents.runs.action.handle")}</TableActionButton>;
   if (run.status !== "failed" && run.status !== "canceled") return null;
   const start = () => rerun.mutate({ runId: run.id, flowId: run.flowId, idempotencyKey: createRequestId() }, { onSuccess: ({ runId }) => navigate(href(`runs/${runId}`)) });
-  return <Button variant="outline" size="sm" disabled={rerun.isPending} aria-label={t("agents.runs.action.rerunRun", { id: run.id })} onClick={start}><RotateCcw className="size-3.5" aria-hidden="true" />{t("agents.runs.action.rerun")}</Button>;
+  return <TableActionButton disabled={rerun.isPending} aria-label={t("agents.runs.action.rerunRun", { id: run.id })} onClick={start}><RotateCcw aria-hidden="true" />{t("agents.runs.action.rerun")}</TableActionButton>;
 }
 
 function RunMenu({ run }: { run: RunSummary }) {
@@ -116,9 +116,9 @@ function RunMenu({ run }: { run: RunSummary }) {
   const active = canCancel(run.status);
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={t("agents.runs.action.more", { id: run.id })}><MoreHorizontal className="size-4" aria-hidden="true" /></Button></DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild><TableMoreButton aria-label={t("agents.runs.action.more", { id: run.id })} /></DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem disabled={!active || cancelRun.isPending} onSelect={() => cancelRun.mutate(run.id)}>{t("agents.runs.action.cancelRun")}</DropdownMenuItem>
+        <DropdownMenuItem disabled={!active || cancelRun.isPending} onSelect={() => cancelRun.mutate(run.id)}><Ban className="size-4" aria-hidden="true" />{t("agents.runs.action.cancelRun")}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -1,21 +1,21 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, LayoutGrid, List, Plug, Plus, Search, ShieldAlert, Sparkles, Trash2, Upload } from "lucide-react";
-import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ChevronDown, Eye, LayoutGrid, List, Pencil, Plug, Plus, Search, ShieldAlert, Sparkles, Trash2, Upload } from "lucide-react";
+import { Navigate, Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CatalogPagination } from "../components/catalog-pagination";
 import { CATALOG_CARD_GRID_CLASS } from "../components/flow-catalog-card";
 import { MarketplaceAssetCard, RegistryCapabilityCard } from "../components/marketplace-capability-card";
 import { useMarketplaceCreation } from "../components/marketplace-creation-context";
 import { MarketplaceCreationEditor } from "../components/marketplace-creation-editor";
 import { MarketplacePageFrame as PageFrame, PageHeader, PageState } from "../components/product/page";
-import { ResourceActionButton, ResourceActionLink, ResourceActions } from "../components/resource-actions";
+import { ResourceActionLink } from "../components/resource-actions";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Dialog } from "../components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
 import { Input } from "../components/ui/input";
 import { SelectControl } from "../components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
+import { Table, TableActionButton, TableActions, TableBody, TableCell, TableHead, TableHeader, TableMoreButton, TableRow } from "../components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "../components/ui/toggle-group";
 import { useI18n } from "../components/use-i18n";
 import { canDeleteCapability, canMaintainCapability, canManageWorkspaceResource } from "../lib/access";
@@ -235,8 +235,8 @@ function CapabilityCatalogBody({ loading, unavailable, resultCount, viewLabel, v
     );
   }
   return (
-    <Table aria-label={t("marketplace.directory")} className="w-full min-w-200 table-fixed text-xs">
-      <TableHeader><TableRow><TableHead className="w-48">{t("catalog.marketplacePage.resourceName")}</TableHead><TableHead className="w-auto">{t("catalog.marketplacePage.purpose")}</TableHead><TableHead className="w-24">{t("marketplace.scope")}</TableHead><TableHead className="w-28">{t("marketplace.referencingAgents")}</TableHead><TableHead className="w-24">{t("catalog.marketplacePage.publisher")}</TableHead><TableHead className="w-24">{t("catalog.marketplacePage.updatedAt")}</TableHead><TableHead className="w-36 text-right">{t("catalog.marketplacePage.actions")}</TableHead></TableRow></TableHeader>
+    <Table aria-label={t("marketplace.directory")} className="w-full min-w-264 table-fixed text-xs">
+      <TableHeader><TableRow><TableHead className="w-48">{t("catalog.marketplacePage.resourceName")}</TableHead><TableHead className="w-auto">{t("catalog.marketplacePage.purpose")}</TableHead><TableHead className="w-24">{t("marketplace.scope")}</TableHead><TableHead className="w-28">{t("marketplace.referencingAgents")}</TableHead><TableHead className="w-24">{t("catalog.marketplacePage.publisher")}</TableHead><TableHead className="w-24">{t("catalog.marketplacePage.updatedAt")}</TableHead><TableHead className="w-44 text-right">{t("catalog.marketplacePage.actions")}</TableHead></TableRow></TableHeader>
       <TableBody>{pageEntries.map((entry) => entry.source === "asset" ? <MarketplaceAssetRow key={`asset:${entry.asset.id}`} identity={identity} asset={entry.asset} workspaceId={workspaceId} agentCount={refCountFor(entry)} /> : <CapabilityRow key={entry.item.id} item={entry.item} workspaceId={workspaceId} ownerLabel={capabilityOwnerLabel(entry.item, resolveActor, t)} agentCount={refCountFor(entry)} canManage={canMaintainCapability(identity, entry.item)} canDelete={canDeleteCapability(identity, entry.item)} onEdit={() => onEdit(entry.item)} onDelete={() => onDelete(entry.item)} />)}</TableBody>
     </Table>
   );
@@ -259,7 +259,7 @@ function CapabilityRow({ item, workspaceId, ownerLabel, agentCount, canManage, c
       <TableCell className="text-muted-foreground">{agentCount > 0 ? t("marketplace.referencingAgentsCount", { count: agentCount }) : "—"}</TableCell>
       <TableCell className="break-all whitespace-normal">{ownerLabel}</TableCell>
       <TableCell className="text-muted-foreground">{formatDate(locale, item.skillDraft?.updatedAt ?? item.releases[0]?.publishedAt)}</TableCell>
-      <TableCell><ResourceActions compact className="justify-end"><ResourceActionLink to={href}>{t("catalog.marketplacePage.details")}</ResourceActionLink>{canManage && item.kind === "skill" && <ResourceActionButton onClick={onEdit} aria-label={t("catalog.marketplacePage.edit", { value0: name })}>{t("catalog.marketplacePage.editText")}</ResourceActionButton>}{canDelete && <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="sm" aria-label={t("catalog.marketplacePage.moreActionsFor", { value0: name })}>{t("catalog.marketplacePage.more")}<ChevronDown size={12} /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem variant="destructive" onSelect={onDelete}>{t("catalog.marketplacePage.delete")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}</ResourceActions></TableCell>
+      <TableCell className="text-right"><TableActions><TableActionButton asChild><Link to={href}><Eye aria-hidden="true" />{t("catalog.marketplacePage.details")}</Link></TableActionButton>{canManage && item.kind === "skill" && <TableActionButton onClick={onEdit} aria-label={t("catalog.marketplacePage.edit", { value0: name })}><Pencil aria-hidden="true" />{t("catalog.marketplacePage.editText")}</TableActionButton>}{canDelete && <DropdownMenu><DropdownMenuTrigger asChild><TableMoreButton aria-label={t("catalog.marketplacePage.moreActionsFor", { value0: name })} /></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem variant="destructive" onSelect={onDelete}><Trash2 className="size-4" aria-hidden="true" />{t("catalog.marketplacePage.delete")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}</TableActions></TableCell>
     </TableRow>
   );
 }
@@ -276,7 +276,7 @@ function MarketplaceAssetRow({ asset, workspaceId, identity, agentCount }: { ide
       <TableCell className="text-muted-foreground">{agentCount > 0 ? t("marketplace.referencingAgentsCount", { count: agentCount }) : "—"}</TableCell>
       <TableCell className="break-all whitespace-normal"><span>{marketplacePublisher(t, asset, identity).label}</span></TableCell>
       <TableCell className="text-muted-foreground">{formatDate(locale, asset.updatedAt)}</TableCell>
-      <TableCell><div className="flex justify-end"><MarketplaceAssetActions compact asset={asset} identity={identity} workspaceId={workspaceId} /></div></TableCell>
+      <TableCell className="text-right"><MarketplaceAssetActions compact inTable asset={asset} identity={identity} workspaceId={workspaceId} /></TableCell>
     </TableRow>
   );
 }

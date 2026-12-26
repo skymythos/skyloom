@@ -65,26 +65,14 @@ describe("resource table state action", () => {
 
 describe("RowActions", () => {
   afterEach(cleanup);
-  it("uses equal compact slots for icon actions", () => {
-    const { container } = render(<RowActions variant="icon" primary={<button aria-label="运行" />} menu={<button aria-label="更多" />} />);
-    const grid = container.firstElementChild as HTMLElement;
-    expect(grid.className).toContain("grid-cols-[2.25rem_2.25rem]");
-    expect(within(grid).getByRole("button", { name: "运行" }).textContent).toBe("");
-  });
-  it("lays out multiple primary icons side-by-side without overlapping the menu slot", () => {
-    const { container } = render(<RowActions variant="icon-group" primary={<><button aria-label="会话" /><button aria-label="用量" /><button aria-label="编辑" /></>} menu={<button aria-label="更多" />} />);
-    const grid = container.firstElementChild as HTMLElement;
-    expect(grid.className).toContain("grid-cols-[auto_2rem]");
-    expect(grid.children[0].className).toContain("flex");
-    expect(within(grid).getAllByRole("button")).toHaveLength(4);
-  });
-  it("gives the primary action a fixed slot so rows line up", () => {
+  it("renders primary actions and menu right-aligned inside TableActions", () => {
     const { container } = render(<RowActions primary={<button type="button">继续编辑</button>} menu={<button type="button">更多</button>} />);
-    const grid = container.firstElementChild as HTMLElement;
-    expect(grid.className).toContain("grid-cols-[6rem_2.25rem]");
-    expect(grid.children[0].textContent).toBe("继续编辑");
+    const actions = container.firstElementChild as HTMLElement;
+    expect(actions.getAttribute("data-slot")).toBe("table-actions");
+    expect(actions.className).toContain("justify-end");
+    expect(within(actions).getAllByRole("button").map((el) => el.textContent)).toEqual(["继续编辑", "更多"]);
     const empty = render(<RowActions menu={<button type="button">更多</button>} />).container.firstElementChild as HTMLElement;
-    expect(empty.children[0].childElementCount).toBe(0);
-    expect(empty.children[1].textContent).toBe("更多");
+    expect(within(empty).getAllByRole("button")).toHaveLength(1);
+    expect(empty.textContent).toBe("更多");
   });
 });

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, LayoutGrid, List, MoreHorizontal } from "lucide-react";
+import { CheckCircle2, Copy, Eye, LayoutGrid, List, Pencil } from "lucide-react";
 import { Link } from "react-router-dom";
 import { canDeleteWorkspaceResource, canManageWorkspaceResource } from "../lib/access";
 import { flowDefinitionYAML } from "../lib/flow-registry-definition";
@@ -19,7 +19,7 @@ import { Dialog } from "./ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Input } from "./ui/input";
 import { SelectControl } from "./ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
+import { Table, TableActionButton, TableActions, TableBody, TableCell, TableHead, TableHeader, TableMoreButton, TableRow } from "./ui/table";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 import { useI18n } from "./use-i18n";
 import type { CatalogScopeFilter, CatalogViewMode } from "./worknode-catalog-section";
@@ -330,14 +330,14 @@ function FlowTable({
 }) {
   const { t, locale } = useI18n();
   return (
-    <Table aria-label={t("workflow.flowsPage.flowTemplates")} className="min-w-176 table-fixed text-xs">
+    <Table aria-label={t("workflow.flowsPage.flowTemplates")} className="min-w-224 table-fixed text-xs">
       <TableHeader>
         <TableRow>
           <TableHead>{t("workflow.flowsPage.nameAndPurpose")}</TableHead>
           <TableHead className="w-24">{t("workflow.flowsPage.scope")}</TableHead>
           <TableHead className="w-44">{t("resourceLifecycle.audit")}</TableHead>
           <TableHead className="w-28">{t("workflow.flowsPage.updated")}</TableHead>
-          <TableHead className="w-44 text-right">{t("cowork.agentCoworkPage.actions")}</TableHead>
+          <TableHead className="w-64 text-right">{t("cowork.agentCoworkPage.actions")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -367,20 +367,22 @@ function FlowTable({
               />
             </TableCell>
             <TableCell className="text-muted-foreground">{resourceDate(flow.utime, locale)}</TableCell>
-            <TableCell>
-              <div className="flex items-center justify-end gap-3">
-                <Button asChild variant="ghost" size="inline">
+            <TableCell className="text-right">
+              <TableActions>
+                <TableActionButton asChild>
                   <Link aria-label={t("workflow.flowsPage.viewValueDetails", { value1: flow.name })} to={detailHref(flow.id, false, flow.workspaceId)}>
+                    <Eye aria-hidden="true" />
                     {t("workflow.flowsPage.details")}
                   </Link>
-                </Button>
+                </TableActionButton>
                 {canManage(flow) && (
                   <>
-                    <Button asChild variant="ghost" size="inline">
+                    <TableActionButton asChild>
                       <Link aria-label={t("environment.environmentManagementPage.editValue", { value1: flow.name })} to={detailHref(flow.id, true, flow.workspaceId)}>
+                        <Pencil aria-hidden="true" />
                         {t("environment.environmentManagementPage.edit")}
                       </Link>
-                    </Button>
+                    </TableActionButton>
                     <ResourceDeleteAction
                       allowed={canDelete(flow)}
                       creatorKnown={Boolean(flow.definition.createdBy)}
@@ -389,17 +391,18 @@ function FlowTable({
                     />
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="inline" aria-label={t("environment.developmentEnvironmentsPage.moreActionsForValue", { value1: flow.name })}>
-                          <MoreHorizontal size={15} />
-                        </Button>
+                        <TableMoreButton aria-label={t("environment.developmentEnvironmentsPage.moreActionsForValue", { value1: flow.name })} />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => onCopy(flow)}>{t("template.lifecycle.copy")}</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => onCopy(flow)}>
+                          <Copy className="size-4" aria-hidden="true" />
+                          {t("template.lifecycle.copy")}
+                        </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </>
                 )}
-              </div>
+              </TableActions>
             </TableCell>
           </TableRow>
         ))}

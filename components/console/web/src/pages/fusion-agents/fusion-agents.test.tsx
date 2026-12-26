@@ -278,12 +278,12 @@ describe("Fusion Agents pages", () => {
   it.each([
     ["运行 每日发布巡检", "运行", "play"],
     ["编辑 周报汇总", "编辑", "pencil"],
-  ])("labels the icon action %s and provides a title", async (label, hint, icon) => {
+  ])("renders icon + text action %s", async (label, text, icon) => {
     renderAt("flows");
     const button = await screen.findByRole("button", { name: label });
-    expect(button.textContent).toBe("");
+    expect(button.textContent).toBe(text);
+    expect(button.hasAttribute("data-table-action")).toBe(true);
     expect(button.querySelector(`svg.lucide-${icon}`)).toBeTruthy();
-    expect(button.getAttribute("title")).toBe(hint);
   });
 
   it("opens the current flow's traces from the editor menu", async () => {

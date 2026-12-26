@@ -1,6 +1,6 @@
 import { lazy, Suspense, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LayoutGrid, List, MoreHorizontal, Plus, Trash2, Upload } from "lucide-react";
+import { Eye, LayoutGrid, List, MoreHorizontal, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { parseDocument, stringify } from "yaml";
 import { CatalogPagination } from "../components/catalog-pagination";
@@ -18,7 +18,7 @@ import { Dialog } from "../components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
 import { Input } from "../components/ui/input";
 import { SelectControl } from "../components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
+import { Table, TableActionButton, TableActions, TableBody, TableCell, TableHead, TableHeader, TableMoreButton, TableRow } from "../components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "../components/ui/toggle-group";
 import { useI18n } from "../components/use-i18n";
@@ -153,14 +153,14 @@ function TemplateCatalogBody({ isLoading, isError, refetch, entries, allCount, q
   }
   return (
     <Table aria-label={t("catalog.marketplaceTemplateCatalog.catalog", { value0: title(t, kind) })} className="w-full min-w-200 table-fixed text-xs">
-      <TableHeader><TableRow><TableHead>{t("catalog.marketplaceTemplateCatalog.resourceName")}</TableHead><TableHead className="table-cell">{t("catalog.marketplaceTemplateCatalog.purpose")}</TableHead><TableHead className="w-24">{t("marketplace.scope")}</TableHead><TableHead className="table-cell">{t("template.lifecycle.creator")}</TableHead><TableHead className="text-right">{t("catalog.marketplaceTemplateCatalog.actions")}</TableHead></TableRow></TableHeader>
+      <TableHeader><TableRow><TableHead>{t("catalog.marketplaceTemplateCatalog.resourceName")}</TableHead><TableHead className="table-cell">{t("catalog.marketplaceTemplateCatalog.purpose")}</TableHead><TableHead className="w-24">{t("marketplace.scope")}</TableHead><TableHead className="table-cell">{t("template.lifecycle.creator")}</TableHead><TableHead className="w-44 text-right">{t("catalog.marketplaceTemplateCatalog.actions")}</TableHead></TableRow></TableHeader>
       <TableBody>{entries.map((asset) => (
         <TableRow key={asset.id}>
           <TableCell className="whitespace-normal"><Link className="font-medium" to={assetHref(workspaceId, asset.id)}>{asset.displayName}</Link><p className="mt-1 truncate text-xs text-muted-foreground">{asset.name}</p></TableCell>
           <TableCell className="whitespace-normal text-xs text-muted-foreground table-cell">{readTemplateSpec(asset)?.spec?.description || "—"}</TableCell>
           <TableCell><Badge>{t(asset.scope === "public" ? "catalog.marketplaceTemplateCatalog.public" : "catalog.marketplaceTemplateCatalog.workspace")}</Badge></TableCell>
           <TableCell className="text-xs table-cell">{marketplacePublisher(t, asset, identity).label}</TableCell>
-          <TableCell><TemplateActions asset={asset} compact /></TableCell>
+          <TableCell className="text-right"><TemplateActions asset={asset} compact inTable /></TableCell>
         </TableRow>
       ))}</TableBody>
     </Table>
@@ -285,7 +285,7 @@ function TemplateDetailBodyContent({ editing, kind, scope, onScopeChange, yaml, 
   );
 }
 
-function TemplateActions({ asset, compact = false }: { asset: MarketplaceAsset; compact?: boolean }) {
+function TemplateActions({ asset, compact = false, inTable = false }: { asset: MarketplaceAsset; compact?: boolean; inTable?: boolean }) {
   const { t, formatError } = useI18n();
   const { workspaceId = "" } = useParams();
   const identity = useCurrentIdentity();
@@ -306,6 +306,24 @@ function TemplateActions({ asset, compact = false }: { asset: MarketplaceAsset; 
   const moreRef = useRef<HTMLButtonElement>(null);
   const allowed = canMaintainMCPAsset(asset, identity.data);
   const canDelete = canDeleteMCPAsset(asset, identity.data);
+  const dialog = (
+    <Dialog fallbackFocusRef={moreRef} open={confirming} tone="danger" title={t("catalog.marketplacePage.deleteResource", { value0: asset.displayName })} onClose={() => setConfirming(false)} closeDisabled={mutate.isPending} footer={<><Button variant="outline" data-dialog-cancel="" onClick={() => setConfirming(false)}>{t("catalog.marketplaceTemplateCatalog.cancel")}</Button><Button variant="destructive" disabled={mutate.isPending} onClick={() => mutate.mutate()}>{t("catalog.marketplacePage.confirmDelete")}</Button></>}><p className="text-xs leading-6 text-muted-foreground">{t("catalog.marketplacePage.deleteResourceBody")}</p>{Boolean(error) && <p role="alert" className="mt-3 text-xs text-destructive">{formatError(error)}</p>}</Dialog>
+  );
+  if (inTable) {
+    return (
+      <TableActions>
+        {compact && <TableActionButton asChild><Link to={assetHref(workspaceId, asset.id)}><Eye aria-hidden="true" />{t("catalog.marketplaceTemplateCatalog.details")}</Link></TableActionButton>}
+        {allowed && <TableActionButton asChild><Link to={assetHref(workspaceId, asset.id, true)}><Pencil aria-hidden="true" />{t("catalog.marketplaceTemplateCatalog.edit")}</Link></TableActionButton>}
+        {canDelete && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><TableMoreButton ref={moreRef} aria-label={t("catalog.marketplaceTemplateCatalog.moreActionsFor", { value0: asset.displayName })} /></DropdownMenuTrigger>
+            <DropdownMenuContent align="end"><DropdownMenuItem variant="destructive" onSelect={() => { setError(""); setConfirming(true); }}><Trash2 size={14} aria-hidden="true" />{t("catalog.marketplacePage.delete")}</DropdownMenuItem></DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        {dialog}
+      </TableActions>
+    );
+  }
   return (
     <div className="flex shrink-0 items-center gap-1">
       {compact && <Button variant="ghost" size="xs" asChild><Link to={assetHref(workspaceId, asset.id)}>{t("catalog.marketplaceTemplateCatalog.details")}</Link></Button>}
@@ -316,7 +334,7 @@ function TemplateActions({ asset, compact = false }: { asset: MarketplaceAsset; 
           <DropdownMenuContent align="end"><DropdownMenuItem variant="destructive" onSelect={() => { setError(""); setConfirming(true); }}><Trash2 size={14} aria-hidden="true" />{t("catalog.marketplacePage.delete")}</DropdownMenuItem></DropdownMenuContent>
         </DropdownMenu>
       )}
-      <Dialog fallbackFocusRef={moreRef} open={confirming} tone="danger" title={t("catalog.marketplacePage.deleteResource", { value0: asset.displayName })} onClose={() => setConfirming(false)} closeDisabled={mutate.isPending} footer={<><Button variant="outline" data-dialog-cancel="" onClick={() => setConfirming(false)}>{t("catalog.marketplaceTemplateCatalog.cancel")}</Button><Button variant="destructive" disabled={mutate.isPending} onClick={() => mutate.mutate()}>{t("catalog.marketplacePage.confirmDelete")}</Button></>}><p className="text-xs leading-6 text-muted-foreground">{t("catalog.marketplacePage.deleteResourceBody")}</p>{Boolean(error) && <p role="alert" className="mt-3 text-xs text-destructive">{formatError(error)}</p>}</Dialog>
+      {dialog}
     </div>
   );
 }

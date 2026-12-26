@@ -4,7 +4,7 @@ import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-quer
 import { Ban, CheckCircle2, Trash2 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Dialog } from "../components/ui/dialog";
-import { ResourceActions, ResourceActionButton } from "../components/resource-actions";
+import { TableActionButton, TableActions } from "../components/ui/table";
 import { deletePlatformUser, setPlatformUserStatus } from "../lib/http-api";
 import type { PlatformUser } from "../lib/types";
 import type { WorkspaceAccess } from "../lib/workspace-access";
@@ -68,10 +68,10 @@ export function MemberAccountActions({ entry, currentUserId, onRefresh, onDelete
     {layout === "detail" ? <div className="flex flex-wrap items-center justify-between gap-3">
       <Button variant="outline" disabled={locked} onClick={() => begin(active ? "disable" : "enable")}>{active ? <Ban size={15} /> : <CheckCircle2 size={15} />}{active ? t("settings.memberAccountActions.disableAccount") : t("settings.memberAccountActions.enableAccount")}</Button>
       <Button variant="outline" disabled={locked} onClick={() => begin("delete")}><Trash2 size={15} />{t("settings.memberAccountActions.deleteAccount")}</Button>
-    </div> : <ResourceActions className="items-end flex-row gap-1">
-      <ResourceActionButton disabled={locked} aria-label={`${active ? t("settings.memberAccountActions.disable") : t("settings.memberAccountActions.enable")} ${entry.email}`} onClick={() => begin(active ? "disable" : "enable")}>{active ? t("settings.memberAccountActions.disable") : t("settings.memberAccountActions.enable")}</ResourceActionButton>
-      <ResourceActionButton disabled={locked} aria-label={t("settings.memberAccountActions.delete", { value0: entry.email })} onClick={() => begin("delete")}>{t("settings.memberAccountActions.deleteText")}</ResourceActionButton>
-    </ResourceActions>}
+    </div> : <TableActions>
+      <TableActionButton disabled={locked} aria-label={`${active ? t("settings.memberAccountActions.disable") : t("settings.memberAccountActions.enable")} ${entry.email}`} onClick={() => begin(active ? "disable" : "enable")}>{active ? <Ban aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}{active ? t("settings.memberAccountActions.disable") : t("settings.memberAccountActions.enable")}</TableActionButton>
+      <TableActionButton variant="destructive-ghost" disabled={locked} aria-label={t("settings.memberAccountActions.delete", { value0: entry.email })} onClick={() => begin("delete")}><Trash2 aria-hidden="true" />{t("settings.memberAccountActions.deleteText")}</TableActionButton>
+    </TableActions>}
     {layout === "detail" && self && <p className="mt-2 text-xs text-muted-foreground">{t("settings.memberAccountActions.youCannotDisableOrDeleteTheSignedInAccount")}</p>}
     {feedback && <span role="status" className="sr-only">{feedback}</span>}
     {mutation.isError && !confirmation && <p role="alert" className="break-words text-xs text-destructive">{formatError(mutation.error)}</p>}

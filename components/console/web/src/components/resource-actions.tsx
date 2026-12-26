@@ -14,7 +14,7 @@ const actionTone: Record<ResourceActionTone, string> = {
 const actionBase = "inline-flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-console-focus active:scale-[.985] disabled:pointer-events-none disabled:opacity-50";
 
 export function ResourceActions({ children, className, compact = false }: { children: ReactNode; className?: string; compact?: boolean }) {
-  return <div className={cn("flex flex-wrap items-center justify-end gap-1.5", compact && "w-full flex-nowrap gap-1 [&>a]:shrink-0 [&>a]:px-1 [&>button]:px-1 [&_svg]:hidden", className)} data-slot="resource-actions">{children}</div>;
+  return <div className={cn("flex flex-wrap items-center justify-end gap-1.5", compact && "w-full flex-nowrap gap-1 [&>a]:shrink-0 [&>a]:px-1 [&>button]:px-1", className)} data-slot="resource-actions">{children}</div>;
 }
 
 export function ResourceActionLink({ tone = "default", className, ...props }: LinkProps & { tone?: ResourceActionTone }) {

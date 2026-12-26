@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { FileText } from "lucide-react";
+import { BookOpen, FileText } from "lucide-react";
 import {
   getPlatformKnowledgeArticle,
   getPlatformKnowledgeBase,
@@ -22,6 +22,8 @@ import {
 } from "../components/product/page";
 import {
   Table,
+  TableActionButton,
+  TableActions,
   TableBody,
   TableCell,
   TableHead,
@@ -200,7 +202,7 @@ export function KnowledgeBaseDetails({
                             "actions",
                           ] as const
                         ).map((key) => (
-                          <TableHead key={key} scope="col">
+                          <TableHead key={key} scope="col" className={key === "actions" ? "text-right" : undefined}>
                             {t(`knowledgeAdmin.${key}`)}
                           </TableHead>
                         ))}
@@ -236,17 +238,20 @@ export function KnowledgeBaseDetails({
                           <TableCell>
                             <KnowledgeDate value={article.updatedAt} />
                           </TableCell>
-                          <TableCell>
-                            <Button asChild variant="ghost" size="sm">
-                              <Link
-                                to={href({ document: article.id })}
-                                aria-label={t("knowledgeAdmin.readArticle", {
-                                  name: article.title,
-                                })}
-                              >
-                                {t("knowledgeAdmin.read")}
-                              </Link>
-                            </Button>
+                          <TableCell className="text-right">
+                            <TableActions>
+                              <TableActionButton asChild>
+                                <Link
+                                  to={href({ document: article.id })}
+                                  aria-label={t("knowledgeAdmin.readArticle", {
+                                    name: article.title,
+                                  })}
+                                >
+                                  <BookOpen aria-hidden="true" />
+                                  {t("knowledgeAdmin.read")}
+                                </Link>
+                              </TableActionButton>
+                            </TableActions>
                           </TableCell>
                         </TableRow>
                       ))}

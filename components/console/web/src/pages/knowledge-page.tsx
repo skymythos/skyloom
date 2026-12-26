@@ -28,7 +28,7 @@ import { InvalidResourceScope } from "./resource-scope-boundary";
 import { useSearchDraft } from "../lib/use-search-draft";
 import { PageCount, PageFrame, PageHeader, PageState } from "../components/product/page";
 import { Button } from "../components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
+import { Table, TableActionButton, TableActions, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { useI18n } from "../components/use-i18n";
 import {
   ResourceActionButton,
@@ -282,7 +282,7 @@ function KnowledgeDirectory({
           <TableHead className="table-cell">{t("knowledge.knowledgePage.purpose")}</TableHead>
           <TableHead className="w-28">{t("knowledge.knowledgePage.scope")}</TableHead>
           <TableHead className="w-28">{t("knowledge.knowledgePage.updateTime")}</TableHead>
-          <TableHead className="w-20 text-right">{t("knowledge.knowledgePage.operation")}</TableHead>
+          <TableHead className="w-24 text-right">{t("knowledge.knowledgePage.operation")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -338,14 +338,18 @@ function KnowledgeDirectory({
                 </time>
               </TableCell>
               <TableCell className="text-right">
-                <ResourceActionLink
-                  aria-label={t("knowledge.openNamed", { name: base.name })}
-                  to={baseHref(workspaceId, base.id)}
-                  onClick={() => onOpen(base.id)}
-                >
-                  <Eye size={14} />
-                  {t("knowledge.open")}
-                </ResourceActionLink>
+                <TableActions>
+                  <TableActionButton asChild>
+                    <Link
+                      aria-label={t("knowledge.openNamed", { name: base.name })}
+                      to={baseHref(workspaceId, base.id)}
+                      onClick={() => onOpen(base.id)}
+                    >
+                      <Eye aria-hidden="true" />
+                      {t("knowledge.open")}
+                    </Link>
+                  </TableActionButton>
+                </TableActions>
               </TableCell>
             </TableRow>
           );

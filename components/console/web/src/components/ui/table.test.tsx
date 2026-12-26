@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { Pencil, Trash2 } from "lucide-react";
+import { MemoryRouter, Link } from "react-router-dom";
 import { afterEach, expect, it } from "vitest";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./table";
+import { Table, TableActionButton, TableActions, TableBody, TableCell, TableHead, TableHeader, TableMoreButton, TableRow } from "./table";
 
 afterEach(cleanup);
 
@@ -58,4 +60,39 @@ it("默认固定首尾两列且仅对三列及以上的行生效，支持 end �
   const noneTable = screen.getByRole("table", { name: "不固定" });
   expect(noneTable.getAttribute("data-sticky-columns")).toBe("none");
   expect(noneTable.className).not.toContain(":sticky");
+});
+
+it("TableActions 提供紧凑右对齐的行操作按钮与更多按钮", () => {
+  render(
+    <MemoryRouter>
+      <TableActions>
+        <TableActionButton>
+          <Pencil aria-hidden="true" />
+          编辑
+        </TableActionButton>
+        <TableActionButton asChild variant="destructive-ghost">
+          <Link to="/remove">
+            <Trash2 aria-hidden="true" />
+            删除
+          </Link>
+        </TableActionButton>
+        <TableMoreButton aria-label="更多操作" />
+      </TableActions>
+    </MemoryRouter>,
+  );
+  const actions = screen.getByRole("button", { name: "编辑" }).closest('[data-slot="table-actions"]');
+  expect(actions?.className).toContain("justify-end");
+  const edit = screen.getByRole("button", { name: "编辑" });
+  expect(edit.getAttribute("type")).toBe("button");
+  expect(edit.getAttribute("data-size")).toBe("xs");
+  expect(edit.hasAttribute("data-table-action")).toBe(true);
+  expect(edit.querySelector("svg")).toBeTruthy();
+  const remove = screen.getByRole("link", { name: "删除" });
+  expect(remove.getAttribute("data-variant")).toBe("destructive-ghost");
+  expect(remove.hasAttribute("data-table-action")).toBe(true);
+  expect(remove.querySelector("svg")).toBeTruthy();
+  const more = screen.getByRole("button", { name: "更多操作" });
+  expect(more.hasAttribute("data-table-more")).toBe(true);
+  expect(more.getAttribute("type")).toBe("button");
+  expect(more.querySelector("svg")).toBeTruthy();
 });

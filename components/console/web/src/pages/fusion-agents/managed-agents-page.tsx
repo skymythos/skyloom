@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, MessageSquare, MoreHorizontal, Pencil, Play, Plus, Rocket, Trash2 } from "lucide-react";
+import { BarChart3, MessageSquare, Pencil, Play, Plus, Rocket, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { AutopilotManagedAgent } from "../../api/generated/models";
 import { ManagedAgentDeleteDialog } from "../../components/fusion-agents/managed-agent-delete-dialog";
@@ -12,7 +12,7 @@ import { QueryState } from "../../components/query-state";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table";
+import { Table, TableActionButton, TableBody, TableCell, TableHead, TableHeader, TableMoreButton, TableRow } from "../../components/ui/table";
 import { useI18n } from "../../components/use-i18n";
 import { useAutopilotAgents, useAutopilotSessions } from "../../lib/autopilot/queries";
 import { useCurrentIdentity } from "../../lib/auth-api";
@@ -141,7 +141,7 @@ export function ManagedAgentsPage() {
                   <TableHead>{t("autopilot.agents.columnSessions")}</TableHead>
                   <TableHead>{t("autopilot.agents.columnUsage")}</TableHead>
                   <TableHead>{t("autopilot.agents.columnUpdated")}</TableHead>
-                  <TableHead className="w-38 text-right">{t("autopilot.agents.columnActions")}</TableHead>
+                  <TableHead className="w-48 text-right">{t("autopilot.agents.columnActions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -228,34 +228,34 @@ export function ManagedAgentsPage() {
                     <TableCell className="whitespace-nowrap text-muted-foreground">
                       {formatDateTime(language, agent.updatedAt)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-right">
                       <RowActions
-                        variant="icon-group"
                         primary={
-                          <div className="flex items-center justify-end gap-0.5">
-                            <Button asChild variant="ghost" size="icon" title={t("autopilot.agents.viewSessions")}>
+                          <>
+                            <TableActionButton aria-label={`${t("autopilot.agents.actionEdit")} ${agent.name}`} onClick={() => navigate(href(`managed/${agent.id}?tab=config`))}>
+                              <Pencil aria-hidden="true" />
+                              {t("autopilot.agents.actionEdit")}
+                            </TableActionButton>
+                            <TableActionButton asChild>
                               <Link to={sessionsTo} aria-label={`${t("autopilot.agents.viewSessions")} ${agent.name}`}>
-                                <MessageSquare className="size-4" aria-hidden="true" />
+                                <MessageSquare aria-hidden="true" />
+                                {t("autopilot.agents.viewSessions")}
                               </Link>
-                            </Button>
-                            <Button asChild variant="ghost" size="icon" title={t("autopilot.agents.viewUsage")}>
-                              <Link to={usageTo} aria-label={`${t("autopilot.agents.viewUsage")} ${agent.name}`}>
-                                <BarChart3 className="size-4" aria-hidden="true" />
-                              </Link>
-                            </Button>
-                            <Button variant="ghost" size="icon" title={t("autopilot.agents.actionEdit")} aria-label={`${t("autopilot.agents.actionEdit")} ${agent.name}`} onClick={() => navigate(href(`managed/${agent.id}?tab=config`))}>
-                              <Pencil className="size-4" aria-hidden="true" />
-                            </Button>
-                          </div>
+                            </TableActionButton>
+                          </>
                         }
                         menu={
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" aria-label={`${t("autopilot.agents.columnActions")} ${agent.name}`}>
-                                <MoreHorizontal className="size-4" aria-hidden="true" />
-                              </Button>
+                              <TableMoreButton aria-label={`${t("autopilot.agents.columnActions")} ${agent.name}`} />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
+                              <DropdownMenuItem asChild>
+                                <Link to={usageTo} aria-label={`${t("autopilot.agents.viewUsage")} ${agent.name}`}>
+                                  <BarChart3 className="size-4" aria-hidden="true" />
+                                  {t("autopilot.agents.viewUsage")}
+                                </Link>
+                              </DropdownMenuItem>
                               <DropdownMenuItem onSelect={() => navigate(href(`managed/${agent.id}?tab=config`))}>
                                 <Rocket className="size-4" aria-hidden="true" />
                                 {t("autopilot.agents.actionPublish")}

@@ -911,6 +911,22 @@ it("未知分配与已记录的零分配不同，超配数值不截断", () => {
   expect(cpu.getAttribute("aria-valuetext")).toContain("200%");
   expect(screen.getByText("0 / 128 GiB")).toBeTruthy();
 });
+it("compact 水位条横向双列并排，集群行编辑操作使用图标加文字", async () => {
+  const { container } = render(<ResourceWatermarks cluster={local} compact />);
+  const grid = container.firstElementChild as HTMLElement;
+  expect(grid.className).toContain("grid-cols-2");
+  expect(grid.querySelectorAll('[data-slot="resource-watermark"]')).toHaveLength(2);
+  cleanup();
+
+  const user = userEvent.setup();
+  mount("clusters");
+  const editButton = await screen.findByRole("button", { name: "编辑外部任务集群" });
+  expect(editButton.hasAttribute("data-table-action")).toBe(true);
+  expect(editButton.textContent).toBe("编辑");
+  expect(editButton.querySelector("svg")).toBeTruthy();
+  await user.click(editButton);
+  expect(await screen.findByRole("dialog", { name: "外部任务集群" })).toBeTruthy();
+});
 function Location() {
   return <output data-testid="location">{useLocation().search}</output>;
 }

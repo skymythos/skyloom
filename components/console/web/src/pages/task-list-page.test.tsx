@@ -76,7 +76,7 @@ describe("TaskListPage", () => {
     for (const value of ["pole-instrument Technical Design", "intelligent", "任务创建失败，请检查配置后重试。", "https://github.com/lattice-hub/pole-python.git"]) {
       expect(screen.getByText(value, { exact: true }).closest(".truncate")).toBeTruthy();
     }
-    expect(row?.querySelectorAll('[data-slot="button"][data-size="inline"]').length).toBe(3);
+    expect(row?.querySelectorAll("[data-table-action]").length).toBe(3);
     expect(row?.querySelector('td[data-label="操作"]')?.classList.contains("whitespace-nowrap")).toBe(true);
   });
 
@@ -175,8 +175,10 @@ describe("TaskListPage", () => {
     expect(screen.getByText("0%")).toBeTruthy();
     const view = screen.getByRole("link", { name: "查看 Recovered Task" });
     expect(view.getAttribute("href")).toBe("/w/platform-engineering/tasks/task-null-worknodes");
-    expect(view.getAttribute("data-size")).toBe("inline");
-    expect(screen.getByRole("button", { name: "重建 Recovered Task" }).getAttribute("data-size")).toBe("inline");
+    expect(view.getAttribute("data-size")).toBe("xs");
+    expect(view.hasAttribute("data-table-action")).toBe(true);
+    expect(screen.getByRole("button", { name: "重建 Recovered Task" }).getAttribute("data-size")).toBe("xs");
+    expect(screen.getByRole("button", { name: "重建 Recovered Task" }).hasAttribute("data-table-action")).toBe(true);
     expect(screen.getByRole("button", { name: "删除 Recovered Task" }).getAttribute("data-variant")).toBe("destructive-ghost");
   });
 

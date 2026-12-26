@@ -1,3 +1,4 @@
+import { SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,7 +9,7 @@ import { useSettingsMutation } from "../lib/settings-mutation";
 import { Input } from "../components/ui/input";
 import { Dialog } from "../components/ui/dialog";
 import { SelectControl } from "../components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
+import { Table, TableActionButton, TableActions, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { useI18n } from "../components/use-i18n";
 import { useSettingsDraftGuard } from "../components/settings-draft-guard";
 import { getWorkspaceModelDefault, selectWorkspaceModelDefault, type WorkspaceDefault } from "../lib/workspace-settings-api";
@@ -50,7 +51,7 @@ function WorkspaceModelsForm({ workspaceId, models, policies, defaults }: { work
       {refresh.isError && <p role="alert" className="mt-3 text-xs text-destructive">{t("workspaceSettings.refreshFailed")}</p>}
     </PageSection>
     <PageSection title={t("workspaceSettings.modelLimits")} description={t("workspaceSettings.platformLimits")}>
-      {!models.length ? <PageState size="compact" kind="empty" title={t("workspaceSettings.emptyCatalog")} action={platformGatewayAction} /> : <Table aria-label={t("workspaceSettings.modelLimits")} className="table-fixed text-xs"><TableHeader><TableRow><TableHead>{t("workspaceSettings.model")}</TableHead><TableHead className="w-48">{t("workspaceSettings.accessPolicy")}</TableHead><TableHead className="w-60 text-right">{t("workspaceSettings.quota")}</TableHead></TableRow></TableHeader><TableBody>{models.map(model => { const policy = policies.find(item => item.modelKey === modelKey(model)); return <TableRow key={modelKey(model)}><TableCell className="py-3"><span className="font-medium text-foreground">{model.gatewayName} / {model.logicalName}</span><span className="mt-1 block text-2xs text-muted-foreground">{model.modelId}</span></TableCell><TableCell className="py-3">{policy?.enabled === false ? t("workspaceSettings.disabled") : t("workspaceSettings.enabled")}</TableCell><TableCell className="py-3 text-right"><Button variant="outline" size="sm" onClick={() => setEditing(policy ?? { workspaceId, modelKey: modelKey(model), enabled: true, monthlyTokenLimit: 0, monthlyCostLimitUsd: 0, revision: 0, updatedAt: "", updatedBy: "" })}>{t("workspaceSettings.quota")}</Button></TableCell></TableRow>; })}</TableBody></Table>}
+      {!models.length ? <PageState size="compact" kind="empty" title={t("workspaceSettings.emptyCatalog")} action={platformGatewayAction} /> : <Table aria-label={t("workspaceSettings.modelLimits")} className="table-fixed text-xs"><TableHeader><TableRow><TableHead>{t("workspaceSettings.model")}</TableHead><TableHead className="w-48">{t("workspaceSettings.accessPolicy")}</TableHead><TableHead className="w-60 text-right">{t("workspaceSettings.quota")}</TableHead></TableRow></TableHeader><TableBody>{models.map(model => { const policy = policies.find(item => item.modelKey === modelKey(model)); return <TableRow key={modelKey(model)}><TableCell className="py-3"><span className="font-medium text-foreground">{model.gatewayName} / {model.logicalName}</span><span className="mt-1 block text-2xs text-muted-foreground">{model.modelId}</span></TableCell><TableCell className="py-3">{policy?.enabled === false ? t("workspaceSettings.disabled") : t("workspaceSettings.enabled")}</TableCell><TableCell className="py-3 text-right"><TableActions><TableActionButton onClick={() => setEditing(policy ?? { workspaceId, modelKey: modelKey(model), enabled: true, monthlyTokenLimit: 0, monthlyCostLimitUsd: 0, revision: 0, updatedAt: "", updatedBy: "" })}><SlidersHorizontal aria-hidden="true" />{t("workspaceSettings.quota")}</TableActionButton></TableActions></TableCell></TableRow>; })}</TableBody></Table>}
     </PageSection>
     {editing && <ModelPolicyEditor key={editing.modelKey} policy={editing} onClose={() => setEditing(null)} />}{guard.confirmation}
   </div>;

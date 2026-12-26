@@ -9,7 +9,7 @@ import { RuntimeSettingsPage } from "./runtime-settings-page";
 import { runtimeKindLabel, runtimeTab } from "./runtime-environment-model";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Plus, X } from "lucide-react";
+import { Archive, KeyRound, LogIn, Plus, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { PageFrame, PageColumn, PageHeader, PageState, PageFormField } from "../components/product/page";
 import { getTrackerOAuthConfig, listAdminTrackerConnectors, saveAdminTrackerConnector, saveTrackerOAuthConfig } from "../api/tracker-connectors";
@@ -28,7 +28,8 @@ import { Input } from "../components/ui/input";
 import { Drawer, DrawerContent, DrawerTitle, DrawerDescription, DrawerClose } from "../components/ui/drawer";
 import { SelectControl } from "../components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
-import { Table, TableHeader, TableHead, TableRow, TableBody, TableCell } from "../components/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
+import { Table, TableHeader, TableHead, TableRow, TableBody, TableCell, TableActions, TableActionButton, TableMoreButton } from "../components/ui/table";
 import { EnterpriseConnectorSettingsPage, isSupportedEnterpriseProvider } from "./enterprise-connector-settings-page";
 import { GitConnectorEditor } from "./git-services-settings-page";
 import { ConnectorConfigurationCard, type ConnectorConfigurationSummary } from "./platform-connector-card";
@@ -162,13 +163,25 @@ function WorkspaceManagement({ identity, workspaceId }: { identity: AuthIdentity
           return <TableRow data-slot="workspace-row" data-state={value.status} key={value.id}>
             <TableCell className="max-w-40"><Button asChild variant="link" className="h-auto max-w-full justify-start p-0"><Link to={detailLink(value.id)}><span className="truncate">{displayName}</span></Link></Button><p className="mt-1 truncate text-xs text-muted-foreground">{value.id}</p>{value.id === workspaceId && <span data-slot="workspace-current" className="text-xs text-muted-foreground">{t("settings.platformSettingsPages.current")}</span>}</TableCell>
             <TableCell className="table-cell">{value.region}</TableCell><TableCell><span data-slot="workspace-status" data-state={value.status} className="text-xs text-muted-foreground">{value.status === "active" ? t("settings.platformSettingsPages.running") : t("settings.platformSettingsPages.archived")}</span>{value.status === "active" && !joinedWorkspaceIds.has(value.id) && <span data-slot="workspace-membership-state" className="ml-2 text-xs text-muted-foreground">· {t("settings.platformSettingsPages.notJoined")}</span>}</TableCell>
-            <TableCell><div className="flex flex-wrap justify-end gap-1">
+            <TableCell className="text-right"><TableActions>
             {value.status === "active" && (joinedWorkspaceIds.has(value.id)
-              ? <Button asChild variant="outline" size="sm"><Link to={`/w/${encodeURIComponent(value.id)}/chat`}>{t("settings.platformSettingsPages.enterWorkspace")}</Link></Button>
-              : canJoinWorkspace && <Button type="button" variant="outline" size="sm" disabled={joinAndEnter.isPending} onClick={() => joinAndEnter.mutate(value.id)}>{t("settings.platformSettingsPages.joinAndEnterWorkspace")}</Button>)}
-            <Button asChild variant="ghost" size="sm"><Link to={detailLink(value.id)}>{t("settings.platformSettingsPages.manage")}</Link></Button>
-            {canManageWorkspaces && !value.public && value.status === "active" && value.id !== workspaceId && <Button variant="ghost" size="sm" onClick={() => setConfirmArchive({ id: value.id, revision: value.revision, name: displayName })}>{t("settings.platformSettingsPages.archive")}</Button>}
-            {canManageWorkspaces && !value.public && canRestore && <Button variant="outline" size="sm" disabled={restore.isPending} onClick={() => restore.mutate({ id: value.id, revision: value.revision })}>{t("settings.platformSettingsPages.restore")}</Button>}</div></TableCell>
+              ? <TableActionButton asChild><Link to={`/w/${encodeURIComponent(value.id)}/chat`}><LogIn aria-hidden="true" />{t("settings.platformSettingsPages.enterWorkspace")}</Link></TableActionButton>
+              : canJoinWorkspace && <TableActionButton disabled={joinAndEnter.isPending} onClick={() => joinAndEnter.mutate(value.id)}><LogIn aria-hidden="true" />{t("settings.platformSettingsPages.joinAndEnterWorkspace")}</TableActionButton>)}
+            <TableActionButton asChild><Link to={detailLink(value.id)}><SlidersHorizontal aria-hidden="true" />{t("settings.platformSettingsPages.manage")}</Link></TableActionButton>
+            {canManageWorkspaces && !value.public && value.status === "active" && value.id !== workspaceId && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <TableMoreButton aria-label={`${displayName} ${t("settings.platformSettingsPages.actions")}`} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem variant="destructive" onSelect={() => setConfirmArchive({ id: value.id, revision: value.revision, name: displayName })}>
+                    <Archive className="size-4" aria-hidden="true" />
+                    {t("settings.platformSettingsPages.archive")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            {canManageWorkspaces && !value.public && canRestore && <TableActionButton disabled={restore.isPending} onClick={() => restore.mutate({ id: value.id, revision: value.revision })}><RotateCcw aria-hidden="true" />{t("settings.platformSettingsPages.restore")}</TableActionButton>}</TableActions></TableCell>
           </TableRow>;
         })}
         {!visible.length && <TableRow><TableCell colSpan={4} className="py-8 text-center text-muted-foreground">{t("settings.platformSettingsPages.noMatchingWorkspaces")}</TableCell></TableRow>}

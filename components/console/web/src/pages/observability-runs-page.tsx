@@ -306,7 +306,7 @@ function ObservabilityRunsContent() {
           <RunState title={emptyRunTitle(scope, t)} />
         ) : (
           <Table stickyActions className="w-full min-w-4xl text-xs" aria-label={t("observe.observabilityExecutionPage.executionRecord")}>
-            <TableHeader><TableRow>{[t("observe.analytics.executions"), t("observe.observabilityRunsPage.sourceModel"), t("observe.observabilityExecutionPage.result"), t("observe.observabilityRunsPage.startedDuration"), "Token", t("observe.observabilityRunsPage.knownCost"), t("cowork.agentCoworkPage.actions")].map((heading) => <TableHead key={heading}>{heading}</TableHead>)}</TableRow></TableHeader>
+            <TableHeader><TableRow>{[t("observe.analytics.executions"), t("observe.observabilityRunsPage.sourceModel"), t("observe.observabilityExecutionPage.result"), t("observe.observabilityRunsPage.startedDuration"), "Token", t("observe.observabilityRunsPage.knownCost"), t("cowork.agentCoworkPage.actions")].map((heading, index, all) => <TableHead key={heading} className={index === all.length - 1 ? "text-right" : undefined}>{heading}</TableHead>)}</TableRow></TableHeader>
             <TableBody>{visible.slice(0, scope === "overview" ? 5 : undefined).map((run) => <ExecutionRow key={run.runId} run={run} workspaceId={workspaceId} returnSearch={params.toString()} selected={summaryId === run.runId} onSummary={(button) => { summaryTrigger.current = button; setSummaryId(run.runId); }} />)}</TableBody>
           </Table>
         )}

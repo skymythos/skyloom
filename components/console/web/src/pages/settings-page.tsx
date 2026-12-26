@@ -3,10 +3,10 @@ import { useI18n } from "../components/use-i18n";
 import { lastSettingsDestination } from "../components/settings-scope-navigation";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Box, Building2, GitBranch, MessagesSquare, Plus, ServerCog, ShieldAlert, ShieldCheck, UsersRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, Box, Building2, GitBranch, MessagesSquare, Plus, ServerCog, ShieldAlert, ShieldCheck, SlidersHorizontal, UsersRound } from "lucide-react";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { PageFrame, PageColumn, PageFormField, PageFormGrid, PageHeader, PageSection, PageState } from "../components/product/page";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
+import { Table, TableActionButton, TableActions, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { canManageWorkspaceSettings } from "../lib/workspace-settings-api";
 import { activeEdition } from "../edition";
 import { hasAnyPlatformPermission, hasPlatformPermission, type PermissionKey } from "../lib/permissions";
@@ -161,7 +161,7 @@ function OrganizationDirectory({ identity, organizations, onSelect }: { identity
               <TableCell data-label={t("settings.settingsPage.enterpriseIm")}><OrganizationStatus enabled={Boolean(activeProvider?.enabled)} label={activeProvider ? activeProvider.name : t("settings.settingsPage.notConfigured")} /></TableCell>
               <TableCell data-label="SSO"><OrganizationStatus enabled={ssoEnabled} label={ssoEnabled ? t("settings.settingsPage.enabled") : t("settings.settingsPage.disabled")} /></TableCell>
               <TableCell data-label={t("settings.settingsPage.createdAt")}><time dateTime={organization.createdAt}>{formatOrganizationDate(locale, organization.createdAt)}</time></TableCell>
-              <TableCell className="text-right"><ResourceActions><ResourceActionButton disabled={disabled} aria-label={t("settings.settingsPage.manageOrganization", { value0: organization.name })} onClick={() => onSelect(organization.id)}>{organization.status === "archived" ? t("settings.settingsPage.archived") : canAdmin ? t("settings.settingsPage.manage") : t("settings.settingsPage.noPermission")}<ArrowRight size={14} /></ResourceActionButton></ResourceActions></TableCell>
+              <TableCell className="text-right"><TableActions><TableActionButton disabled={disabled} aria-label={t("settings.settingsPage.manageOrganization", { value0: organization.name })} onClick={() => onSelect(organization.id)}><SlidersHorizontal aria-hidden="true" />{organization.status === "archived" ? t("settings.settingsPage.archived") : canAdmin ? t("settings.settingsPage.manage") : t("settings.settingsPage.noPermission")}</TableActionButton></TableActions></TableCell>
             </TableRow>;
           })}
         </TableBody>

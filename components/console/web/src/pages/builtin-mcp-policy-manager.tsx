@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ShieldCheck } from "lucide-react";
+import { Pencil, ShieldCheck } from "lucide-react";
 import type { AuthIdentity } from "../lib/types";
 import { hasPlatformPermission } from "../lib/permissions";
 import { listBuiltinMCPPolicies, saveBuiltinMCPPolicy, type BuiltinMCPPolicy } from "../lib/builtin-mcp-policy-api";
@@ -13,7 +13,7 @@ import { Checkbox } from "../components/ui/checkbox";
 import { Dialog } from "../components/ui/dialog";
 import { MultiSelect } from "../components/ui/multi-select";
 import { Switch } from "../components/ui/switch";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
+import { Table, TableActionButton, TableActions, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { ConnectorStatusBadge } from "./connectors/connector-dialog-chrome";
 
 const policyKey = ["admin", "builtin-mcp-policies"] as const;
@@ -38,8 +38,8 @@ function PolicyDialog({ onClose }: { onClose: () => void }) {
       {query.isError && <div role="alert" className="mb-3 text-xs text-destructive"><p>{t("mcp.policy.failed")}: {formatError(query.error)}</p><Button variant="outline" onClick={() => void query.refetch()}>{t("mcp.policy.refresh")}</Button></div>}
       {query.isSuccess && query.data.length === 0 && <p className="text-xs text-muted-foreground">{t("mcp.policy.empty")}</p>}
       {Boolean(query.data?.length) && !query.isError && <div className="mb-3 flex justify-end"><Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>{t("mcp.policy.refresh")}</Button></div>}
-      {Boolean(query.data?.length) && <Table><TableHeader><TableRow><TableHead>MCP</TableHead><TableHead>{t("mcp.policy.status")}</TableHead><TableHead className="w-24">{t("mcp.policy.action")}</TableHead></TableRow></TableHeader><TableBody>
-        {query.data?.map(item => <TableRow key={item.assetId}><TableCell className="whitespace-normal"><span className="break-words font-medium">{item.displayName}</span><p className="mt-1 break-words text-xs text-muted-foreground">{officialMCPDescription(t, item.name, item.description, { builtin: true })}</p></TableCell><TableCell className="whitespace-nowrap"><ConnectorStatusBadge tone={item.enabled ? "success" : "muted"} label={t(item.enabled ? "mcp.policy.enabled" : "mcp.policy.disabled")} /></TableCell><TableCell><Button variant="outline" onClick={() => setSelected(item)} aria-label={`${t("mcp.policy.edit")} ${item.displayName}`}>{t("mcp.policy.edit")}</Button></TableCell></TableRow>)}
+      {Boolean(query.data?.length) && <Table><TableHeader><TableRow><TableHead>MCP</TableHead><TableHead>{t("mcp.policy.status")}</TableHead><TableHead className="w-28 text-right">{t("mcp.policy.action")}</TableHead></TableRow></TableHeader><TableBody>
+        {query.data?.map(item => <TableRow key={item.assetId}><TableCell className="whitespace-normal"><span className="break-words font-medium">{item.displayName}</span><p className="mt-1 break-words text-xs text-muted-foreground">{officialMCPDescription(t, item.name, item.description, { builtin: true })}</p></TableCell><TableCell className="whitespace-nowrap"><ConnectorStatusBadge tone={item.enabled ? "success" : "muted"} label={t(item.enabled ? "mcp.policy.enabled" : "mcp.policy.disabled")} /></TableCell><TableCell className="text-right"><TableActions><TableActionButton onClick={() => setSelected(item)} aria-label={`${t("mcp.policy.edit")} ${item.displayName}`}><Pencil aria-hidden="true" />{t("mcp.policy.edit")}</TableActionButton></TableActions></TableCell></TableRow>)}
       </TableBody></Table>}
     </>}
   </Dialog>;

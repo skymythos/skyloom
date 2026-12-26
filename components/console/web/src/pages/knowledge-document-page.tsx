@@ -7,14 +7,14 @@ import { adaptivePollInterval } from "../lib/query-feedback";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ChevronRight, Clock3, Pencil } from "lucide-react";
+import { ChevronRight, Clock3, Eye, Pencil, RotateCcw } from "lucide-react";
 import { PageBackLink, PageColumn, PageFormField, PageFrame, PageHeader } from "../components/product/page";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Dialog } from "../components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { SelectControl } from "../components/ui/select";
-import { Table, TableHeader, TableHead, TableRow, TableBody, TableCell } from "../components/ui/table";
+import { Table, TableHeader, TableHead, TableRow, TableBody, TableCell, TableActions, TableActionButton } from "../components/ui/table";
 import { KnowledgeDocumentSyncStatus } from "../components/knowledge-document-status";
 import { KnowledgeError, KnowledgeLoading } from "../components/knowledge-workspace-controls";
 import { knowledgeBaseHref, knowledgeDate, knowledgeError, knowledgeFolderPath, knowledgeRetrievalHref, knowledgeSourceLabel } from "../lib/knowledge-navigation";
@@ -585,7 +585,7 @@ function DocumentWorkspace({
                       <TableHead>{t("knowledge.knowledgeDocumentPage.releaseStatus")}</TableHead>
                       <TableHead className="table-cell">
                         {t("knowledge.knowledgeDocumentPage.time")}</TableHead>
-                      <TableHead>{t("knowledge.knowledgeDocumentPage.operation")}</TableHead>
+                      <TableHead className="text-right">{t("knowledge.knowledgeDocumentPage.operation")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -601,11 +601,9 @@ function DocumentWorkspace({
                         <TableCell className="text-xs table-cell">
                           {knowledgeDate(item.createdAt, t)}
                         </TableCell>
-                        <TableCell>
-                          <div className="flex flex-wrap gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
+                        <TableCell className="text-right">
+                          <TableActions>
+                            <TableActionButton
                               onClick={() => {
                                 const next = new URLSearchParams(params);
                                 next.set("revisionId", item.id);
@@ -613,11 +611,11 @@ function DocumentWorkspace({
                                 setTab("content");
                               }}
                             >
-                              {t("knowledge.knowledgeDocumentPage.readV", { value1: String(item.revisionNumber) })}</Button>
+                              <Eye aria-hidden="true" />
+                              {t("knowledge.knowledgeDocumentPage.readV", { value1: String(item.revisionNumber) })}
+                            </TableActionButton>
                             {canEdit && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
+                              <TableActionButton
                                 disabled={pending || hasLocalChanges}
                                 onClick={() => {
                                   setRestoreID(item.id);
@@ -625,9 +623,11 @@ function DocumentWorkspace({
                                   setConfirmation("restore");
                                 }}
                               >
-                                {t("knowledge.restoreVersion")}</Button>
+                                <RotateCcw aria-hidden="true" />
+                                {t("knowledge.restoreVersion")}
+                              </TableActionButton>
                             )}
-                          </div>
+                          </TableActions>
                         </TableCell>
                       </TableRow>
                     ))}

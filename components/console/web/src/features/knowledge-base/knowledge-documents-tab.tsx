@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { ChevronRight, FileText, Folder } from "lucide-react";
+import { ChevronRight, Eye, FileText, Folder } from "lucide-react";
 import { PageSearch, PageToolbar } from "../../components/product/page";
 import { Button } from "../../components/ui/button";
 import { DisclosureContent, DisclosureRoot, DisclosureTrigger } from "../../components/ui/disclosure";
 import { SelectControl } from "../../components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table";
+import { Table, TableActionButton, TableActions, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table";
 import { TabsContent } from "../../components/ui/tabs";
 import { useI18n } from "../../components/use-i18n";
 import { knowledgeSyncState } from "../../components/knowledge-document-status";
@@ -189,8 +189,8 @@ export function KnowledgeDocumentsTab({
                     <TableHead className="w-28 table-cell">{t("knowledge.knowledgeBasePage.source")}</TableHead>
                     <TableHead className="w-28 table-cell">{t("knowledge.knowledgeBasePage.indexStatus")}</TableHead>
                     <TableHead className="w-32">{t("knowledge.knowledgeBasePage.updateTime")}</TableHead>
-                    <TableHead className="w-20">
-                      <span className="sr-only">{t("knowledge.knowledgeBasePage.operation")}</span>
+                    <TableHead className="w-24 text-right">
+                      {t("knowledge.knowledgeBasePage.operation")}
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -207,9 +207,9 @@ export function KnowledgeDocumentsTab({
                         <TableCell className="table-cell" />
                         <TableCell className="table-cell" />
                         <TableCell />
-                        <TableCell>
+                        <TableCell className="text-right">
                           {canManage && (
-                            <div className="flex">
+                            <div className="flex items-center justify-end">
                               {folderControls(item.path)}
                               <DocumentTreeFolderMenu
                                 folder={item}
@@ -253,10 +253,13 @@ export function KnowledgeDocumentsTab({
                       <TableCell className="text-xs text-muted-foreground">
                         {knowledgeDate(doc.updatedAt, t)}
                       </TableCell>
-                      <TableCell>
-                        <Button variant="ghost" size="sm" onClick={() => onOpenDocument(doc.id)}>
-                          {t("knowledge.knowledgeBasePage.view")}
-                        </Button>
+                      <TableCell className="text-right">
+                        <TableActions>
+                          <TableActionButton onClick={() => onOpenDocument(doc.id)}>
+                            <Eye aria-hidden="true" />
+                            {t("knowledge.knowledgeBasePage.view")}
+                          </TableActionButton>
+                        </TableActions>
                       </TableCell>
                     </TableRow>
                   ))}

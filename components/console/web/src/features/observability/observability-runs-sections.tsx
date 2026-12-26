@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { Activity, AlertTriangle, Bot, CheckCircle2, ChevronRight, Clock3, Copy, Laptop, Workflow, Zap } from "lucide-react";
+import { Activity, AlertTriangle, Bot, CheckCircle2, ChevronRight, Clock3, Copy, Eye, GitBranch, Laptop, Workflow, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useI18n } from "../../components/use-i18n";
 import { compact, money } from "../../components/observability/analytics";
 import { Button } from "../../components/ui/button";
 import { toast } from "../../components/ui/sonner";
-import { TableCell, TableRow } from "../../components/ui/table";
+import { TableActionButton, TableActions, TableCell, TableRow } from "../../components/ui/table";
 import { activeEdition } from "../../edition";
 import { copyTextToClipboard } from "../../lib/clipboard";
 import { formatDuration as formatDurationValue } from "../../lib/format";
@@ -373,7 +373,7 @@ export function ExecutionRow({ run, workspaceId, returnSearch, selected, onSumma
     <TableCell className="text-xs tabular-nums">{formatDate(run.startedAt, locale)}<small className="block text-muted-foreground">{run.durationMillis > 0 ? formatDurationValue(run.durationMillis, { zeroAsDash: true }) : t("observe.observabilityRunsPage.durationNotReported")}</small></TableCell>
     <TableCell className="font-mono text-xs">{hasReportedUsage(run) ? formatNumber(totalIndexedRunTokens(run), locale) : t("observe.observabilityRunsPage.usageUnknown")}<small className="block font-sans text-muted-foreground">{hasReportedUsage(run) ? t("observe.observabilityRunsPage.valueToolCalls", { value1: run.toolCalls }) : t("observe.observabilityRunsPage.statisticsNotReceivedYet")}</small></TableCell>
     <TableCell className="font-mono text-xs">{hasCost ? money(run.estimatedCostUsd, locale) : t("observe.analytics.unknown")}<small className="block font-sans text-muted-foreground">{run.costKnown ? t("observe.observabilityRunsPage.priced") : hasCost ? t("observe.observabilityRunsPage.partiallyPriced") : t("observe.observabilityRunsPage.noPricingEvidenceYet")}</small></TableCell>
-    <TableCell><div className="flex items-center gap-1"><Button size="sm" variant="ghost" aria-expanded={selected} onClick={(event) => onSummary(event.currentTarget)}>{t("observe.observabilityRunsPage.summary")}</Button>{deepObservability ? <Button size="sm" variant="ghost" asChild><Link to={`${href}?view=trace`} state={context} aria-label={t("observe.observabilityRunsPage.viewValueTrace", { value1: run.title || t("workflow.detail.execution") })}>Trace</Link></Button> : run.traceId ? <Button size="sm" variant="ghost" title={t("feedback.traceId", { id: run.traceId })} aria-label={t("feedback.copyTraceId")} onClick={copyTraceId}><Copy size={13} aria-hidden="true" />{t("feedback.copyTraceId")}</Button> : null}</div></TableCell>
+    <TableCell className="text-right"><TableActions><TableActionButton aria-expanded={selected} onClick={(event) => onSummary(event.currentTarget)}><Eye aria-hidden="true" />{t("observe.observabilityRunsPage.summary")}</TableActionButton>{deepObservability ? <TableActionButton asChild><Link to={`${href}?view=trace`} state={context} aria-label={t("observe.observabilityRunsPage.viewValueTrace", { value1: run.title || t("workflow.detail.execution") })}><GitBranch aria-hidden="true" />Trace</Link></TableActionButton> : run.traceId ? <TableActionButton title={t("feedback.traceId", { id: run.traceId })} aria-label={t("feedback.copyTraceId")} onClick={copyTraceId}><Copy aria-hidden="true" />{t("feedback.copyTraceId")}</TableActionButton> : null}</TableActions></TableCell>
   </TableRow>;
 }
 

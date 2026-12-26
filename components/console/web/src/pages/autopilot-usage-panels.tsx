@@ -1,11 +1,11 @@
-import { ArrowRight, BarChart3, GitBranch, X } from "lucide-react";
+import { ArrowRight, BarChart3, Eye, GitBranch, MessageSquare, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { AutopilotManagedAgent, AutopilotSession } from "../api/generated/models";
 import { SessionChannelLabel } from "../components/fusion-agents/session-channel-label";
 import { compact, money } from "../components/observability/analytics";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
+import { Table, TableActionButton, TableActions, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { useI18n } from "../components/use-i18n";
 import type { CoworkDashboard } from "../api/cowork";
 import type { ObservabilityWorkspaceReport } from "../lib/observability-api";
@@ -233,7 +233,7 @@ export function ManagedAgentsLeaderboard({
               <TableHead className="text-right">{t("autopilot.agents.columnSessions")}</TableHead>
               <TableHead className="text-right">{t("autopilot.sessions.colTurns")}</TableHead>
               <TableHead className="text-right">{t("autopilot.agents.columnUsage")}</TableHead>
-              <TableHead className="text-right"><span className="sr-only">{t("autopilot.agents.columnActions")}</span></TableHead>
+              <TableHead className="text-right">{t("autopilot.agents.columnActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -262,16 +262,18 @@ export function ManagedAgentsLeaderboard({
                   {compact(row.totalTokens, locale)}
                 </TableCell>
                 <TableCell className="text-right">
-                  <div className="flex justify-end gap-2">
-                    <Button type="button" variant="ghost" size="sm" onClick={() => onFocusAgent(row.agentId)}>
+                  <TableActions>
+                    <TableActionButton onClick={() => onFocusAgent(row.agentId)}>
+                      <BarChart3 aria-hidden="true" />
                       {t("autopilot.agents.viewUsage")}
-                    </Button>
-                    <Button asChild variant="ghost" size="sm">
+                    </TableActionButton>
+                    <TableActionButton asChild>
                       <Link to={`/w/${encodeURIComponent(workspaceId)}/agents/sessions?agentId=${encodeURIComponent(row.agentId)}`}>
+                        <MessageSquare aria-hidden="true" />
                         {t("autopilot.agents.viewSessions")}
                       </Link>
-                    </Button>
-                  </div>
+                    </TableActionButton>
+                  </TableActions>
                 </TableCell>
               </TableRow>
             ))}
@@ -325,7 +327,7 @@ export function ManagedSessionsUsageTable({
               <TableHead className="text-right">{t("autopilot.sessions.colTurns")}</TableHead>
               <TableHead className="text-right">{t("autopilot.agents.columnUsage")}</TableHead>
               <TableHead>{t("autopilot.sessions.colStatus")}</TableHead>
-              <TableHead className="text-right"><span className="sr-only">{t("autopilot.sessions.colActions")}</span></TableHead>
+              <TableHead className="text-right">{t("autopilot.sessions.colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -361,19 +363,20 @@ export function ManagedSessionsUsageTable({
                     <Badge tone={sessionStatusTone(s.status)}>{s.status}</Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <div className="flex justify-end gap-1">
-                      <Button asChild variant="ghost" size="sm">
+                    <TableActions>
+                      <TableActionButton asChild>
                         <Link to={detailHref} state={{ returnSearch }}>
+                          <Eye aria-hidden="true" />
                           {t("autopilot.usage.actionDetail")}
                         </Link>
-                      </Button>
-                      <Button asChild variant="ghost" size="sm">
+                      </TableActionButton>
+                      <TableActionButton asChild>
                         <Link to={traceHref} state={{ returnSearch }}>
-                          <GitBranch className="size-3.5" aria-hidden="true" />
+                          <GitBranch aria-hidden="true" />
                           {t("autopilot.usage.actionTrace")}
                         </Link>
-                      </Button>
-                    </div>
+                      </TableActionButton>
+                    </TableActions>
                   </TableCell>
                 </TableRow>
               );

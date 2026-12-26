@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { GitBranch } from "lucide-react";
+import { GitBranch, RefreshCw } from "lucide-react";
 import { PageFormField, PageSection, PageState } from "./product/page";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
 import { SaveButton } from "./ui/save-button";
 import { SelectControl } from "./ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
+import { Table, TableActionButton, TableActions, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { useI18n } from "./use-i18n";
 import { useSettingsDraftGuard } from "./settings-draft-guard";
 import { listSkillSources, saveSkillSource } from "../lib/http-api";
@@ -37,7 +37,7 @@ export function SkillSourceAuthorization({ workspaceId, source }: { workspaceId:
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const complete = Boolean(source.gitServiceId && source.scope && source.pollInterval && source.revision && (source.scope !== "public" || source.workspaceId));
-  return <><div className="inline-flex flex-col items-end gap-1"><Button variant="outline" disabled={!complete} onClick={() => setOpen(true)}>{t("workspaceSettings.reviewSync")}</Button>{!complete && <span className="text-2xs text-muted-foreground">{t("workspaceSettings.syncIncomplete")}</span>}</div>{open && <SyncAuthorizationEditor workspaceId={workspaceId} initial={source} onClose={() => setOpen(false)} />}</>;
+  return <><div className="inline-flex flex-col items-end gap-1"><TableActions><TableActionButton disabled={!complete} onClick={() => setOpen(true)}><RefreshCw aria-hidden="true" />{t("workspaceSettings.reviewSync")}</TableActionButton></TableActions>{!complete && <span className="text-2xs text-muted-foreground">{t("workspaceSettings.syncIncomplete")}</span>}</div>{open && <SyncAuthorizationEditor workspaceId={workspaceId} initial={source} onClose={() => setOpen(false)} />}</>;
 }
 
 function SyncAuthorizationEditor({ workspaceId, initial, onClose }: { workspaceId: string; initial: SkillSourceView; onClose: () => void }) {

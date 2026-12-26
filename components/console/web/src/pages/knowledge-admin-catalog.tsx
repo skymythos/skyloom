@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { BookOpen } from "lucide-react";
+import { BookOpen, Eye } from "lucide-react";
 import { listManagedWorkspaces } from "../lib/http-api";
 import { formatWorkspaceName } from "../lib/workspace-name";
 import {
@@ -18,6 +18,8 @@ import {
 } from "../components/product/page";
 import {
   Table,
+  TableActionButton,
+  TableActions,
   TableBody,
   TableCell,
   TableHead,
@@ -216,7 +218,7 @@ export function KnowledgeCatalog({ ownerId }: { ownerId: string }) {
                         "actions",
                       ] as const
                     ).map((key) => (
-                      <TableHead key={key} scope="col">
+                      <TableHead key={key} scope="col" className={key === "actions" ? "text-right" : undefined}>
                         {t(`knowledgeAdmin.${key}`)}
                       </TableHead>
                     ))}
@@ -271,17 +273,20 @@ export function KnowledgeCatalog({ ownerId }: { ownerId: string }) {
                         <TableCell>
                           <KnowledgeDate value={row.updatedAt} />
                         </TableCell>
-                        <TableCell>
-                          <Button asChild variant="ghost" size="sm">
-                            <Link
-                              to={to}
-                              aria-label={t("knowledgeAdmin.viewBase", {
-                                name: base.name,
-                              })}
-                            >
-                              {t("knowledgeAdmin.view")}
-                            </Link>
-                          </Button>
+                        <TableCell className="text-right">
+                          <TableActions>
+                            <TableActionButton asChild>
+                              <Link
+                                to={to}
+                                aria-label={t("knowledgeAdmin.viewBase", {
+                                  name: base.name,
+                                })}
+                              >
+                                <Eye aria-hidden="true" />
+                                {t("knowledgeAdmin.view")}
+                              </Link>
+                            </TableActionButton>
+                          </TableActions>
                         </TableCell>
                       </TableRow>
                     );

@@ -1,14 +1,14 @@
 import { useRef, useState } from "react";
 import { copyTextOrThrow } from "../lib/clipboard";
 import { useSettingsMutation } from "../lib/settings-mutation";
-import { Check, Copy, MoreHorizontal, Plus } from "lucide-react";
+import { Ban, Check, CheckCircle2, Copy, Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { PageCount, PageSearch, PageState, PageToolbar } from "../components/product/page";
 import { useSettingsDraftNavigation } from "../components/settings-draft-navigation";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
 import { SelectControl } from "../components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
+import { Table, TableActionButton, TableActions, TableBody, TableCell, TableHead, TableHeader, TableMoreButton, TableRow } from "../components/ui/table";
 import { useI18n } from "../components/use-i18n";
 import { formatTranslatedError } from "../lib/i18n-errors";
 import type { SandboxRuntimeCatalog } from "../lib/types";
@@ -71,7 +71,7 @@ type TableProps = { images: RuntimeImage[]; onOpen: (kind: ImageModal["kind"], i
 function ImageTable({ images, onOpen, onCopy }: TableProps) {
   const { t } = useI18n();
   return <Table aria-label={t("runtime.images.list")} className="table-fixed text-xs"><TableHeader><TableRow>
-    <TableHead className="w-44">{t("runtime.images.name")}</TableHead><TableHead>{t("runtime.images.reference")}</TableHead><TableHead className="w-24">{t("workflow.worknodeInspector.status")}</TableHead><TableHead className="w-36">{t("settings.runtime.allowedUses")}</TableHead><TableHead className="w-28 text-right">{t("runtime.images.actions")}</TableHead>
+    <TableHead className="w-44">{t("runtime.images.name")}</TableHead><TableHead>{t("runtime.images.reference")}</TableHead><TableHead className="w-24">{t("workflow.worknodeInspector.status")}</TableHead><TableHead className="w-36">{t("settings.runtime.allowedUses")}</TableHead><TableHead className="w-32 text-right">{t("runtime.images.actions")}</TableHead>
   </TableRow></TableHeader><TableBody>{images.map(image => {
     const [repository, digest] = image.image.split("@");
     return <TableRow key={image.id}>
@@ -79,7 +79,7 @@ function ImageTable({ images, onOpen, onCopy }: TableProps) {
       <TableCell className="whitespace-normal"><code className="block break-all leading-5">{repository}</code><div className="mt-1 flex items-center gap-2"><code className="min-w-0 truncate text-muted-foreground" title={digest}>{digest ? `${digest.slice(0, 19)}…${digest.slice(-6)}` : t("runtime.images.unpinned")}</code><Button variant="ghost" size="icon" aria-label={t("settings.runtime.copyImageFor", { name: image.name })} onClick={() => void onCopy(image.image)}><Copy size={13} /></Button></div></TableCell>
       <TableCell><Badge tone={image.enabled ? "default" : "muted"}>{image.enabled && <Check size={12} />}{t(image.enabled ? "settings.runtime.enabled" : "settings.runtime.disabled")}</Badge></TableCell>
       <TableCell className="whitespace-normal"><div className="flex flex-wrap gap-1">{image.uses.map(kind => <Badge key={kind} tone="muted">{consumerLabel(kind)}</Badge>)}</div></TableCell>
-      <TableCell className="text-right"><div className="flex items-center justify-end gap-1"><Button variant="ghost" size="sm" aria-label={t("settings.runtime.editImageFor", { name: image.name })} onClick={() => onOpen("edit", image)}>{t("catalog.marketplaceTemplateCatalog.edit")}</Button><ImageActions image={image} onOpen={onOpen} /></div></TableCell>
+      <TableCell className="text-right"><TableActions><TableActionButton aria-label={t("settings.runtime.editImageFor", { name: image.name })} onClick={() => onOpen("edit", image)}><Pencil aria-hidden="true" />{t("catalog.marketplaceTemplateCatalog.edit")}</TableActionButton><ImageActions image={image} onOpen={onOpen} /></TableActions></TableCell>
     </TableRow>;
   })}</TableBody></Table>;
 }
@@ -88,11 +88,11 @@ function ImageActions({ image, onOpen }: { image: RuntimeImage; onOpen: TablePro
   const { t } = useI18n();
   const selected = useRef(false);
   const action = (kind: ImageModal["kind"]) => { selected.current = true; onOpen(kind, image); };
-  return <DropdownMenu><DropdownMenuTrigger asChild><Button id={`image-actions-${image.id}`} variant="ghost" size="icon" aria-label={t("settings.runtime.moreImageActions", { name: image.name })}><MoreHorizontal size={15} /></Button></DropdownMenuTrigger>
+  return <DropdownMenu><DropdownMenuTrigger asChild><TableMoreButton id={`image-actions-${image.id}`} aria-label={t("settings.runtime.moreImageActions", { name: image.name })} /></DropdownMenuTrigger>
     <DropdownMenuContent align="end" onCloseAutoFocus={event => { if (selected.current) { event.preventDefault(); selected.current = false; } }}>
-      <DropdownMenuItem onSelect={() => action("detail")}>{t("settings.runtime.imageDetails")}</DropdownMenuItem><DropdownMenuSeparator />
-      <DropdownMenuItem onSelect={() => action(image.enabled ? "disable" : "enable")}>{t(image.enabled ? "settings.runtime.disableImage" : "settings.runtime.enableImage")}</DropdownMenuItem>
-      <DropdownMenuItem variant="destructive" onSelect={() => action("delete")}>{t("settings.runtime.deleteImage")}</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => action("detail")}><Eye className="size-4" aria-hidden="true" />{t("settings.runtime.imageDetails")}</DropdownMenuItem><DropdownMenuSeparator />
+      <DropdownMenuItem onSelect={() => action(image.enabled ? "disable" : "enable")}>{image.enabled ? <Ban className="size-4" aria-hidden="true" /> : <CheckCircle2 className="size-4" aria-hidden="true" />}{t(image.enabled ? "settings.runtime.disableImage" : "settings.runtime.enableImage")}</DropdownMenuItem>
+      <DropdownMenuItem variant="destructive" onSelect={() => action("delete")}><Trash2 className="size-4" aria-hidden="true" />{t("settings.runtime.deleteImage")}</DropdownMenuItem>
     </DropdownMenuContent>
   </DropdownMenu>;
 }

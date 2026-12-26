@@ -13,7 +13,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { SaveButton } from "../../components/ui/save-button";
 import { SelectControl } from "../../components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table";
+import { Table, TableActionButton, TableActions, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table";
 import { Textarea } from "../../components/ui/textarea";
 import { useI18n } from "../../components/use-i18n";
 import { useAutopilotAgents, useAutopilotSessions, useCreateAutopilotSession } from "../../lib/autopilot/queries";
@@ -211,7 +211,7 @@ export function ManagedSessionsPage() {
                   <TableHead>{t("autopilot.sessions.colStatus")}</TableHead>
                   <TableHead className="text-right">{t("autopilot.sessions.colUsage")}</TableHead>
                   <TableHead>{t("autopilot.sessions.colUpdated")}</TableHead>
-                  <TableHead className="w-24 text-right">{t("autopilot.sessions.colActions")}</TableHead>
+                  <TableHead className="w-28 text-right">{t("autopilot.sessions.colActions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -263,13 +263,15 @@ export function ManagedSessionsPage() {
                       <TableCell className="whitespace-nowrap text-muted-foreground">
                         {formatDateTime(language, s.updatedAt)}
                       </TableCell>
-                      <TableCell className="text-right">
-                        <Button asChild variant="ghost" size="sm" onClick={(e) => e.stopPropagation()}>
-                          <Link to={href(`sessions/${s.id}?tab=trace`)}>
-                            <GitBranch className="size-3.5" aria-hidden="true" />
-                            {t("autopilot.sessions.viewTrace")}
-                          </Link>
-                        </Button>
+                      <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                        <TableActions>
+                          <TableActionButton asChild>
+                            <Link to={href(`sessions/${s.id}?tab=trace`)}>
+                              <GitBranch aria-hidden="true" />
+                              {t("autopilot.sessions.viewTrace")}
+                            </Link>
+                          </TableActionButton>
+                        </TableActions>
                       </TableCell>
                     </TableRow>
                   );

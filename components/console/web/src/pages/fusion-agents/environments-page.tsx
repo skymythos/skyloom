@@ -2,13 +2,13 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { canManageAutomationEnvironment } from "../../lib/access";
 import { useCurrentIdentity } from "../../lib/auth-api";
-import { MoreHorizontal, Plus, SlidersHorizontal } from "lucide-react";
+import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { SampleDataNotice } from "../../components/fusion-agents/primitives";
 import { PageFrame, PageHeader } from "../../components/product/page";
 import { IdCell, ResourceTable, RowActions, usePagination } from "../../components/fusion-agents/resource-table";
 import { QueryState } from "../../components/query-state";
 import { TraceIdButton } from "../../components/trace-id-button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table";
+import { Table, TableActionButton, TableBody, TableCell, TableHead, TableHeader, TableMoreButton, TableRow } from "../../components/ui/table";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
@@ -44,7 +44,7 @@ export function EnvironmentsPage() {
         <ResourceTable label={t("agents.term.environments")} searchLabel={t("agents.environments.search")} search={query} onSearch={setQuery} searchPlaceholder={t("agents.environments.searchPlaceholder")} pager={pager}>
           <QueryState query={envs} isEmpty={shown.length === 0} empty={{ title: t("agents.environments.empty"), action: createButton }} filteredEmpty={q && envs.data?.length ? { title: t("agents.environments.noMatch"), onClear: () => setQuery("") } : undefined}>
           <Table stickyActions className="min-w-200 text-xs">
-            <TableHeader><TableRow><TableHead>ID</TableHead><TableHead>{t("agents.environments.column.name")}</TableHead><TableHead>{t("agents.environments.column.runtimeImage")}</TableHead><TableHead>{t("agents.term.variables")}</TableHead><TableHead>{t("agents.environments.column.inUse")}</TableHead><TableHead>{t("agents.environments.column.version")}</TableHead><TableHead className="w-36 text-right">{t("agents.environments.column.actions")}</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>ID</TableHead><TableHead>{t("agents.environments.column.name")}</TableHead><TableHead>{t("agents.environments.column.runtimeImage")}</TableHead><TableHead>{t("agents.term.variables")}</TableHead><TableHead>{t("agents.environments.column.inUse")}</TableHead><TableHead>{t("agents.environments.column.version")}</TableHead><TableHead className="w-32 text-right">{t("agents.environments.column.actions")}</TableHead></TableRow></TableHeader>
             <TableBody>
               {pager.rows.map((e) => <EnvironmentRow key={e.id} env={e} canEdit={canManage(e)} onEdit={() => setEditing({ id: e.id, reload: 0 })} onDelete={() => setRemoving(e)} />)}
             </TableBody>
@@ -69,12 +69,12 @@ function EnvironmentRow({ env, canEdit, onEdit, onDelete }: { env: RunEnvironmen
       <TableCell title={env.values.map((v) => v.key).join(separator)}>{t("agents.environments.variableCount", { count: env.values.length })}</TableCell>
       <TableCell title={env.usedBy.map((u) => u.flowName).join(separator)}>{env.usedBy.length ? t("agents.environments.userCount", { count: env.usedBy.length }) : <span className="text-muted-foreground">{t("agents.environments.unused")}</span>}</TableCell>
       <TableCell className="text-muted-foreground">{t("agents.environments.revision", { revision: env.revision })}</TableCell>
-      <TableCell onClick={(e) => e.stopPropagation()}>
-        {canEdit && <RowActions primary={<Button variant="outline" size="sm" aria-label={t("agents.environments.editNamed", { name: env.name })} onClick={onEdit}><SlidersHorizontal className="size-3.5" aria-hidden="true" />{t("agents.action.edit")}</Button>} menu={
+      <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+        {canEdit && <RowActions primary={<TableActionButton aria-label={t("agents.environments.editNamed", { name: env.name })} onClick={onEdit}><Pencil aria-hidden="true" />{t("agents.action.edit")}</TableActionButton>} menu={
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={t("agents.environments.moreActions", { name: env.name })}><MoreHorizontal className="size-4" aria-hidden="true" /></Button></DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild><TableMoreButton aria-label={t("agents.environments.moreActions", { name: env.name })} /></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem variant="destructive" onSelect={onDelete}>{t("agents.action.delete")}</DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={onDelete}><Trash2 className="size-4" aria-hidden="true" />{t("agents.action.delete")}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         } />}

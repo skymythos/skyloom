@@ -2,11 +2,12 @@ import { useI18n } from "../components/use-i18n";
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, Link } from "react-router-dom";
-import { ChevronDown, MoreHorizontal, Trash2 } from "lucide-react";
+import { ChevronDown, Eye, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Dialog } from "../components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
 import { ResourceActionLink, ResourceActions } from "../components/resource-actions";
+import { TableActionButton, TableActions, TableMoreButton } from "../components/ui/table";
 import { deleteMarketplaceAssetDraft } from "../lib/http-api";
 import { MCPAssetError, mcpAssetErrorMessage } from "../lib/mcp-assets-api";
 import { canDeleteByOwnership, hasWorkspacePermission } from "../lib/permissions";
@@ -22,7 +23,7 @@ export function canMaintainMCPAsset(asset: MarketplaceAsset, identity?: AuthIden
   return hasWorkspacePermission(identity, asset.maintenanceWorkspaceId || asset.originWorkspaceId, "connector.capability:write");
 }
 
-export function MarketplaceAssetActions({ asset, identity, workspaceId, compact = false, hideEditLink = false }: { asset: MarketplaceAsset; identity?: AuthIdentity; workspaceId: string; compact?: boolean; hideEditLink?: boolean }) { const { t, formatError } = useI18n();
+export function MarketplaceAssetActions({ asset, identity, workspaceId, compact = false, inTable = false, hideEditLink = false }: { asset: MarketplaceAsset; identity?: AuthIdentity; workspaceId: string; compact?: boolean; inTable?: boolean; hideEditLink?: boolean }) { const { t, formatError } = useI18n();
   const queryClient = useQueryClient();
   const moreRef = useRef<HTMLButtonElement>(null);
   const navigate = useNavigate();
@@ -34,7 +35,40 @@ export function MarketplaceAssetActions({ asset, identity, workspaceId, compact 
   }, onSuccess: () => { setConfirming(false); void queryClient.invalidateQueries({ queryKey: ["marketplace-assets"] }); void queryClient.invalidateQueries({ queryKey: ["marketplace-asset", asset.id] }); if (!compact) navigate(`/w/${workspaceId}/marketplace?type=${asset.kind}&scope=${asset.scope}`); } });
   const canManage = !hideEditLink && asset.kind === "mcp" && canMaintainMCPAsset(asset, identity);
   const canDelete = canDeleteMCPAsset(asset, identity);
-  const actionsNode = compact ? (
+  const actionsNode = inTable ? (
+    <TableActions>
+      <TableActionButton asChild>
+        <Link to={detail}>
+          <Eye aria-hidden="true" />
+          {t("mcp.mcpAssetActions.details")}
+        </Link>
+      </TableActionButton>
+      {canManage && (
+        <TableActionButton asChild>
+          <Link aria-label={t("mcp.mcpAssetActions.edit", { value0: asset.displayName })} to={`${detail}?edit=1`}>
+            <Pencil aria-hidden="true" />
+            {t("mcp.mcpAssetActions.editText")}
+          </Link>
+        </TableActionButton>
+      )}
+      {canDelete && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <TableMoreButton
+              ref={moreRef}
+              aria-label={t("mcp.mcpAssetActions.moreActionsFor", { value0: asset.displayName })}
+            />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem variant="destructive" onSelect={() => { mutation.reset(); setConfirming(true); }}>
+              <Trash2 size={14} aria-hidden="true" />
+              {t("catalog.marketplacePage.delete")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </TableActions>
+  ) : compact ? (
     <div className="flex shrink-0 items-center gap-1">
       <Button asChild variant="ghost" size="xs">
         <Link to={detail}>{t("mcp.mcpAssetActions.details")}</Link>

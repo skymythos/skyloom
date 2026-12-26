@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Bot, GitFork, MoreHorizontal, Pencil, ShieldCheck, Timer, Trash2 } from "lucide-react";
+import { Bot, Eye, GitFork, MoreHorizontal, Pencil, ShieldCheck, Timer, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { getEmployeeWorkNodeDefinition } from "../lib/http-api";
 import { useCurrentIdentity } from "../lib/auth-api";
@@ -26,7 +26,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
+import { Table, TableActionButton, TableActions, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 import { useI18n } from "./use-i18n";
 import { WorkNodeFlowReferences } from "./worknode-flow-references";
@@ -232,14 +232,14 @@ export function WorkNodeTable({
 }) {
   const { t, locale } = useI18n();
   return (
-    <Table aria-label={t("workflow.worknodesPage.worknodeDefinition")} className="min-w-176 table-fixed text-xs">
+    <Table aria-label={t("workflow.worknodesPage.worknodeDefinition")} className="min-w-224 table-fixed text-xs">
       <TableHeader>
         <TableRow>
           <TableHead>{t("workflow.flowsPage.nameAndPurpose")}</TableHead>
           <TableHead className="w-24">{t("workflow.flowsPage.scope")}</TableHead>
           <TableHead className="w-44">{t("resourceLifecycle.audit")}</TableHead>
           <TableHead className="w-28">{t("workflow.flowsPage.updated")}</TableHead>
-          <TableHead className="w-40 text-right">{t("cowork.agentCoworkPage.actions")}</TableHead>
+          <TableHead className="w-56 text-right">{t("cowork.agentCoworkPage.actions")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -277,23 +277,25 @@ export function WorkNodeTable({
                 />
               </TableCell>
               <TableCell className="text-muted-foreground">{resourceDate(item.updatedAt, locale)}</TableCell>
-              <TableCell>
-                <div className="flex items-center justify-end gap-3">
-                  <Button asChild variant="ghost" size="inline">
+              <TableCell className="text-right">
+                <TableActions>
+                  <TableActionButton asChild>
                     <Link aria-label={t("workflow.flowsPage.viewValueDetails", { value1: title })} to={href}>
+                      <Eye aria-hidden="true" />
                       {t("workflow.flowsPage.details")}
                     </Link>
-                  </Button>
+                  </TableActionButton>
                   {canManage(item) && (
                     <>
-                      <Button asChild variant="ghost" size="inline">
+                      <TableActionButton asChild>
                         <Link
                           aria-label={t("environment.environmentManagementPage.editValue", { value1: title })}
                           to={`${href}${href.includes("?") ? "&" : "?"}mode=edit`}
                         >
+                          <Pencil aria-hidden="true" />
                           {t("environment.environmentManagementPage.edit")}
                         </Link>
-                      </Button>
+                      </TableActionButton>
                       <ResourceDeleteAction
                         allowed={canDelete(item)}
                         creatorKnown={Boolean(item.createdBy)}
@@ -302,7 +304,7 @@ export function WorkNodeTable({
                       />
                     </>
                   )}
-                </div>
+                </TableActions>
               </TableCell>
             </TableRow>
           );

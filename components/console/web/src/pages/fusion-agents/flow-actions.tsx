@@ -3,8 +3,9 @@ import { Activity, Copy, MoreHorizontal, Pause, Pencil, Play, Trash2 } from "luc
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { usePermissions } from "../../lib/permissions";
 import { useAgentsHref } from "../../components/fusion-agents/primitives";
-import { Button } from "../../components/ui/button";
+import { TableMoreButton } from "../../components/ui/table";
 import { useI18n } from "../../components/use-i18n";
+import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
 import type { FlowDefinition } from "../../lib/fusion-agents/contract";
@@ -42,7 +43,9 @@ export function FlowActions({ flow, current, inEditor = false }: { flow: Target;
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button variant={inEditor ? "outline" : "ghost"} size="icon" aria-label={t("agents.flows.moreActions", { name })}><MoreHorizontal className="size-4" aria-hidden="true" /></Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild>{inEditor
+          ? <Button variant="outline" size="icon" aria-label={t("agents.flows.moreActions", { name })}><MoreHorizontal className="size-4" aria-hidden="true" /></Button>
+          : <TableMoreButton aria-label={t("agents.flows.moreActions", { name })} />}</DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-max min-w-0" onClick={(e) => e.stopPropagation()}>
           <DropdownMenuItem asChild><Link to={href(`runs?flow=${encodeURIComponent(flow.id)}`)} aria-label={t("agents.flows.viewTraces", { name })}><Activity className="size-4" aria-hidden="true" />{t("agents.term.runs")}</Link></DropdownMenuItem>
           {!inEditor && canRun(flow) && <DropdownMenuItem onSelect={() => navigate(href(`flows/${flow.id}`))}><Pencil className="size-4" aria-hidden="true" />{t("agents.action.edit")}</DropdownMenuItem>}

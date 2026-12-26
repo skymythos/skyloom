@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
+import { MoreHorizontal } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { Button, type ButtonProps } from "./button";
 
 const stickyFirstColumnClasses = [
   "[&_tr:has(>:nth-child(3))>:first-child]:sticky",
@@ -151,6 +153,49 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   );
 }
 
+function TableActions({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="table-actions"
+      className={cn("flex items-center justify-end gap-1 whitespace-nowrap", className)}
+      {...props}
+    />
+  );
+}
+
+const TableActionButton = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className, variant = "ghost", size = "xs", asChild = false, type, ...props }, ref) => (
+    <Button
+      ref={ref}
+      type={asChild ? type : (type ?? "button")}
+      variant={variant}
+      size={size}
+      asChild={asChild}
+      data-table-action=""
+      className={cn("h-7 min-h-7 gap-1 px-2 text-xs [&>svg]:size-3.5 [&>svg]:shrink-0", className)}
+      {...props}
+    />
+  ),
+);
+TableActionButton.displayName = "TableActionButton";
+
+const TableMoreButton = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className, type = "button", children, ...props }, ref) => (
+    <Button
+      ref={ref}
+      type={type}
+      variant="ghost"
+      size="icon"
+      data-table-more=""
+      className={cn("t-size-s size-7 min-h-7", className)}
+      {...props}
+    >
+      {children ?? <MoreHorizontal className="size-4" aria-hidden="true" />}
+    </Button>
+  ),
+);
+TableMoreButton.displayName = "TableMoreButton";
+
 export {
   Table,
   TableHeader,
@@ -158,4 +203,7 @@ export {
   TableHead,
   TableRow,
   TableCell,
+  TableActions,
+  TableActionButton,
+  TableMoreButton,
 };

@@ -206,13 +206,15 @@ describe("Managed Agents pages", () => {
       total: 2,
     });
 
+    const user = userEvent.setup();
     renderAgentsRoute("/w/ws-1/agents/managed");
 
     expect(await screen.findByText("2 个会话")).toBeTruthy();
     expect(screen.getByText("1 待审批")).toBeTruthy();
     expect(screen.getByRole("link", { name: "查看整体用量" }).getAttribute("href")).toBe("/w/ws-1/cowork/dashboard?workload=managed_agent");
     expect(screen.getByRole("link", { name: "Sessions 运维分诊助手" }).getAttribute("href")).toBe("/w/ws-1/agents/sessions?agentId=ma-1");
-    expect(screen.getByRole("link", { name: "用量 运维分诊助手" }).getAttribute("href")).toBe("/w/ws-1/cowork/dashboard?workload=managed_agent&targetId=ma-1");
+    await user.click(screen.getByRole("button", { name: "操作 运维分诊助手" }));
+    expect((await screen.findByRole("menuitem", { name: "用量 运维分诊助手" })).getAttribute("href")).toBe("/w/ws-1/cowork/dashboard?workload=managed_agent&targetId=ma-1");
   });
 
   it("redirects legacy /agents/managed-agents path to /agents/managed", async () => {

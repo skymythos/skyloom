@@ -1,6 +1,6 @@
 import { useI18n } from "../components/use-i18n";
 import { useState } from "react";
-import { ArrowUpRight, Check, Plus, Search, X } from "lucide-react";
+import { ArrowUpRight, Check, Plus, Search, Trash2, X } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { Checkbox } from "../components/ui/checkbox";
@@ -14,6 +14,8 @@ import {
 import { Input } from "../components/ui/input";
 import {
   Table,
+  TableActionButton,
+  TableActions,
   TableBody,
   TableCell,
   TableHead,
@@ -83,7 +85,7 @@ export function RuntimeClusterMembers({
               <TableHead>{t("environment.environmentDetail.platform")}</TableHead>
               <TableHead>{t("workflow.worknodeInspector.status")}</TableHead>
               <TableHead>{t("runtime.runtimeClusterMembers.default")}</TableHead>
-              {editing && <TableHead className="text-right">{t("cowork.agentCoworkPage.actions")}</TableHead>}
+              {editing && <TableHead className="w-24 text-right">{t("cowork.agentCoworkPage.actions")}</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -133,14 +135,14 @@ export function RuntimeClusterMembers({
                         <Check size={12} />
                         {t("runtime.runtimeClusterMembers.default")}</Badge>
                     ) : editing ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
+                      <TableActionButton
                         disabled={pending || Boolean(reason)}
                         aria-label={t("runtime.runtimeClusterMembers.setValueAsDefault", { value1: name })}
                         onClick={() => update(clusterIds, id)}
                       >
-                        {t("runtime.runtimeClusterMembers.setAsDefault")}</Button>
+                        <Check aria-hidden="true" />
+                        {t("runtime.runtimeClusterMembers.setAsDefault")}
+                      </TableActionButton>
                     ) : (
                       "—"
                     )}
@@ -159,22 +161,25 @@ export function RuntimeClusterMembers({
           {t("runtime.runtimeClusterMembers.addCluster")}</Button>
       {editing && (
                     <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={pending || id === clusterId}
-                        title={
-                          id === clusterId ? t("runtime.runtimeClusterMembers.setAnotherDefaultClusterFirst") : undefined
-                        }
-                        aria-label={t("runtime.runtimeClusterMembers.removeValueFromValue", { value1: label, value2: name })}
-                        onClick={() =>
-                          update(
-                            clusterIds.filter((item) => item !== id),
-                            clusterId,
-                          )
-                        }
-                      >
-                        {t("runtime.runtimeClusterMembers.remove")}</Button>
+                      <TableActions>
+                        <TableActionButton
+                          variant="destructive-ghost"
+                          disabled={pending || id === clusterId}
+                          title={
+                            id === clusterId ? t("runtime.runtimeClusterMembers.setAnotherDefaultClusterFirst") : undefined
+                          }
+                          aria-label={t("runtime.runtimeClusterMembers.removeValueFromValue", { value1: label, value2: name })}
+                          onClick={() =>
+                            update(
+                              clusterIds.filter((item) => item !== id),
+                              clusterId,
+                            )
+                          }
+                        >
+                          <Trash2 aria-hidden="true" />
+                          {t("runtime.runtimeClusterMembers.remove")}
+                        </TableActionButton>
+                      </TableActions>
                     </TableCell>
                   )}
                 </TableRow>

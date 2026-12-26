@@ -17,7 +17,7 @@ import { Input } from "../components/ui/input";
 import { SelectControl } from "../components/ui/select";
 import { Disclosure } from "../components/ui/disclosure";
 import {
-  Table,
+  Table, TableActionButton, TableActions,
   TableBody,
   TableCell,
   TableHead,
@@ -168,16 +168,16 @@ export function RuntimeProviderCatalog({
       <Table
         aria-label={t("runtime.runtimeProviderCatalog.providerClusterCatalog")}
         tabIndex={0}
-        className="w-full table-fixed border-y border-border text-xs"
+        className="w-full min-w-224 table-fixed border-y border-border text-xs"
       >
         <TableHeader className="bg-surface-subtle">
           <TableRow>
             <TableHead className="w-2/12 whitespace-normal">{t("runtime.runtimeClusterMembers.cluster")}</TableHead>
             <TableHead className="w-2/12 whitespace-normal">{t("runtime.runtimeProviderCatalog.providerPlatform")}</TableHead>
-            <TableHead className="w-2/12 whitespace-normal">{t("workflow.worknodeInspector.status")}</TableHead>
-            <TableHead className="w-3/12 whitespace-normal">{t("runtime.runtimeProviderCatalog.resourceAllocationAllocatedTotal")}</TableHead>
-            <TableHead className="w-2/12 whitespace-normal">{t("runtime.runtimeProviderCatalog.boundPurposes")}</TableHead>
-            <TableHead className="w-16 whitespace-normal text-right">{t("cowork.agentCoworkPage.actions")}</TableHead>
+            <TableHead className="w-32 whitespace-normal">{t("workflow.worknodeInspector.status")}</TableHead>
+            <TableHead className="w-5/12 whitespace-normal">{t("runtime.runtimeProviderCatalog.resourceAllocationAllocatedTotal")}</TableHead>
+            <TableHead className="w-36 whitespace-normal">{t("runtime.runtimeProviderCatalog.boundPurposes")}</TableHead>
+            <TableHead className="w-24 text-right">{t("cowork.agentCoworkPage.actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -189,17 +189,17 @@ export function RuntimeProviderCatalog({
             const allocLabel = allocationLabels(t)[cluster.state];
             return (
               <TableRow key={cluster.id}>
-                <TableCell className="min-w-0 overflow-hidden py-4">
-                  <Button variant="link" className="h-auto max-w-full whitespace-normal py-1 text-left" onClick={() => onCluster(cluster)}>{clusterName(cluster)}</Button>
-                  <code className="mt-2 block max-w-full truncate text-xs text-muted-foreground" title={cluster.id}>{cluster.id}</code>
+                <TableCell className="min-w-0 overflow-hidden py-2.5">
+                  <Button variant="link" className="h-auto max-w-full whitespace-normal p-0 text-left" onClick={() => onCluster(cluster)}>{clusterName(cluster)}</Button>
+                  <code className="mt-1 block max-w-full truncate text-xs text-muted-foreground" title={cluster.id}>{cluster.id}</code>
                 </TableCell>
                 <TableCell className="min-w-0 overflow-hidden whitespace-normal">
                   <span className="block truncate" title={providerLabel}>{providerLabel}</span>
-                  <p className="mt-2 truncate font-mono text-xs text-muted-foreground" title={platformLabel}>{platformLabel}</p>
+                  <p className="mt-1 truncate font-mono text-xs text-muted-foreground" title={platformLabel}>{platformLabel}</p>
                 </TableCell>
                 <TableCell className="min-w-0 overflow-hidden whitespace-normal">
                   <span className="block truncate" title={connLabel}>{connLabel}</span>
-                  <p className="mt-2 truncate text-xs text-muted-foreground" title={allocLabel}>{allocLabel}</p>
+                  <p className="mt-1 truncate text-xs text-muted-foreground" title={allocLabel}>{allocLabel}</p>
                 </TableCell>
                 <TableCell className="min-w-0 overflow-hidden"><ResourceWatermarks cluster={cluster} compact /></TableCell>
                 <TableCell className="min-w-0 overflow-hidden">
@@ -210,13 +210,7 @@ export function RuntimeProviderCatalog({
                   </div>
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t("cowork.agentCoworkPage.editValue", { value1: clusterName(cluster) })}
-                    onClick={() => onCluster(cluster, true)}
-                  >
-                    {t("environment.environmentManagementPage.edit")}</Button>
+                  <TableActions><TableActionButton aria-label={t("cowork.agentCoworkPage.editValue", { value1: clusterName(cluster) })} onClick={() => onCluster(cluster, true)}><Pencil aria-hidden="true" />{t("environment.environmentManagementPage.edit")}</TableActionButton></TableActions>
                 </TableCell>
               </TableRow>
             );
@@ -811,7 +805,7 @@ export function ResourceWatermarks({
 }) {
   const { t, locale } = useI18n();
   return (
-    <div className={compact ? "grid min-w-0 gap-3" : "grid gap-5"}>
+    <div className={compact ? "grid min-w-0 grid-cols-2 gap-4" : "grid gap-5"}>
       {(
         [
           [
@@ -852,10 +846,10 @@ export function ResourceWatermarks({
                   ? t("runtime.runtimeProviderCatalog.high")
                   : t("runtime.runtimeProviderCatalog.normal");
         return (
-          <div key={label} data-slot="resource-watermark" data-status={status}>
-            <div className="flex items-center justify-between gap-3 text-xs tabular-nums">
-              <span>
-                <span className="mr-2 text-muted-foreground">{label}</span>
+          <div key={label} data-slot="resource-watermark" data-status={status} className="min-w-0">
+            <div className="flex min-w-0 items-center justify-between gap-2 text-xs tabular-nums">
+              <span className="min-w-0 truncate" title={`${label} ${value}`}>
+                <span className="mr-1.5 text-muted-foreground">{label}</span>
                 {value}
               </span>
               <span
@@ -871,10 +865,10 @@ export function ResourceWatermarks({
               </span>
             </div>
             {ratio === null ? (
-              <div className="mt-2 h-1.5 bg-muted" aria-hidden="true" />
+              <div className={`${compact ? "mt-1.5" : "mt-2"} h-1.5 bg-muted`} aria-hidden="true" />
             ) : (
               <div
-                className="mt-2"
+                className={compact ? "mt-1.5" : "mt-2"}
                 role="meter"
                 aria-label={t("runtime.runtimeProviderCatalog.valueValueAllocationLevel", { value1: clusterName(cluster), value2: label })}
                 aria-valuemin={0}

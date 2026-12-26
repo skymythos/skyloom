@@ -9,7 +9,7 @@ import { CATALOG_CARD_GRID_CLASS, FlowCatalogCard, toFlowCatalogRecord } from ".
 import { PageState } from "./product/page";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
+import { Table, TableActionButton, TableActions, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { useI18n } from "./use-i18n";
 
 export function WorkNodeReferencingFlowsPanel({
@@ -147,19 +147,18 @@ export function WorkNodeReleasesPanel({ selected }: { selected: WorkNodeRecord }
                 </TableCell>
                 <TableCell className="text-muted-foreground">{release.publishedAt}</TableCell>
                 <TableCell className="text-right">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => copyPinnedReference(release.version)}
-                  >
-                    {copiedVersion === release.version ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-                    {t(
-                      copiedVersion === release.version
-                        ? "resourceLifecycle.copiedValue"
-                        : "resourceLifecycle.copyPinnedReference",
-                    )}
-                  </Button>
+                  <TableActions>
+                    <TableActionButton
+                      onClick={() => copyPinnedReference(release.version)}
+                    >
+                      {copiedVersion === release.version ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                      {t(
+                        copiedVersion === release.version
+                          ? "resourceLifecycle.copiedValue"
+                          : "resourceLifecycle.copyPinnedReference",
+                      )}
+                    </TableActionButton>
+                  </TableActions>
                 </TableCell>
               </TableRow>
             ))}

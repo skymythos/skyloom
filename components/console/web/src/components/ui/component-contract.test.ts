@@ -412,6 +412,8 @@ describe("Tailwind CSS v4 Console contract", () => {
     for (const file of ["components/resource-actions.tsx", "components/resource-filter-tabs.tsx"]) {
       expect(source(file), `${file} must consume semantic theme tokens`).not.toMatch(fixedThemeColor);
     }
+    expect(source("components/ui/table.tsx")).toContain('data-slot="table-actions"');
+    expect(source("components/resource-actions.tsx")).not.toContain("[&_svg]:hidden");
   });
 
   it("builds shell sidebar items from one shared variant", () => {

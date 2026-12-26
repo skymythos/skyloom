@@ -1,4 +1,5 @@
-import { Button } from "./ui/button";
+import { Trash2 } from "lucide-react";
+import { TableActionButton } from "./ui/table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 import { useI18n } from "./use-i18n";
 
@@ -10,7 +11,17 @@ export function ResourceDeleteAction({ allowed, creatorKnown, label, onDelete }:
   onDelete: () => void;
 }) {
   const { t } = useI18n();
-  const button = <Button variant="destructive-ghost" size="inline" aria-disabled={!allowed || undefined} aria-label={label} onClick={allowed ? onDelete : event => { event.preventDefault(); event.stopPropagation(); }}>{t("workflow.detail.delete")}</Button>;
+  const button = (
+    <TableActionButton
+      variant="destructive-ghost"
+      aria-disabled={!allowed || undefined}
+      aria-label={label}
+      onClick={allowed ? onDelete : event => { event.preventDefault(); event.stopPropagation(); }}
+    >
+      <Trash2 aria-hidden="true" />
+      {t("workflow.detail.delete")}
+    </TableActionButton>
+  );
   if (allowed) return button;
   return <TooltipProvider><Tooltip><TooltipTrigger asChild>{button}</TooltipTrigger><TooltipContent>{t(creatorKnown ? "resourceLifecycle.deletePermission" : "resourceLifecycle.unknownCreatorDeletePermission")}</TooltipContent></Tooltip></TooltipProvider>;
 }

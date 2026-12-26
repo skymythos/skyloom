@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, GitBranch } from "lucide-react";
+import { Bot, GitBranch, RotateCcw, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { ConnectorBrandIcon } from "../assets/connectors";
 import { PageFormField, PageSection, PageState } from "../components/product/page";
@@ -10,7 +10,7 @@ import { SaveButton } from "../components/ui/save-button";
 import { useSettingsMutation } from "../lib/settings-mutation";
 import { Dialog } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
+import { Table, TableActionButton, TableActions, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useI18n } from "../components/use-i18n";
 import { useSettingsDraftGuard } from "../components/settings-draft-guard";
@@ -81,7 +81,7 @@ function WorkspaceCredentialList({ workspaceId, kind }: { workspaceId: string; k
             </div>
           </TableCell>
           <TableCell className="py-3"><Badge tone={statusTone}>{t(`workspaceSettings.${status}`)}</Badge></TableCell>
-          <TableCell className="py-3"><div className="flex flex-wrap justify-end gap-2"><Button variant="outline" size="sm" disabled={!service.available} onClick={() => setSelection({ service, credential, revoke: false })}>{t(credential?.configured || credential?.needsReauthorization ? "workspaceSettings.rotate" : "workspaceSettings.configure")}</Button>{Boolean(credential?.configured || credential?.needsReauthorization) && <Button variant="ghost" size="sm" onClick={() => setSelection({ service, credential, revoke: true })}>{t("workspaceSettings.revoke")}</Button>}</div></TableCell>
+          <TableCell className="py-3 text-right"><TableActions><TableActionButton disabled={!service.available} onClick={() => setSelection({ service, credential, revoke: false })}>{credential?.configured || credential?.needsReauthorization ? <RotateCcw aria-hidden="true" /> : <SlidersHorizontal aria-hidden="true" />}{t(credential?.configured || credential?.needsReauthorization ? "workspaceSettings.rotate" : "workspaceSettings.configure")}</TableActionButton>{Boolean(credential?.configured || credential?.needsReauthorization) && <TableActionButton variant="destructive-ghost" onClick={() => setSelection({ service, credential, revoke: true })}><Trash2 aria-hidden="true" />{t("workspaceSettings.revoke")}</TableActionButton>}</TableActions></TableCell>
         </TableRow>;
       })}</TableBody>
     </Table>}

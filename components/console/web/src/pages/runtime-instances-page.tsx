@@ -20,14 +20,10 @@ import {
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { PageColumn, PageFrame, PageHeader, PageSection } from "../components/product/page";
 import { RuntimeCategoryInventory } from "./runtime-category-inventory";
-import {
-  ResourceActionLink,
-  ResourceActions,
-} from "../components/resource-actions";
 import { ResourceFilterTabs } from "../components/resource-filter-tabs";
 import { Button } from "../components/ui/button";
 import {
-  Table,
+  Table, TableActionButton, TableActions,
   TableBody,
   TableCell,
   TableHead,
@@ -158,7 +154,7 @@ function RuntimeInstanceList({ workspaceId }: { workspaceId: string }) {
                 <col data-column="owner" />
                 <col data-column="provider" />
                 <col data-column="resources" />
-                <col className="w-24" data-column="actions" />
+                <col className="w-28" data-column="actions" />
               </colgroup>
               <TableHeader>
                 <TableRow>
@@ -168,7 +164,7 @@ function RuntimeInstanceList({ workspaceId }: { workspaceId: string }) {
                   <TableHead>{t("workflow.interface.owner")}</TableHead>
                   <TableHead>Provider</TableHead>
                   <TableHead>{t("runtime.runtimeInstancesPage.resourcesReclamation")}</TableHead>
-                  <TableHead>{t("cowork.agentCoworkPage.actions")}</TableHead>
+                  <TableHead className="text-right">{t("cowork.agentCoworkPage.actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -247,17 +243,10 @@ function RuntimeInstanceList({ workspaceId }: { workspaceId: string }) {
                         </small>
                       </span>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-right">
                       <span>
                         {runtime.taskId ? (
-                          <ResourceActions>
-                            <ResourceActionLink
-                              aria-label={t("runtime.runtimeInstancesPage.viewValueRuntimeDetails", { value1: runtime.taskTitle || runtime.taskId })}
-                              to={runtime.taskId}
-                            >
-                              <Eye size={14} />
-                              {t("task.taskListPage.view")}</ResourceActionLink>
-                          </ResourceActions>
+                          <TableActions><TableActionButton asChild><Link aria-label={t("runtime.runtimeInstancesPage.viewValueRuntimeDetails", { value1: runtime.taskTitle || runtime.taskId })} to={runtime.taskId}><Eye aria-hidden="true" />{t("task.taskListPage.view")}</Link></TableActionButton></TableActions>
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
