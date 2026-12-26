@@ -4181,6 +4181,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RoleIMErrorEnvelope'
+  /api/v1/group-chats/{groupChatId}/schedule-proposals:
+    get:
+      tags:
+        - group-chat
+      operationId: groupChatScheduleProposalsList
+      summary: 查询群定时任务变更提案列表。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: groupChatId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 256
+      responses:
+        '200':
+          description: 群定时任务变更提案列表。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupScheduleProposalListEnvelope'
+        default:
+          description: 权限或参数错误。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleIMErrorEnvelope'
   /api/v1/group-chats/{groupChatId}/schedule-proposals/{proposalId}/decide:
     post:
       tags:
@@ -27892,13 +27921,28 @@ components:
             $ref: '#/components/schemas/GroupScheduleRun'
         total:
           type: integer
-    GroupScheduleProposalDecideRequest:
+    GroupScheduleProposalPayload:
       type: object
-      additionalProperties: false
-      required:
-        - approve
+      additionalProperties: true
       properties:
-        approve:
+        name:
+          type: string
+        cronExpr:
+          type: string
+        timezone:
+          type: string
+        prompt:
+          type: string
+        sessionMode:
+          type: string
+          enum:
+            - fresh
+            - thread
+        overlapPolicy:
+          type: string
+        graceSeconds:
+          type: integer
+        allowMemoryWrite:
           type: boolean
     GroupScheduleProposal:
       type: object
@@ -27938,8 +27982,7 @@ components:
         targetScheduleId:
           type: string
         payload:
-          type: object
-          additionalProperties: true
+          $ref: '#/components/schemas/GroupScheduleProposalPayload'
         status:
           type: string
           enum:
@@ -27960,6 +28003,32 @@ components:
         createdAt:
           type: string
           format: date-time
+    GroupScheduleProposalListEnvelope:
+      type: object
+      required:
+        - code
+        - info
+        - data
+        - total
+      properties:
+        code:
+          type: string
+        info:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupScheduleProposal'
+        total:
+          type: integer
+    GroupScheduleProposalDecideRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - approve
+      properties:
+        approve:
+          type: boolean
     GroupScheduleProposalDecideEnvelope:
       type: object
       required:

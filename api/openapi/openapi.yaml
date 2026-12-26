@@ -251,6 +251,8 @@ paths:
     $ref: ./paths/group-chat.yaml#/groupScheduleTrigger
   /api/v1/group-chats/{groupChatId}/schedules/{scheduleId}/runs:
     $ref: ./paths/group-chat.yaml#/groupScheduleRuns
+  /api/v1/group-chats/{groupChatId}/schedule-proposals:
+    $ref: ./paths/group-chat.yaml#/groupScheduleProposals
   /api/v1/group-chats/{groupChatId}/schedule-proposals/{proposalId}/decide:
     $ref: ./paths/group-chat.yaml#/groupScheduleProposalDecide
   /api/v1/group-chats/{groupChatId}/delegations:

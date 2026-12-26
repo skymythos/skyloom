@@ -679,6 +679,29 @@ groupScheduleRuns:
           application/json:
             schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}
 
+groupScheduleProposals:
+  get:
+    tags: [group-chat]
+    operationId: groupChatScheduleProposalsList
+    summary: 查询群定时任务变更提案列表。
+    security: [{sessionCookie: []}]
+    parameters:
+      - name: groupChatId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 256}
+    responses:
+      '200':
+        description: 群定时任务变更提案列表。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/group-chat.yaml#/GroupScheduleProposalListEnvelope}
+      default:
+        description: 权限或参数错误。
+        content:
+          application/json:
+            schema: {$ref: ../schemas/role-im.yaml#/RoleIMErrorEnvelope}
+
 groupScheduleProposalDecide:
   post:
     tags: [group-chat]

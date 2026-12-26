@@ -778,6 +778,19 @@ GroupScheduleRunListEnvelope:
       items: {$ref: '#/GroupScheduleRun'}
     total: {type: integer}
 
+GroupScheduleProposalPayload:
+  type: object
+  additionalProperties: true
+  properties:
+    name: {type: string}
+    cronExpr: {type: string}
+    timezone: {type: string}
+    prompt: {type: string}
+    sessionMode: {type: string, enum: [fresh, thread]}
+    overlapPolicy: {type: string}
+    graceSeconds: {type: integer}
+    allowMemoryWrite: {type: boolean}
+
 GroupScheduleProposal:
   type: object
   additionalProperties: false
@@ -791,15 +804,24 @@ GroupScheduleProposal:
     targetAgentId: {type: string}
     operation: {type: string, enum: [create, update, pause, resume, delete]}
     targetScheduleId: {type: string}
-    payload:
-      type: object
-      additionalProperties: true
+    payload: {$ref: '#/GroupScheduleProposalPayload'}
     status: {type: string, enum: [pending, confirmed, rejected, expired]}
     cardMessageId: {type: string}
     decidedBy: {type: string}
     decidedAt: {type: string, format: date-time}
     expiresAt: {type: string, format: date-time}
     createdAt: {type: string, format: date-time}
+
+GroupScheduleProposalListEnvelope:
+  type: object
+  required: [code, info, data, total]
+  properties:
+    code: {type: string}
+    info: {type: string}
+    data:
+      type: array
+      items: {$ref: '#/GroupScheduleProposal'}
+    total: {type: integer}
 
 GroupScheduleProposalDecideRequest:
   type: object

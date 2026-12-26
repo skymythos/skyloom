@@ -42,6 +42,7 @@ import type {
   GroupScheduleListEnvelope,
   GroupScheduleProposalDecideEnvelope,
   GroupScheduleProposalDecideRequest,
+  GroupScheduleProposalListEnvelope,
   GroupScheduleRunEnvelope,
   GroupScheduleRunListEnvelope,
   GroupScheduleUpsertRequest
@@ -688,6 +689,29 @@ export const groupChatScheduleRunsList = async (groupChatId: string,
     params?: GroupChatScheduleRunsListParams, options?: Parameters<typeof httpClient>[1]): Promise<GroupScheduleRunListEnvelope> => {
 
   return httpClient<GroupScheduleRunListEnvelope>(getGroupChatScheduleRunsListUrl(groupChatId,scheduleId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getGroupChatScheduleProposalsListUrl = (groupChatId: string,) => {
+
+
+
+
+  return `/api/v1/group-chats/${groupChatId}/schedule-proposals`
+}
+
+/**
+ * @summary 查询群定时任务变更提案列表。
+ */
+export const groupChatScheduleProposalsList = async (groupChatId: string, options?: Parameters<typeof httpClient>[1]): Promise<GroupScheduleProposalListEnvelope> => {
+
+  return httpClient<GroupScheduleProposalListEnvelope>(getGroupChatScheduleProposalsListUrl(groupChatId),
   {
     ...options,
     method: 'GET'

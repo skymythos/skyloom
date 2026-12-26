@@ -300,7 +300,7 @@ func (adapter *SDKAdapter) authorizeRoleReply(reply imgateway.Reply) error {
 	if reply.View != nil && (reply.View.Control != nil || reply.View.Question != nil || reply.View.TaskDraft != nil || reply.View.AgentRun != nil) {
 		return imgateway.ErrForbidden
 	}
-	if adapter.config.RoleActions == nil && (reply.AnswerActions || assistantTurn(reply) != nil) {
+	if adapter.config.RoleActions == nil && (reply.AnswerActions || assistantTurn(reply) != nil || reply.ScheduleProposal != nil) {
 		return imgateway.ErrForbidden
 	}
 	return nil

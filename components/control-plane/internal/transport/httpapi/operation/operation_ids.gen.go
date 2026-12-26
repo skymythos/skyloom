@@ -157,6 +157,7 @@ var operationIDs = map[string]string{
 	"GET /api/v1/group-chats/{groupChatId}/agents":                            "groupChatAgentsList",
 	"GET /api/v1/group-chats/{groupChatId}/delegations":                       "groupChatDelegationsList",
 	"GET /api/v1/group-chats/{groupChatId}/policy":                            "groupChatPolicyGet",
+	"GET /api/v1/group-chats/{groupChatId}/schedule-proposals":                "groupChatScheduleProposalsList",
 	"GET /api/v1/group-chats/{groupChatId}/schedules":                         "groupChatSchedulesList",
 	"GET /api/v1/group-chats/{groupChatId}/schedules/{scheduleId}/runs":       "groupChatScheduleRunsList",
 	"GET /api/v1/interactions/item-get":                                       "interactionItemGet",

@@ -3,6 +3,7 @@ package lark
 import (
 	"encoding/json"
 	"strconv"
+	"strings"
 
 	"github.com/SkyMythos-ai/fusion-harness/libraries/im/imgateway"
 )
@@ -180,6 +181,58 @@ func renderInteractionCard(reply imgateway.Reply) (string, error) {
 		Schema: "2.0",
 		Config: larkCardConfig{UpdateMulti: true},
 		Body:   larkCardBody{Elements: elements},
+	})
+	if err != nil || len(raw) > platformCardLimitBytes {
+		return "", imgateway.ErrInvalid
+	}
+	return string(raw), nil
+}
+
+func validScheduleProposalReply(reply imgateway.Reply) (string, bool) {
+	card := reply.ScheduleProposal
+	if card == nil || reply.Streaming || reply.Setup != nil || reply.Interaction != nil || reply.View != nil {
+		return "", false
+	}
+	id := strings.TrimSpace(card.ProposalID)
+	if id == "" || strings.TrimSpace(reply.Text) == "" {
+		return "", false
+	}
+	return id, true
+}
+
+func renderScheduleProposalCard(reply imgateway.Reply) (string, error) {
+	id, ok := validScheduleProposalReply(reply)
+	if !ok {
+		return "", imgateway.ErrInvalid
+	}
+	title := strings.TrimSpace(reply.ScheduleProposal.Title)
+	if title == "" {
+		title = "群定时任务变更提案"
+	}
+	elements := []any{
+		larkMarkdownBlock(platformCardVisibleText(reply.Text)),
+		larkColumnSet{
+			Tag: "column_set",
+			Columns: []larkColumn{
+				larkActionColumn(larkCallbackButton("确认生效", "primary", map[string]string{
+					"action":    "group_schedule_confirm",
+					"requestId": id,
+				})),
+				larkActionColumn(larkCallbackButton("拒绝", "default", map[string]string{
+					"action":    "group_schedule_reject",
+					"requestId": id,
+				})),
+			},
+		},
+	}
+	raw, err := json.Marshal(larkCardDocument{
+		Schema: "2.0",
+		Config: larkCardConfig{UpdateMulti: true},
+		Header: &larkCardHeader{
+			Template: cardHeaderRunning,
+			Title:    larkText(title),
+		},
+		Body: larkCardBody{Elements: elements},
 	})
 	if err != nil || len(raw) > platformCardLimitBytes {
 		return "", imgateway.ErrInvalid

@@ -6328,6 +6328,24 @@ func (e GroupScheduleProposalStatus) Valid() bool {
 	}
 }
 
+// Defines values for GroupScheduleProposalPayloadSessionMode.
+const (
+	GroupScheduleProposalPayloadSessionModeFresh  GroupScheduleProposalPayloadSessionMode = "fresh"
+	GroupScheduleProposalPayloadSessionModeThread GroupScheduleProposalPayloadSessionMode = "thread"
+)
+
+// Valid indicates whether the value is a known member of the GroupScheduleProposalPayloadSessionMode enum.
+func (e GroupScheduleProposalPayloadSessionMode) Valid() bool {
+	switch e {
+	case GroupScheduleProposalPayloadSessionModeFresh:
+		return true
+	case GroupScheduleProposalPayloadSessionModeThread:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GroupScheduleRunStatus.
 const (
 	GroupScheduleRunStatusFailed         GroupScheduleRunStatus = "failed"
@@ -21302,7 +21320,7 @@ type GroupScheduleProposal struct {
 	GroupChatId      string                         `json:"groupChatId"`
 	Id               string                         `json:"id"`
 	Operation        GroupScheduleProposalOperation `json:"operation"`
-	Payload          map[string]interface{}         `json:"payload"`
+	Payload          GroupScheduleProposalPayload   `json:"payload"`
 	ProposerUserId   *string                        `json:"proposerUserId,omitempty"`
 	Status           GroupScheduleProposalStatus    `json:"status"`
 	TargetAgentId    string                         `json:"targetAgentId"`
@@ -21331,6 +21349,30 @@ type GroupScheduleProposalDecideEnvelope struct {
 type GroupScheduleProposalDecideRequest struct {
 	Approve bool `json:"approve"`
 }
+
+// GroupScheduleProposalListEnvelope defines model for GroupScheduleProposalListEnvelope.
+type GroupScheduleProposalListEnvelope struct {
+	Code  string                  `json:"code"`
+	Data  []GroupScheduleProposal `json:"data"`
+	Info  string                  `json:"info"`
+	Total int                     `json:"total"`
+}
+
+// GroupScheduleProposalPayload defines model for GroupScheduleProposalPayload.
+type GroupScheduleProposalPayload struct {
+	AllowMemoryWrite     *bool                                    `json:"allowMemoryWrite,omitempty"`
+	CronExpr             *string                                  `json:"cronExpr,omitempty"`
+	GraceSeconds         *int                                     `json:"graceSeconds,omitempty"`
+	Name                 *string                                  `json:"name,omitempty"`
+	OverlapPolicy        *string                                  `json:"overlapPolicy,omitempty"`
+	Prompt               *string                                  `json:"prompt,omitempty"`
+	SessionMode          *GroupScheduleProposalPayloadSessionMode `json:"sessionMode,omitempty"`
+	Timezone             *string                                  `json:"timezone,omitempty"`
+	AdditionalProperties map[string]interface{}                   `json:"-"`
+}
+
+// GroupScheduleProposalPayloadSessionMode defines model for GroupScheduleProposalPayload.SessionMode.
+type GroupScheduleProposalPayloadSessionMode string
 
 // GroupScheduleRun defines model for GroupScheduleRun.
 type GroupScheduleRun struct {
@@ -34057,6 +34099,179 @@ func (a GatewayWrite_Models_Item) MarshalJSON() ([]byte, error) {
 		object["supportedProtocols"], err = json.Marshal(a.SupportedProtocols)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'supportedProtocols': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for GroupScheduleProposalPayload. Returns the specified
+// element and whether it was found
+func (a GroupScheduleProposalPayload) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for GroupScheduleProposalPayload
+func (a *GroupScheduleProposalPayload) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for GroupScheduleProposalPayload to handle AdditionalProperties
+func (a *GroupScheduleProposalPayload) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["allowMemoryWrite"]; found {
+		err = json.Unmarshal(raw, &a.AllowMemoryWrite)
+		if err != nil {
+			return fmt.Errorf("error reading 'allowMemoryWrite': %w", err)
+		}
+		delete(object, "allowMemoryWrite")
+	}
+
+	if raw, found := object["cronExpr"]; found {
+		err = json.Unmarshal(raw, &a.CronExpr)
+		if err != nil {
+			return fmt.Errorf("error reading 'cronExpr': %w", err)
+		}
+		delete(object, "cronExpr")
+	}
+
+	if raw, found := object["graceSeconds"]; found {
+		err = json.Unmarshal(raw, &a.GraceSeconds)
+		if err != nil {
+			return fmt.Errorf("error reading 'graceSeconds': %w", err)
+		}
+		delete(object, "graceSeconds")
+	}
+
+	if raw, found := object["name"]; found {
+		err = json.Unmarshal(raw, &a.Name)
+		if err != nil {
+			return fmt.Errorf("error reading 'name': %w", err)
+		}
+		delete(object, "name")
+	}
+
+	if raw, found := object["overlapPolicy"]; found {
+		err = json.Unmarshal(raw, &a.OverlapPolicy)
+		if err != nil {
+			return fmt.Errorf("error reading 'overlapPolicy': %w", err)
+		}
+		delete(object, "overlapPolicy")
+	}
+
+	if raw, found := object["prompt"]; found {
+		err = json.Unmarshal(raw, &a.Prompt)
+		if err != nil {
+			return fmt.Errorf("error reading 'prompt': %w", err)
+		}
+		delete(object, "prompt")
+	}
+
+	if raw, found := object["sessionMode"]; found {
+		err = json.Unmarshal(raw, &a.SessionMode)
+		if err != nil {
+			return fmt.Errorf("error reading 'sessionMode': %w", err)
+		}
+		delete(object, "sessionMode")
+	}
+
+	if raw, found := object["timezone"]; found {
+		err = json.Unmarshal(raw, &a.Timezone)
+		if err != nil {
+			return fmt.Errorf("error reading 'timezone': %w", err)
+		}
+		delete(object, "timezone")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for GroupScheduleProposalPayload to handle AdditionalProperties
+func (a GroupScheduleProposalPayload) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.AllowMemoryWrite != nil {
+		object["allowMemoryWrite"], err = json.Marshal(a.AllowMemoryWrite)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'allowMemoryWrite': %w", err)
+		}
+	}
+
+	if a.CronExpr != nil {
+		object["cronExpr"], err = json.Marshal(a.CronExpr)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'cronExpr': %w", err)
+		}
+	}
+
+	if a.GraceSeconds != nil {
+		object["graceSeconds"], err = json.Marshal(a.GraceSeconds)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'graceSeconds': %w", err)
+		}
+	}
+
+	if a.Name != nil {
+		object["name"], err = json.Marshal(a.Name)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'name': %w", err)
+		}
+	}
+
+	if a.OverlapPolicy != nil {
+		object["overlapPolicy"], err = json.Marshal(a.OverlapPolicy)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'overlapPolicy': %w", err)
+		}
+	}
+
+	if a.Prompt != nil {
+		object["prompt"], err = json.Marshal(a.Prompt)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'prompt': %w", err)
+		}
+	}
+
+	if a.SessionMode != nil {
+		object["sessionMode"], err = json.Marshal(a.SessionMode)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'sessionMode': %w", err)
+		}
+	}
+
+	if a.Timezone != nil {
+		object["timezone"], err = json.Marshal(a.Timezone)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'timezone': %w", err)
 		}
 	}
 

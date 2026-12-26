@@ -35,6 +35,7 @@ type Reply struct {
 	Setup         *RoleSetupCard
 	Interaction   *InteractionView
 	View          *ConversationView
+	ScheduleProposal *ScheduleProposalCard
 
 	// 角色 Bot 连接的冻结投递身份。它们由创建 Reply 的持久化记录注入，适配器发送
 	// 前要求与自身当前的 RoleIngress 完全一致：跨连接、旧代次、不同 scope 或不同
@@ -81,4 +82,9 @@ type InteractionButton struct {
 	Label          string `json:"label"`
 	ActionToken    string `json:"actionToken"`
 	RequiresReason bool   `json:"requiresReason"`
+}
+
+type ScheduleProposalCard struct {
+	ProposalID string `json:"proposalId"`
+	Title      string `json:"title,omitempty"`
 }

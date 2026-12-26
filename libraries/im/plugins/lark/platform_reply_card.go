@@ -23,6 +23,9 @@ func renderPlatformReply(reply imgateway.Reply) (string, error) {
 	if reply.Interaction != nil {
 		return renderInteractionCard(reply)
 	}
+	if reply.ScheduleProposal != nil {
+		return renderScheduleProposalCard(reply)
+	}
 	if reply.View != nil {
 		if reply.View.Assistant != nil {
 			return renderAssistantTurnCard(reply)

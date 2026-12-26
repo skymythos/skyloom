@@ -4030,9 +4030,25 @@ export interface GroupScheduleRunListEnvelope {
   total: number;
 }
 
-export interface GroupScheduleProposalDecideRequest {
-  approve: boolean;
-}
+export type GroupScheduleProposalPayloadSessionMode = typeof GroupScheduleProposalPayloadSessionMode[keyof typeof GroupScheduleProposalPayloadSessionMode];
+
+
+export const GroupScheduleProposalPayloadSessionMode = {
+  fresh: 'fresh',
+  thread: 'thread',
+} as const;
+
+export interface GroupScheduleProposalPayload {
+  name?: string;
+  cronExpr?: string;
+  timezone?: string;
+  prompt?: string;
+  sessionMode?: GroupScheduleProposalPayloadSessionMode;
+  overlapPolicy?: string;
+  graceSeconds?: number;
+  allowMemoryWrite?: boolean;
+  [key: string]: unknown;
+ }
 
 export type GroupScheduleProposalOperation = typeof GroupScheduleProposalOperation[keyof typeof GroupScheduleProposalOperation];
 
@@ -4044,8 +4060,6 @@ export const GroupScheduleProposalOperation = {
   resume: 'resume',
   delete: 'delete',
 } as const;
-
-export type GroupScheduleProposalPayload = { [key: string]: unknown };
 
 export type GroupScheduleProposalStatus = typeof GroupScheduleProposalStatus[keyof typeof GroupScheduleProposalStatus];
 
@@ -4073,6 +4087,17 @@ export interface GroupScheduleProposal {
   decidedAt?: string;
   expiresAt: string;
   createdAt: string;
+}
+
+export interface GroupScheduleProposalListEnvelope {
+  code: string;
+  info: string;
+  data: GroupScheduleProposal[];
+  total: number;
+}
+
+export interface GroupScheduleProposalDecideRequest {
+  approve: boolean;
 }
 
 export type GroupScheduleProposalDecideEnvelopeData = {

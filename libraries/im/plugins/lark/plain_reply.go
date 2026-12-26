@@ -28,7 +28,7 @@ func (p larkFlowPoster) Reply(ctx context.Context, root, text, uuid string) (str
 
 func (a *SDKAdapter) sendPlainReply(ctx context.Context, reply imgateway.Reply) error {
 	poster, ok := a.flow.(plainReplyPoster)
-	if !ok || strings.TrimSpace(reply.ReplyTo) == "" || reply.View != nil || reply.Interaction != nil {
+	if !ok || strings.TrimSpace(reply.ReplyTo) == "" || reply.View != nil || reply.Interaction != nil || reply.ScheduleProposal != nil {
 		return imgateway.ErrInvalid
 	}
 	var prior replyDelivery
