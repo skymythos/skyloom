@@ -172,7 +172,8 @@ func servePlainStaticFile(writer http.ResponseWriter, request *http.Request, fil
 
 func isReservedBackendPath(requestedPath string) bool {
 	return requestedPath == "/api/v1" || strings.HasPrefix(requestedPath, "/api/v1/") ||
-		requestedPath == "/auth/apigo" || strings.HasPrefix(requestedPath, "/auth/apigo/")
+		requestedPath == "/auth/apigo" || strings.HasPrefix(requestedPath, "/auth/apigo/") ||
+		requestedPath == "/internal" || strings.HasPrefix(requestedPath, "/internal/")
 }
 
 func tryServeExistingConsoleAsset(writer http.ResponseWriter, request *http.Request, fileSystem http.FileSystem, fileServer http.Handler, requestedPath string) bool {

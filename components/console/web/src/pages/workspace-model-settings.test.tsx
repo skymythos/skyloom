@@ -107,4 +107,48 @@ describe("WorkspaceModelSettings", () => {
       expectedRevision: 2,
     })));
   });
+
+  it("normalizes leading zeros when appending digits to zero quota inputs while keeping clear and decimals", async () => {
+    const user = userEvent.setup();
+    const models: ModelProfile[] = [
+      { gatewayId: "gw-1", gatewayName: "Primary", providerId: "openai", logicalName: "gpt-5", modelId: "gpt-5", protocol: "openai-responses" },
+    ];
+    vi.mocked(api.listAvailableModels).mockResolvedValue(models);
+    vi.mocked(api.listWorkspaceModelPolicies).mockResolvedValue([
+      {
+        workspaceId: "ws-1",
+        modelKey: "gw-1:gpt-5",
+        enabled: true,
+        monthlyTokenLimit: 0,
+        monthlyCostLimitUsd: 0,
+        revision: 1,
+        updatedAt: "2026-12-01T00:00:00Z",
+        updatedBy: "u-1",
+      },
+    ]);
+    vi.mocked(settingsApi.getWorkspaceModelDefault).mockResolvedValue({ workspaceId: "ws-1", modelKey: "", revision: 0 });
+
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <WorkspaceModelSettings workspaceId="ws-1" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "配置额度" }));
+    const tokenInput = await screen.findByLabelText("每月 Token 上限") as HTMLInputElement;
+    const costInput = await screen.findByLabelText("每月费用上限（USD）") as HTMLInputElement;
+
+    await user.type(tokenInput, "25");
+    expect(tokenInput.value).toBe("25");
+    await user.clear(tokenInput);
+    expect(tokenInput.value).toBe("");
+
+    await user.type(costInput, "5");
+    expect(costInput.value).toBe("5");
+    await user.clear(costInput);
+    await user.type(costInput, "0.25");
+    expect(costInput.value).toBe("0.25");
+  });
 });

@@ -83,6 +83,7 @@ run_case() {
       grep -q -- 'rustup toolchain link fusion-smoke' "$log_file"
       grep -q -- '-e FUSION_RUNTIME_GENERATION=1' "$log_file"
       grep -q -- '-e FUSION_PROJECT_MEMORY_URL=http://127.0.0.1:8085' "$log_file"
+      grep -q -- '-e FUSION_SANDBOX_DAEMON_TOKEN=' "$log_file"
       ! grep -q -- 'FUSION_SSH_' "$log_file"
       grep -q -- 'browser base: bundled; disabled by default' "$log_file"
       grep -q -- '/opt/fusion/browser/smoke.mjs' "$log_file"

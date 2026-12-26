@@ -233,6 +233,8 @@ func TestSPAHandlerRejectsInvalidResourcePageScope(t *testing.T) {
 		{"mixed-case detail", http.MethodGet, "/W/demo/Marketplace/skills/example/?scope=self", http.StatusBadRequest},
 		{"HEAD", http.MethodHead, "/w/demo/marketplace?scope=self", http.StatusBadRequest},
 		{"API", http.MethodGet, "/api/v1/unregistered?scope=self", http.StatusNotFound},
+		{"internal root", http.MethodGet, "/internal", http.StatusNotFound},
+		{"internal preview resolve", http.MethodGet, "/internal/preview/resolve?sandbox_id=forged", http.StatusNotFound},
 		{"static", http.MethodGet, "/?scope=self", http.StatusOK},
 		{"knowledge default", http.MethodGet, "/w/demo/knowledge?view=workspace&group=shared", http.StatusOK},
 		{"knowledge workspace", http.MethodGet, "/w/demo/knowledge?scope=workspace", http.StatusOK},

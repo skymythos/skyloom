@@ -76,6 +76,8 @@ sh "$script_dir/smoke-browser-base-image.sh" "$image"
 # 默认预装浏览器必须先通过真实启动与页面渲染，失败时不启动 development 容器。
 sh "$script_dir/smoke-browser-image.sh" "$image"
 
+smoke_daemon_token="image-smoke-sandbox-daemon-token-32bytes"
+
 docker run -d --name "$container_name" --network none --cpus 1 --memory 1536m --pids-limit 128 --read-only \
   --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,exec,mode=1777 \
   --tmpfs /workspace:rw,uid=10001,gid=10001,mode=0755 \
@@ -88,9 +90,10 @@ docker run -d --name "$container_name" --network none --cpus 1 --memory 1536m --
   -e FUSION_RUNTIME_GENERATION=1 \
   -e FUSION_PROJECT_MEMORY_URL=http://127.0.0.1:8085 \
   -e FUSION_PROJECT_MEMORY_TOKEN=image-smoke-project-memory-token-only \
+  -e FUSION_SANDBOX_DAEMON_TOKEN="$smoke_daemon_token" \
   "$image" >/dev/null
 
-if ! docker exec -i "$container_name" python3 - <<'PY'
+if ! docker exec -e SMOKE_DAEMON_TOKEN="$smoke_daemon_token" -i "$container_name" python3 - <<'PY'
 import base64
 import hashlib
 import json
@@ -108,6 +111,7 @@ if not isinstance(catalog, dict) or not isinstance(catalog.get("models"), list) 
 
 deadline = time.monotonic() + 30
 last_error = "services did not become ready"
+daemon_token = os.environ["SMOKE_DAEMON_TOKEN"]
 
 def request(port, payload):
     with socket.create_connection(("127.0.0.1", port), timeout=2) as connection:
@@ -120,11 +124,22 @@ def request(port, payload):
             response += chunk
         return response
 
+def verify_proc1_environ_scrubbed():
+    with open("/proc/1/environ", "rb") as env_file:
+        proc_env = env_file.read()
+    for secret_name in (b"FUSION_SANDBOX_DAEMON_TOKEN", b"SMOKE_DAEMON_TOKEN"):
+        if secret_name in proc_env or daemon_token.encode() in proc_env:
+            raise RuntimeError("daemon secret remained in /proc/1/environ")
+
 def verify_browser_stays_disabled():
     browser_root = os.environ["FUSION_RUNTIME_FEATURE_ROOT"]
     browser_status = urllib.request.Request(
         "http://127.0.0.1:8081/internal/v1/runtime-features/browser",
-        headers={"X-Forwarded-User": "image-smoke-user", "X-Fusion-Runtime-Generation": "1"},
+        headers={
+            "Authorization": "Bearer " + daemon_token,
+            "X-Forwarded-User": "image-smoke-user",
+            "X-Fusion-Runtime-Generation": "1",
+        },
     )
     with urllib.request.urlopen(browser_status, timeout=2) as response:
         feature = json.load(response)
@@ -149,11 +164,14 @@ while time.monotonic() < deadline:
         health = request(8081, b"GET /healthz HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
         if not health.startswith(b"HTTP/1.1 200"):
             raise RuntimeError("workspace API health endpoint did not return HTTP 200")
-        capability = request(8081, b"OPTIONS /internal/v1/session-workspaces/clone HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Forwarded-User: image-smoke-user\r\nX-Fusion-Runtime-Generation: 1\r\nConnection: close\r\n\r\n")
+        unauth_capability = request(8081, b"OPTIONS /internal/v1/session-workspaces/clone HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Forwarded-User: image-smoke-user\r\nX-Fusion-Runtime-Generation: 1\r\nConnection: close\r\n\r\n")
+        if not unauth_capability.startswith(b"HTTP/1.1 401"):
+            raise RuntimeError("workspace API did not reject unauthenticated request with HTTP 401")
+        capability = request(8081, ("OPTIONS /internal/v1/session-workspaces/clone HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer " + daemon_token + "\r\nX-Forwarded-User: image-smoke-user\r\nX-Fusion-Runtime-Generation: 1\r\nConnection: close\r\n\r\n").encode())
         if not capability.startswith(b"HTTP/1.1 204") or b"session-clone-egress-v1" not in capability:
             raise RuntimeError("workspace API does not support scoped clone egress")
         key = base64.b64encode(os.urandom(16))
-        websocket = request(17681, b"GET /healthz HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: " + key + b"\r\nSec-WebSocket-Protocol: fusion.terminal.v1\r\n\r\n")
+        websocket = request(17681, b"GET /healthz HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer " + daemon_token.encode() + b"\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: " + key + b"\r\nSec-WebSocket-Protocol: fusion.terminal.v1\r\n\r\n")
         headers = {line.split(b":", 1)[0].lower(): line.split(b":", 1)[1].strip() for line in websocket.split(b"\r\n\r\n", 1)[0].split(b"\r\n")[1:] if b":" in line}
         expected_accept = base64.b64encode(hashlib.sha1(key + b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest())
         if not websocket.startswith(b"HTTP/1.1 101 ") or headers.get(b"sec-websocket-protocol") != b"fusion.terminal.v1" or headers.get(b"sec-websocket-accept") != expected_accept:
@@ -162,6 +180,7 @@ while time.monotonic() < deadline:
             connection.settimeout(2)
             if connection.connect_ex(("127.0.0.1", 2222)) == 0:
                 raise RuntimeError("SSH endpoint is still listening on port 2222")
+        verify_proc1_environ_scrubbed()
         verify_browser_stays_disabled()
         sys.exit(0)
     except Exception as error:
@@ -178,8 +197,9 @@ then
 fi
 
 # 穿过真实配置 HTTP 入口；隔离探测不发送 Prompt，离线地址也不允许模型调用。
-docker exec -i "$container_name" python3 - <<'PY'
+docker exec -e SMOKE_DAEMON_TOKEN="$smoke_daemon_token" -i "$container_name" python3 - <<'PY'
 import json
+import os
 import urllib.request
 import uuid
 
@@ -201,7 +221,12 @@ probe = {
 request = urllib.request.Request(
     "http://127.0.0.1:8081/internal/v1/agent-sessions/configuration",
     data=json.dumps(probe).encode(),
-    headers={"Content-Type": "application/json", "X-Forwarded-User": "image-smoke-user", "X-Fusion-Runtime-Generation": "1"},
+    headers={
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + os.environ["SMOKE_DAEMON_TOKEN"],
+        "X-Forwarded-User": "image-smoke-user",
+        "X-Fusion-Runtime-Generation": "1",
+    },
 )
 with urllib.request.urlopen(request, timeout=35) as response:
     configuration = json.load(response)
