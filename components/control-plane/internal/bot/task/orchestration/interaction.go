@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	taskcontract "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/task/contract"
-	executioncore "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution"
 	runnerport "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/runner/port"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/notification"
 )
@@ -87,7 +86,7 @@ func (m *Manager) GetApprovalExecution(ctx context.Context, workspaceID, taskID 
 	isClosed := record.TerminalAt != nil || record.SandboxDeleted || retiredLocalRecord(record)
 	route, err := m.route(workspaceID, taskID)
 	if err != nil {
-		if isClosed && (errors.Is(err, ErrTaskNotFound) || errors.Is(err, executioncore.ErrTargetUnavailable)) {
+		if isClosed && !errors.Is(err, context.Canceled) {
 			return runnerport.Execution{WorkspaceID: workspaceID, TaskID: taskID}, nil
 		}
 		return runnerport.Execution{}, err
@@ -104,6 +103,9 @@ func (m *Manager) GetApprovalExecution(ctx context.Context, workspaceID, taskID 
 	}
 	result, err := runner.GetExecution(ctx, runnerport.ExecutionScope{WorkspaceID: workspaceID, TaskID: taskID})
 	if err != nil {
+		if isClosed && !errors.Is(err, context.Canceled) {
+			return runnerport.Execution{WorkspaceID: workspaceID, TaskID: taskID}, nil
+		}
 		return runnerport.Execution{}, err
 	}
 	if result.TaskID != taskID || result.WorkspaceID != workspaceID {

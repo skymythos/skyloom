@@ -84,8 +84,13 @@ spec:
 {{- if .Values.mcpGateway.enabled }}
         - name: FUSION_MCP_GATEWAY_URL
           value: {{ printf "http://fusion-mcp-gateway.%s.svc:8093" .Release.Namespace | quote }}
+{{- if and .Values.gateway.egress .Values.gateway.egress.enabled }}
+        - name: FUSION_CONTROL_PLANE_INTERNAL_URL
+          value: {{ printf "http://fusion-control-plane.%s.svc:8086" .Release.Namespace | quote }}
+{{- else }}
         - name: FUSION_CONTROL_PLANE_INTERNAL_URL
           value: {{ printf "http://fusion-control-plane.%s.svc:8080" .Release.Namespace | quote }}
+{{- end }}
         - name: FUSION_MCP_GATEWAY_TOKEN
           valueFrom:
             secretKeyRef:
@@ -1053,14 +1058,25 @@ spec:
       port: 8083
 {{- if and .Values.gateway.egress .Values.gateway.egress.enabled }}
   - from:
-    {{- if eq (default "split" .Values.gateway.topology) "sidecar" }}
-    - podSelector:
-        matchLabels:
-          fusion.io/e2b-sandbox: "true"
-    {{- else }}
+    {{- if ne (default "split" .Values.gateway.topology) "sidecar" }}
     - podSelector:
         matchLabels:
           app.kubernetes.io/name: fusion-gateway-egress
+    {{- end }}
+    - podSelector:
+        matchLabels:
+          fusion.io/e2b-sandbox: "true"
+    - podSelector:
+        matchLabels:
+          fusion.io/sandbox-purpose: agent-run
+    - podSelector:
+        matchExpressions:
+        - key: fusion.io/task-id
+          operator: Exists
+    {{- if .Values.mcpGateway.enabled }}
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: fusion-mcp-gateway
     {{- end }}
     ports:
     - protocol: TCP

@@ -30,6 +30,10 @@
     port: 8082
   - protocol: TCP
     port: 8085
+  {{- if and .Values.gateway.egress .Values.gateway.egress.enabled }}
+  - protocol: TCP
+    port: 8086
+  {{- end }}
 {{- if .Values.observability.enabled }}
 - to:
   - podSelector:

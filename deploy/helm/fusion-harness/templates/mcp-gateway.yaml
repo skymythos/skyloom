@@ -43,8 +43,13 @@ spec:
                   fieldPath: status.podIP
             - name: FUSION_MCP_GATEWAY_URL
               value: {{ printf "http://fusion-mcp-gateway.%s.svc:8093" .Release.Namespace | quote }}
+{{- if and .Values.gateway.egress .Values.gateway.egress.enabled }}
+            - name: FUSION_MCP_BUILTIN_URL
+              value: {{ printf "http://fusion-control-plane.%s.svc:8086/internal/v1/builtin-mcp-policy" .Release.Namespace | quote }}
+{{- else }}
             - name: FUSION_MCP_BUILTIN_URL
               value: {{ printf "http://fusion-control-plane.%s.svc:8080/internal/v1/builtin-mcp-policy" .Release.Namespace | quote }}
+{{- end }}
 {{- if .Values.larkMcp.enabled }}
             - name: FUSION_MCP_LARK_URL
               value: {{ printf "http://fusion-lark-mcp.%s.svc:8094/mcp" .Release.Namespace | quote }}

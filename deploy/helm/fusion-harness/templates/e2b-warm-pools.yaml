@@ -49,7 +49,7 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
-        {{- if and (eq (default "split" .Values.gateway.topology) "sidecar") .Values.gateway.egress .Values.gateway.egress.enabled }}
+        {{- if and .Values.gateway.egress .Values.gateway.egress.enabled }}
         - protocol: TCP
           port: 8086
         {{- end }}

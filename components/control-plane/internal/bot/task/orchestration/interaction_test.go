@@ -12,6 +12,15 @@ import (
 	runnerport "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/runner/port"
 )
 
+type failingApprovalRunner struct {
+	*fakeRunner
+	err error
+}
+
+func (r failingApprovalRunner) GetExecution(context.Context, runnerport.ExecutionScope) (runnerport.Execution, error) {
+	return runnerport.Execution{}, r.err
+}
+
 func TestPostgresInteractionPaginationReadsAllDurableTasksAndErrors(t *testing.T) {
 	repository, pool, workspace := newPostgresCreationFixture(t, "interaction-page")
 	for n := range 205 {
@@ -145,30 +154,48 @@ func TestGetApprovalExecutionHandlesOfflineClosedVsActiveTasks(t *testing.T) {
 		TaskID: "task-active", WorkspaceID: "ws-1",
 		Creation: CreationState{Status: CreationSucceeded},
 	}
+	closedWithFailingRunner := persistedRecord{
+		TaskID: "task-closed-relay-err", WorkspaceID: "ws-1",
+		Creation:   CreationState{Status: CreationSucceeded},
+		TerminalAt: &now,
+	}
+	activeWithFailingRunner := persistedRecord{
+		TaskID: "task-active-relay-err", WorkspaceID: "ws-1",
+		Creation: CreationState{Status: CreationSucceeded},
+	}
 	repo := &memoryRecordRepository{records: map[string]persistedRecord{
-		closedTerminal.TaskID: closedTerminal,
-		closedArchived.TaskID: closedArchived,
-		activeOffline.TaskID:  activeOffline,
+		closedTerminal.TaskID:          closedTerminal,
+		closedArchived.TaskID:          closedArchived,
+		closedWithFailingRunner.TaskID: closedWithFailingRunner,
+		activeOffline.TaskID:           activeOffline,
+		activeWithFailingRunner.TaskID: activeWithFailingRunner,
 	}}
+	failRunner := failingApprovalRunner{fakeRunner: &fakeRunner{}, err: runnerport.ErrRemoteFailure}
 	manager := &Manager{
 		repository: repo,
 		routes: map[string]*route{
-			closedArchived.TaskID: {workspaceID: "ws-1", archived: true},
-			activeOffline.TaskID:  {workspaceID: "ws-1", lost: true},
+			closedArchived.TaskID:          {workspaceID: "ws-1", archived: true},
+			closedWithFailingRunner.TaskID: {workspaceID: "ws-1", runner: failRunner},
+			activeOffline.TaskID:           {workspaceID: "ws-1", lost: true},
+			activeWithFailingRunner.TaskID: {workspaceID: "ws-1", runner: failRunner},
 		},
 		records: map[string]persistedRecord{
-			closedTerminal.TaskID: closedTerminal,
-			closedArchived.TaskID: closedArchived,
-			activeOffline.TaskID:  activeOffline,
+			closedTerminal.TaskID:          closedTerminal,
+			closedArchived.TaskID:          closedArchived,
+			closedWithFailingRunner.TaskID: closedWithFailingRunner,
+			activeOffline.TaskID:           activeOffline,
+			activeWithFailingRunner.TaskID: activeWithFailingRunner,
 		},
 	}
-	for _, id := range []string{closedTerminal.TaskID, closedArchived.TaskID} {
+	for _, id := range []string{closedTerminal.TaskID, closedArchived.TaskID, closedWithFailingRunner.TaskID} {
 		exec, err := manager.GetApprovalExecution(t.Context(), "ws-1", id)
 		if err != nil || exec.PendingApproval != nil || exec.TaskID != id {
 			t.Fatalf("closed task %s got exec=%+v err=%v, want nil err & empty pending", id, exec, err)
 		}
 	}
-	if _, err := manager.GetApprovalExecution(t.Context(), "ws-1", activeOffline.TaskID); !errors.Is(err, runnerport.ErrRemoteFailure) {
-		t.Fatalf("active offline task err=%v, want ErrRemoteFailure", err)
+	for _, id := range []string{activeOffline.TaskID, activeWithFailingRunner.TaskID} {
+		if _, err := manager.GetApprovalExecution(t.Context(), "ws-1", id); !errors.Is(err, runnerport.ErrRemoteFailure) {
+			t.Fatalf("active offline task %s err=%v, want ErrRemoteFailure", id, err)
+		}
 	}
 }
