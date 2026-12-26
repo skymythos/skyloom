@@ -406,3 +406,41 @@ func TestRunACPNodeStrictModeBlocksUnmanagedMCPAuthHeaders(t *testing.T) {
 		t.Fatalf("expected unmanaged auth header error in strict mode, got %v", err)
 	}
 }
+
+func TestRunACPNodeAllowsMCPGatewayPasetoLeaseInStrictMode(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	gatewayURL := "http://fusion-mcp-gateway.fusion.svc:8080/mcp/" + strings.Repeat("a1", 32)
+	runCase := func(name, authHeader string) error {
+		client, _ := e2bclient.NewClient(e2bclient.Config{APIURL: srv.URL})
+		store := managed.NewMemoryStore()
+		_, _, _ = store.CreateOrGetRun(t.Context(), managed.RunSpec{WorkspaceID: "ws", RunID: name, Domain: managed.DomainAutomation, ClusterID: "c1", Nodes: []managed.NodeSpec{{ID: "n1"}}})
+		_, err := managed.RunACPNode(t.Context(), managed.RemoteACPOptions{
+			Client: client, Target: e2bclient.EnvdTarget{DirectURL: srv.URL},
+			BlobSink: transcriptstore.NewMemoryBlobSink(), IndexStore: store,
+			WorkspaceID: "ws", RunID: name, Attempt: 1, WriterEpoch: 1,
+			StrictMCPAuthHeaders: true,
+			Node: managed.NodeSpec{
+				ID: "n1", RuntimeID: "pi",
+				Materialize: &managed.NodeMaterializationSpec{
+					MCPServers: []managed.MCPServerSpec{
+						{Name: "maas-admin-openapi", Type: "http", URL: gatewayURL, Headers: map[string]string{"Authorization": authHeader}},
+					},
+				},
+			},
+		})
+		return err
+	}
+
+	if err := runCase("run-gw-v4", "Bearer v4.local.test-token"); err != nil && strings.Contains(err.Error(), "unmanaged auth header") {
+		t.Fatalf("expected MCP gateway v4 lease to be allowed in strict mode, got %v", err)
+	}
+	if err := runCase("run-gw-raw", "Bearer sk-plaintext"); err == nil || !strings.Contains(err.Error(), "unmanaged auth header") {
+		t.Fatalf("expected raw plaintext bearer on MCP gateway URL to be rejected, got %v", err)
+	}
+}

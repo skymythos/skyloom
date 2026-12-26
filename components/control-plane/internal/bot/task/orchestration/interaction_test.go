@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"maps"
 	"testing"
+	"time"
 
 	taskcontract "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/task/contract"
+	runnerport "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/runner/port"
 )
 
 func TestPostgresInteractionPaginationReadsAllDurableTasksAndErrors(t *testing.T) {
@@ -124,5 +126,49 @@ func TestManagerActionsHandleNilOrArchivedRouteRunnerWithoutPanic(t *testing.T) 
 		if err := manager.ApplyIDEIntent(t.Context(), "ws-1", taskID, "node-1", "u-1", "stop", ""); !errors.Is(err, ErrSandboxRouteUnavailable) {
 			t.Fatalf("ApplyIDEIntent(%s) err=%v, want ErrSandboxRouteUnavailable", taskID, err)
 		}
+	}
+}
+
+func TestGetApprovalExecutionHandlesOfflineClosedVsActiveTasks(t *testing.T) {
+	now := time.Now().UTC()
+	closedTerminal := persistedRecord{
+		TaskID: "task-terminal", WorkspaceID: "ws-1",
+		Creation:   CreationState{Status: CreationSucceeded},
+		TerminalAt: &now,
+	}
+	closedArchived := persistedRecord{
+		TaskID: "task-archived", WorkspaceID: "ws-1",
+		Creation:       CreationState{Status: CreationSucceeded},
+		SandboxDeleted: true,
+	}
+	activeOffline := persistedRecord{
+		TaskID: "task-active", WorkspaceID: "ws-1",
+		Creation: CreationState{Status: CreationSucceeded},
+	}
+	repo := &memoryRecordRepository{records: map[string]persistedRecord{
+		closedTerminal.TaskID: closedTerminal,
+		closedArchived.TaskID: closedArchived,
+		activeOffline.TaskID:  activeOffline,
+	}}
+	manager := &Manager{
+		repository: repo,
+		routes: map[string]*route{
+			closedArchived.TaskID: {workspaceID: "ws-1", archived: true},
+			activeOffline.TaskID:  {workspaceID: "ws-1", lost: true},
+		},
+		records: map[string]persistedRecord{
+			closedTerminal.TaskID: closedTerminal,
+			closedArchived.TaskID: closedArchived,
+			activeOffline.TaskID:  activeOffline,
+		},
+	}
+	for _, id := range []string{closedTerminal.TaskID, closedArchived.TaskID} {
+		exec, err := manager.GetApprovalExecution(t.Context(), "ws-1", id)
+		if err != nil || exec.PendingApproval != nil || exec.TaskID != id {
+			t.Fatalf("closed task %s got exec=%+v err=%v, want nil err & empty pending", id, exec, err)
+		}
+	}
+	if _, err := manager.GetApprovalExecution(t.Context(), "ws-1", activeOffline.TaskID); !errors.Is(err, runnerport.ErrRemoteFailure) {
+		t.Fatalf("active offline task err=%v, want ErrRemoteFailure", err)
 	}
 }

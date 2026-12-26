@@ -141,6 +141,9 @@ func validateManagedMCPHeaders(servers []MCPServerSpec, bridge *MCPBridge, stric
 		if internalPrefix != "" && strings.HasPrefix(strings.TrimSpace(srv.URL), internalPrefix) {
 			continue
 		}
+		if isMCPGatewayLeaseServer(srv) {
+			continue
+		}
 		for k, v := range srv.Headers {
 			if isSensitiveAuthHeader(k) && !isPlaceholderAuthValue(v) {
 				return fmt.Errorf("%w: unmanaged auth header %q on external MCP %q is forbidden", ErrInvalidSpec, k, srv.Name)
@@ -148,6 +151,34 @@ func validateManagedMCPHeaders(servers []MCPServerSpec, bridge *MCPBridge, stric
 		}
 	}
 	return nil
+}
+
+func isMCPGatewayLeaseServer(srv MCPServerSpec) bool {
+	u, err := url.Parse(strings.TrimSpace(srv.URL))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return false
+	}
+	if !strings.HasSuffix(path.Dir(u.Path), "/mcp") {
+		return false
+	}
+	base := path.Base(u.Path)
+	decoded, err := hex.DecodeString(base)
+	if err != nil || len(decoded) != 32 || strings.ToLower(base) != base {
+		return false
+	}
+	for k, v := range srv.Headers {
+		if !isSensitiveAuthHeader(k) {
+			continue
+		}
+		if !strings.EqualFold(strings.TrimSpace(k), "Authorization") {
+			return false
+		}
+		trimmed := strings.TrimSpace(v)
+		if !strings.HasPrefix(trimmed, "Bearer v4.") && !strings.HasPrefix(trimmed, "Bearer v3.") && !isPlaceholderAuthValue(trimmed) {
+			return false
+		}
+	}
+	return true
 }
 
 func isSensitiveAuthHeader(key string) bool {

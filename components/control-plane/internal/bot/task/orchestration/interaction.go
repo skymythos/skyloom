@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	taskcontract "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/task/contract"
+	executioncore "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution"
 	runnerport "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/runner/port"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/notification"
 )
@@ -83,8 +84,12 @@ func (m *Manager) GetApprovalExecution(ctx context.Context, workspaceID, taskID 
 	if record.Creation.Status != CreationSucceeded {
 		return runnerport.Execution{WorkspaceID: workspaceID, TaskID: taskID}, nil
 	}
+	isClosed := record.TerminalAt != nil || record.SandboxDeleted || retiredLocalRecord(record)
 	route, err := m.route(workspaceID, taskID)
 	if err != nil {
+		if isClosed && (errors.Is(err, ErrTaskNotFound) || errors.Is(err, executioncore.ErrTargetUnavailable)) {
+			return runnerport.Execution{WorkspaceID: workspaceID, TaskID: taskID}, nil
+		}
 		return runnerport.Execution{}, err
 	}
 	route.mu.RLock()
@@ -92,6 +97,9 @@ func (m *Manager) GetApprovalExecution(ctx context.Context, workspaceID, taskID 
 	unavailable := route.archived || route.lost || route.deleting
 	route.mu.RUnlock()
 	if unavailable || runner == nil {
+		if isClosed {
+			return runnerport.Execution{WorkspaceID: workspaceID, TaskID: taskID}, nil
+		}
 		return runnerport.Execution{}, fmt.Errorf("%w: approval source unavailable", runnerport.ErrRemoteFailure)
 	}
 	result, err := runner.GetExecution(ctx, runnerport.ExecutionScope{WorkspaceID: workspaceID, TaskID: taskID})

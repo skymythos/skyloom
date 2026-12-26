@@ -678,4 +678,80 @@ describe("ManagedAgentEditorPage", () => {
     await waitFor(() => expect(autopilotApi.autopilotAgentsDelete).toHaveBeenCalledWith("ma_abc123", { workspaceId: "ws-1" }));
     expect(await screen.findByRole("heading", { name: "Managed Agents", level: 1 })).toBeTruthy();
   });
+
+  it("normalizes legacy obo enterprise_connector MCP binding to bot and enables saving draft", async () => {
+    const legacy = {
+      ...existingAgent(),
+      mcpBindings: [{ mcpId: "mcp/1f00aefa-1b21-5500-85b7-5630ebcdf5dd@1.0.0", credentialMode: "obo" as const, toolPolicies: {} }],
+      channels: {
+        openApiEnabled: false,
+        imEnabled: true,
+        imBindings: [{
+          connectionId: "conn-1",
+          provider: "feishu",
+          displayName: "Sky Developer",
+          appIdMasked: "cli_***",
+          enabled: true,
+          createdAt: "2026-12-05T10:00:00Z",
+          updatedAt: "2026-12-05T10:00:00Z",
+        }],
+      },
+    };
+    vi.mocked(autopilotApi.autopilotAgentsGet).mockResolvedValue({ code: "ok", info: "", data: legacy });
+    vi.mocked(autopilotApi.autopilotAgentsSave).mockImplementation(async (body) => ({
+      code: "ok",
+      info: "",
+      data: { ...legacy, mcpBindings: body.agent.mcpBindings ?? [], revision: 2 },
+    }));
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL) => {
+      const url = new URL(typeof input === "string" ? input : input.toString(), "http://console.test");
+      if (url.pathname === "/api/v1/auth/me") {
+        return new Response(JSON.stringify({ code: "ok", info: "", data: { userId: "u-1", isAdmin: true } }), { headers: { "Content-Type": "application/json" } });
+      }
+      if (url.pathname === "/api/v1/marketplace/asset-list" && url.searchParams.get("kind") === "mcp" && url.searchParams.get("scope") === "public") {
+        return new Response(JSON.stringify({
+          code: "ok",
+          info: "",
+          data: [{
+            id: "1f00aefa-1b21-5500-85b7-5630ebcdf5dd",
+            kind: "mcp",
+            scope: "public",
+            name: "lark",
+            displayName: "飞书",
+            builtin: true,
+            status: "active",
+            authorUserId: "system",
+            latestVersion: "1.0.0",
+            releases: [{
+              version: "1.0.0",
+              digest: "sha256:lark",
+              content: {
+                mcpServers: {
+                  lark: { type: "remote_mcp", url: "https://builtin.skymythos.internal/lark", auth: { type: "enterprise_connector" } },
+                },
+              },
+            }],
+          }],
+        }), { headers: { "Content-Type": "application/json" } });
+      }
+      return new Response(JSON.stringify({ code: "ok", info: "", data: [] }), { headers: { "Content-Type": "application/json" } });
+    }));
+
+    const user = userEvent.setup();
+    renderEditor("/w/ws-1/agents/managed/ma_abc123?tab=config");
+
+    const saveBtn = await screen.findByRole("button", { name: "保存草稿" });
+    await waitFor(() => expect(saveBtn).toHaveProperty("disabled", false));
+    await user.click(saveBtn);
+
+    await waitFor(() => expect(autopilotApi.autopilotAgentsSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: "ws-1",
+        expectedRevision: 1,
+        agent: expect.objectContaining({
+          mcpBindings: [expect.objectContaining({ mcpId: "mcp/1f00aefa-1b21-5500-85b7-5630ebcdf5dd@1.0.0", credentialMode: "bot" })],
+        }),
+      }),
+    ));
+  });
 });

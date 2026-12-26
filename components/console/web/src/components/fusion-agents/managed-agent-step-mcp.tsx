@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { AlertTriangle, Trash2 } from "lucide-react";
 import type { AutopilotMCPBinding, AutopilotManagedAgent } from "../../api/generated/models";
 import { useSettledCapabilities } from "../../lib/fusion-agents/api-context";
@@ -11,7 +12,7 @@ import { Button } from "../ui/button";
 import { SelectControl } from "../ui/select";
 import { useI18n } from "../use-i18n";
 import { environmentDependencies } from "./environment-capability-editor";
-import { applyCapabilitiesToDraft, serializeCapabilityRef, toManagedAgentCapabilities } from "./managed-agent-step-define";
+import { applyCapabilitiesToDraft, normalizeMcpBindingsForCatalog, serializeCapabilityRef, toManagedAgentCapabilities } from "./managed-agent-step-define";
 
 function parseMcpBindingRef(mcpId: string): { assetId?: string; version?: string } {
   const trimmed = mcpId.trim();
@@ -44,6 +45,14 @@ export function ManagedAgentStepMcp({
   const environmentId = selectedEnv?.id || "default";
   const selectedMcps = capabilities.filter((ref) => ref.kind === "mcp");
   const bindings = draft.mcpBindings ?? [];
+  useEffect(() => {
+    const options = catalog.data;
+    if (!options?.length || !bindings.length) return;
+    const normalized = normalizeMcpBindingsForCatalog(bindings, options);
+    if (normalized.some((b, i) => b.credentialMode !== bindings[i]?.credentialMode)) {
+      onPatch({ mcpBindings: normalized });
+    }
+  }, [bindings, catalog.data, onPatch]);
   const workspaceMcpRefStrings = bindings
     .filter((b) => b.credentialMode !== "obo" && b.credentialMode !== "bot")
     .map((b) => b.mcpId.trim())
