@@ -154,19 +154,31 @@ func validateManagedMCPHeaders(servers []MCPServerSpec, bridge *MCPBridge, stric
 }
 
 func isMCPGatewayLeaseServer(srv MCPServerSpec) bool {
-	u, err := url.Parse(strings.TrimSpace(srv.URL))
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+	return isMCPGatewayLeaseURL(srv.URL) && hasValidMCPGatewayLeaseHeaders(srv.Headers)
+}
+
+func isMCPGatewayLeaseURL(raw string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
 		return false
 	}
-	if !strings.HasSuffix(path.Dir(u.Path), "/mcp") {
+	if u.RawQuery != "" || u.Fragment != "" {
 		return false
 	}
-	base := path.Base(u.Path)
+	return isMCPGatewayLeasePath(u.Path)
+}
+
+func isMCPGatewayLeasePath(urlPath string) bool {
+	if !strings.HasSuffix(path.Dir(urlPath), "/mcp") {
+		return false
+	}
+	base := path.Base(urlPath)
 	decoded, err := hex.DecodeString(base)
-	if err != nil || len(decoded) != 32 || strings.ToLower(base) != base {
-		return false
-	}
-	for k, v := range srv.Headers {
+	return err == nil && len(decoded) == 32 && strings.ToLower(base) == base
+}
+
+func hasValidMCPGatewayLeaseHeaders(headers map[string]string) bool {
+	for k, v := range headers {
 		if !isSensitiveAuthHeader(k) {
 			continue
 		}
