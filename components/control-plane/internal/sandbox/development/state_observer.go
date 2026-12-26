@@ -178,6 +178,9 @@ func (service *Service) TerminalProxy(ctx context.Context, principal identity.Pr
 			}
 			pr.Out.Header.Set("X-Forwarded-User", principal.SubjectID)
 			pr.Out.Header.Set("X-Fusion-Runtime-Generation", fmt.Sprint(value.Generation))
+			if tok := service.daemonToken("dev-"+record.ID, value.Generation); tok != "" {
+				pr.Out.Header.Set("Authorization", "Bearer "+tok)
+			}
 		},
 		FlushInterval: -1,
 	}

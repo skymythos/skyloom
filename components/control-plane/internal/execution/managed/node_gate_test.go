@@ -296,10 +296,7 @@ func TestUnitGateInjectsGitCLIEnvAndRedactsFailureOutput(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if capturedGateEnvs["GH_HOST"] != "ghe.corp.internal" || capturedGateEnvs["GH_ENTERPRISE_TOKEN"] != gheToken {
-		t.Fatalf("unit gate missing GitHub Enterprise env: %#v", capturedGateEnvs)
-	}
-	if capturedGateEnvs["GH_TOKEN"] != "" {
-		t.Fatalf("self-hosted GHE must not inject public GH_TOKEN: %#v", capturedGateEnvs)
+	if capturedGateEnvs["GH_ENTERPRISE_TOKEN"] != "" || capturedGateEnvs["GH_TOKEN"] != "" || capturedGateEnvs["GITLAB_TOKEN"] != "" {
+		t.Fatalf("unit gate must not receive raw git CLI tokens: %#v", capturedGateEnvs)
 	}
 }

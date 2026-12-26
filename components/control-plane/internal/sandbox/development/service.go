@@ -20,6 +20,7 @@ import (
 	"github.com/SkyMythos-ai/fusion-harness/libraries/harness/agentcli"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/identity"
 	sandbox "github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/lifecycle"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/security/sandboxtoken"
 )
 
 const (
@@ -64,6 +65,7 @@ var (
 
 type Config struct {
 	Diagnostics                  *sandboxdiagnostics.Service
+	DaemonTokenKey               []byte
 	ProjectMemoryEndpoint        string
 	ProjectMemoryToken           func(string) (string, error)
 	Provider                     sandbox.Provider
@@ -92,6 +94,7 @@ type Config struct {
 
 type Service struct {
 	diagnostics                  *sandboxdiagnostics.Service
+	daemonTokenKey               []byte
 	creationMu                   sync.Mutex
 	projectMemoryEndpoint        string
 	projectMemoryToken           func(string) (string, error)
@@ -224,13 +227,16 @@ func New(config Config) (*Service, error) {
 	}
 	activity := config.RuntimeActivity
 	if activity == nil {
-		activity = newHTTPRuntimeActivityObserver()
+		keyCopy := append([]byte(nil), config.DaemonTokenKey...)
+		activity = newHTTPRuntimeActivityObserver(func(sbID string, gen uint64) string {
+			return sandboxtoken.DeriveDaemonToken(keyCopy, "development", sbID, 1)
+		})
 	}
 	postRestore := config.PostRestoreNotifier
 	if postRestore == nil {
 		postRestore = newHTTPPostRestoreNotifier()
 	}
-	return &Service{diagnostics: config.Diagnostics, projectMemoryEndpoint: config.ProjectMemoryEndpoint, projectMemoryToken: config.ProjectMemoryToken, runtimeActivity: activity, postRestoreNotifier: postRestore, provider: config.Provider, workspaces: workspaces, repository: config.EnvironmentRepository, secretLeases: config.SecretLeases, agentCLIProvisioner: config.AgentCLIProvisioner, managedServiceProber: prober, managedServiceObserver: config.ManagedServiceObserver, managedServiceHealth: newManagedServiceHealthMonitor(), installationID: config.InstallationID, image: image, resolveDevelopment: config.ResolveDevelopment, resolveResourceCatalog: config.ResolveResourceCatalog, mountedInstanceID: strings.TrimSpace(config.MountedInstanceID), reserveResources: config.ReserveResources, releaseResources: config.ReleaseResources, onSandboxPaused: config.OnSandboxPaused, resolveArtifactConfiguration: config.ResolveArtifactConfiguration, resolveArtifactInstallation: config.ResolveArtifactInstallation, defaultIdleMinutes: defaultIdle, minimumIdleMinutes: minimumIdle, maximumIdleMinutes: maximumIdle, now: now, convergeNotify: make(chan struct{}, 1), convergeUsers: map[string]struct{}{}, observedNodes: map[string]string{}, restoreEpochs: map[string]uint64{}, pendingPostRestore: map[string]uint64{}}, nil
+	return &Service{diagnostics: config.Diagnostics, daemonTokenKey: append([]byte(nil), config.DaemonTokenKey...), projectMemoryEndpoint: config.ProjectMemoryEndpoint, projectMemoryToken: config.ProjectMemoryToken, runtimeActivity: activity, postRestoreNotifier: postRestore, provider: config.Provider, workspaces: workspaces, repository: config.EnvironmentRepository, secretLeases: config.SecretLeases, agentCLIProvisioner: config.AgentCLIProvisioner, managedServiceProber: prober, managedServiceObserver: config.ManagedServiceObserver, managedServiceHealth: newManagedServiceHealthMonitor(), installationID: config.InstallationID, image: image, resolveDevelopment: config.ResolveDevelopment, resolveResourceCatalog: config.ResolveResourceCatalog, mountedInstanceID: strings.TrimSpace(config.MountedInstanceID), reserveResources: config.ReserveResources, releaseResources: config.ReleaseResources, onSandboxPaused: config.OnSandboxPaused, resolveArtifactConfiguration: config.ResolveArtifactConfiguration, resolveArtifactInstallation: config.ResolveArtifactInstallation, defaultIdleMinutes: defaultIdle, minimumIdleMinutes: minimumIdle, maximumIdleMinutes: maximumIdle, now: now, convergeNotify: make(chan struct{}, 1), convergeUsers: map[string]struct{}{}, observedNodes: map[string]string{}, restoreEpochs: map[string]uint64{}, pendingPostRestore: map[string]uint64{}}, nil
 }
 
 func (service *Service) create(ctx context.Context, principal identity.Principal, request CreateRequest) (Environment, error) {
@@ -395,6 +401,14 @@ func (service *Service) create(ctx context.Context, principal identity.Principal
 		secretLeases = append(secretLeases, lease)
 		runtimeEnvironment = append(runtimeEnvironment, env...)
 		accessPorts = append(accessPorts, sandbox.AccessPort{Name: "diagnostics", Port: 17690, Exposure: sandbox.AccessInternal})
+	}
+	if tok := service.daemonToken(sandboxID, 1); tok != "" && service.secretLeases != nil {
+		lease, leaseErr := service.secretLeases.Issue(ctx, "runner:"+sandboxID+":daemon-auth", artifactConfigurationLeaseTTL, true, sandbox.SecretMaterial{sandboxtoken.DaemonTokenEnv: []byte(tok)})
+		if leaseErr != nil {
+			service.revokeLeases(ctx, secretLeases)
+			return Environment{}, leaseErr
+		}
+		secretLeases = append(secretLeases, lease)
 	}
 	managedServicesJSON, err := json.Marshal(managedServices)
 	if err != nil {

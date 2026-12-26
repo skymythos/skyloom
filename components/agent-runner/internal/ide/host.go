@@ -2,6 +2,7 @@ package ide
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -69,6 +70,9 @@ func New(config Config) (*Host, error) {
 	}
 	if config.Launcher == nil {
 		return nil, errors.New("code-server launcher is required")
+	}
+	if strings.TrimSpace(config.InternalToken) == "" {
+		return nil, errors.New("IDE internal token is required")
 	}
 	if config.IdleTTL <= 0 {
 		config.IdleTTL = 30 * time.Minute
@@ -188,7 +192,9 @@ func (h *Host) Close() error {
 }
 
 func (h *Host) authorized(request *http.Request, route ideRoute) bool {
-	if h.config.InternalToken != "" && request.Header.Get("X-Fusion-IDE-Token") != h.config.InternalToken {
+	expected := h.config.InternalToken
+	got := request.Header.Get("X-Fusion-IDE-Token")
+	if expected == "" || subtle.ConstantTimeCompare([]byte(got), []byte(expected)) != 1 {
 		return false
 	}
 	return request.Header.Get("X-Fusion-Workspace-ID") == route.workspaceID &&

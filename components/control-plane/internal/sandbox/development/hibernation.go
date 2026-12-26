@@ -217,10 +217,11 @@ func (service *Service) notifyPendingPostRestore(ctx context.Context, record Per
 		generation = 1
 	}
 	target := PostRestoreTarget{
-		OwnerID:    record.UserID,
-		Generation: generation,
-		PodIP:      status.PodIP,
-		Port:       managedServicePortFromEnvironment(environmentFromRecord(record), "workspace-api"),
+		OwnerID:     record.UserID,
+		Generation:  generation,
+		PodIP:       status.PodIP,
+		Port:        managedServicePortFromEnvironment(environmentFromRecord(record), "workspace-api"),
+		BearerToken: service.daemonToken("dev-"+record.ID, generation),
 	}
 	if err := service.postRestoreNotifier.NotifyPostRestore(ctx, target, PostRestoreRequest{RestoreEpoch: epoch, Credentials: credentials}); err != nil {
 		return fmt.Errorf("notify post-restore: %w", err)

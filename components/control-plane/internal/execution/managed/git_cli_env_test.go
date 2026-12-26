@@ -28,8 +28,8 @@ func TestStageGitCLIEnvAndUnitGateRedaction(t *testing.T) {
 			{ScopeURL: "https://github.com", Username: "x-access-token", Token: "ghp_public_override", Provider: "github"},
 		},
 	}, envs)
-	if envs["GH_HOST"] != "ghe.corp.internal" || envs["GH_ENTERPRISE_TOKEN"] != gheToken || envs["GH_TOKEN"] != "ghp_public_override" {
-		t.Fatalf("unexpected staged git cli envs: %#v", envs)
+	if len(envs) != 0 {
+		t.Fatalf("expected no raw git CLI env injected, got: %#v", envs)
 	}
 
 	rec := RunRecord{
@@ -45,11 +45,6 @@ func TestStageGitCLIEnvAndUnitGateRedaction(t *testing.T) {
 	gateEnv := buildUnitGateEnv(rec, NodeSpec{Env: map[string]string{"FOO": "bar"}})
 	want := map[string]string{
 		"FOO":                 "bar",
-		"GITLAB_HOST":         "https://code.corp.internal/gitlab",
-		"GITLAB_API_HOST":     "api.code.corp.internal",
-		"GITLAB_TOKEN":        "glpat_secret_unit_gate_88",
-		"GLAB_CHECK_UPDATE":   "false",
-		"NO_PROMPT":           "1",
 		"GIT_TERMINAL_PROMPT": "0",
 	}
 	if !maps.Equal(gateEnv, want) {

@@ -15,7 +15,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -1011,42 +1010,13 @@ func (m *Manager) nativeProcessEnvironment(home, runtimeID string, model agentbo
 	return append(env, m.native.Environment(home, runtimeID, model, m.cfg.NativeCommands, m.modelQuestionInstructions())...)
 }
 
-func (m *Manager) appendGitEnvironment(env []string, gitCredentials []agentbotv1.GitCredential) []string {
-	env = append(env,
+func (m *Manager) appendGitEnvironment(env []string, _ []agentbotv1.GitCredential) []string {
+	return append(env,
 		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0",
+		"GIT_CONFIG_PARAMETERS='credential.helper='",
 		"GIT_AUTHOR_NAME=fusion-bot", "GIT_AUTHOR_EMAIL=no-reply@skymythos.ai",
 		"GIT_COMMITTER_NAME=fusion-bot", "GIT_COMMITTER_EMAIL=no-reply@skymythos.ai",
 	)
-	encoded, _ := json.Marshal(gitCredentials)
-	if gitCredentials == nil {
-		encoded = []byte("[]")
-	}
-	env = append(env,
-		gitCredentialHelperEnvironment+"="+m.gitCredentialHelperPath(),
-		gitCredentialEnvironment+"="+string(encoded),
-		"GIT_CONFIG_PARAMETERS="+gitConfigParameters(
-			"credential.helper=",
-			"credential.helper=!python3 \"$"+gitCredentialHelperEnvironment+"\"",
-			"credential.useHttpPath=true",
-		),
-	)
-	return appendGitCLIEnvironment(env, gitCredentials)
-}
-
-func appendGitCLIEnvironment(env []string, gitCredentials []agentbotv1.GitCredential) []string {
-	cliEnv := agentbotv1.GitCLIEnvFromCredentials(gitCredentials)
-	if len(cliEnv) == 0 {
-		return env
-	}
-	keys := make([]string, 0, len(cliEnv))
-	for k := range cliEnv {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	for _, k := range keys {
-		env = append(env, k+"="+cliEnv[k])
-	}
-	return env
 }
 
 // 原生 Adapter 要求显式配置的 home 已存在；新会话与恢复会话均在启动前准备。

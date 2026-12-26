@@ -106,7 +106,7 @@ func (s *Service) access(r Record, status sandbox.Status) Access {
 		endpoint = "http://" + net.JoinHostPort(status.PodIP, strconv.Itoa(int(r.Spec.Bootstrap.Readiness.Port)))
 	}
 	return Access{GroupChatID: r.GroupChatID, OwnerID: r.GroupChatID, EnvironmentID: r.EnvironmentID, Generation: r.Generation,
-		State: r.State, Handle: r.Handle, RuntimeEndpoint: endpoint, RunnerAccess: status.RunnerAccess}
+		State: r.State, Handle: r.Handle, RuntimeEndpoint: endpoint, BearerToken: s.daemonToken(r), RunnerAccess: status.RunnerAccess}
 }
 
 func ready(status sandbox.Status) bool {

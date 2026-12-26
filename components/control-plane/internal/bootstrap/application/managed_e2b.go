@@ -127,9 +127,13 @@ func openManagedE2BDeps(cfg managedE2BSettings, in executionInputs) (*managedE2B
 	previewBase := resolveExecutionEndpoints(in.opts).internalBaseURL
 	dispatcher := &managedTaskDispatcher{}
 	previewStatic, scopedKey, livePeerToken := resolveManagedInternalAuth(cfg.previewToken, []byte(os.Getenv("FUSION_SANDBOX_TOKEN_KEY")))
+	modelProxy := in.modelProxy
+	if modelProxy == nil {
+		modelProxy = managed.NewModelProxy(managed.ModelProxyConfig{InternalBaseURL: previewBase})
+	}
 	return &managedE2BDeps{
 		pool: pool, syncer: syncer, store: runStore, blobs: blobs, runSecrets: runSecrets,
-		modelProxy: managed.NewModelProxy(managed.ModelProxyConfig{InternalBaseURL: previewBase}),
+		modelProxy: modelProxy,
 		mcpBridge:  managed.NewMCPBridge(managed.MCPBridgeConfig{DisableTaskCreation: true, InternalBaseURL: previewBase, Store: runStore, Dispatcher: dispatcher, SigningKey: scopedKey}),
 		dispatcher: dispatcher, previewBaseURL: previewBase, selfPeerURL: resolveSelfPodPeerURL(in.opts.Address),
 		previewStatic: previewStatic, scopedKey: scopedKey, livePeerToken: livePeerToken,
@@ -148,7 +152,7 @@ func buildManagedE2BRuntime(cfg managedE2BSettings, in executionInputs) (*manage
 		Pool:                    deps.pool, Templates: deps.syncer, Store: deps.store, Secrets: deps.runSecrets,
 		SecretVault: in.secretVault, EgressProxyURL: strings.TrimSpace(os.Getenv("FUSION_EGRESS_GATEWAY_URL")),
 		Blobs:      deps.blobs,
-		ModelProxy: deps.modelProxy, MCPBridge: deps.mcpBridge, InstallationID: in.opts.SandboxInstallationID,
+		ModelProxy: deps.modelProxy, GitProxy: in.gitProxy, MCPBridge: deps.mcpBridge, InstallationID: in.opts.SandboxInstallationID,
 		ChildDispatcher: deps.dispatcher, Observability: newManagedObservabilityAdapter(in.observabilityRunService),
 		WorkerID: workerID, SelfPeerURL: deps.selfPeerURL, LivePeerToken: deps.livePeerToken,
 		AttachPlatformCLI: managedPlatformCLIAttacherWithMemory(deps.previewBaseURL, in.memoryStore),
@@ -269,7 +273,7 @@ func attachManagedPlatformCLIToSpec(signer *platformcli.Signer, endpoint string,
 		IsExternalIM:       scopeIn.IsExternalIM,
 		IsMultiUserSession: scopeIn.IsMultiUserSession,
 		DisablePersonalMem: !scopeIn.IncludePersonalBase,
-	}, 30*24*time.Hour)
+	}, 2*time.Hour)
 	if err != nil {
 		return err
 	}
@@ -278,6 +282,10 @@ func attachManagedPlatformCLIToSpec(signer *platformcli.Signer, endpoint string,
 		mat := cloneManagedNodeMaterialization(nodes[i].Materialize)
 		if mat.PlatformCLI == nil {
 			mat.PlatformCLI = &managed.PlatformCLIAccess{Endpoint: endpoint, Token: token}
+		} else {
+			cliCopy := *mat.PlatformCLI
+			cliCopy.Endpoint, cliCopy.Token = endpoint, token
+			mat.PlatformCLI = &cliCopy
 		}
 		nodes[i].Materialize = mat
 	}

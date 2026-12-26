@@ -49,8 +49,8 @@ func verifyMainInputWorkspaceTransport(t *testing.T, mode string) {
 			if q.Native == nil || q.Native.RuntimeGeneration != 7 || len(md.Get("x-fusion-runtime-generation")) != 1 || md.Get("x-fusion-runtime-generation")[0] != "7" {
 				return &api.Response{Error: "invalid"}, nil
 			}
-			if q.Native.Model.APIKey != "prepared-model" || len(q.Native.MCPServers) != 1 || len(q.Native.LarkCLI) != 1 || q.Native.LarkCLI[0].Token != "prepared-cli" || len(q.Native.GitCredentials) != 1 || q.Native.GitCredentials[0].Token != "prepared-git" {
-				t.Error("main input bypassed trusted model, capability, CLI or Git preparation")
+			if q.Native.Model.APIKey != "prepared-model" || len(q.Native.MCPServers) != 1 || len(q.Native.LarkCLI) != 1 || q.Native.LarkCLI[0].Token != "prepared-cli" || len(q.Native.GitCredentials) != 0 {
+				t.Error("main input bypassed trusted model/capability/CLI preparation or leaked raw Git credentials")
 			}
 			if lost {
 				return nil, status.Error(codes.Unavailable, "acceptance response lost")

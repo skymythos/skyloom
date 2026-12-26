@@ -130,14 +130,6 @@ func (m *Manager) prepareGitCredentialHelper() error {
 	return os.Rename(temporaryPath, m.gitCredentialHelperPath())
 }
 
-func gitConfigParameters(values ...string) string {
-	quoted := make([]string, 0, len(values))
-	for _, value := range values {
-		quoted = append(quoted, "'"+strings.ReplaceAll(value, "'", "'\\''")+"'")
-	}
-	return strings.Join(quoted, " ")
-}
-
 func validateGitCredentials(credentials []agentbotv1.GitCredential) error {
 	if len(credentials) > 64 {
 		return errors.New("too many Git credentials")

@@ -13,6 +13,7 @@ sandbox:
 edge:
   persistence: {storageClass: standard, size: 20Gi}
 gateway: {insecureCookie: false}
+mcp: {allowPlaintext: false}
 networkPolicy: {localCompatibility: false}
 postgresql:
   storageClass: standard

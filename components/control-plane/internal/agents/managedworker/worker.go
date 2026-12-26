@@ -262,12 +262,11 @@ func (w *Worker) buildRunSpec(req automation.ExecuteRequest, clusterID string, g
 }
 
 func buildWorkerNodeMaterialization(mat automation.NodeMaterialization, downloads *automation.CapabilityDownloads) *managed.NodeMaterializationSpec {
-	if len(mat.Packages) == 0 && len(mat.MCPEndpoints) == 0 && len(mat.LarkCLI) == 0 && len(mat.GitCredentials) == 0 {
+	if len(mat.Packages) == 0 && len(mat.MCPEndpoints) == 0 && len(mat.LarkCLI) == 0 {
 		return nil
 	}
 	spec := &managed.NodeMaterializationSpec{
-		LarkCLI:        slices.Clone(mat.LarkCLI),
-		GitCredentials: slices.Clone(mat.GitCredentials),
+		LarkCLI: slices.Clone(mat.LarkCLI),
 	}
 	for _, pkg := range mat.Packages {
 		item := managed.SkillPackageSpec{

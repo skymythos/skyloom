@@ -5,7 +5,15 @@ import (
 	"fmt"
 
 	sandbox "github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/lifecycle"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/security/sandboxtoken"
 )
+
+func (s *Service) daemonToken(r Record) string {
+	if s == nil || len(s.cfg.DaemonTokenKey) < 32 {
+		return ""
+	}
+	return sandboxtoken.DeriveDaemonToken(s.cfg.DaemonTokenKey, "group", r.EnvironmentID, max(r.Generation, 1))
+}
 
 // Acquire 为有效平台群成员确保实例可用并创建持久租约；只有成功就绪后才认领群管理员。
 func (s *Service) Acquire(ctx context.Context, groupID, userID string) (Access, error) {

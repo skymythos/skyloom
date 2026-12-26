@@ -21,6 +21,7 @@ type internalRoutes struct {
 	enterpriseDocs http.Handler
 	e2bPreview     http.Handler
 	managedLLM     http.Handler
+	managedGit     http.Handler
 	managedLive    http.Handler
 	managedMCP     http.Handler
 }
@@ -41,6 +42,9 @@ func registerInternalRoutes(mux *http.ServeMux, routes internalRoutes) {
 	}
 	if routes.managedLLM != nil {
 		mux.Handle("/internal/managed-llm/", routes.managedLLM)
+	}
+	if routes.managedGit != nil {
+		mux.Handle("/internal/managed-git/", routes.managedGit)
 	}
 	if routes.managedLive != nil {
 		mux.Handle("GET /internal/managed-live", routes.managedLive)

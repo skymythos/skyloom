@@ -21,9 +21,11 @@ import (
 
 // GitGovernor executes credential-isolated Git operations inside an E2B sandbox via envd.
 type GitGovernor struct {
-	client *e2bclient.Client
-	target e2bclient.EnvdTarget
-	blobs  transcriptstore.BlobSink
+	client       *e2bclient.Client
+	target       e2bclient.EnvdTarget
+	blobs        transcriptstore.BlobSink
+	mintGitLease func(repoURL, authHeader string, allowPush bool) (token, proxyRepoURL string, err error)
+	revokeLease  func(token string)
 }
 
 // DiffSnapshot captures sandbox Git working tree changes relative to the base revision.
@@ -38,20 +40,42 @@ func NewGitGovernor(client *e2bclient.Client, target e2bclient.EnvdTarget, blobs
 	return &GitGovernor{client: client, target: target, blobs: blobs}
 }
 
-// CloneAndCheckout clones spec.RepositoryURL into WorkspacePath using ephemeral env auth only.
+func (g *GitGovernor) SetGitProxy(mint func(repoURL, authHeader string, allowPush bool) (token, proxyRepoURL string, err error), revoke func(token string)) {
+	g.mintGitLease = mint
+	g.revokeLease = revoke
+}
+
 func (g *GitGovernor) CloneAndCheckout(ctx context.Context, spec GitSpec) error {
 	if strings.TrimSpace(spec.RepositoryURL) == "" {
 		return nil
 	}
 	workDir := firstNonEmpty(spec.WorkspacePath, "/workspace/repo")
-	envs := buildGitAuthEnv(spec)
+	cloneURL := spec.RepositoryURL
+	envs := map[string]string{"GIT_TERMINAL_PROMPT": "0"}
+	if g.mintGitLease != nil && strings.TrimSpace(spec.AuthHeader) != "" && isHTTPURL(spec.RepositoryURL) {
+		tok, proxied, err := g.mintGitLease(spec.RepositoryURL, spec.AuthHeader, false)
+		if err != nil {
+			return fmt.Errorf("mint read-only git proxy lease: %w", err)
+		}
+		if g.revokeLease != nil {
+			defer g.revokeLease(tok)
+		}
+		cloneURL = proxied
+	} else {
+		envs = buildGitAuthEnv(spec)
+	}
 	args := []string{"clone", "--no-tags"}
 	if spec.BaseBranch != "" {
 		args = append(args, "--branch", spec.BaseBranch)
 	}
-	args = append(args, spec.RepositoryURL, workDir)
+	args = append(args, cloneURL, workDir)
 	if _, stderr, err := g.runGit(ctx, "/workspace", envs, args...); err != nil {
 		return fmt.Errorf("git clone failed: %s: %w", strings.TrimSpace(stderr), err)
+	}
+	if cloneURL != spec.RepositoryURL {
+		if _, stderr, err := g.runGit(ctx, workDir, nil, "remote", "set-url", "origin", spec.RepositoryURL); err != nil {
+			return fmt.Errorf("reset origin remote URL failed: %s: %w", strings.TrimSpace(stderr), err)
+		}
 	}
 	if strings.TrimSpace(spec.BaseRevision) != "" {
 		if _, stderr, err := g.runGit(ctx, workDir, nil, "checkout", "--detach", spec.BaseRevision); err != nil {
@@ -59,6 +83,11 @@ func (g *GitGovernor) CloneAndCheckout(ctx context.Context, spec GitSpec) error 
 		}
 	}
 	return nil
+}
+
+func isHTTPURL(raw string) bool {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	return strings.HasPrefix(s, "https://") || strings.HasPrefix(s, "http://")
 }
 
 // prepareTaskWorktree materializes the WorkNode workspace from the Task checkout.
@@ -148,9 +177,22 @@ func (g *GitGovernor) ControlledPush(ctx context.Context, spec GitSpec, taskID s
 		return "", err
 	}
 	dir := firstNonEmpty(spec.WorkspacePath, "/workspace/repo")
-	envs := buildGitAuthEnv(spec)
+	pushTarget := "origin"
+	envs := map[string]string{"GIT_TERMINAL_PROMPT": "0"}
+	if g.mintGitLease != nil && strings.TrimSpace(spec.AuthHeader) != "" && isHTTPURL(spec.RepositoryURL) {
+		tok, proxied, err := g.mintGitLease(spec.RepositoryURL, spec.AuthHeader, true)
+		if err != nil {
+			return "", fmt.Errorf("mint push git proxy lease: %w", err)
+		}
+		if g.revokeLease != nil {
+			defer g.revokeLease(tok)
+		}
+		pushTarget = proxied
+	} else {
+		envs = buildGitAuthEnv(spec)
+	}
 	refspec := "HEAD:refs/heads/" + branch
-	if _, stderr, err := g.runGit(ctx, dir, envs, "push", "origin", refspec); err != nil {
+	if _, stderr, err := g.runGit(ctx, dir, envs, "push", pushTarget, refspec); err != nil {
 		return "", fmt.Errorf("git push failed: %s: %w", strings.TrimSpace(stderr), err)
 	}
 	headOut, _, err := g.runGit(ctx, dir, nil, "rev-parse", "HEAD")

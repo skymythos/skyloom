@@ -133,7 +133,7 @@ func fixtureRequest() sandboxdiagnostic.Request {
 func (f *bootstrapFixture) bootstrap(t *testing.T) {
 	t.Helper()
 	endpoint, _ := url.Parse(f.management.URL + sandboxidentity.BootstrapPath)
-	if err := f.service.bootstrap(t.Context(), endpoint, net.ParseIP("127.0.0.1"), f.identity); err != nil {
+	if err := f.service.bootstrap(t.Context(), endpoint, net.ParseIP("127.0.0.1"), f.identity, ""); err != nil {
 		t.Fatal(err)
 	}
 }

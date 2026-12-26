@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	development "github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/bootstrap/development"
+	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/sandboxsecrets"
 	projectworkdir "github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/workdir/project"
 
 	"github.com/spf13/cobra"
@@ -17,6 +18,9 @@ func NewCommand() *cobra.Command {
 		Use: "sandbox", Aliases: []string{"development-environment"},
 		Short: "启动持久开发环境", Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
+			if err := sandboxsecrets.ScrubAndLoad(); err != nil {
+				return err
+			}
 			if groupSandboxEnvironment(os.LookupEnv) {
 				return development.RunGroup(command.Context())
 			}

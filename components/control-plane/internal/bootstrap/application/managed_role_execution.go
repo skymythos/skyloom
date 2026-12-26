@@ -269,6 +269,7 @@ type managedRoleExecutionClient struct {
 	memberModels   *memberModelGrants
 	gitCredentials conversationworkspace.AgentGitCredentialResolver
 	endpoint       func(context.Context, identity.Principal, string, uint64) (string, uint64, error)
+	daemonToken    func(context.Context, identity.Principal, uint64) string
 	prepare        func(context.Context, identity.Principal, managedruntime.StartRequest) (managedrole.StartRequest, error)
 	client         *http.Client
 }
@@ -332,7 +333,11 @@ func (c managedRoleExecutionClient) targetAccess(ctx context.Context, principal 
 	if err != nil || parseErr != nil || !validManagedEndpoint(base) || generation != target.Generation {
 		return runtimeAccess{}, managedruntime.ErrUnavailable
 	}
-	return runtimeAccess{BaseURL: baseURL, Generation: generation}, nil
+	var bearer string
+	if c.daemonToken != nil {
+		bearer = c.daemonToken(ctx, principal, generation)
+	}
+	return runtimeAccess{BaseURL: baseURL, Generation: generation, BearerToken: bearer}, nil
 }
 
 func (c managedRoleExecutionClient) Start(ctx context.Context, principal identity.Principal, input managedruntime.StartRequest) (managedruntime.Execution, error) {
@@ -360,12 +365,6 @@ func (c managedRoleExecutionClient) Start(ctx context.Context, principal identit
 		return managedruntime.Execution{}, managedruntime.ErrInvalid
 	}
 	wire.GitCredentials = nil
-	if wire.RuntimeID != "" && c.gitCredentials != nil {
-		wire.GitCredentials, err = c.gitCredentials(ctx, principal)
-		if err != nil {
-			return managedruntime.Execution{}, managedruntime.ErrUnavailable
-		}
-	}
 	var closeGrant func()
 	createdGrant := false
 	if wire.RuntimeID != "" {

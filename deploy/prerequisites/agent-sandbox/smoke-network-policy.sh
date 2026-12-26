@@ -49,8 +49,11 @@ spec:
         - |
           python3 -m http.server 8081 --bind 0.0.0.0 >/tmp/runner-probe.log 2>&1 &
           sleep 5
-          timeout 15 python3 -c 'import socket; socket.create_connection(("kubernetes.default.svc", 443), 5).close()'
-          echo EXPECTED_DIRECT_EGRESS_ALLOWED
+          if timeout 10 python3 -c 'import socket; socket.create_connection(("kubernetes.default.svc", 443), 5).close()' >/dev/null 2>&1; then
+            echo UNEXPECTED_API_SERVER_EGRESS_ALLOWED
+            exit 1
+          fi
+          echo EXPECTED_API_SERVER_EGRESS_DENIED
           sleep 300
 EOF
 
@@ -58,13 +61,13 @@ phase=
 for _ in $(seq 1 90); do
   phase=$(kubectl --context "$context_name" -n "$namespace" get pod "$probe_name" -o jsonpath='{.status.phase}' 2>/dev/null || true)
   logs=$(kubectl --context "$context_name" -n "$namespace" logs "$probe_name" 2>&1 || true)
-  if printf '%s\n' "$logs" | grep -Fq EXPECTED_DIRECT_EGRESS_ALLOWED; then break; fi
+  if printf '%s\n' "$logs" | grep -Fq EXPECTED_API_SERVER_EGRESS_DENIED; then break; fi
   case "$phase" in Failed) break ;; esac
   sleep 1
 done
 logs=$(kubectl --context "$context_name" -n "$namespace" logs "$probe_name" 2>&1 || true)
 printf '%s\n' "$logs"
-if ! printf '%s\n' "$logs" | grep -Fq EXPECTED_DIRECT_EGRESS_ALLOWED; then
+if ! printf '%s\n' "$logs" | grep -Fq EXPECTED_API_SERVER_EGRESS_DENIED; then
   echo "Task NetworkPolicy smoke failed with Pod phase ${phase:-unknown}" >&2
   exit 1
 fi

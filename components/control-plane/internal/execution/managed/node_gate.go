@@ -172,7 +172,7 @@ func buildNodeACPOptions(
 		StartSegIndex:     nextSegmentIndex(ctx, o.cfg.Store, rec.WorkspaceID, rec.RunID, node.ID, attempt),
 		NextSeq:           progress.nextSeq,
 		ACPSessionID:      sessionID, Sanitize: o.cfg.Sanitize, Git: rec.Spec.Git, GitAuthHeader: gitAuthHeaderFromSpec(rec.Spec.Git),
-		SecretVault: o.cfg.SecretVault, EgressProxyURL: o.cfg.EgressProxyURL,
+		SecretVault: o.cfg.SecretVault, EgressProxyURL: o.cfg.EgressProxyURL, StrictMCPAuthHeaders: o.cfg.SecretVault != nil,
 		OnPID: func(pid uint32) {
 			if progress.setNodePID(node.ID, pid) {
 				progress.flush(ctx, o.cfg.Store, rec, nil)

@@ -54,7 +54,7 @@ func TestBrowserLoginExchangesBearerForHTTPOnlySession(t *testing.T) {
 		t.Fatalf("login status = %d, cookies = %#v", loginResponse.Code, loginResponse.Result().Cookies())
 	}
 	cookie := loginResponse.Result().Cookies()[0]
-	if !cookie.HttpOnly || cookie.SameSite != http.SameSiteStrictMode || cookie.Value == "admin-token" {
+	if !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteStrictMode || cookie.Value == "admin-token" {
 		t.Fatalf("browser session cookie = %#v", cookie)
 	}
 	called := false

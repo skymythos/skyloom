@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/gitproxy"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/e2bpool"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/e2bclient"
 )
@@ -95,6 +96,11 @@ func (o *Orchestrator) checkoutInitialRepo(ctx context.Context, client *e2bclien
 		return nil
 	}
 	gov := NewGitGovernor(client, target, o.cfg.Blobs)
+	if o.cfg.GitProxy != nil {
+		gov.SetGitProxy(func(repoURL, authHeader string, allowPush bool) (string, string, error) {
+			return o.cfg.GitProxy.MintLease(gitproxy.LeaseSpec{UpstreamRepoURL: repoURL, AuthHeader: authHeader, AllowPush: allowPush})
+		}, o.cfg.GitProxy.Revoke)
+	}
 	workDir := ""
 	if gitSpec != nil && strings.TrimSpace(gitSpec.RepositoryURL) != "" {
 		workDir = gitSpec.WorkspacePath
@@ -156,6 +162,7 @@ func (o *Orchestrator) provisionOrConnectSandbox(ctx context.Context, client *e2
 		return e2bclient.Sandbox{}, 0, sandboxBound, err
 	}
 	incarnation := rec.SandboxIncarnation + 1
+	secure := true
 	sb, reused, err := client.EnsureSandbox(ctx, e2bclient.IdempotencyKey{
 		WorkspaceID: rec.WorkspaceID, WriterEpoch: rec.WriterEpoch,
 		InstallationID:     o.cfg.InstallationID,
@@ -163,6 +170,7 @@ func (o *Orchestrator) provisionOrConnectSandbox(ctx context.Context, client *e2
 		SandboxIncarnation: incarnation,
 	}, e2bclient.CreateRequest{
 		TemplateID: templateID,
+		Secure:     &secure,
 		Metadata: map[string]string{
 			"fusion.workspace_id":        rec.WorkspaceID,
 			"fusion.domain":              string(rec.Domain),

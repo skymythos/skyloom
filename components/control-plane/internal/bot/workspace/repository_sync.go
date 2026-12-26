@@ -34,10 +34,11 @@ func (service *Service) SyncProjectRepository(ctx context.Context, principal iam
 	request.BudgetTotal = budget.Total.String()
 	bounded, cancel := context.WithTimeout(ctx, budget.JobTimeout())
 	defer cancel()
-	payload, err := repositoryClonePayload(request, credential)
+	payload, revoke, err := prepareProxiedClonePayload(service.gitProxy, request, credential)
 	if err != nil {
 		return RepositorySyncResult{}, ErrInvalid
 	}
+	defer revoke()
 	var result RepositorySyncResult
 	if err = service.cloneRequestTo(bounded, principal, "/internal/v1/session-workspaces/repository-sync", bytes.NewReader(payload), &result, request); err != nil {
 		return RepositorySyncResult{}, err

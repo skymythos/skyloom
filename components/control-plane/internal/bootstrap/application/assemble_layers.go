@@ -4,9 +4,11 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"os"
 
 	personalmemory "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/memory/personal"
 	httpidempotency "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/idempotency"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/internalgateway"
 )
 
 // runtimeLayer 是运行时层的结果：基础层、平台服务和执行域。升级命令和 Serve 共用这一层。
@@ -132,11 +134,21 @@ func assembleHTTP(life *lifecycle, mux *http.ServeMux, rt runtimeLayer, c collab
 	if err != nil {
 		return httpLayer{}, err
 	}
-	srv := &servers{console: newConsoleServer(f.opts.Address, excludeWebhookPaths(handler), sandboxAccessGRPC != nil), webhook: newConsoleServer(f.opts.WebhookListenAddress(), newWebhookHandler(mux), false), sandboxAccess: sandboxAccessGRPC}
+	consoleHandler := internalgateway.ExcludePublicInternalMiddleware(excludePublicInternalRoutes(os.LookupEnv), excludeWebhookPaths(handler))
+	srv := &servers{console: newConsoleServer(f.opts.Address, consoleHandler, sandboxAccessGRPC != nil), webhook: newConsoleServer(f.opts.WebhookListenAddress(), newWebhookHandler(mux), false), sandboxAccess: sandboxAccessGRPC}
 	if srv.lightRAG, err = newLightRAGModelBridge(f.stores.gatewayRegistry, s.knowledge.base); err != nil {
 		return httpLayer{}, err
 	}
 	if srv.internalGateway, err = newEditionInternalGatewayServer(f.stores.secretVault, f.keyProvider, x); err != nil {
+		return httpLayer{}, err
+	}
+	if srv.internalGateway != nil {
+		if igMux, ok := srv.internalGateway.Handler.(*http.ServeMux); ok {
+			mountLateInternalRoutes(igMux, f, x, cowork)
+		}
+	}
+	srv.previewResolve, err = newEditionPreviewResolveServer(x)
+	if err != nil {
 		return httpLayer{}, err
 	}
 	return httpLayer{cowork: cowork, servers: srv}, nil

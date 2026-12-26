@@ -340,7 +340,7 @@ func (m *Manager) startRunner(ctx context.Context, runner runnerport.Client, rec
 	if err := m.checkFrozenPersonalProviderTask(ctx, record); err != nil {
 		return "", 0, err
 	}
-	spec, err := frozenRunnerV1Spec(record, m.knowledgeBaseURL)
+	spec, err := frozenRunnerV1Spec(m.proxyRecordModelBaseURL(record), m.knowledgeBaseURL)
 	if err != nil {
 		return "", 0, fmt.Errorf("%w: %w", runnerport.ErrExecutionManifestInvalid, err)
 	}

@@ -87,7 +87,7 @@ func mergeConversationMCPSelection(priorTurns []Turn, current *artifactruntime.S
 	for _, turn := range priorTurns {
 		addSelection(turn.MCPSelection)
 	}
-	if len(merged) == 0 {
+	if len(merged) == 0 && envID == "" {
 		return current
 	}
 	addSelection(current)

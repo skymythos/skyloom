@@ -80,4 +80,29 @@ spec:
       timeoutSeconds: 3600
   selector: {app.kubernetes.io/name: fusion-mcp-gateway}
   ports: [{name: http, port: 8093, targetPort: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fusion-mcp-gateway
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: fusion-mcp-gateway}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: fusion-control-plane}
+        - podSelector:
+            matchLabels: {fusion.io/e2b-sandbox: "true"}
+        - podSelector:
+            matchLabels: {fusion.io/sandbox-purpose: agent-run}
+        - podSelector:
+            matchExpressions:
+              - key: fusion.io/task-id
+                operator: Exists
+      ports:
+        - protocol: TCP
+          port: 8093
 {{- end }}

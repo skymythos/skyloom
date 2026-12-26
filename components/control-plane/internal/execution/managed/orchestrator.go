@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/gitproxy"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/e2bpool"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/execution/dagengine"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/platform/pollbackoff"
@@ -34,6 +35,7 @@ type Config struct {
 	Blobs                   transcriptstore.BlobSink
 	Live                    *LiveHub
 	ModelProxy              *ModelProxy
+	GitProxy                *gitproxy.Proxy
 	MCPBridge               *MCPBridge
 	ChildDispatcher         ChildTaskDispatcher
 	Observability           ObservabilityRecorder
@@ -443,6 +445,9 @@ func (o *Orchestrator) resolveClaimedSpec(ctx context.Context, rec *RunRecord, k
 	o.mu.Unlock()
 	if hasTransient {
 		spec.MaterialDigest = rec.Spec.MaterialDigest
+		if o.cfg.AttachPlatformCLI != nil {
+			_ = o.cfg.AttachPlatformCLI(ctx, &spec)
+		}
 		rec.Spec = spec
 		return spec, spec.validateMaterial()
 	}
@@ -455,6 +460,9 @@ func (o *Orchestrator) resolveClaimedSpec(ctx context.Context, rec *RunRecord, k
 			return RunSpec{}, fmt.Errorf("hydrate managed run secrets: %w", err)
 		}
 	}
+	if o.cfg.AttachPlatformCLI != nil {
+		_ = o.cfg.AttachPlatformCLI(ctx, &spec)
+	}
 	rec.Spec = spec
 	return spec, spec.validateMaterial()
 }
@@ -464,30 +472,6 @@ func (o *Orchestrator) releaseClaimedCancel(cancel context.CancelFunc, key strin
 	o.mu.Lock()
 	delete(o.cancels, key)
 	o.mu.Unlock()
-}
-
-func (o *Orchestrator) purgeRunSecrets(ctx context.Context, workspaceID, runID string) {
-	k := runMapKey(workspaceID, runID)
-	if db, ok := o.cfg.Store.(*MemoryStore); ok {
-		db.mu.Lock()
-		defer db.mu.Unlock()
-		rec, found := db.runs[k]
-		if found && (!rec.State.Terminal() || rec.Result.ReconciliationRequired) {
-			return
-		}
-	}
-	if db, ok := o.cfg.Store.(*PostgresStore); ok {
-		if pg, ok := o.cfg.Secrets.(*PostgresSecretStore); ok && pg.query == db.query {
-			pg.purgeTerminal(context.WithoutCancel(ctx), workspaceID, runID)
-			return
-		}
-	}
-	o.mu.Lock()
-	delete(o.specs, k)
-	o.mu.Unlock()
-	if o.cfg.Secrets != nil {
-		_ = o.cfg.Secrets.DeleteRunSecrets(context.WithoutCancel(ctx), workspaceID, runID)
-	}
 }
 
 func (o *Orchestrator) publishTerminal(workspaceID, runID string) {

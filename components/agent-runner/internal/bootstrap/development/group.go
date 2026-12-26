@@ -34,6 +34,10 @@ func RunGroup(parent context.Context) error {
 	if err != nil {
 		return err
 	}
+	daemonToken, err := loadDaemonToken()
+	if err != nil {
+		return err
+	}
 	ctx, stop := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	host, err := newGroupHost(ctx, cfg)
@@ -41,9 +45,9 @@ func RunGroup(parent context.Context) error {
 		return err
 	}
 	defer host.Close()
-	handler, closeRPC := host.handler()
+	handler, closeRPC := host.handler(daemonToken) //nolint:contextcheck // grpc stream interceptor reads ss.Context()
 	defer closeRPC()
-	server := newGroupHTTPServer("0.0.0.0:"+port, handler)
+	server := newGroupHTTPServer("0.0.0.0:"+port, requireDaemonBearer(daemonToken, handler))
 	return servergroup.Run(ctx, func() { stop(); closeRPC(); host.Close() }, server)
 }
 

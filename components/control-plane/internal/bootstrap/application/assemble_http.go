@@ -17,6 +17,7 @@ import (
 	enterpriseconnector "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/connector/enterprise"
 	gitconnector "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/connector/git"
 	trackerconnector "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/connector/tracker"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
 	identity "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/platformcli"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/memory/store"
@@ -120,7 +121,7 @@ func newAuthRoutes(connectors connectorsModule, authenticator controlPlaneAuthen
 
 // newInternalRoutes 收集内部路由的处理器。没有能力供应器或企业文档代理时，对应路由不注册。
 func newInternalRoutes(x *execution) internalRoutes {
-	routes := internalRoutes{platformCLI: x.platformCLI, e2bPreview: x.e2bPreview, managedLLM: x.managedLLM, managedLive: x.managedLive, managedMCP: x.managedMCP}
+	routes := internalRoutes{platformCLI: x.platformCLI, e2bPreview: x.e2bPreview, managedLLM: x.managedLLM, managedGit: x.managedGit, managedLive: x.managedLive, managedMCP: x.managedMCP}
 	if x.capabilityProvisioner != nil {
 		routes.capabilities = x.capabilityProvisioner.DownloadHandler()
 	}
@@ -181,7 +182,7 @@ func verifyManagedRunActive(ctx context.Context, runtime *managedE2BRuntime, wor
 		return nil
 	}
 	rec, err := runtime.store.GetRun(ctx, workspaceID, runID)
-	if err != nil || rec.State.Terminal() {
+	if err != nil || rec.State != managed.StateRunning {
 		return errors.New("managed run is no longer active")
 	}
 	return nil
@@ -285,11 +286,22 @@ func registerOperationsRoutes(mux *http.ServeMux, f foundation, s services, x *e
 	// 交互服务拥有持久幂等与实时权限；通用HTTP响应缓存不能回放旧202或绕过撤权。
 	handleEachWrapped(mux, interactions.handler.Paths(), auth, interactions.handler)
 	registerEventRoutes(mux, auth(httpevents.NewTaskEventsHandler(c.tasks.application.Events)), auth(httpevents.NewChatEventsHandler(c.workspace.application)))
-	if previewHandler, err := httppreviewticket.NewFromEnv(); err != nil {
-		slog.Warn("preview ticket handler disabled due to invalid configuration", "error", err)
-	} else if previewHandler != nil {
-		mux.Handle(httppreviewticket.SessionPath, auth(previewHandler))
-		mux.Handle(httppreviewticket.OpenPath, auth(previewHandler))
+	if previewCfg, ok := httppreviewticket.ConfigFromEnv(); ok {
+		var managedStore httppreviewticket.ManagedSandboxLookup
+		var taskHandles httppreviewticket.TaskProviderLookup
+		if x.managedE2B != nil {
+			managedStore = x.managedE2B.store
+			if p := x.managedE2B.taskProvider.Load(); p != nil {
+				taskHandles = p
+			}
+		}
+		previewCfg.AuthorizeSandbox = httppreviewticket.NewSandboxAuthorizer(httppreviewticket.SandboxAuthorizerDeps{ManagedRuns: managedStore, TaskHandles: taskHandles, Tasks: x.remoteManager, Development: x.developmentEnvironmentService})
+		if previewHandler, err := httppreviewticket.New(previewCfg); err != nil {
+			slog.Warn("preview ticket handler disabled due to invalid configuration", "error", err)
+		} else {
+			mux.Handle(httppreviewticket.SessionPath, auth(previewHandler))
+			mux.Handle(httppreviewticket.OpenPath, auth(previewHandler))
+		}
 	}
 	var memStoreHealth store.Store
 	if f.stores != nil && f.stores.projectMemoryRuntime != nil {

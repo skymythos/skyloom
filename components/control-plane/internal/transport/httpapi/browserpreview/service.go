@@ -20,8 +20,9 @@ const Prefix = "/api/v1/browser-preview/"
 const runtimePrefix = runnerv1.BrowserPreviewPrefix + "/"
 
 type Runtime struct {
-	BaseURL    string
-	Generation uint64
+	BaseURL     string
+	Generation  uint64
+	BearerToken string
 }
 type Config struct {
 	ResolveRuntime       func(context.Context, iam.Principal, string) (Runtime, error)

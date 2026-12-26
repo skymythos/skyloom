@@ -107,8 +107,8 @@ func TestIndependentMemberClientUsesModelBridgeAndClosesItOnTerminal(t *testing.
 			if json.NewDecoder(r.Body).Decode(&wire) != nil || wire.RuntimeID != "codex" || wire.Model.BaseURL != "http://control-plane/model" || wire.Model.APIKey != "scoped-token" || wire.ActionMode != "automatic" {
 				t.Error("native member did not use frozen binding and scoped model")
 			}
-			if len(wire.GitCredentials) != 1 || wire.GitCredentials[0].Token != "current-user-git" || wire.GitCredentials[0].Identity != "github:1:2" {
-				t.Error("native member did not receive current owner Git credentials")
+			if len(wire.GitCredentials) != 0 {
+				t.Errorf("native member must not receive raw GitCredentials, got %#v", wire.GitCredentials)
 			}
 			_ = json.NewEncoder(w).Encode(managedrole.Execution{ExecutionID: "exec-native", State: managedrole.StateWorking})
 			return
@@ -138,8 +138,8 @@ func TestIndependentMemberClientUsesModelBridgeAndClosesItOnTerminal(t *testing.
 	input := managedruntime.StartRequest{Target: target, UserID: "user", InvocationID: "invoke", SessionID: "member", TurnID: "turn", Workspace: managedruntime.WorkspaceBinding{WorkspaceID: "workspace", ConversationID: "conversation", EnvironmentGeneration: 3}, Definition: managedruntime.Definition{ReleaseID: "release", ReleaseDigest: "sha256:release", RolePrompt: "Review"}, Instruction: "Check", ExecutionBinding: &collaboration.ExecutionBinding{RuntimeID: "codex", GatewayID: "gateway", Model: "model"}}
 	principal := identity.Principal{SubjectID: "user", WorkspaceIDs: []string{"workspace"}}
 	result, err := client.Start(t.Context(), principal, input)
-	if err != nil || result.State != managedruntime.StateWorking || closed.Load() != 0 || gitResolved.Load() != 1 {
-		t.Fatalf("start state=%s closed=%d err=%v", result.State, closed.Load(), err)
+	if err != nil || result.State != managedruntime.StateWorking || closed.Load() != 0 || gitResolved.Load() != 0 {
+		t.Fatalf("start state=%s closed=%d gitResolved=%d err=%v", result.State, closed.Load(), gitResolved.Load(), err)
 	}
 	result, err = client.Get(t.Context(), principal, "workspace", "conversation", result.ID, target)
 	if err != nil || result.State != managedruntime.StateCompleted || closed.Load() != 1 {

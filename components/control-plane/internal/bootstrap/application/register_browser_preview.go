@@ -14,7 +14,7 @@ func registerBrowserPreview(life *lifecycle, mux *http.ServeMux, f foundation, x
 		RevalidateRequest:    f.identity.session.AuthenticateRequest,
 		ResolveRuntime: func(ctx context.Context, p identity.Principal, id string) (browserpreview.Runtime, error) {
 			base, generation, err := x.developmentEnvironmentService.BrowserPreviewEndpoint(ctx, p, id)
-			return browserpreview.Runtime{BaseURL: base, Generation: generation}, err
+			return browserpreview.Runtime{BaseURL: base, Generation: generation, BearerToken: x.developmentEnvironmentService.DaemonBearerToken(ctx, p, generation)}, err
 		},
 		AuthorizeFile: func(ctx context.Context, p identity.Principal, workspace, conversation string) error {
 			detail, err := c.workspace.application.GetConversation(ctx, p, workspace, conversation)

@@ -3,6 +3,10 @@ package group
 import (
 	"context"
 	"errors"
+	"time"
+
+	sandbox "github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/lifecycle"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/security/sandboxtoken"
 )
 
 func (s *Service) memberEnvironment(ctx context.Context, session Session, groupID, userID string) (Record, error) {
@@ -52,7 +56,16 @@ func (s *Service) ensureHandle(ctx context.Context, session Session, r *Record) 
 	if err := s.claimWorkspace(ctx, *r); err != nil {
 		return err
 	}
-	handle, err := s.cfg.Provider.Create(ctx, r.Spec)
+	spec := r.Spec
+	if tok := s.daemonToken(*r); tok != "" && s.cfg.SecretLeases != nil {
+		lease, leaseErr := s.cfg.SecretLeases.Issue(ctx, "runner:"+r.EnvironmentID+":daemon-auth", 2*time.Hour, true, sandbox.SecretMaterial{sandboxtoken.DaemonTokenEnv: []byte(tok)})
+		if leaseErr != nil {
+			return leaseErr
+		}
+		spec.RequiredFeatures = append(append([]sandbox.Feature(nil), spec.RequiredFeatures...), sandbox.FeatureSecretLease)
+		spec.Bootstrap.SecretLeases = append(append([]sandbox.SecretLeaseRef(nil), spec.Bootstrap.SecretLeases...), lease)
+	}
+	handle, err := s.cfg.Provider.Create(ctx, spec)
 	if err != nil {
 		return err
 	}

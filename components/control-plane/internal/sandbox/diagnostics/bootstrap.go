@@ -19,7 +19,7 @@ import (
 
 const maxBootstrapBytes = 128 << 10
 
-func (s *Service) bootstrap(ctx context.Context, endpoint *url.URL, ip net.IP, identity sandboxidentity.Identity) error {
+func (s *Service) bootstrap(ctx context.Context, endpoint *url.URL, ip net.IP, identity sandboxidentity.Identity, bearerToken string) error {
 	_, key, err := s.Provision(identity)
 	if err != nil {
 		return err
@@ -27,7 +27,7 @@ func (s *Service) bootstrap(ctx context.Context, endpoint *url.URL, ip net.IP, i
 	transport := &http.Transport{DialContext: (&net.Dialer{Timeout: 10 * time.Second}).DialContext}
 	defer transport.CloseIdleConnections()
 	client := safehttp.NewWithTransport(transport, 15*time.Second, true)
-	csr, err := fetchCSR(ctx, client, endpoint.String(), key, identity)
+	csr, err := fetchCSR(ctx, client, endpoint.String(), key, identity, bearerToken)
 	if err != nil {
 		return err
 	}
@@ -35,15 +35,18 @@ func (s *Service) bootstrap(ctx context.Context, endpoint *url.URL, ip net.IP, i
 	if err != nil {
 		return fmt.Errorf("issue sandbox diagnostic certificate: %w", err)
 	}
-	return installCertificate(ctx, client, endpoint.String(), certificate)
+	return installCertificate(ctx, client, endpoint.String(), certificate, bearerToken)
 }
 
-func fetchCSR(ctx context.Context, client *http.Client, endpoint string, key []byte, identity sandboxidentity.Identity) ([]byte, error) {
+func fetchCSR(ctx context.Context, client *http.Client, endpoint string, key []byte, identity sandboxidentity.Identity, bearerToken string) ([]byte, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, errors.New("invalid diagnostic bootstrap URL")
 	}
 	request.Header.Set("Accept", "application/json")
+	if bearerToken != "" {
+		request.Header.Set("Authorization", "Bearer "+bearerToken)
+	}
 	response, err := client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("fetch diagnostic CSR: %w", err)
@@ -69,7 +72,7 @@ func fetchCSR(ctx context.Context, client *http.Client, endpoint string, key []b
 	return []byte(payload.CSRPEM), nil
 }
 
-func installCertificate(ctx context.Context, client *http.Client, endpoint string, certificate []byte) error {
+func installCertificate(ctx context.Context, client *http.Client, endpoint string, certificate []byte, bearerToken string) error {
 	body, _ := json.Marshal(struct {
 		CertificatePEM string `json:"certificatePEM"`
 	}{string(certificate)})
@@ -78,6 +81,9 @@ func installCertificate(ctx context.Context, client *http.Client, endpoint strin
 		return errors.New("invalid diagnostic bootstrap URL")
 	}
 	request.Header.Set("Content-Type", "application/json")
+	if bearerToken != "" {
+		request.Header.Set("Authorization", "Bearer "+bearerToken)
+	}
 	response, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("install diagnostic certificate: %w", err)

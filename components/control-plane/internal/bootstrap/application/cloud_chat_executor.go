@@ -125,7 +125,11 @@ func (e *managedCloudChatExecutor) buildRunSpec(ctx context.Context, req workspa
 	if runtimeID == "" {
 		runtimeID = "claude"
 	}
-	plainEnv, vaultSecrets := e.resolveWorkspaceVaultBindings(ctx, req.Conversation.UserID, req.Conversation.WorkspaceID)
+	selectedEnvID := ""
+	if req.Turn.MCPSelection != nil {
+		selectedEnvID = strings.TrimSpace(req.Turn.MCPSelection.EnvironmentID)
+	}
+	plainEnv, vaultSecrets := e.resolveWorkspaceVaultBindings(ctx, req.Conversation.UserID, req.Conversation.WorkspaceID, selectedEnvID)
 	envMap := map[string]string{"FUSION_RUNNER_STATELESS_CLOUD": "true"}
 	maps.Copy(envMap, plainEnv)
 
@@ -170,9 +174,9 @@ func (e *managedCloudChatExecutor) buildRunSpec(ctx context.Context, req workspa
 
 func (e *managedCloudChatExecutor) resolveWorkspaceVaultBindings(
 	ctx context.Context,
-	userID, workspaceID string,
+	userID, workspaceID, selectedEnvID string,
 ) (map[string]string, []managed.VaultSecretBinding) {
-	if e.environments == nil || e.identities == nil {
+	if e.environments == nil || e.identities == nil || strings.TrimSpace(selectedEnvID) == "" {
 		return nil, nil
 	}
 	principal, err := e.identities.ResolveActivePrincipal(ctx, userID)
@@ -180,17 +184,15 @@ func (e *managedCloudChatExecutor) resolveWorkspaceVaultBindings(
 		return nil, nil
 	}
 	envs, err := e.environments.ListEnvironments(ctx, principal, workspaceID)
-	if err != nil || len(envs) == 0 {
+	if err != nil {
 		return nil, nil
 	}
-	plain := make(map[string]string)
-	var bindings []managed.VaultSecretBinding
 	for _, env := range envs {
-		envPlain, envBindings := e.collectEnvVaultBindings(ctx, principal, env.ID)
-		maps.Copy(plain, envPlain)
-		bindings = append(bindings, envBindings...)
+		if env.ID == selectedEnvID {
+			return e.collectEnvVaultBindings(ctx, principal, env.ID)
+		}
 	}
-	return plain, bindings
+	return nil, nil
 }
 
 func (e *managedCloudChatExecutor) collectEnvVaultBindings(

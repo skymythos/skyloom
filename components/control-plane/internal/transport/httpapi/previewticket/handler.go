@@ -2,6 +2,7 @@
 package previewticket
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/authz"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/decode"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/response"
@@ -28,37 +30,37 @@ const (
 
 // Config 配置独立预览域基址与无状态票据签名密钥。
 type Config struct {
-	PreviewBaseURL string
-	ConsoleHost    string
-	SigningKey     []byte
-	TTL            time.Duration
-	Now            func() time.Time
+	PreviewBaseURL   string
+	ConsoleHost      string
+	SigningKey       []byte
+	TTL              time.Duration
+	Now              func() time.Time
+	AuthorizeSandbox func(ctx context.Context, principal iam.Principal, sandboxID string) error
 }
 
 // Handler 负责校验用户登录态、阻断 envd:49983 与同源预览，并签发无状态预览票据。
 type Handler struct {
-	previewBase *url.URL
-	consoleHost string
-	signingKey  []byte
-	ttl         time.Duration
-	now         func() time.Time
+	previewBase      *url.URL
+	consoleHost      string
+	signingKey       []byte
+	ttl              time.Duration
+	now              func() time.Time
+	authorizeSandbox func(ctx context.Context, principal iam.Principal, sandboxID string) error
 }
 
-// NewFromEnv 读取 FUSION_PREVIEW_BASE_URL、FUSION_CONSOLE_HOST 与 FUSION_PREVIEW_SIGNING_KEY 构造处理器；未配置时返回 nil。
-func NewFromEnv() (*Handler, error) {
+func ConfigFromEnv() (Config, bool) {
 	baseRaw := strings.TrimSpace(os.Getenv("FUSION_PREVIEW_BASE_URL"))
 	key := strings.TrimSpace(os.Getenv("FUSION_PREVIEW_SIGNING_KEY"))
 	if baseRaw == "" || key == "" {
-		return nil, nil
+		return Config{}, false
 	}
-	return New(Config{
+	return Config{
 		PreviewBaseURL: baseRaw,
 		ConsoleHost:    strings.TrimSpace(os.Getenv("FUSION_CONSOLE_HOST")),
 		SigningKey:     []byte(key),
-	})
+	}, true
 }
 
-// New 构造独立预览域票据签发处理器。
 func New(cfg Config) (*Handler, error) {
 	parsed, err := url.Parse(strings.TrimRight(strings.TrimSpace(cfg.PreviewBaseURL), "/"))
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
@@ -76,32 +78,33 @@ func New(cfg Config) (*Handler, error) {
 		nowFn = time.Now
 	}
 	return &Handler{
-		previewBase: parsed,
-		consoleHost: previewtoken.NormalizeHostname(cfg.ConsoleHost),
-		signingKey:  append([]byte(nil), cfg.SigningKey...),
-		ttl:         ttl,
-		now:         nowFn,
+		previewBase:      parsed,
+		consoleHost:      previewtoken.NormalizeHostname(cfg.ConsoleHost),
+		signingKey:       append([]byte(nil), cfg.SigningKey...),
+		ttl:              ttl,
+		now:              nowFn,
+		authorizeSandbox: cfg.AuthorizeSandbox,
 	}, nil
 }
 
-// ServeHTTP 处理 JSON 票据签发（POST /api/v1/preview-sessions）与浏览器重定向入口（GET /api/v1/preview-sessions/open）。
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if _, err := authz.Principal(r.Context()); err != nil {
+	principal, err := authz.Principal(r.Context())
+	if err != nil {
 		response.Failure(w, r, response.Fault{Status: http.StatusUnauthorized, Code: "auth.unauthenticated", Info: "Authentication is required."})
 		return
 	}
 	switch {
 	case r.URL.Path == SessionPath && r.Method == http.MethodPost:
-		h.handleCreateSession(w, r)
+		h.handleCreateSession(w, r, principal)
 	case r.URL.Path == OpenPath && r.Method == http.MethodGet:
-		h.handleOpenRedirect(w, r)
+		h.handleOpenRedirect(w, r, principal)
 	default:
 		response.Failure(w, r, response.Fault{Status: http.StatusMethodNotAllowed, Code: "request.method_not_allowed", Info: "Unsupported method."})
 	}
 }
 
-func (h *Handler) handleCreateSession(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) handleCreateSession(w http.ResponseWriter, r *http.Request, principal iam.Principal) {
 	var req struct {
 		SandboxID string `json:"sandboxId"`
 		Port      int    `json:"port"`
@@ -110,7 +113,7 @@ func (h *Handler) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 		response.Failure(w, r, response.Fault{Status: http.StatusBadRequest, Code: "request.invalid", Info: "Invalid preview session request."})
 		return
 	}
-	previewURL, expiresAt, fault := h.mintPreviewURL(r, req.SandboxID, req.Port)
+	previewURL, expiresAt, fault := h.mintPreviewURL(r, principal, req.SandboxID, req.Port)
 	if fault != nil {
 		response.Failure(w, r, *fault)
 		return
@@ -129,14 +132,14 @@ func (h *Handler) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) handleOpenRedirect(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) handleOpenRedirect(w http.ResponseWriter, r *http.Request, principal iam.Principal) {
 	sandboxID := strings.TrimSpace(r.URL.Query().Get("sandboxId"))
 	port, err := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get("port")))
 	if err != nil {
 		response.Failure(w, r, response.Fault{Status: http.StatusBadRequest, Code: "request.invalid", Info: "Valid port query parameter is required."})
 		return
 	}
-	previewURL, _, fault := h.mintPreviewURL(r, sandboxID, port)
+	previewURL, _, fault := h.mintPreviewURL(r, principal, sandboxID, port)
 	if fault != nil {
 		response.Failure(w, r, *fault)
 		return
@@ -144,7 +147,7 @@ func (h *Handler) handleOpenRedirect(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, previewURL, http.StatusFound)
 }
 
-func (h *Handler) mintPreviewURL(r *http.Request, sandboxID string, port int) (string, time.Time, *response.Fault) {
+func (h *Handler) mintPreviewURL(r *http.Request, principal iam.Principal, sandboxID string, port int) (string, time.Time, *response.Fault) {
 	sbID := strings.TrimSpace(sandboxID)
 	if sbID == "" || strings.ContainsAny(sbID, "/\\?# ") {
 		return "", time.Time{}, &response.Fault{Status: http.StatusBadRequest, Code: "preview.invalid_sandbox", Info: "Valid sandboxId is required."}
@@ -155,6 +158,12 @@ func (h *Handler) mintPreviewURL(r *http.Request, sandboxID string, port int) (s
 	}
 	if err := previewtoken.CheckTarget(consoleHost, h.previewBase.Host, port); err != nil {
 		return "", time.Time{}, &response.Fault{Status: http.StatusForbidden, Code: "preview.target_forbidden", Info: err.Error()}
+	}
+	if h.authorizeSandbox == nil {
+		return "", time.Time{}, &response.Fault{Status: http.StatusForbidden, Code: "preview.sandbox_forbidden", Info: "Sandbox preview access is forbidden."}
+	}
+	if err := h.authorizeSandbox(r.Context(), principal, sbID); err != nil {
+		return "", time.Time{}, &response.Fault{Status: http.StatusForbidden, Code: "preview.sandbox_forbidden", Info: "Sandbox preview access is forbidden."}
 	}
 	expiresAt := h.now().UTC().Add(h.ttl)
 	tok, err := previewtoken.Sign(h.signingKey, sbID, port, expiresAt)

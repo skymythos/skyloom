@@ -208,7 +208,8 @@ func (h *Handler) writeIDELease(w http.ResponseWriter, r *http.Request, lease id
 	if maxAge < 0 {
 		maxAge = 0
 	}
-	http.SetCookie(w, &http.Cookie{Name: ideaccess.CookieName(lease.Scope), Value: lease.ID, Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode, Expires: lease.ExpiresAt, MaxAge: maxAge})
+	// #nosec G124 -- Secure defaults to true and only relaxes when FUSION_ALLOW_INSECURE_COOKIE=true on non-HTTPS.
+	http.SetCookie(w, &http.Cookie{Name: ideaccess.CookieName(lease.Scope), Value: lease.ID, Path: "/", HttpOnly: true, Secure: iam.ShouldUseSecureCookie(r), SameSite: http.SameSiteLaxMode, Expires: lease.ExpiresAt, MaxAge: maxAge})
 	type ideSessionResponse struct {
 		LaunchPath    string    `json:"launchPath"`
 		Mode          string    `json:"mode"`

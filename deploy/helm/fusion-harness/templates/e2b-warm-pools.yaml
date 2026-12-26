@@ -43,20 +43,27 @@ spec:
         - protocol: TCP
           port: 53
     - to:
-        {{- if and .Values.gateway.egress .Values.gateway.egress.enabled (ne (default "split" .Values.gateway.topology) "sidecar") }}
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: fusion-gateway-egress
-        {{- else }}
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: fusion-control-plane
+      ports:
+        - protocol: TCP
+          port: 8080
+        {{- if and (eq (default "split" .Values.gateway.topology) "sidecar") .Values.gateway.egress .Values.gateway.egress.enabled }}
+        - protocol: TCP
+          port: 8086
         {{- end }}
-        {{- if .Values.ministack.enabled }}
+    {{- if and .Values.gateway.egress .Values.gateway.egress.enabled (ne (default "split" .Values.gateway.topology) "sidecar") }}
+    - to:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: fusion-ministack
-        {{- end }}
+              app.kubernetes.io/name: fusion-gateway-egress
+      ports:
+        - protocol: TCP
+          port: {{ int (default 8090 .Values.gateway.egress.port) }}
+    {{- end }}
+    {{- if or (and .Values.maas.enabled (dig "networkPolicy" "enabled" true .Values.maas) (dig "networkPolicy" "podLabels" (dict) .Values.maas)) (gt (len (default (list) $np.allowedNamespaces)) 0) }}
+    - to:
         {{- if and .Values.maas.enabled (dig "networkPolicy" "enabled" true .Values.maas) (dig "networkPolicy" "podLabels" (dict) .Values.maas) }}
         - podSelector:
             matchLabels: {{ toJson .Values.maas.networkPolicy.podLabels }}
@@ -66,6 +73,7 @@ spec:
             matchLabels:
               kubernetes.io/metadata.name: {{ $ns | quote }}
         {{- end }}
+    {{- end }}
     {{- range $cidr := default (list) $np.allowExternalCIDRs }}
     - to:
         - ipBlock:
@@ -133,6 +141,20 @@ spec:
       volumes:
         - name: workspace
           emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: var-tmp
+          emptyDir: {}
+        - name: home-fusion
+          emptyDir: {}
+        - name: home-user
+          emptyDir: {}
+        - name: fusion-runtime
+          emptyDir: {}
+        - name: fusion-agent-run
+          emptyDir: {}
+        - name: run-e2b
+          emptyDir: {}
       {{- if and (eq (default "split" $.Values.gateway.topology) "sidecar") $.Values.gateway.egress $.Values.gateway.egress.enabled }}
       initContainers:
         - name: fusion-gateway-egress
@@ -180,6 +202,20 @@ spec:
           volumeMounts:
             - name: workspace
               mountPath: /workspace
+            - name: tmp
+              mountPath: /tmp
+            - name: var-tmp
+              mountPath: /var/tmp
+            - name: home-fusion
+              mountPath: /home/fusion
+            - name: home-user
+              mountPath: /home/user
+            - name: fusion-runtime
+              mountPath: /var/lib/fusion
+            - name: fusion-agent-run
+              mountPath: /var/run/fusion-agent
+            - name: run-e2b
+              mountPath: /run/e2b
           resources:
             requests:
               cpu: 100m
@@ -192,6 +228,9 @@ spec:
             runAsUser: 10001
             runAsGroup: 10001
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            seccompProfile:
+              type: RuntimeDefault
             capabilities:
               drop: ["ALL"]
 {{- end }}

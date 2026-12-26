@@ -2,6 +2,7 @@ package managed
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
@@ -39,6 +40,7 @@ type ModelProxyConfig struct {
 	DefaultTTL      time.Duration
 	HTTPTransport   http.RoundTripper
 	Now             func() time.Time
+	ResolveDynamic  func(ctx context.Context, token string) (ModelLeaseSpec, error)
 }
 
 type modelLease struct {
@@ -150,7 +152,7 @@ func (p *ModelProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid managed llm path", http.StatusBadRequest)
 		return
 	}
-	lease := p.lookupValidLease(leaseToken)
+	lease := p.lookupValidLease(r.Context(), leaseToken)
 	if lease == nil || !clientCredentialMatches(r, leaseToken) {
 		http.Error(w, "unauthorized or expired model lease", http.StatusUnauthorized)
 		return
@@ -175,14 +177,31 @@ func (p *ModelProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	proxy.ServeHTTP(w, r)
 }
 
-func (p *ModelProxy) lookupValidLease(token string) *modelLease {
+func (p *ModelProxy) lookupValidLease(ctx context.Context, token string) *modelLease {
 	p.mu.RLock()
 	lease := p.leases[token]
 	p.mu.RUnlock()
-	if lease == nil || p.now().UTC().After(lease.expiresAt) {
-		return nil
+	if lease != nil && !p.now().UTC().After(lease.expiresAt) {
+		return lease
 	}
-	return lease
+	if strings.HasPrefix(token, "fms_") && p.cfg.ResolveDynamic != nil {
+		spec, err := p.cfg.ResolveDynamic(ctx, token)
+		if err != nil {
+			return nil
+		}
+		parsed, err := url.Parse(strings.TrimSpace(spec.BaseURL))
+		if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+			return nil
+		}
+		return &modelLease{
+			token:    token,
+			runKey:   strings.TrimSpace(spec.RunKey),
+			protocol: strings.TrimSpace(spec.Protocol),
+			target:   parsed,
+			apiKey:   spec.APIKey,
+		}
+	}
+	return nil
 }
 
 func newLeaseToken() (string, error) {

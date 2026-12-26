@@ -141,8 +141,7 @@ func (s *Service) InvitationHandler() http.Handler {
 			writeWorkspaceAccessError(w, err)
 			return
 		}
-		// #nosec G124 -- 兼容无 TLS 终止反代与本地 HTTP 环境（Secure 按 r.TLS != nil 设置），已启用 HttpOnly 与 SameSiteStrictMode。
-		http.SetCookie(w, &http.Cookie{Name: browserSessionCookie, Value: result.Token, Path: "/", Expires: result.ExpiresAt, MaxAge: int(time.Until(result.ExpiresAt).Seconds()), HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode})
+		SetBrowserSession(w, r, result)
 		_ = json.NewEncoder(w).Encode(map[string]string{"workspaceId": preview.WorkspaceID})
 	})
 }

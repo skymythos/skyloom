@@ -96,6 +96,34 @@ func (s *MemoryStore) GetRun(ctx context.Context, workspaceID, runID string) (Ru
 	return cloneRunRecord(rec), nil
 }
 
+func (s *MemoryStore) LookupSandboxOwner(ctx context.Context, clusterID, sandboxID string) (string, string, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return "", "", false, err
+	}
+	sbID := strings.TrimSpace(sandboxID)
+	if sbID == "" {
+		return "", "", false, nil
+	}
+	cluster := strings.TrimSpace(clusterID)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var best RunRecord
+	found := false
+	for _, rec := range s.runs {
+		if rec.SandboxID != sbID || (cluster != "" && rec.ClusterID != cluster) {
+			continue
+		}
+		if !found || rec.UpdatedAt.After(best.UpdatedAt) {
+			best = rec
+			found = true
+		}
+	}
+	if !found {
+		return "", "", false, nil
+	}
+	return best.WorkspaceID, best.Spec.ActorUserID, true, nil
+}
+
 // ClaimNextRun claims the oldest queued entry first, or the earliest-expired running entry, and advances writer_epoch.
 func (s *MemoryStore) ClaimNextRun(ctx context.Context, owner string, leaseTTL time.Duration, now time.Time) (RunRecord, bool, error) {
 	if err := ctx.Err(); err != nil {

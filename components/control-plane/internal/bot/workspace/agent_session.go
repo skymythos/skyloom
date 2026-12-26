@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -38,14 +37,10 @@ func (s *Service) RunAgentSession(ctx context.Context, principal iam.Principal, 
 	if err != nil {
 		return err
 	}
-	// Replace caller-supplied Git identities only after the runtime scope is known.
-	credentials, err := s.resolveAgentGitCredentials(ctx, principal, access)
-	if err != nil {
-		return err
-	}
-	value.GitCredentials = credentials
+	value.GitCredentials = nil
 	if access.GroupID != "" {
 		value.LarkCLI = nil
+		value.MCPServers = nil
 	}
 	if s.agentSessionModels == nil {
 		return ErrUnavailable
@@ -87,10 +82,6 @@ func (s *Service) RunAgentSession(ctx context.Context, principal iam.Principal, 
 		return agentHTTPError(response.StatusCode)
 	}
 	err = sessionstream.Read(ctx, response.Body, func(event agentbotv1.Event) error {
-		event, err := redactAgentGitEvent(event, credentials)
-		if err != nil {
-			return err
-		}
 		return emit(event)
 	})
 	if errors.Is(err, sessionstream.ErrInvalidStream) {
@@ -247,11 +238,7 @@ func agentRequest(ctx context.Context, principal iam.Principal, endpoint Runtime
 		return nil, ErrInvalid
 	}
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("X-Forwarded-User", principal.SubjectID)
-	request.Header.Set("X-Fusion-Runtime-Generation", strconv.FormatUint(endpoint.Generation, 10))
-	if endpoint.GroupID != "" {
-		request.Header.Set("X-Fusion-Group-Id", endpoint.GroupID)
-	}
+	setEndpointHeaders(request, principal, endpoint)
 	return request, nil
 }
 

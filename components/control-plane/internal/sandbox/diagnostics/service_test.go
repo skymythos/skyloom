@@ -45,7 +45,7 @@ func TestBootstrapProofFailureAndRedirect(t *testing.T) {
 	}))
 	fixture.tamper.Store(true)
 	endpoint, _ := url.Parse(fixture.management.URL + sandboxidentity.BootstrapPath)
-	if err := fixture.service.bootstrap(t.Context(), endpoint, net.ParseIP("127.0.0.1"), fixture.identity); err == nil {
+	if err := fixture.service.bootstrap(t.Context(), endpoint, net.ParseIP("127.0.0.1"), fixture.identity, ""); err == nil {
 		t.Fatal("forged CSR proof accepted")
 	}
 	if fixture.installs.Load() != 0 {
@@ -56,7 +56,7 @@ func TestBootstrapProofFailureAndRedirect(t *testing.T) {
 	}))
 	defer redirect.Close()
 	endpoint, _ = url.Parse(redirect.URL)
-	if err := fixture.service.bootstrap(t.Context(), endpoint, net.ParseIP("127.0.0.1"), fixture.identity); err == nil {
+	if err := fixture.service.bootstrap(t.Context(), endpoint, net.ParseIP("127.0.0.1"), fixture.identity, ""); err == nil {
 		t.Fatal("bootstrap followed redirect")
 	}
 }

@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/gitproxy"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	agentbotv1 "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
 	conversationapi "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
@@ -56,9 +57,10 @@ const (
 )
 
 type RuntimeEndpoint struct {
-	BaseURL    string
-	Generation uint64
-	GroupID    string
+	BaseURL     string
+	Generation  uint64
+	GroupID     string
+	BearerToken string
 }
 
 type RuntimeAccess struct {
@@ -86,8 +88,8 @@ type Config struct {
 	CloneHTTPClient     *http.Client
 	AgentSessionModels  AgentSessionModelConfiguration
 	AgentGitCredentials AgentGitCredentialResolver
+	GitProxy            *gitproxy.Proxy
 }
-
 type Service struct {
 	routeMu             sync.RWMutex
 	conversationRuntime ConversationRuntimeResolver
@@ -98,6 +100,7 @@ type Service struct {
 	cloneBudget         clonebudget.Budget
 	agentSessionModels  AgentSessionModelConfiguration
 	agentGitCredentials AgentGitCredentialResolver
+	gitProxy            *gitproxy.Proxy
 }
 
 type Binding struct {
@@ -224,9 +227,8 @@ func New(config Config) (*Service, error) {
 		return nil, err
 	}
 	cloneClient := safehttp.CloneWithTimeout(config.CloneHTTPClient, budget.RequestTimeout(), true)
-	return &Service{resolveRuntime: config.ResolveRuntime, client: client, cloneClient: cloneClient, cloneBudget: budget, agentSessionModels: config.AgentSessionModels, agentGitCredentials: config.AgentGitCredentials}, nil
+	return &Service{resolveRuntime: config.ResolveRuntime, client: client, cloneClient: cloneClient, cloneBudget: budget, agentSessionModels: config.AgentSessionModels, agentGitCredentials: config.AgentGitCredentials, gitProxy: config.GitProxy}, nil
 }
-
 func (service *Service) CloneRepository(ctx context.Context, principal iam.Principal, request RepositoryCloneRequest, credential RepositoryCloneCredential) (RepositoryCloneResult, error) {
 	if err := authorizeRepositoryTarget(principal, request.WorkspaceID, request.ConversationID, request.ProjectID); err != nil {
 		return RepositoryCloneResult{}, err
@@ -234,10 +236,11 @@ func (service *Service) CloneRepository(ctx context.Context, principal iam.Princ
 	if _, err := RepositoryCloneDirectory(request); err != nil {
 		return RepositoryCloneResult{}, ErrInvalid
 	}
-	payload, err := repositoryClonePayload(request, credential)
+	payload, revoke, err := prepareProxiedClonePayload(service.gitProxy, request, credential)
 	if err != nil {
 		return RepositoryCloneResult{}, ErrInvalid
 	}
+	defer revoke()
 	var result RepositoryCloneResult
 	if err = service.cloneRequest(ctx, principal, bytes.NewReader(payload), &result, request); err != nil {
 		return RepositoryCloneResult{}, err
@@ -427,11 +430,7 @@ func (service *Service) requestWithLimit(ctx context.Context, principal iam.Prin
 	if err != nil {
 		return 0, ErrInvalid
 	}
-	request.Header.Set("X-Forwarded-User", principal.SubjectID)
-	if endpoint.GroupID != "" {
-		request.Header.Set("X-Fusion-Group-Id", endpoint.GroupID)
-	}
-	request.Header.Set("X-Fusion-Runtime-Generation", strconv.FormatUint(endpoint.Generation, 10))
+	setEndpointHeaders(request, principal, endpoint)
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}

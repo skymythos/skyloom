@@ -15,6 +15,7 @@ import (
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/agentruntime/sessionmcp"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/agentruntime/sessionmodel"
 	workspaceagent "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/chat"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 )
 
@@ -45,8 +46,8 @@ func agentSessionInternalURL(instanceIP, listenAddress string) (string, error) {
 	return "http://" + net.JoinHostPort(ip.String(), port), nil
 }
 
-func newAgentSessionModels() sessionmodel.Direct {
-	return sessionmodel.Direct{}
+func newAgentSessionModels(modelProxy *managed.ModelProxy) sessionmodel.Proxy {
+	return sessionmodel.Proxy{ModelProxy: modelProxy}
 }
 
 // cloudCapabilityBridge 只打开云端平台工具；空注册表返回明确不可用。

@@ -565,8 +565,8 @@ func TestWorkerForwardsGitCredentialsToNodeMaterialization(t *testing.T) {
 	if processed, err := orch.ProcessOne(t.Context()); err != nil || !processed {
 		t.Fatalf("ProcessOne processed=%v err=%v", processed, err)
 	}
-	if captured.Materialize == nil || len(captured.Materialize.GitCredentials) != 1 || captured.Materialize.GitCredentials[0].Token != "glpat_worker_secret" {
-		t.Fatalf("expected GitCredentials forwarded to NodeMaterializationSpec, got %#v", captured.Materialize)
+	if captured.Materialize != nil && len(captured.Materialize.GitCredentials) != 0 {
+		t.Fatalf("expected raw GitCredentials stripped from NodeMaterializationSpec, got %#v", captured.Materialize)
 	}
 }
 

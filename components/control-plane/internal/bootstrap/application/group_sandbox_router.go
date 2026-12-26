@@ -41,7 +41,7 @@ func (r groupSandboxRouter) resolve(ctx context.Context, p iam.Principal, q api.
 		return workspace.RuntimeAccess{}, true, workspace.ErrUnavailable
 	}
 	return workspace.RuntimeAccess{RuntimeEndpoint: workspace.RuntimeEndpoint{
-		BaseURL: access.RuntimeEndpoint, Generation: access.Generation, GroupID: groupID,
+		BaseURL: access.RuntimeEndpoint, Generation: access.Generation, GroupID: groupID, BearerToken: access.BearerToken,
 	}, Close: r.keepLease(ctx, access, p.SubjectID)}, true, nil
 }
 

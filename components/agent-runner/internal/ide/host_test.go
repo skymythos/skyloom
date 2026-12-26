@@ -52,6 +52,7 @@ func TestHostUsesTrustedBrowserAuthorityForCodeServer(t *testing.T) {
 	request.Header.Set("X-Fusion-Attempt", "1")
 	request.Header.Set("X-Fusion-User-ID", "user-1")
 	request.Header.Set("X-Fusion-Lease-ID", "lease-1")
+	request.Header.Set("X-Fusion-IDE-Token", "test-internal-ide-token")
 	request.Header.Set("X-Fusion-Public-Host", "console.example")
 	recorder := httptest.NewRecorder()
 	fixture.host.ServeHTTP(recorder, request)
@@ -221,7 +222,7 @@ func TestHostReusesWritableExtensionsAndPreservesInstalledExtensions(t *testing.
 		t.Fatal(err)
 	}
 	launcher := &fakeLauncher{}
-	restarted, err := New(Config{BindingRoot: fixture.bindings, RuntimeRoot: filepath.Join(fixture.root, "runtime"), WorktreeRoot: fixture.worktrees, ExtensionsDir: fixture.extensions, Launcher: launcher, IdleTTL: time.Hour})
+	restarted, err := New(Config{BindingRoot: fixture.bindings, RuntimeRoot: filepath.Join(fixture.root, "runtime"), WorktreeRoot: fixture.worktrees, ExtensionsDir: fixture.extensions, Launcher: launcher, InternalToken: "test-internal-ide-token", IdleTTL: time.Hour})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,9 +302,12 @@ func newFixture(t *testing.T) fixture {
 		}
 	}
 	launcher := &fakeLauncher{}
-	value, err := New(Config{BindingRoot: bindings, RuntimeRoot: filepath.Join(root, "runtime"), WorktreeRoot: worktrees, ExtensionsDir: extensions, Launcher: launcher, IdleTTL: time.Hour})
+	value, err := New(Config{BindingRoot: bindings, RuntimeRoot: filepath.Join(root, "runtime"), WorktreeRoot: worktrees, ExtensionsDir: extensions, Launcher: launcher, InternalToken: "test-internal-ide-token", IdleTTL: time.Hour})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, err := New(Config{BindingRoot: bindings, RuntimeRoot: filepath.Join(root, "runtime"), WorktreeRoot: worktrees, ExtensionsDir: extensions, Launcher: launcher}); err == nil {
+		t.Fatal("expected New to fail closed when InternalToken is empty")
 	}
 	t.Cleanup(func() { _ = value.Close() })
 	return fixture{host: value, launcher: launcher, root: root, bindings: bindings, worktrees: worktrees, extensions: extensions}
@@ -339,6 +343,7 @@ func serve(t *testing.T, handler http.Handler, path, user, lease string) *httpte
 	request.Header.Set("X-Fusion-Attempt", strconv.Itoa(route.attempt))
 	request.Header.Set("X-Fusion-User-ID", user)
 	request.Header.Set("X-Fusion-Lease-ID", lease)
+	request.Header.Set("X-Fusion-IDE-Token", "test-internal-ide-token")
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
 	return recorder

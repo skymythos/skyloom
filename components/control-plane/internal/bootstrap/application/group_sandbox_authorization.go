@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"os"
 	"strconv"
 	"time"
 
@@ -102,11 +103,15 @@ func newGroupSandboxes(f foundation, s services, x *execution, c collabLayer, ma
 			Limits:   map[string]string{"cpu": strconv.Itoa(resources.CPULimitMillis) + "m", "memory": strconv.Itoa(resources.MemoryLimitMiB) + "Mi"},
 		},
 	}
+	tokenKey := []byte(os.Getenv("FUSION_SANDBOX_TOKEN_KEY"))
 	return runtime.New(runtime.Config{Repository: repository, Provider: x.groupSandboxes,
-		Authorization: groupSandboxAuthorization{groups: s.knowledge.groupChat, principals: f.identity.service},
-		Cleanup:       groupSandboxCleaner{pool: f.stores.postgresPool, groups: s.knowledge.groupChat, materials: materials, bodies: s.knowledge.sources, works: c.late.automatic.repo, reports: reports},
-		Activity:      groupSandboxActivity{provider: x.groupSandboxes, load: repository.Read}, Runtime: config,
-		IdleTimeout: time.Duration(f.opts.DevelopmentEnvironmentIdleDefault) * time.Minute,
+		Authorization:  groupSandboxAuthorization{groups: s.knowledge.groupChat, principals: f.identity.service},
+		Cleanup:        groupSandboxCleaner{pool: f.stores.postgresPool, groups: s.knowledge.groupChat, materials: materials, bodies: s.knowledge.sources, works: c.late.automatic.repo, reports: reports},
+		Activity:       groupSandboxActivity{provider: x.groupSandboxes, load: repository.Read, daemonTokenKey: tokenKey},
+		SecretLeases:   x.managedRoleSecretLeases,
+		DaemonTokenKey: tokenKey,
+		Runtime:        config,
+		IdleTimeout:    time.Duration(f.opts.DevelopmentEnvironmentIdleDefault) * time.Minute,
 	})
 }
 

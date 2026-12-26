@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -387,7 +388,7 @@ func (authenticator *StaticBearerAuthenticator) LoginHandler() http.Handler {
 		authenticator.sessionsMu.Unlock()
 		http.SetCookie(writer, &http.Cookie{
 			Name: browserSessionCookie, Value: sessionID, Path: "/", Expires: expiresAt, MaxAge: int((12 * time.Hour).Seconds()),
-			HttpOnly: true, Secure: request.TLS != nil, SameSite: http.SameSiteStrictMode,
+			HttpOnly: true, Secure: ShouldUseSecureCookie(request), SameSite: http.SameSiteStrictMode,
 		})
 		writer.WriteHeader(http.StatusNoContent)
 	})
@@ -404,9 +405,16 @@ func (authenticator *StaticBearerAuthenticator) LogoutHandler() http.Handler {
 			delete(authenticator.sessions, cookie.Value)
 			authenticator.sessionsMu.Unlock()
 		}
-		clearBrowserSessionCookie(writer, request.TLS != nil)
+		clearBrowserSessionCookie(writer, ShouldUseSecureCookie(request))
 		writer.WriteHeader(http.StatusNoContent)
 	})
+}
+
+func ShouldUseSecureCookie(r *http.Request) bool {
+	if r != nil && (r.TLS != nil || strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https")) {
+		return true
+	}
+	return !strings.EqualFold(strings.TrimSpace(os.Getenv("FUSION_ALLOW_INSECURE_COOKIE")), "true")
 }
 
 func clearBrowserSessionCookie(writer http.ResponseWriter, secure bool) {

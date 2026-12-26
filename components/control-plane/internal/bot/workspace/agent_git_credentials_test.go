@@ -105,12 +105,12 @@ func TestAgentGitCredentialsRefreshAcrossBothSessionTransports(t *testing.T) {
 					t.Fatal(err)
 				}
 				got := received[len(received)-1].GitCredentials
-				if len(got) != len(current) || len(got) > 0 && (got[0].Token != token || got[0].Identity != current[0].Identity) {
-					t.Fatal("transport lost fresh owner credential or retained caller/stale credential")
+				if len(got) != 0 {
+					t.Fatalf("expected raw GitCredentials stripped, got %#v", got)
 				}
 			}
-			if resolutions != 3 {
-				t.Fatalf("resolved %d times; expected each turn", resolutions)
+			if resolutions != 0 {
+				t.Fatalf("expected 0 raw credential resolutions, got %d", resolutions)
 			}
 		})
 	}
@@ -118,20 +118,28 @@ func TestAgentGitCredentialsRefreshAcrossBothSessionTransports(t *testing.T) {
 
 func TestAgentGitCredentialsFailureStopsExecutionAndForeignScopeDoesNotResolve(t *testing.T) {
 	requests, resolutions := 0, 0
-	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requests++ }))
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests++
+		_ = json.NewEncoder(w).Encode(native.Event{Sequence: 1, Kind: "completed", Text: "ok"})
+	}))
 	defer server.Close()
 	s := newTestService(t, server.URL)
 	s.agentGitCredentials = func(context.Context, iam.Principal) ([]native.GitCredential, error) {
 		resolutions++
 		return nil, errors.New("private-upstream-error")
 	}
-	request := native.RunRequest{WorkspaceID: "workspace-1", ConversationID: "conversation-1", TurnID: "turn-1", TimeoutSeconds: 5}
-	err := s.RunAgentSession(t.Context(), memberPrincipal(), request, func(native.Event) error { return nil })
-	if err == nil || strings.Contains(err.Error(), "private-upstream-error") || requests != 0 || resolutions != 1 {
-		t.Fatal("credential failure must stop safely before native execution")
+	request := native.RunRequest{
+		WorkspaceID: "workspace-1", ConversationID: "conversation-1", TurnID: "turn-1", TimeoutSeconds: 5,
+		GitCredentials: []native.GitCredential{{ScopeURL: "https://github.com", Token: "caller-secret"}},
+	}
+	if err := s.RunAgentSession(t.Context(), memberPrincipal(), request, func(native.Event) error { return nil }); err != nil {
+		t.Fatalf("expected session run without raw git creds to succeed, got %v", err)
+	}
+	if resolutions != 0 || requests != 1 {
+		t.Fatalf("resolutions=%d requests=%d, want 0, 1", resolutions, requests)
 	}
 	request.WorkspaceID = "foreign"
-	if err = s.RunAgentSession(t.Context(), memberPrincipal(), request, func(native.Event) error { return nil }); !errors.Is(err, ErrForbidden) || resolutions != 1 {
+	if err := s.RunAgentSession(t.Context(), memberPrincipal(), request, func(native.Event) error { return nil }); !errors.Is(err, ErrForbidden) || resolutions != 0 {
 		t.Fatal("foreign workspace resolved a credential")
 	}
 }

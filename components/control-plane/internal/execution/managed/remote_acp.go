@@ -210,7 +210,6 @@ func prepareShimProcessRequest(ctx context.Context, opts RemoteACPOptions) (e2bc
 	if err != nil {
 		return e2bclient.StartProcessRequest{}, nil, err
 	}
-	stageGitCLIEnv(opts.Git, opts.GitAuthHeader, opts.Node.Materialize, envs)
 	applyDeepSeekForwardEnv(runtimeID, opts, envs)
 	cmd, args, err := resolveShimCommand(opts, runtimeID)
 	if err != nil {

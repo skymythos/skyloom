@@ -26,8 +26,9 @@ const Prefix = "/api/v1/chat/project-ide/"
 const runtimePrefix = "/internal/v1/project-ide/"
 
 type Runtime struct {
-	BaseURL    string
-	Generation uint64
+	BaseURL     string
+	Generation  uint64
+	BearerToken string
 }
 type Config struct {
 	ResolveRuntime       func(context.Context, iam.Principal) (Runtime, error)
@@ -189,6 +190,9 @@ func setRuntimeHeaders(r *http.Request, p iam.Principal, rt Runtime, sc scope, h
 	r.Header.Set("X-Fusion-Runtime-Generation", strconv.FormatUint(rt.Generation, 10))
 	r.Header.Set("X-Fusion-Public-Prefix", publicPath(sc))
 	r.Header.Set("X-Fusion-Public-Host", host)
+	if rt.BearerToken != "" {
+		r.Header.Set("Authorization", "Bearer "+rt.BearerToken)
+	}
 }
 func publicPath(sc scope) string {
 	return Prefix + "workspaces/" + url.PathEscape(sc.workspace) + "/conversations/" + url.PathEscape(sc.conversation) + "/"

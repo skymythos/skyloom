@@ -119,6 +119,7 @@ type Config struct {
 	PersonalProviderModels       PersonalProviderModelStore
 	RunnerImage                  string
 	TaskCLIURL                   string
+	LLMProxyBaseURL              string
 	RunnerTokenKey               []byte
 	Repository                   recordRepository
 	Recoveries                   recovery.Store
@@ -229,6 +230,7 @@ type Manager struct {
 	planFlow                     FlowPlanResolver
 	authorizeFlow                FlowPlanAuthorizer
 	taskCLIURL                   string
+	llmProxyBaseURL              string
 	knowledgeBaseURL             string
 	platformCLIURL               string
 	signPlatformCLIToken         func(context.Context, CreateRequest, string, int, KnowledgeResolution) (string, error)

@@ -24,5 +24,11 @@ func (r conversationRuntimeResolver) resolve(ctx context.Context, principal iden
 	if resolveErr != nil {
 		return conversationworkspace.RuntimeAccess{}, conversationworkspace.ErrUnavailable
 	}
-	return conversationworkspace.RuntimeAccess{RuntimeEndpoint: conversationworkspace.RuntimeEndpoint{BaseURL: baseURL, Generation: generation}}, nil
+	var bearer string
+	if tokens, ok := r.development.(interface {
+		DaemonBearerToken(context.Context, identity.Principal, uint64) string
+	}); ok {
+		bearer = tokens.DaemonBearerToken(ctx, principal, generation)
+	}
+	return conversationworkspace.RuntimeAccess{RuntimeEndpoint: conversationworkspace.RuntimeEndpoint{BaseURL: baseURL, Generation: generation, BearerToken: bearer}}, nil
 }

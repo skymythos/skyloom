@@ -221,9 +221,9 @@ func (r taskRuntimeResolvers) resolveTaskKnowledge(ctx context.Context, request 
 	var binding knowledge.TaskBinding
 	var err error
 	if request.KnowledgeSnapshotID == "" {
-		binding, err = r.knowledge.BindTaskAccess(ctx, r.knowledgeSigner, appknowledge.TaskPrincipal(principal), taskID, request.WorkspaceID, 30*24*time.Hour, request.KnowledgeBaseIDs...)
+		binding, err = r.knowledge.BindTaskAccess(ctx, r.knowledgeSigner, appknowledge.TaskPrincipal(principal), taskID, request.WorkspaceID, 2*time.Hour, request.KnowledgeBaseIDs...)
 	} else {
-		binding, err = r.knowledge.RefreshTaskAccess(ctx, r.knowledgeSigner, appknowledge.TaskPrincipal(principal), taskID, request.WorkspaceID, request.KnowledgeSnapshotID, request.KnowledgeSnapshotSHA256, 30*24*time.Hour, request.KnowledgeBaseIDs...)
+		binding, err = r.knowledge.RefreshTaskAccess(ctx, r.knowledgeSigner, appknowledge.TaskPrincipal(principal), taskID, request.WorkspaceID, request.KnowledgeSnapshotID, request.KnowledgeSnapshotSHA256, 2*time.Hour, request.KnowledgeBaseIDs...)
 	}
 	scopeID := request.ProjectID
 	if strings.TrimSpace(scopeID) == "" {
@@ -286,7 +286,7 @@ func (r taskRuntimeResolvers) signPlatformCLIToken(
 			claims.OrganizationID = appknowledge.TaskPrincipal(principal).OrganizationForWorkspace(request.WorkspaceID)
 		}
 	}
-	return r.platformCLISigner.Sign(claims, 30*24*time.Hour)
+	return r.platformCLISigner.Sign(claims, 2*time.Hour)
 }
 
 func (r taskRuntimeResolvers) resolveArtifactConfiguration(ctx context.Context, request remotetask.CreateRequest, taskID string, selection artifactruntime.Selection) (artifactruntime.Payload, error) {

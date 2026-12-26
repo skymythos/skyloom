@@ -82,6 +82,9 @@
 {{- range .Values.controlPlane.extraEnv -}}
 {{- if has .name (list "FUSION_OIDC_ENABLED" "FUSION_OIDC_ISSUER" "FUSION_OIDC_CLIENTS_JSON" "FUSION_OIDC_ALLOW_INSECURE_HTTP") -}}{{- fail "controlPlane.extraEnv 不得覆盖 OIDC；请使用 oidcProvider" -}}{{- end -}}
 {{- if hasPrefix "FUSION_MAAS_" .name -}}{{- fail "controlPlane.extraEnv 不得覆盖内置 MaaS；请使用 maas" -}}{{- end -}}
+{{- if has .name (list "FUSION_INTERNAL_GATEWAY_LISTEN" "FUSION_INTERNAL_PREVIEW_RESOLVE_LISTEN" "FUSION_GATEWAY_SERVICE_TOKEN" "FUSION_PREVIEW_RESOLVE_TOKEN" "FUSION_EGRESS_GATEWAY_URL" "FUSION_EXCLUDE_PUBLIC_INTERNAL_ROUTES") -}}
+{{- fail "controlPlane.extraEnv 不得覆盖内部网关监听或令牌配置；请使用 gateway" -}}
+{{- end -}}
 {{- if has .name (list "FUSION_IM_TRANSPORT_ENDPOINT" "FUSION_IM_TRANSPORT_TOKEN" "FUSION_IM_TRANSPORT_ADDRESS") -}}
 {{- fail "controlPlane.extraEnv 不得覆盖 IM transport 配置；请使用 gateway.imTransport" -}}
 {{- end -}}

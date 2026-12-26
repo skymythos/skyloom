@@ -189,6 +189,7 @@ func newRemoteTaskConfig(in executionInputs, broker sandboxruntime.SecretLeaseBr
 		RunnerRelayEndpoint: in.opts.SandboxRunnerRelay,
 		InstallationID:      sandboxruntime.InstallationID(in.opts.SandboxInstallationID), TemplateRef: sandboxes.templateRef, SecretLeases: broker,
 		GitProxyAddress:             endpoints.taskProxyAddress,
+		LLMProxyBaseURL:             "http://" + endpoints.taskProxyAddress,
 		GitCloneDNSOverHTTPS:        in.opts.GitCloneDNSOverHTTPS,
 		Repository:                  in.taskRepository,
 		Recoveries:                  in.recoveryCommands,

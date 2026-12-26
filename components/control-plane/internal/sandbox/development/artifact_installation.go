@@ -184,6 +184,13 @@ func (service *Service) requestOwnedRuntimeJSON(ctx context.Context, principal i
 	request.Header.Set("X-Forwarded-User", principal.SubjectID)
 	request.Header.Set("X-Fusion-Runtime-Generation", strconv.FormatUint(generation, 10))
 	request.Header.Set("Content-Type", "application/json")
+	if service.repository != nil {
+		if record, recErr := service.repository.GetPersonalEnvironment(ctx, principal.SubjectID); recErr == nil {
+			if tok := service.daemonToken("dev-"+record.ID, generation); tok != "" {
+				request.Header.Set("Authorization", "Bearer "+tok)
+			}
+		}
+	}
 	client := service.artifactInstallationClient
 	if client == nil {
 		client = safehttp.CloneWithTimeout(nil, 45*time.Second, true)

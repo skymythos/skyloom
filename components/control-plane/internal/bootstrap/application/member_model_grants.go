@@ -137,6 +137,9 @@ func cancelMemberExecution(access runtimeAccess, userID, workspaceID, conversati
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("X-Forwarded-User", userID)
 	request.Header.Set("X-Fusion-Runtime-Generation", strconv.FormatUint(access.Generation, 10))
+	if access.BearerToken != "" {
+		request.Header.Set("Authorization", "Bearer "+access.BearerToken)
+	}
 	client := safehttp.NewWithHeaderTimeout(2*time.Second, 2*time.Second, true)
 	response, err := client.Do(request)
 	if err == nil {

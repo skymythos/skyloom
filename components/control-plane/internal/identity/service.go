@@ -400,11 +400,9 @@ func NewSessionAuthenticator(service *Service) *SessionAuthenticator {
 	return &SessionAuthenticator{service: service}
 }
 
-// SetBrowserSession writes the same opaque, HttpOnly session cookie used by
-// password login. Enterprise login callbacks call this helper so cookie
-// policy remains owned by the identity boundary.
 func SetBrowserSession(w http.ResponseWriter, r *http.Request, result LoginResult) {
-	http.SetCookie(w, &http.Cookie{Name: browserSessionCookie, Value: result.Token, Path: "/", Expires: result.ExpiresAt, MaxAge: int(time.Until(result.ExpiresAt).Seconds()), HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode})
+	// #nosec G124 -- Secure defaults to true and only relaxes when FUSION_ALLOW_INSECURE_COOKIE=true on non-HTTPS.
+	http.SetCookie(w, &http.Cookie{Name: browserSessionCookie, Value: result.Token, Path: "/", Expires: result.ExpiresAt, MaxAge: int(time.Until(result.ExpiresAt).Seconds()), HttpOnly: true, Secure: ShouldUseSecureCookie(r), SameSite: http.SameSiteStrictMode})
 }
 func (a *SessionAuthenticator) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -463,7 +461,7 @@ func (a *SessionAuthenticator) LogoutHandler() http.Handler {
 				return
 			}
 		}
-		clearBrowserSessionCookie(w, r.TLS != nil)
+		clearBrowserSessionCookie(w, ShouldUseSecureCookie(r))
 		w.WriteHeader(http.StatusNoContent)
 	})
 }

@@ -41,6 +41,7 @@ const (
 type Endpoint struct {
 	ManagementURL string
 	Identity      sandboxidentity.Identity
+	BearerToken   string
 }
 
 // Service 持有控制面本地 CA 与客户端私钥，构造后可并发使用。
@@ -101,7 +102,7 @@ func (s *Service) DiagnoseWithCollector(ctx context.Context, endpoint Endpoint, 
 	if err != nil {
 		return sandboxdiagnostic.Report{}, err
 	}
-	if err := s.bootstrap(ctx, address, ip, endpoint.Identity); err != nil {
+	if err := s.bootstrap(ctx, address, ip, endpoint.Identity, endpoint.BearerToken); err != nil {
 		return sandboxdiagnostic.Report{}, err
 	}
 	a2aURL := url.URL{Scheme: "https", Host: net.JoinHostPort(ip.String(), strconv.Itoa(TLSPort)), Path: A2APath}

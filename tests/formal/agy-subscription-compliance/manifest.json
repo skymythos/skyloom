@@ -1,6 +1,6 @@
 {
   "id": "agy-subscription-compliance",
-  "sync_commit": "40c0ed5d87299873c2900ac1a8053b3850e8a175",
+  "sync_commit": "c30d461c022a8c7ef6b548faf61fd550cab385eb",
   "specs": [
     {
       "engine": "tlc",
@@ -36,7 +36,7 @@
     "components/console/web/src/components/native-terminal-drawer.tsx": "bdd65018218383bb5aeea39c8a4575e6fa8a5c6de374c12a566a8642c69600c9",
     "components/console/web/src/lib/skybot-subscriptions.ts": "666c38115f6b3870e3f9f729193d7ec3c7ed7ade7b1d5d66d3ca11eef6aad7e9",
     "components/control-plane/internal/bootstrap/application/skybot_subscriptions_test.go": "fa46187c3045329f439b840e9ee8438305d7210849d01bb5c8f01d4a4b3bca90",
-    "components/control-plane/internal/bootstrap/skybot/subscriptions.go": "d82f529d91c421c70771656cc353687e21eb45002e2a7280304561eb6575ba6b",
+    "components/control-plane/internal/bootstrap/skybot/subscriptions.go": "535770fa22cb9a200808190add8a67bb0a5253f4252ea4df29dc6bc6749826f4",
     "components/control-plane/internal/bot/chat/sandbox_subscription.go": "b9dd5cae639f0f6524791e7ec12139ff4999db652048d32fe9d49b61fa1ad7e5",
     "components/control-plane/internal/bot/chat/sandbox_wake_intake.go": "24430ded4c494380a9c24981cc4f6fe02b935d83011e5e0ac4f58e3b83ef3bcf",
     "contracts/agentbot/v1/subscription.go": "43eac52dd567458cdfcf3725623853c0761279a89620759cc70a415336a863e3",

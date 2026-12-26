@@ -102,7 +102,7 @@ func TestStartInternalGitProxyRoutesSessionCapabilitiesAndGit(t *testing.T) {
 	server, err := startInternalGitProxy(life, func() { t.Error("stop called") }, address, registry, func(writer http.ResponseWriter, _ *http.Request) {
 		gitCalls.Add(1)
 		_, _ = writer.Write([]byte("git"))
-	})
+	}, nil)
 	if err != nil {
 		t.Fatalf("start internal Git proxy: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestStartInternalGitProxyRoutesSessionCapabilitiesAndGit(t *testing.T) {
 
 func TestStartInternalGitProxyReportsListenFailure(t *testing.T) {
 	life := newLifecycle()
-	_, err := startInternalGitProxy(life, func() {}, busyAddress(t), nil, func(http.ResponseWriter, *http.Request) {})
+	_, err := startInternalGitProxy(life, func() {}, busyAddress(t), nil, func(http.ResponseWriter, *http.Request) {}, nil)
 	_ = requireLarkStartupFailure(t, err, 2, "listen for internal session capabilities")
 	requireBackground(t, life)
 }

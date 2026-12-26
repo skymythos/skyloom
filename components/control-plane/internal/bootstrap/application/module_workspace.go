@@ -20,6 +20,8 @@ import (
 	remotetask "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/task/orchestration"
 	gitconnector "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/connector/git"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/conversationpg"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/gitproxy"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
 	identity "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/knowledge"
 	personalmemory "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/memory/personal"
@@ -87,6 +89,8 @@ type workspaceDeps struct {
 	runtime            agentruntime.Runtime
 	conversationStore  *conversationpg.PostgresStore
 	managedE2B         *managedE2BRuntime
+	modelProxy         *managed.ModelProxy
+	gitProxy           *gitproxy.Proxy
 }
 
 // workspaceModule 是工作区装配出的、后面段落要用的服务。

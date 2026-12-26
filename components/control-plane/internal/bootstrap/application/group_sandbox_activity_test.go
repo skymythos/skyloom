@@ -15,6 +15,7 @@ import (
 
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/group"
 	sandbox "github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/lifecycle"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/security/sandboxtoken"
 )
 
 type groupActivityProvider struct {
@@ -41,9 +42,11 @@ func testGroupActivity(provider *groupActivityProvider) groupSandboxActivity {
 
 func TestGroupSandboxActivityUsesLifecycleGenerationAndMatchedHandle(t *testing.T) {
 	t.Parallel()
+	tokenKey := []byte("0123456789abcdef0123456789abcdef")
+	wantBearer := "Bearer " + sandboxtoken.DeriveDaemonToken(tokenKey, "group", "environment-a", 23)
 	for _, active := range []bool{false, true} {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Method != http.MethodGet || r.URL.Path != "/internal/v1/runtime-activity" || r.Header.Get("X-Fusion-Group-Id") != "group-a" || r.Header.Get("X-Forwarded-User") != "group-a" || r.Header.Get("X-Fusion-Runtime-Generation") != "23" {
+			if r.Method != http.MethodGet || r.URL.Path != "/internal/v1/runtime-activity" || r.Header.Get("X-Fusion-Group-Id") != "group-a" || r.Header.Get("X-Forwarded-User") != "group-a" || r.Header.Get("X-Fusion-Runtime-Generation") != "23" || r.Header.Get("Authorization") != wantBearer {
 				t.Errorf("wrong activity request: %s %s %v", r.Method, r.URL.Path, r.Header)
 			}
 			if _, err := fmt.Fprintf(w, `{"active":%t,"lastActivityAt":"2026-11-06T00:00:00Z"}`, active); err != nil {
@@ -55,6 +58,7 @@ func TestGroupSandboxActivityUsesLifecycleGenerationAndMatchedHandle(t *testing.
 		provider := &groupActivityProvider{handles: []sandbox.Handle{{ID: "other", TaskID: "other-environment"}, {ID: "chosen", TaskID: "environment-a"}}, status: sandbox.Status{Ready: true, Phase: sandbox.PhaseRunning, PodIP: host, ObservedGeneration: 999}}
 		activity := testGroupActivity(provider)
 		activity.port = int32(number)
+		activity.daemonTokenKey = tokenKey
 		result, err := activity.ActiveExecutions(t.Context(), "group-a", "environment-a")
 		server.Close()
 		if err != nil || result != active || provider.got.ID != "chosen" {

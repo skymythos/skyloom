@@ -193,6 +193,7 @@ spec:
             - serve
             - --role=ingress
             - --ingress-listen=:{{ $ingPort }}
+            - --control-plane-url={{ printf "http://fusion-control-plane.%s.svc:8087" .Release.Namespace }}
             {{- if .Values.gateway.ingress.consoleHost }}
             - --console-host={{ .Values.gateway.ingress.consoleHost }}
             {{- end }}
@@ -209,6 +210,11 @@ spec:
               containerPort: {{ $ingPort }}
           env:
             - name: FUSION_PREVIEW_SIGNING_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $ingSecret | quote }}
+                  key: preview-signing-key
+            - name: FUSION_PREVIEW_RESOLVE_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: {{ $ingSecret | quote }}
@@ -273,4 +279,18 @@ spec:
         - podSelector:
             matchLabels:
               fusion.io/e2b-sandbox: "true"
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fusion-control-plane
+      ports:
+        - protocol: TCP
+          port: 8087
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: sandbox-system
+      ports:
+        - protocol: TCP
+          port: 7788
 {{- end }}

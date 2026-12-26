@@ -23,8 +23,41 @@ func TestNetworkPolicyAllowsOnlyGatewayRunnerIngress(t *testing.T) {
 		t.Fatalf("Gateway ingress ports = %#v", ports)
 	}
 	egress := spec["egress"].([]any)
-	if len(egress) != 1 || len(egress[0].(map[string]any)) != 0 {
-		t.Fatalf("egress = %#v; want one unrestricted direct-egress rule", egress)
+	foundPublicIPBlock := false
+	for _, rawRule := range egress {
+		ruleMap := rawRule.(map[string]any)
+		if len(ruleMap) == 0 {
+			t.Fatalf("egress contains unrestricted allow-all rule: %#v", egress)
+		}
+		toList, ok := ruleMap["to"].([]any)
+		if !ok {
+			continue
+		}
+		for _, target := range toList {
+			ipBlock, ok := target.(map[string]any)["ipBlock"].(map[string]any)
+			if !ok || ipBlock["cidr"] != "0.0.0.0/0" {
+				continue
+			}
+			foundPublicIPBlock = true
+			if len(ipBlock["except"].([]string)) == 0 {
+				t.Fatal("public ipBlock must exclude private and metadata CIDRs")
+			}
+		}
+	}
+	if !foundPublicIPBlock {
+		t.Fatalf("egress = %#v; want restricted public IPv4 ipBlock", egress)
+	}
+}
+
+func TestNonTaskPurposesExcludeSandboxGatewayIngress(t *testing.T) {
+	devLabels := map[string]string{taskIDLabel: "dev-1", installationIDLabel: "fusion-local", "fusion.io/user-id": "user-1"}
+	groupLabels := map[string]string{taskIDLabel: "group-1", installationIDLabel: "fusion-local", PurposeLabel: string(sandbox.PurposeGroup)}
+	for _, labels := range []map[string]string{devLabels, groupLabels} {
+		obj := NetworkPolicyObject("np", labels, sandbox.NetworkIntent{EgressPolicy: sandbox.EgressAllowAll})
+		ingress := obj["spec"].(map[string]any)["ingress"].([]any)
+		if len(ingress) != 0 {
+			t.Fatalf("expected no sandbox-gateway ingress for labels=%#v, got %#v", labels, ingress)
+		}
 	}
 }
 

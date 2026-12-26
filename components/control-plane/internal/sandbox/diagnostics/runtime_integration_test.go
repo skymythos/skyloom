@@ -53,7 +53,7 @@ func TestRealRuntimeBootstrap(t *testing.T) {
 	server.StartTLS()
 	defer server.Close()
 	address, _ := url.Parse(management.URL + sandboxidentity.BootstrapPath)
-	if err := service.bootstrap(t.Context(), address, net.ParseIP("127.0.0.1"), identity); err != nil {
+	if err := service.bootstrap(t.Context(), address, net.ParseIP("127.0.0.1"), identity, ""); err != nil {
 		t.Fatal(err)
 	}
 	report, err := service.invoke(t.Context(), server.URL, identity, fixtureRequest())

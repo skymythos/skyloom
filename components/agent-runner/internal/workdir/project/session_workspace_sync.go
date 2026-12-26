@@ -47,6 +47,12 @@ func validRepositorySyncRequest(value sessionCloneRequest) bool {
 	if !ok || kind != "https" && kind != "http" || !validCloneCredentials(kind, value.Username, value.Token) {
 		return false
 	}
+	if value.ProxyURL != "" {
+		_, proxyKind, _, proxyOK := validateCloneRemote(value.ProxyURL)
+		if !proxyOK || (proxyKind != "http" && proxyKind != "https") {
+			return false
+		}
+	}
 	return validSessionIdentifier(value.WorkspaceID) && validSessionIdentifier(value.ProjectID) && value.ConversationID == "" &&
 		validCloneDirectory(value.Directory) && (value.Branch == "" || api.ValidGitBranch(value.Branch))
 }
@@ -92,7 +98,11 @@ func syncRemoteBranch(ctx context.Context, reader *trustedRepositoryReader, valu
 	if value.Branch == "" {
 		branches = []string{"main", "master"}
 	}
-	args := append([]string{"ls-remote", "--heads", "--", value.URL}, branches...)
+	fetchURL := value.URL
+	if value.ProxyURL != "" {
+		fetchURL = value.ProxyURL
+	}
+	args := append([]string{"ls-remote", "--heads", "--", fetchURL}, branches...)
 	output, err := runRepositorySyncNetwork(ctx, reader, value, header, args)
 	if err != nil {
 		return "", err
@@ -101,7 +111,7 @@ func syncRemoteBranch(ctx context.Context, reader *trustedRepositoryReader, valu
 	if err != nil {
 		return "", err
 	}
-	_, err = runRepositorySyncNetwork(ctx, reader, value, header, []string{"fetch", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--", value.URL, "+refs/heads/" + branch + ":refs/remotes/origin/" + branch})
+	_, err = runRepositorySyncNetwork(ctx, reader, value, header, []string{"fetch", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--", fetchURL, "+refs/heads/" + branch + ":refs/remotes/origin/" + branch})
 	return branch, err
 }
 

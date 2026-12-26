@@ -689,7 +689,7 @@ class ChartTests(unittest.TestCase):
         self.assertEqual(volume['secret']['secretName'], 'fusion-knowledge-s3')
         self.assertEqual({i['key'] for i in volume['secret']['items']}, {'access-key', 'secret-key'})
         ingress = objects['NetworkPolicy', 'fusion-ministack']['spec']['ingress'][0]['from']
-        self.assertIn({'podSelector': {'matchLabels': {'fusion.io/sandbox-purpose': 'agent-run'}}}, ingress)
+        self.assertNotIn({'podSelector': {'matchLabels': {'fusion.io/sandbox-purpose': 'agent-run'}}}, ingress)
         wait = next(c for c in cp(objects)['initContainers'] if c['name'] == 'wait-for-ministack-buckets')
         self.assertIn({'name': 'ARTIFACT_BUCKET', 'value': 'fusion-artifacts'}, wait['env'])
         self.assertIn('os.environ["ARTIFACT_BUCKET"]', wait['args'][0])
@@ -719,7 +719,7 @@ class ChartTests(unittest.TestCase):
         self.assertEqual(env['FUSION_AUTOMATION_SANDBOXES_PER_WORKSPACE'], '4')
         self.assertEqual(env['FUSION_AUTOMATION_ARTIFACT_BUCKET'], 'fusion-artifacts')
         self.assertTrue(any(v['name'] == 'automation-artifacts' for v in cp(objects)['volumes']))
-        self.assertIn('agent-run', json.dumps(objects['NetworkPolicy', 'fusion-ministack']))
+        self.assertNotIn('agent-run', json.dumps(objects['NetworkPolicy', 'fusion-ministack']))
 
     def test_automation_artifacts_reuse_existing_storage(self):
         def artifact_env(objects):
@@ -955,6 +955,8 @@ class ChartTests(unittest.TestCase):
         self.assertEqual(ing_pod['securityContext']['runAsUser'], 65532)
         ing_netpol = objects[('NetworkPolicy', 'fusion-gateway-ingress')]['spec']
         self.assertNotIn('8086', json.dumps(ing_netpol['egress']))
+        self.assertIn('8087', json.dumps(ing_netpol['egress']))
+        self.assertIn('7788', json.dumps(ing_netpol['egress']))
         self.assertNotIn('5432', json.dumps(ing_netpol['egress']))
         self.assertNotIn('0.0.0.0/0', json.dumps(ing_netpol['egress']))
         self.assertIn('-development-sandbox-provider=e2b', cp(objects)['containers'][0]['args'])
@@ -1358,7 +1360,8 @@ class ChartTests(unittest.TestCase):
         self.assertNotIn({}, netpol['egress'])
         self.assertIn({'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'kube-system'}}}, netpol['egress'][0]['to'])
         self.assertIn({'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'fusion-control-plane'}}}, netpol['egress'][1]['to'])
-        self.assertIn({'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'fusion-ministack'}}}, netpol['egress'][1]['to'])
+        self.assertEqual(netpol['egress'][1]['ports'], [{'protocol': 'TCP', 'port': 8080}])
+        self.assertNotIn('fusion-ministack', json.dumps(netpol['egress']))
         self.assertEqual(netpol['egress'][2]['to'][0]['ipBlock']['cidr'], '0.0.0.0/0')
         except_cidrs = netpol['egress'][2]['to'][0]['ipBlock']['except']
         for expected_cidr in ('10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.168.0.0/16', '169.254.169.254/32', '169.254.170.2/32'):
@@ -1375,7 +1378,7 @@ class ChartTests(unittest.TestCase):
             },
         })
         custom_netpol = custom_egress[('NetworkPolicy', 'fusion-e2b-sandbox')]['spec']
-        self.assertIn({'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'llm-gateway'}}}, custom_netpol['egress'][1]['to'])
+        self.assertIn({'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'llm-gateway'}}}, custom_netpol['egress'][2]['to'])
         self.assertNotIn('fusion-mcp-gateway', json.dumps(netpol['egress']))
         mcp_enabled = render({
             'sandbox': {'taskProvider': {'type': 'e2b'}},
@@ -1397,9 +1400,9 @@ class ChartTests(unittest.TestCase):
             mcp_netpol['egress'],
         )
         self.assertNotIn('fusion-lark-mcp', json.dumps(mcp_netpol['egress']))
-        self.assertIn({'podSelector': {'matchLabels': {'fusion.io/e2b-sandbox': 'true'}}},
-                      enabled[('NetworkPolicy', 'fusion-ministack')]['spec']['ingress'][0]['from'])
-        protected_targets = ('fusion-postgresql', 'fusion-greptimedb') if HAS_GREPTIME_BUNDLE else ('fusion-postgresql',)
+        self.assertNotIn({'podSelector': {'matchLabels': {'fusion.io/e2b-sandbox': 'true'}}},
+                         enabled[('NetworkPolicy', 'fusion-ministack')]['spec']['ingress'][0]['from'])
+        protected_targets = ('fusion-postgresql', 'fusion-greptimedb', 'fusion-ministack') if HAS_GREPTIME_BUNDLE else ('fusion-postgresql', 'fusion-ministack')
         for protected in protected_targets:
             self.assertNotIn('e2b-sandbox', json.dumps(enabled[('NetworkPolicy', protected)]))
 
@@ -1496,13 +1499,15 @@ class ChartTests(unittest.TestCase):
         self.assertNotIn('FUSION_MCP_GATEWAY_DATABASE_URL', env_names)
         e2b_netpol = split[('NetworkPolicy', 'fusion-e2b-sandbox')]['spec']
         self.assertIn(
-            {'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'fusion-gateway-egress'}}},
-            e2b_netpol['egress'][1]['to'],
-        )
-        self.assertNotIn(
             {'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'fusion-control-plane'}}},
             e2b_netpol['egress'][1]['to'],
         )
+        self.assertEqual(e2b_netpol['egress'][1]['ports'], [{'protocol': 'TCP', 'port': 8080}])
+        self.assertIn(
+            {'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'fusion-gateway-egress'}}},
+            e2b_netpol['egress'][2]['to'],
+        )
+        self.assertEqual(e2b_netpol['egress'][2]['ports'], [{'protocol': 'TCP', 'port': 8090}])
 
         unified = render({
             'gateway': {

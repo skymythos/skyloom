@@ -52,7 +52,7 @@ func TestPublicDiagnoseFailsBeforeSendingCredentials(t *testing.T) {
 func TestMalformedAndOversizedBootstrapResponses(t *testing.T) {
 	for _, body := range []string{`{`, `{"csrPEM":"bad","proof":"zz"}`, strings.Repeat("x", maxBootstrapBytes+1)} {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(body)) }))
-		_, err := fetchCSR(t.Context(), server.Client(), server.URL, []byte("key"), sandboxidentity.Identity{Kind: "task", ID: "task-1", Generation: 1})
+		_, err := fetchCSR(t.Context(), server.Client(), server.URL, []byte("key"), sandboxidentity.Identity{Kind: "task", ID: "task-1", Generation: 1}, "")
 		server.Close()
 		if err == nil {
 			t.Fatal("invalid CSR response accepted")
@@ -60,7 +60,7 @@ func TestMalformedAndOversizedBootstrapResponses(t *testing.T) {
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusBadRequest) }))
 	defer server.Close()
-	if err := installCertificate(t.Context(), server.Client(), server.URL, []byte("public certificate")); err == nil {
+	if err := installCertificate(t.Context(), server.Client(), server.URL, []byte("public certificate"), ""); err == nil {
 		t.Fatal("failed certificate installation reported success")
 	}
 	endpoint, _ := url.Parse(server.URL)

@@ -35,6 +35,7 @@ type sessionCloneRequest struct {
 	ConversationID string `json:"conversationId"`
 	ProjectID      string `json:"projectId,omitempty"`
 	URL            string `json:"url"`
+	ProxyURL       string `json:"proxyUrl,omitempty"`
 	Branch         string `json:"branch,omitempty"`
 	Directory      string `json:"directory,omitempty"`
 	Username       string `json:"username,omitempty"`
@@ -66,6 +67,15 @@ func (handler *sessionWorkspaceHandler) clone(writer http.ResponseWriter, reques
 	if !ok || !validCloneBranch(value.Branch) || !validCloneCredentials(remoteKind, value.Username, value.Token) {
 		writeCloneError(writer, http.StatusBadRequest, "invalid")
 		return
+	}
+	cloneSource := remote
+	if value.ProxyURL != "" {
+		proxyRemote, proxyKind, _, proxyOK := validateCloneRemote(value.ProxyURL)
+		if !proxyOK || (proxyKind != "http" && proxyKind != "https") {
+			writeCloneError(writer, http.StatusBadRequest, "invalid")
+			return
+		}
+		cloneSource = proxyRemote
 	}
 	directory := value.Directory
 	if directory == "" {
@@ -174,7 +184,7 @@ func (handler *sessionWorkspaceHandler) clone(writer http.ResponseWriter, reques
 	if value.Branch != "" {
 		args = append(args, "--branch", value.Branch)
 	}
-	args = append(args, "--", remote, ".")
+	args = append(args, "--", cloneSource, ".")
 	command := exec.CommandContext(ctx, "git", args...)
 	configureCloneCancellation(command)
 	configureCloneDirectory(command, cwd, target.Name(), runtime.GOOS)
@@ -214,6 +224,15 @@ func (handler *sessionWorkspaceHandler) clone(writer http.ResponseWriter, reques
 		status, code := classifyCloneFailure(output.String())
 		writeCloneError(writer, status, code)
 		return
+	}
+	if value.ProxyURL != "" {
+		// #nosec G204 -- remote is validated by validateCloneRemote and passed after "--".
+		resetCmd := exec.CommandContext(ctx, "git", "-C", target.Name(), "remote", "set-url", "origin", "--", remote)
+		resetCmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=/nonexistent", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0"}
+		if err := resetCmd.Run(); err != nil {
+			writeCloneError(writer, http.StatusInternalServerError, "failed")
+			return
+		}
 	}
 	succeeded = true
 	writeSessionJSON(writer, http.StatusOK, sessionCloneResponse{Path: path.Join("repositories", directory)})

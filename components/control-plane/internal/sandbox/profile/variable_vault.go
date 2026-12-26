@@ -135,7 +135,11 @@ func (s *Service) splitPlainAndVaultValues(
 	scope := envVaultScope(env)
 	for _, key := range wanted {
 		val, ok := values[key]
-		if ok && val.VaultEntryID != "" && len(val.AllowedHosts) > 0 && s.secretVault != nil {
+		if ok && s.secretVault != nil && (val.VaultEntryID != "" || val.Secret || val.Binding.Secret) {
+			if val.VaultEntryID == "" {
+				missing = append(missing, key)
+				continue
+			}
 			vaultBindings = append(vaultBindings, VaultBinding{
 				Key:          key,
 				EntryID:      val.VaultEntryID,

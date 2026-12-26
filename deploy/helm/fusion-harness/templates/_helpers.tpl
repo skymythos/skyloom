@@ -7,6 +7,64 @@
 {{- define "fusion.nonPublicIPv4CIDRs" -}}
 {{- list "10.0.0.0/8" "100.64.0.0/10" "127.0.0.0/8" "169.254.0.0/16" "172.16.0.0/12" "192.168.0.0/16" | toJson -}}
 {{- end -}}
+{{- define "fusion.sandboxRestrictedEgress" -}}
+{{- $nonPublic := include "fusion.nonPublicIPv4CIDRs" . | fromJsonArray -}}
+{{- $blocked := concat $nonPublic (list "169.254.169.254/32" "169.254.170.2/32") | uniq -}}
+- to:
+  - namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: kube-system
+  ports:
+  - protocol: UDP
+    port: 53
+  - protocol: TCP
+    port: 53
+- to:
+  - podSelector:
+      matchLabels:
+        app.kubernetes.io/name: fusion-control-plane
+  ports:
+  - protocol: TCP
+    port: 8080
+  - protocol: TCP
+    port: 8082
+  - protocol: TCP
+    port: 8085
+{{- if .Values.observability.enabled }}
+- to:
+  - podSelector:
+      matchLabels:
+        app.kubernetes.io/name: fusion-otel-collector
+  ports:
+  - protocol: TCP
+    port: 4318
+{{- end }}
+{{- if .Values.mcpGateway.enabled }}
+- to:
+  - podSelector:
+      matchLabels:
+        app.kubernetes.io/name: fusion-mcp-gateway
+  ports:
+  - protocol: TCP
+    port: 8093
+{{- end }}
+{{- if and .Values.gateway.egress .Values.gateway.egress.enabled (ne (default "split" .Values.gateway.topology) "sidecar") }}
+- to:
+  - podSelector:
+      matchLabels:
+        app.kubernetes.io/name: fusion-gateway-egress
+  ports:
+  - protocol: TCP
+    port: {{ int (default 8090 .Values.gateway.egress.port) }}
+{{- end }}
+- to:
+  - ipBlock:
+      cidr: "0.0.0.0/0"
+      except:
+      {{- range $exc := $blocked }}
+      - {{ $exc | quote }}
+      {{- end }}
+{{- end -}}
 {{- define "fusion.greptimeEndpoint" -}}
 {{- default (printf "http://fusion-greptimedb.%s.svc:4000" .Release.Namespace) .Values.observability.greptimeDB.queryEndpoint -}}
 {{- end -}}

@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
+	"github.com/SkyMythos-ai/fusion-harness/libraries/security/egressauth"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/security/secretstorage"
 )
 
@@ -77,7 +79,11 @@ func attachSandboxProxyUserinfo(rawURL, sandboxID string) string {
 	}
 	sbID := strings.TrimSpace(sandboxID)
 	if sbID != "" && u.User == nil {
-		u.User = url.UserPassword(sbID, proxyAuthPasswordValue)
+		password := proxyAuthPasswordValue
+		if derived := egressauth.DeriveProxyPassword(os.Getenv("FUSION_GATEWAY_SERVICE_TOKEN"), sbID); derived != "" {
+			password = derived
+		}
+		u.User = url.UserPassword(sbID, password)
 	}
 	return u.String()
 }

@@ -186,7 +186,7 @@ func (m *Manager) applyResumeWithMaterial(ctx context.Context, runner runnerport
 	if !needed && record.Request.CreationSource == nil {
 		return runner.ApplyCommand(ctx, request)
 	}
-	spec, err := frozenRunnerV1Spec(record, m.knowledgeBaseURL)
+	spec, err := frozenRunnerV1Spec(m.proxyRecordModelBaseURL(record), m.knowledgeBaseURL)
 	if err != nil {
 		return runnerport.Execution{}, err
 	}

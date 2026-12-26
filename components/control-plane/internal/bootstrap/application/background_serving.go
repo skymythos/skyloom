@@ -25,13 +25,19 @@ func serveUntilClosed(message string, stop func(), serve func() error) {
 
 // startInternalGitProxy 监听集群内部的 Git 代理和会话能力端口，并在后台提供服务。
 // sessionMCP 为 nil 时不注册会话能力路由。
-func startInternalGitProxy(life *lifecycle, stop func(), address string, sessionMCP *sessionmcp.Registry, gitProxy http.HandlerFunc, cli ...*clibroker.Registry) (*http.Server, error) {
+func startInternalGitProxy(life *lifecycle, stop func(), address string, sessionMCP *sessionmcp.Registry, gitProxy http.HandlerFunc, cli *clibroker.Registry, extra ...http.Handler) (*http.Server, error) {
 	internalMux := http.NewServeMux()
 	if sessionMCP != nil {
 		internalMux.Handle("/internal/v1/agent-session-mcp/", sessionMCP)
 	}
-	if len(cli) > 0 && cli[0] != nil {
-		internalMux.Handle(clibroker.EndpointPrefix, cli[0])
+	if cli != nil {
+		internalMux.Handle(clibroker.EndpointPrefix, cli)
+	}
+	if len(extra) > 0 && extra[0] != nil {
+		internalMux.Handle("/internal/managed-llm/", extra[0])
+	}
+	if len(extra) > 1 && extra[1] != nil {
+		internalMux.Handle("/internal/managed-git/", extra[1])
 	}
 	internalMux.HandleFunc("/", gitProxy)
 	server := &http.Server{Addr: address, Handler: internalMux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second}

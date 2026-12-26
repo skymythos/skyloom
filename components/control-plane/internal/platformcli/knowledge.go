@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
@@ -137,6 +138,10 @@ func (h *Handler) callWorkspaceKnowledgeTool(
 		writeErrorJSON(w, http.StatusServiceUnavailable, "knowledge.unavailable")
 		return
 	}
+	if strings.TrimSpace(claims.KnowledgePolicyID) == "" || len(claims.KnowledgeBaseIDs) == 0 {
+		writeErrorJSON(w, http.StatusForbidden, "knowledge.unbound")
+		return
+	}
 	var payload map[string]any
 	if !decodeLenientOrEmptyJSON(w, r, &payload) {
 		writeErrorJSON(w, http.StatusBadRequest, "request.invalid")
@@ -144,6 +149,13 @@ func (h *Handler) callWorkspaceKnowledgeTool(
 	}
 	if payload == nil {
 		payload = map[string]any{}
+	}
+	if toolName != "knowledge_bases_list__v1" {
+		kbID, _ := payload["knowledgeBaseId"].(string)
+		if !slices.Contains(claims.KnowledgeBaseIDs, strings.TrimSpace(kbID)) {
+			writeErrorJSON(w, http.StatusForbidden, "knowledge.forbidden")
+			return
+		}
 	}
 	args, err := json.Marshal(payload)
 	if err != nil {
@@ -162,7 +174,36 @@ func (h *Handler) callWorkspaceKnowledgeTool(
 		writeErrorJSON(w, status, errCode)
 		return
 	}
+	if toolName == "knowledge_bases_list__v1" {
+		out = filterKnowledgeBasesOutput(out, claims.KnowledgeBaseIDs)
+	}
 	writeRawJSON(w, http.StatusOK, out)
+}
+
+func filterKnowledgeBasesOutput(raw json.RawMessage, allowed []string) json.RawMessage {
+	var envelope map[string]any
+	if err := json.Unmarshal(raw, &envelope); err != nil {
+		return raw
+	}
+	items, ok := envelope["knowledgeBases"].([]any)
+	if !ok {
+		return raw
+	}
+	filtered := make([]any, 0, len(items))
+	for _, item := range items {
+		m, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		if id, _ := m["id"].(string); slices.Contains(allowed, id) {
+			filtered = append(filtered, item)
+		}
+	}
+	envelope["knowledgeBases"] = filtered
+	if updated, err := json.Marshal(envelope); err == nil {
+		return updated
+	}
+	return raw
 }
 
 func mapKnowledgeError(err error) (int, string) {

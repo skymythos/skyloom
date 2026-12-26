@@ -275,6 +275,50 @@ if changed:
   fi
   kubectl --context "$kube_context" rollout status deployment/agents-sandbox-controller -n "$namespace" --timeout=5m
   kubectl --context "$kube_context" rollout status deployment/agents-sandbox-manager -n "$namespace" --timeout=5m
+  fusion_ns="${FUSION_NAMESPACE:-fusion}"
+  kubectl --context "$kube_context" -n "$namespace" apply -f - <<EOF
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fusion-sandbox-system-ingress
+  namespace: ${namespace}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ${namespace}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ${fusion_ns}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fusion-control-plane
+      ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 7788
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ${fusion_ns}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fusion-gateway-ingress
+      ports:
+        - protocol: TCP
+          port: 7788
+    - ports:
+        - protocol: TCP
+          port: 9443
+        - protocol: TCP
+          port: 9876
+EOF
   echo "OpenKruise Agents (${chart_version}) ready in context=${kube_context} namespace=${namespace}"
   echo "Cluster E2B endpoint: http://sandbox-manager.${namespace}.svc.cluster.local:8080"
   echo "Cluster E2B envd proxy: sandbox-gateway.${namespace}.svc.cluster.local:7788"

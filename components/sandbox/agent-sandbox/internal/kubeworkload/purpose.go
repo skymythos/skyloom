@@ -57,10 +57,9 @@ func containerPorts(task Task, controlPort, webPort int) []any {
 	return ports
 }
 
-// gatewayIngress 返回 Sandbox Gateway 到 Runner 端口的入站规则。agent-run Sandbox 不经过
-// Sandbox Gateway，只有控制面能访问它的 Worker，所以没有这条规则。
 func gatewayIngress(labels map[string]string) []any {
-	if labels[PurposeLabel] == string(sandbox.PurposeAgentRun) {
+	purpose := labels[PurposeLabel]
+	if purpose == string(sandbox.PurposeAgentRun) || purpose == string(sandbox.PurposeGroup) || labels["fusion.io/user-id"] != "" {
 		return []any{}
 	}
 	return []any{map[string]any{

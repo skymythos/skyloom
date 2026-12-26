@@ -2,8 +2,10 @@ package application
 
 import (
 	"context"
-	appenv "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bootstrap/envbinding"
 	"log/slog"
+	"os"
+
+	appenv "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bootstrap/envbinding"
 
 	sandboxsettings "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/control/settings"
 	developmentenvironment "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/development"
@@ -14,7 +16,11 @@ import (
 
 // openDevelopmentEnvironment 创建个人开发环境服务。开发环境镜像可以与 Runner 镜像相同：两者共用 fusion-runtime，分开配置只为分开发布。
 func openDevelopmentEnvironment(in executionInputs, broker sandboxruntime.SecretLeaseBroker, sandboxes executionSandboxes) (*developmentenvironment.Service, error) {
-	developmentAgentCLIProvisioner, provisionerErr := developmentagentcli.New(developmentagentcli.Config{Profiles: in.gatewayRegistry, Adapters: agentcli.DefaultRegistry(), Leases: broker})
+	developmentAgentCLIProvisioner, provisionerErr := developmentagentcli.New(developmentagentcli.Config{
+		Profiles: in.gatewayRegistry, Adapters: agentcli.DefaultRegistry(), Leases: broker,
+		ProxyBaseURL: "http://" + resolveExecutionEndpoints(in.opts).taskProxyAddress,
+		TokenKey:     []byte(os.Getenv("FUSION_SANDBOX_TOKEN_KEY")),
+	})
 	if provisionerErr != nil {
 		return nil, failStartup(2, "configure Development Agent CLI provisioner", provisionerErr)
 	}
@@ -38,8 +44,9 @@ func developmentEnvironmentConfig(in executionInputs, broker sandboxruntime.Secr
 		}
 	}
 	return developmentenvironment.Config{
-		Diagnostics: in.diagnostics,
-		Provider:    sandboxes.developmentAdapter, EnvironmentRepository: in.developmentEnvironmentRepository,
+		Diagnostics:    in.diagnostics,
+		DaemonTokenKey: []byte(os.Getenv("FUSION_SANDBOX_TOKEN_KEY")),
+		Provider:       sandboxes.developmentAdapter, EnvironmentRepository: in.developmentEnvironmentRepository,
 		SecretLeases:          broker,
 		ProjectMemoryEndpoint: in.projectMemoryEndpoint, ProjectMemoryToken: in.projectMemoryToken,
 		AgentCLIProvisioner:          provisioner,

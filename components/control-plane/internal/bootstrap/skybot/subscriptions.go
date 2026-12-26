@@ -98,6 +98,13 @@ func newSubscriptionRequest(ctx context.Context, endpoint SubscriptionEndpoint, 
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("X-Forwarded-User", p.SubjectID)
 	request.Header.Set("X-Fusion-Runtime-Generation", strconv.FormatUint(generation, 10))
+	if tokens, ok := endpoint.(interface {
+		DaemonBearerToken(context.Context, identity.Principal, uint64) string
+	}); ok {
+		if tok := tokens.DaemonBearerToken(ctx, p, generation); tok != "" {
+			request.Header.Set("Authorization", "Bearer "+tok)
+		}
+	}
 	return request
 }
 

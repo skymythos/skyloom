@@ -34,7 +34,7 @@ func TestEmbeddedBrowserFixture(t *testing.T) {
 	}
 	service, err := New(Config{ConsoleOrigin: origin, RevalidateRequest: authenticate,
 		ResolveRuntime: func(context.Context, iam.Principal) (Runtime, error) {
-			return Runtime{os.Getenv("FUSION_TEST_RUNNER_URL"), 7}, nil
+			return Runtime{BaseURL: os.Getenv("FUSION_TEST_RUNNER_URL"), Generation: 7}, nil
 		},
 		Authorize: func(_ context.Context, p iam.Principal, ws, conv string) error {
 			if p.SubjectID != "u1" || ws != "w1" || conv != "c1" {

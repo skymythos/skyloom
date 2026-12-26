@@ -31,6 +31,7 @@ import (
 	projectide "github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/ide/project"
 	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/lifecycle"
 	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/runtimeactivity"
+	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/sandboxsecrets"
 	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/sandboxsubscription"
 	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/terminalbroker"
 	projectworkdir "github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/workdir/project"
@@ -162,7 +163,7 @@ func prepareDevelopmentRuntimeEnv(ctx context.Context, home, runtimeDir, rustupS
 	if err := materializeAgentCLIFromEnvironment(home, os.LookupEnv, os.Setenv); err != nil {
 		return err
 	}
-	return materializeArtifactConfigurationFromEnvironment(home, os.LookupEnv, os.Unsetenv)
+	return materializeArtifactConfigurationFromEnvironment(home, sandboxsecrets.LookupEnv, os.Unsetenv)
 }
 
 func startDevelopmentMetrics(ctx context.Context, userID, environmentID, workspace string) (*developmentmetrics.Runtime, error) {
@@ -347,10 +348,14 @@ func Run(parent context.Context) error {
 	}
 	defer conversationServer.Close()
 	conversationServer.RunMemberReconciler(memberEngine)
-	healthHandler, closeConversationRPC := conversationHTTPHandler(healthMux, conversationServer)
+	daemonToken, tokenErr := loadDaemonToken()
+	if tokenErr != nil {
+		return tokenErr
+	}
+	healthHandler, closeConversationRPC := conversationHTTPHandler(healthMux, conversationServer, daemonToken) //nolint:contextcheck // grpc stream interceptor reads ss.Context()
 	defer closeConversationRPC()
-	healthServer := &http.Server{Addr: "0.0.0.0:" + workspaceAPIPort, Handler: healthHandler, ReadHeaderTimeout: 5 * time.Second}
-	terminalServer := &http.Server{Addr: "0.0.0.0:" + terminalPort, Handler: newTerminalHandler(broker.Handler()), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 15 * time.Minute}
+	healthServer := &http.Server{Addr: "0.0.0.0:" + workspaceAPIPort, Handler: requireDaemonBearer(daemonToken, healthHandler), ReadHeaderTimeout: 5 * time.Second}
+	terminalServer := &http.Server{Addr: "0.0.0.0:" + terminalPort, Handler: requireDaemonBearer(daemonToken, newTerminalHandler(broker.Handler())), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 15 * time.Minute}
 	return servergroup.Run(ctx, func() { stop(); closeConversationRPC() }, diagnosticbootstrap.Servers(diagnosticServer, healthServer, terminalServer)...)
 
 }

@@ -5,6 +5,7 @@ import (
 
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/collaborationrun"
 	conversationworkspace "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/workspace"
+	identity "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	developmentenvironment "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/development"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
 )
@@ -42,5 +43,11 @@ func (r roleReclamationRuntime) resolve(ctx context.Context, binding conversatio
 		return conversationworkspace.RuntimeAccess{}, conversationworkspace.ErrForbidden
 	}
 	endpoint, generation, err := r.development.RegisteredExecutionEndpoint(ctx, binding.OwnerUserID, binding.TargetID, binding.Generation)
-	return conversationworkspace.RuntimeAccess{RuntimeEndpoint: conversationworkspace.RuntimeEndpoint{BaseURL: endpoint, Generation: generation}}, err
+	var bearer string
+	if tokens, ok := r.development.(interface {
+		DaemonBearerToken(context.Context, identity.Principal, uint64) string
+	}); ok {
+		bearer = tokens.DaemonBearerToken(ctx, identity.Principal{SubjectID: binding.OwnerUserID}, generation)
+	}
+	return conversationworkspace.RuntimeAccess{RuntimeEndpoint: conversationworkspace.RuntimeEndpoint{BaseURL: endpoint, Generation: generation, BearerToken: bearer}}, err
 }

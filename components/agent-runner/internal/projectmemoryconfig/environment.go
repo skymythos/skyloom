@@ -6,18 +6,17 @@ import (
 	"os"
 	"strings"
 
+	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/sandboxsecrets"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/memory/projectmemory"
 )
 
-// FromEnvironment 为当前 Runner 用户创建项目记忆 HTTP 后端。
-// URL 与恰好一个私有 token 来源必需同时提供；环境变量 token 在读取后清除。
 func FromEnvironment() (projectmemory.Backend, error) {
 	endpoint := strings.TrimSpace(os.Getenv("FUSION_PROJECT_MEMORY_URL"))
 	tokenFile := strings.TrimSpace(os.Getenv("FUSION_PROJECT_MEMORY_TOKEN_FILE"))
-	rawTokenFromEnv, tokenEnvConfigured := os.LookupEnv("FUSION_PROJECT_MEMORY_TOKEN")
+	rawTokenFromEnv, tokenEnvConfigured := sandboxsecrets.LookupEnv("FUSION_PROJECT_MEMORY_TOKEN")
 	tokenFromEnv := strings.TrimSpace(rawTokenFromEnv)
 	tokenEnvSet := tokenEnvConfigured && tokenFromEnv != ""
-	if tokenEnvConfigured {
+	if _, osPresent := os.LookupEnv("FUSION_PROJECT_MEMORY_TOKEN"); osPresent {
 		if err := os.Unsetenv("FUSION_PROJECT_MEMORY_TOKEN"); err != nil {
 			return nil, fmt.Errorf("clear Project Memory service token: %w", err)
 		}

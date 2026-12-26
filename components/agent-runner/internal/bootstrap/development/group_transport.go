@@ -28,6 +28,10 @@ func (h *groupHost) Call(ctx context.Context, request *api.Request) (*api.Respon
 	if !ok || user == h.cfg.id || !h.groupContextMatches(request) {
 		return nil, status.Error(codes.PermissionDenied, "group, actor or generation mismatch")
 	}
+	if request != nil && request.Native != nil {
+		request.Native.GitCredentials = nil
+		request.Native.MCPServers = nil
+	}
 	actor, requestCtx, release, err := h.actor(ctx, user)
 	if err != nil {
 		return nil, status.Error(codes.Unavailable, "group actor unavailable")
@@ -47,8 +51,13 @@ func (h *groupHost) groupContextMatches(request *api.Request) bool {
 	return operation.Snapshot == nil || operation.Snapshot.GroupChatID == h.cfg.id
 }
 
-func (h *groupHost) handler() (http.Handler, func()) {
-	rpc := grpc.NewServer(grpc.MaxRecvMsgSize(api.MaxMessageBytes), grpc.MaxSendMsgSize(api.MaxMessageBytes))
+func (h *groupHost) handler(daemonToken ...string) (http.Handler, func()) {
+	var opts []grpc.ServerOption
+	opts = append(opts, grpc.MaxRecvMsgSize(api.MaxMessageBytes), grpc.MaxSendMsgSize(api.MaxMessageBytes))
+	if len(daemonToken) > 0 && daemonToken[0] != "" {
+		opts = append(opts, grpc.UnaryInterceptor(unaryDaemonAuthInterceptor(daemonToken[0])), grpc.StreamInterceptor(streamDaemonAuthInterceptor(daemonToken[0])))
+	}
+	rpc := grpc.NewServer(opts...)
 	api.Register(rpc, h)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.ProtoMajor == 2 && strings.HasPrefix(r.Header.Get("Content-Type"), "application/grpc") {

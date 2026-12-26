@@ -50,14 +50,6 @@ spec:
         {{- if eq $target "fusion-ministack" }}
         - podSelector:
             matchLabels: {app.kubernetes.io/name: fusion-ministack-bucket-init}
-        {{- if include "fusion.automationArtifactsEnabled" $ }}
-        - podSelector:
-            matchLabels: {fusion.io/sandbox-purpose: agent-run}
-        {{- end }}
-        {{- if $.Values.managedAgents.e2b.enabled }}
-        - podSelector:
-            matchLabels: {fusion.io/e2b-sandbox: "true"}
-        {{- end }}
         {{- end }}
       ports:
         - protocol: TCP

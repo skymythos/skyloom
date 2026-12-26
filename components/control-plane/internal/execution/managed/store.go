@@ -23,6 +23,7 @@ type Store interface {
 
 	CreateOrGetRun(ctx context.Context, spec RunSpec) (RunRecord, bool, error)
 	GetRun(ctx context.Context, workspaceID, runID string) (RunRecord, error)
+	LookupSandboxOwner(ctx context.Context, clusterID, sandboxID string) (workspaceID, actorUserID string, found bool, err error)
 	ClaimNextRun(ctx context.Context, owner string, leaseTTL time.Duration, now time.Time) (RunRecord, bool, error)
 	RenewLease(ctx context.Context, workspaceID, runID, owner string, epoch uint64, leaseUntil time.Time) error
 	SaveCheckpoint(ctx context.Context, workspaceID, runID string, epoch uint64, cp Checkpoint) error
@@ -55,6 +56,30 @@ type Store interface {
 // SubmitRun persists the redacted spec (encrypting transient credentials in SecretStore and keeping an in-memory fast path) and signals workers.
 func (o *Orchestrator) SubmitRun(ctx context.Context, spec RunSpec) (RunRecord, error) {
 	return o.admitRun(ctx, spec, nil)
+}
+
+func (o *Orchestrator) purgeRunSecrets(ctx context.Context, workspaceID, runID string) {
+	k := runMapKey(workspaceID, runID)
+	if db, ok := o.cfg.Store.(*MemoryStore); ok {
+		db.mu.Lock()
+		defer db.mu.Unlock()
+		rec, found := db.runs[k]
+		if found && (!rec.State.Terminal() || rec.Result.ReconciliationRequired) {
+			return
+		}
+	}
+	if db, ok := o.cfg.Store.(*PostgresStore); ok {
+		if pg, ok := o.cfg.Secrets.(*PostgresSecretStore); ok && pg.query == db.query {
+			pg.purgeTerminal(context.WithoutCancel(ctx), workspaceID, runID)
+			return
+		}
+	}
+	o.mu.Lock()
+	delete(o.specs, k)
+	o.mu.Unlock()
+	if o.cfg.Secrets != nil {
+		_ = o.cfg.Secrets.DeleteRunSecrets(context.WithoutCancel(ctx), workspaceID, runID)
+	}
 }
 
 type sessionReservation struct {

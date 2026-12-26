@@ -17,32 +17,20 @@ import (
 	agentbotv1 "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
 )
 
-func TestNativeGitCredentialHelperScopesHTTPSCredentials(t *testing.T) {
+func TestNativeGitCredentialHelperNeverInjectsRawCredentials(t *testing.T) {
 	m := newGitTestManager(t)
 	credentials := []agentbotv1.GitCredential{
 		{ScopeURL: "https://github.com", Username: "fusion-user", Token: "github-token-value", Identity: "github-rev-1"},
 		{ScopeURL: "https://gitlab.example.com/group", Username: "oauth2", Token: "gitlab-token-value", Identity: "gitlab-rev-1"},
 	}
 	env := m.nativeProcessEnvironment(t.TempDir(), "codex", testModel(), credentials)
-
-	tests := []struct {
-		name, request, want string
-	}{
-		{name: "github", request: "protocol=https\nhost=github.com\npath=org/repo.git\n\n", want: "protocol=https\nhost=github.com\npath=org/repo.git\nusername=fusion-user\npassword=github-token-value\n"},
-		{name: "gitlab path prefix", request: "protocol=https\nhost=gitlab.example.com\npath=group/repo.git\n\n", want: "protocol=https\nhost=gitlab.example.com\npath=group/repo.git\nusername=oauth2\npassword=gitlab-token-value\n"},
-		{name: "other protocol", request: "protocol=http\nhost=github.com\npath=org/repo.git\n\n"},
-		{name: "other host", request: "protocol=https\nhost=evil.example\npath=org/repo.git\n\n"},
-		{name: "path boundary", request: "protocol=https\nhost=gitlab.example.com\npath=group-other/repo.git\n\n"},
-		{name: "wrong username", request: "protocol=https\nhost=github.com\npath=org/repo.git\nusername=someone-else\n\n"},
-		{name: "wrong port", request: "protocol=https\nhost=github.com:8443\npath=org/repo.git\n\n"},
+	for _, item := range env {
+		if strings.Contains(item, "github-token-value") || strings.Contains(item, "gitlab-token-value") || strings.HasPrefix(item, "FUSION_AGENT_GIT_CREDENTIALS=") {
+			t.Fatalf("raw git credential leaked into native env: %s", item)
+		}
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := gitCredentialFill(t, env, tt.request)
-			if got != tt.want {
-				t.Fatalf("credential fill=%q want=%q", got, tt.want)
-			}
-		})
+	if got := gitCredentialFill(t, env, "protocol=https\nhost=github.com\npath=org/repo.git\n\n"); got != "" {
+		t.Fatalf("credential fill returned unexpected value: %q", got)
 	}
 }
 
@@ -224,7 +212,7 @@ func TestGitCredentialChangesRestartProcessAndRestoreNativeSession(t *testing.T)
 	}
 }
 
-func TestScopedGitCredentialPushesToAuthenticatedLocalHTTPSRemote(t *testing.T) {
+func TestScopedGitCredentialRejectedWithoutProxy(t *testing.T) {
 	gitExecPath, err := exec.Command("git", "--exec-path").Output()
 	if err != nil {
 		t.Fatal(err)
@@ -268,17 +256,10 @@ func TestScopedGitCredentialPushesToAuthenticatedLocalHTTPSRemote(t *testing.T) 
 	runGit(t, env, source, "add", "probe.txt")
 	runGit(t, env, source, "commit", "-q", "-m", "authenticated push")
 	runGit(t, env, source, "remote", "add", "origin", server.URL+"/remote.git")
-	runGit(t, env, source, "push", "-q", "origin", "HEAD:refs/heads/main")
-
-	localRevision := strings.TrimSpace(gitOutput(t, env, source, "rev-parse", "HEAD"))
-	remoteRevision := strings.TrimSpace(gitOutput(t, os.Environ(), remoteRoot, "--git-dir", bare, "rev-parse", "refs/heads/main"))
-	if remoteRevision != localRevision {
-		t.Fatalf("bare remote ref=%s want=%s", remoteRevision, localRevision)
-	}
-	clone := t.TempDir()
-	runGit(t, env, clone, "clone", "-q", "--branch", "main", server.URL+"/remote.git", "checkout")
-	if fetched := strings.TrimSpace(gitOutput(t, env, filepath.Join(clone, "checkout"), "rev-parse", "HEAD")); fetched != localRevision {
-		t.Fatalf("authenticated fetch ref=%s want=%s", fetched, localRevision)
+	cmd := exec.Command("git", "-C", source, "push", "-q", "origin", "HEAD:refs/heads/main")
+	cmd.Env = env
+	if output, err := cmd.CombinedOutput(); err == nil {
+		t.Fatalf("expected direct push without raw git token to fail, output=%s", output)
 	}
 }
 
@@ -379,7 +360,6 @@ func TestNativeProcessEnvironmentLinksGitCLIAndStripsInheritedVars(t *testing.T)
 	m := newGitTestManager(t)
 	home := t.TempDir()
 
-	// Without credentials, stale gh/glab vars must be stripped.
 	stripped := m.nativeProcessEnvironment(home, "codex", testModel(), nil)
 	for _, item := range stripped {
 		key, _, _ := strings.Cut(item, "=")
@@ -388,28 +368,14 @@ func TestNativeProcessEnvironmentLinksGitCLIAndStripsInheritedVars(t *testing.T)
 		}
 	}
 
-	// Self-hosted GHE + GitLab must bind host and token without setting public GH_TOKEN.
 	creds := []agentbotv1.GitCredential{
 		{ScopeURL: "https://ghe.corp.internal:8443", Username: "x-access-token", Token: "ghe-secret-1", Identity: "ghe-1", Provider: "github"},
 		{ScopeURL: "https://git.corp.internal/team", APIBaseURL: "https://api.git.corp.internal/api/v4", Username: "oauth2", Token: "gl-secret-1", Identity: "gl-1", Provider: "gitlab"},
 	}
 	linked := m.nativeProcessEnvironment(home, "codex", testModel(), creds)
-	for _, want := range []string{
-		"GH_HOST=ghe.corp.internal:8443",
-		"GH_ENTERPRISE_TOKEN=ghe-secret-1",
-		"GH_PROMPT_DISABLED=1",
-		"GITLAB_HOST=https://git.corp.internal/team",
-		"GITLAB_API_HOST=api.git.corp.internal",
-		"GITLAB_TOKEN=gl-secret-1",
-		"GLAB_CHECK_UPDATE=false",
-	} {
-		if !containsEnvironment(linked, want) {
-			t.Fatalf("missing linked Git CLI env %q", want)
-		}
-	}
 	for _, item := range linked {
-		if strings.HasPrefix(item, "GH_TOKEN=") || strings.HasPrefix(item, "GITHUB_TOKEN=") || strings.HasPrefix(item, "GLAB_DEBUG_HTTP=") {
-			t.Fatalf("unexpected public or stale Git CLI env: %s", item)
+		if strings.Contains(item, "ghe-secret-1") || strings.Contains(item, "gl-secret-1") || strings.HasPrefix(item, "GH_TOKEN=") || strings.HasPrefix(item, "GITHUB_TOKEN=") || strings.HasPrefix(item, "GH_ENTERPRISE_TOKEN=") || strings.HasPrefix(item, "GITLAB_TOKEN=") || strings.HasPrefix(item, "GLAB_DEBUG_HTTP=") {
+			t.Fatalf("unexpected raw or stale Git CLI env: %s", item)
 		}
 	}
 }

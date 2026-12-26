@@ -283,43 +283,6 @@ func SecretObject(name string, labels map[string]string, values map[string]strin
 	}
 }
 
-// NetworkPolicyObject preserves ingress and renders the explicit direct-egress
-// intent. Older allow-list specs retain their proxy routes during migration.
-func NetworkPolicyObject(name string, labels map[string]string, intent sandbox.NetworkIntent, accessPorts ...sandbox.AccessPort) map[string]any {
-	egress := []any{
-		map[string]any{
-			"to": []any{map[string]any{
-				"namespaceSelector": map[string]any{"matchLabels": map[string]string{"kubernetes.io/metadata.name": "kube-system"}},
-				"podSelector":       map[string]any{"matchLabels": map[string]string{"k8s-app": "kube-dns"}},
-			}},
-			"ports": []any{map[string]any{"protocol": "UDP", "port": 53}, map[string]any{"protocol": "TCP", "port": 53}},
-		},
-		map[string]any{"to": []any{map[string]any{"podSelector": map[string]any{"matchLabels": map[string]string{"app.kubernetes.io/name": "fusion-control-plane"}}}}, "ports": []any{map[string]any{"protocol": "TCP", "port": 8080}, map[string]any{"protocol": "TCP", "port": 8082}, map[string]any{"protocol": "TCP", "port": 8085}}},
-		map[string]any{"to": []any{map[string]any{"podSelector": map[string]any{"matchLabels": map[string]string{"app.kubernetes.io/name": "fusion-otel-collector"}}}}, "ports": []any{map[string]any{"protocol": "TCP", "port": 4318}}},
-	}
-	if intent.EgressPolicy == sandbox.EgressAllowAll {
-		egress = []any{map[string]any{}}
-	}
-	ingress := gatewayIngress(labels)
-	for _, access := range accessPorts {
-		entry := map[string]any{"ports": []any{map[string]any{"protocol": "TCP", "port": access.Port}}}
-		if access.Exposure == sandbox.AccessInternal {
-			entry["from"] = []any{map[string]any{"podSelector": map[string]any{"matchLabels": map[string]string{"app.kubernetes.io/name": "fusion-control-plane"}}}}
-		}
-		ingress = append(ingress, entry)
-	}
-	return map[string]any{
-		"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy",
-		"metadata": map[string]any{"name": name, "labels": labels},
-		"spec": map[string]any{
-			"podSelector": map[string]any{"matchLabels": map[string]string{taskIDLabel: labels[taskIDLabel], installationIDLabel: labels[installationIDLabel]}},
-			"policyTypes": []string{"Ingress", "Egress"},
-			"ingress":     ingress,
-			"egress":      egress,
-		},
-	}
-}
-
 func podEnv(task Task, secretName string) []any {
 	entries := make([]any, 0, len(task.Env)+len(task.SecretEnv)+1)
 	for _, env := range task.Env {

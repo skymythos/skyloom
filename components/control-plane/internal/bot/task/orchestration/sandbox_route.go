@@ -7,8 +7,40 @@ import (
 	"strings"
 
 	taskcontract "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/task/contract"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/task/managedrunner"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/lifecycle"
 )
+
+func (m *Manager) LookupSandboxWorkspace(clusterID, sandboxID string) (string, string, bool) {
+	sbID := strings.TrimSpace(sandboxID)
+	if m == nil || sbID == "" {
+		return "", "", false
+	}
+	cluster := strings.TrimSpace(clusterID)
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, record := range m.records {
+		if sandboxMatchesTaskRecord(record, cluster, sbID) {
+			return record.WorkspaceID, record.Request.CreatedByUserID, true
+		}
+	}
+	return "", "", false
+}
+
+func sandboxMatchesTaskRecord(record persistedRecord, cluster, sbID string) bool {
+	if record.SandboxDeleted {
+		return false
+	}
+	recCluster, e2bID, parsed := managedrunner.ParseEndpoint(record.Sandbox.Endpoint)
+	if recCluster == "" {
+		recCluster = strings.TrimSpace(record.Sandbox.ProviderInstanceID)
+	}
+	if cluster != "" && recCluster != cluster {
+		return false
+	}
+	propE2B := strings.TrimSpace(record.Sandbox.Properties["e2b_sandbox_id"])
+	return record.SandboxID == sbID || (propE2B != "" && propE2B == sbID) || (parsed && e2bID == sbID)
+}
 
 var ErrSandboxRouteUnavailable = taskcontract.ErrSandboxRouteUnavailable
 

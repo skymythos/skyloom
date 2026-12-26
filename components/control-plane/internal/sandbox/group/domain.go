@@ -61,16 +61,18 @@ type RuntimeConfig struct {
 }
 
 type Config struct {
-	Repository    Repository
-	Provider      sandbox.Provider
-	Authorization Authorization
-	Cleanup       DataCleaner
-	Activity      Activity
-	PostRestore   PostRestoreNotifier
-	Runtime       RuntimeConfig
-	IdleTimeout   time.Duration
-	LeaseTTL      time.Duration
-	Now           func() time.Time
+	Repository     Repository
+	Provider       sandbox.Provider
+	Authorization  Authorization
+	Cleanup        DataCleaner
+	Activity       Activity
+	PostRestore    PostRestoreNotifier
+	SecretLeases   sandbox.SecretLeaseBroker
+	DaemonTokenKey []byte
+	Runtime        RuntimeConfig
+	IdleTimeout    time.Duration
+	LeaseTTL       time.Duration
+	Now            func() time.Time
 }
 
 // PostRestoreRequest carries the monotonic restore epoch sent to a
@@ -82,10 +84,11 @@ type PostRestoreRequest struct {
 
 // PostRestoreTarget identifies the restored group Runner endpoint.
 type PostRestoreTarget struct {
-	OwnerID    string
-	Generation uint64
-	PodIP      string
-	Port       int32
+	OwnerID     string
+	Generation  uint64
+	PodIP       string
+	Port        int32
+	BearerToken string
 }
 
 // PostRestoreNotifier notifies a restored group Runner after memory wake.
@@ -103,6 +106,7 @@ type Access struct {
 	State           State
 	Handle          sandbox.Handle
 	RuntimeEndpoint string
+	BearerToken     string
 	RunnerAccess    sandbox.RunnerAccess
 	LeaseID         string
 	LeaseExpiresAt  time.Time

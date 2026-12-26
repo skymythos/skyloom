@@ -35,7 +35,7 @@ func registerProjectIDE(life *lifecycle, mux *http.ServeMux, f foundation, x *ex
 		RevalidateRequest:    f.identity.session.AuthenticateRequest,
 		ResolveRuntime: func(ctx context.Context, p identity.Principal) (projectide.Runtime, error) {
 			base, generation, e := development.ConversationWorkspaceEndpoint(ctx, p)
-			return projectide.Runtime{BaseURL: base, Generation: generation}, e
+			return projectide.Runtime{BaseURL: base, Generation: generation, BearerToken: development.DaemonBearerToken(ctx, p, generation)}, e
 		},
 		Authorize: func(ctx context.Context, p identity.Principal, workspace, conversation string) error {
 			detail, e := chat.GetConversation(ctx, p, workspace, conversation)
@@ -101,8 +101,8 @@ func newLightRAGModelBridge(models *llmgateway.Registry, embeddings knowledgebri
 }
 
 type servers struct {
-	console, webhook, lightRAG, gitProxy, internalGateway *http.Server
-	sandboxAccess                                         *grpc.Server
+	console, webhook, lightRAG, gitProxy, internalGateway, previewResolve *http.Server
+	sandboxAccess                                                         *grpc.Server
 }
 
 type serving struct {
@@ -121,7 +121,7 @@ func startServing(life *lifecycle, f foundation, x *execution, c collabLayer, sr
 	life.OnStop(stopPprof)
 	life.OnStop(c.tasks.interactions.runtime.Start(ctx))
 	if x.remoteManager != nil {
-		gitProxyServer, err := startInternalGitProxy(life, stop, f.opts.GitProxyAddress, c.roles.sessions.cloud, x.remoteManager.ServeGitProxy, c.roles.sessions.cli)
+		gitProxyServer, err := startInternalGitProxy(life, stop, f.opts.GitProxyAddress, c.roles.sessions.cloud, x.remoteManager.ServeGitProxy, c.roles.sessions.cli, x.managedLLM, x.managedGit)
 		if err != nil {
 			return serving{}, err
 		}
@@ -136,6 +136,7 @@ func startServing(life *lifecycle, f foundation, x *execution, c collabLayer, sr
 		}
 	}
 	startInternalGatewayServer(life, stop, srv.internalGateway)
+	startInternalGatewayServer(life, stop, srv.previewResolve)
 	return serving{ctx: ctx, stop: stop}, nil
 }
 
@@ -157,8 +158,11 @@ func startInternalGatewayServer(life *lifecycle, stop func(), server *http.Serve
 }
 
 func excludePublicInternalRoutes(lookup func(string) (string, bool)) bool {
-	raw, ok := lookup("FUSION_EXCLUDE_PUBLIC_INTERNAL_ROUTES")
-	return ok && strings.EqualFold(strings.TrimSpace(raw), "true")
+	if raw, ok := lookup("FUSION_EXCLUDE_PUBLIC_INTERNAL_ROUTES"); ok && strings.TrimSpace(raw) != "" {
+		return strings.EqualFold(strings.TrimSpace(raw), "true")
+	}
+	listen, ok := lookup("FUSION_INTERNAL_GATEWAY_LISTEN")
+	return ok && strings.TrimSpace(listen) != ""
 }
 
 func registerPublicInternalRoutes(mux *http.ServeMux, lookup func(string) (string, bool), x *execution) {

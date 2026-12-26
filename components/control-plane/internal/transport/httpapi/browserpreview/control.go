@@ -139,6 +139,9 @@ func (s *Service) requestStatus(ctx context.Context, p iam.Principal, rt Runtime
 func runtimeHeaders(r *http.Request, p iam.Principal, rt Runtime) {
 	r.Header.Set("X-Forwarded-User", p.SubjectID)
 	r.Header.Set("X-Fusion-Runtime-Generation", strconv.FormatUint(rt.Generation, 10))
+	if rt.BearerToken != "" {
+		r.Header.Set("Authorization", "Bearer "+rt.BearerToken)
+	}
 }
 func (s *Service) failure(w http.ResponseWriter, r *http.Request, err error) {
 	status, code, info := 502, "unavailable", "浏览器服务暂时不可用"

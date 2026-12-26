@@ -105,7 +105,7 @@ func newWorkspaceDeps(f foundation, s services, x *execution, c collabLayer) wor
 		marketplace: f.stores.marketplaceAssetService, capabilities: s.marketplace.CapabilityRegistry, skillDrafts: s.marketplace.SkillWorkspace,
 		environments: s.marketplace.EnvironmentConfig, skybotCapabilities: s.marketplace.SkybotCapabilities, observability: f.stores.observabilityRunService, flowDesign: s.planning.FlowDesignRuntime,
 		contexts: s.memory.contexts, runtime: s.agentRuntime,
-		conversationStore: f.stores.conversationStore, managedE2B: x.managedE2B,
+		conversationStore: f.stores.conversationStore, managedE2B: x.managedE2B, modelProxy: x.modelProxy, gitProxy: x.gitProxy,
 	}
 }
 

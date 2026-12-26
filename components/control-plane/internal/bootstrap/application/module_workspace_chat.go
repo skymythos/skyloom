@@ -24,7 +24,7 @@ import (
 
 // workspaceConversations 是本地会话链路：会话工作区、本地会话客户端、请求准备器、本地会话仓储和 Turn 服务。
 type workspaceConversations struct {
-	sessionModels sessionmodel.Direct
+	sessionModels sessionmodel.Proxy
 	service       *conversationworkspace.Service
 	client        *conversationworkspace.AgentConversationClient
 	preparer      *workspaceagent.LocalRequestPreparer
@@ -34,8 +34,8 @@ type workspaceConversations struct {
 }
 
 func newWorkspaceConversations(deps workspaceDeps, runtimeSettings *workspaceagent.RuntimeSettingsService) (workspaceConversations, error) {
-	sessionModels := newAgentSessionModels()
-	service, err := conversationworkspace.New(conversationworkspace.Config{AgentSessionModels: sessionModels, AgentGitCredentials: integrations.AgentGitCredentials(deps.git), ResolveRuntime: conversationRuntimeResolver{development: developmentEndpointsOf(deps.development)}.resolve})
+	sessionModels := newAgentSessionModels(deps.modelProxy)
+	service, err := conversationworkspace.New(conversationworkspace.Config{AgentSessionModels: sessionModels, AgentGitCredentials: integrations.AgentGitCredentials(deps.git), GitProxy: deps.gitProxy, ResolveRuntime: conversationRuntimeResolver{development: developmentEndpointsOf(deps.development)}.resolve})
 	if err != nil {
 		return workspaceConversations{}, failStartup(2, "configure Conversation Workspace service", err)
 	}

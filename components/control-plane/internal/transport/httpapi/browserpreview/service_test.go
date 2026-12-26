@@ -80,7 +80,7 @@ func newFixture(t *testing.T) *fixture {
 		if p.SubjectID != "owner" || id != "environment" || f.revoked.Load() {
 			return Runtime{}, errors.New("forbidden")
 		}
-		return Runtime{upstream.URL, f.generation.Load()}, nil
+		return Runtime{BaseURL: upstream.URL, Generation: f.generation.Load()}, nil
 	}, AuthorizeFile: func(_ context.Context, p iam.Principal, w, c string) error {
 		if w != "workspace" || c != "conversation" {
 			return errors.New("forbidden")

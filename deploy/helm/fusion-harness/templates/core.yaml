@@ -243,6 +243,30 @@ spec:
         - name: GOMEMLIMIT
           value: {{ .Values.controlPlane.goMemLimit | quote }}
 {{- end }}
+{{- if and .Values.gateway.egress .Values.gateway.egress.enabled }}
+        - name: FUSION_INTERNAL_GATEWAY_LISTEN
+          value: ":8086"
+        - name: FUSION_EXCLUDE_PUBLIC_INTERNAL_ROUTES
+          value: "true"
+        - name: FUSION_GATEWAY_SERVICE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ required "gateway.egress.existingSecret is required" .Values.gateway.egress.existingSecret | quote }}
+              key: service-token
+{{- if ne (default "split" .Values.gateway.topology) "sidecar" }}
+        - name: FUSION_EGRESS_GATEWAY_URL
+          value: {{ printf "http://fusion-gateway-egress.%s.svc:%d" .Release.Namespace (int (default 8090 .Values.gateway.egress.port)) | quote }}
+{{- end }}
+{{- end }}
+{{- if and .Values.gateway.ingress .Values.gateway.ingress.enabled }}
+        - name: FUSION_INTERNAL_PREVIEW_RESOLVE_LISTEN
+          value: ":8087"
+        - name: FUSION_PREVIEW_RESOLVE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ required "gateway.ingress.existingSecret is required" .Values.gateway.ingress.existingSecret | quote }}
+              key: preview-signing-key
+{{- end }}
 {{ with .Values.controlPlane.extraEnv }}{{ toYaml . | indent 8 }}{{ end }}
         ports:
         - name: http
@@ -255,6 +279,14 @@ spec:
           containerPort: 8083
         - name: project-memory
           containerPort: 8085
+{{- if and .Values.gateway.egress .Values.gateway.egress.enabled }}
+        - name: internal-gw
+          containerPort: 8086
+{{- end }}
+{{- if and .Values.gateway.ingress .Values.gateway.ingress.enabled }}
+        - name: preview-resolve
+          containerPort: 8087
+{{- end }}
         startupProbe:
           httpGet: {path: /readyz, port: http}
           periodSeconds: 5
@@ -670,9 +702,8 @@ spec:
           kubernetes.io/metadata.name: kube-system
 {{ end }}
   egress:
-  - {}
+{{ include "fusion.sandboxRestrictedEgress" . | indent 2 }}
 ---
-# Agents Run Sandbox 只运行一个 Run 的 Worker。只有控制面能访问 Worker 端口；出站暂时与任务 Sandbox 相同，不限制。
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -700,7 +731,7 @@ spec:
           kubernetes.io/metadata.name: kube-system
 {{ end }}
   egress:
-  - {}
+{{ include "fusion.sandboxRestrictedEgress" . | indent 2 }}
 ---
 apiVersion: v1
 kind: Service
@@ -723,6 +754,16 @@ spec:
   - name: task-egress
     port: 8082
     targetPort: task-egress
+{{- if and .Values.gateway.egress .Values.gateway.egress.enabled }}
+  - name: internal-gw
+    port: 8086
+    targetPort: internal-gw
+{{- end }}
+{{- if and .Values.gateway.ingress .Values.gateway.ingress.enabled }}
+  - name: preview-resolve
+    port: 8087
+    targetPort: preview-resolve
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -1010,6 +1051,30 @@ spec:
     ports:
     - protocol: TCP
       port: 8083
+{{- if and .Values.gateway.egress .Values.gateway.egress.enabled }}
+  - from:
+    {{- if eq (default "split" .Values.gateway.topology) "sidecar" }}
+    - podSelector:
+        matchLabels:
+          fusion.io/e2b-sandbox: "true"
+    {{- else }}
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: fusion-gateway-egress
+    {{- end }}
+    ports:
+    - protocol: TCP
+      port: 8086
+{{- end }}
+{{- if and .Values.gateway.ingress .Values.gateway.ingress.enabled }}
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: fusion-gateway-ingress
+    ports:
+    - protocol: TCP
+      port: 8087
+{{- end }}
 ---
 apiVersion: v1
 kind: Service

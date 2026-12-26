@@ -20,6 +20,9 @@ import (
 	customconnector "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/connector/custom"
 	enterpriseconnector "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/connector/enterprise"
 	gitconnector "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/connector/git"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/gitproxy"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/llmproxy"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/recovery"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/toolchain"
 	identity "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
@@ -85,6 +88,8 @@ type executionInputs struct {
 	memoryStore                      any
 	marketplaceAssetService          *assetlibrary.Service
 	managedE2B                       *managedE2BRuntime
+	modelProxy                       *managed.ModelProxy
+	gitProxy                         *gitproxy.Proxy
 }
 
 // execution 是执行域交给后续段落的服务。
@@ -102,8 +107,11 @@ type execution struct {
 	managedE2B                    *managedE2BRuntime
 	e2bPreview                    http.Handler
 	managedLLM                    http.Handler
+	managedGit                    http.Handler
 	managedLive                   http.Handler
 	managedMCP                    http.Handler
+	modelProxy                    *managed.ModelProxy
+	gitProxy                      *gitproxy.Proxy
 	managedApprovals              integrations.MCPApprovalConsumer
 }
 
@@ -142,6 +150,25 @@ func buildExecution(life *lifecycle, in executionInputs, newAgentSandbox agentSa
 		return nil, err
 	}
 	endpoints := resolveExecutionEndpoints(in.opts)
+	proxyRefs := &struct {
+		dev   *developmentenvironment.Service
+		tasks *remotetask.Manager
+	}{}
+	in.modelProxy = managed.NewModelProxy(managed.ModelProxyConfig{
+		InternalBaseURL: endpoints.internalBaseURL,
+		ResolveDynamic: llmproxy.NewDynamicResolver(llmproxy.ResolverConfig{
+			TokenKey: []byte(os.Getenv("FUSION_SANDBOX_TOKEN_KEY")),
+			Gateways: in.gatewayRegistry,
+			DevEnvs:  dynamicDevChecker{ref: &proxyRefs.dev},
+			ResolveTask: func(ctx context.Context, claims llmproxy.Claims) (managed.ModelLeaseSpec, error) {
+				if proxyRefs.tasks == nil {
+					return managed.ModelLeaseSpec{}, llmproxy.ErrUnavailable
+				}
+				return proxyRefs.tasks.ResolveTaskModelProxy(ctx, claims)
+			},
+		}),
+	})
+	in.gitProxy = gitproxy.New(gitproxy.Config{InternalBaseURL: "http://" + endpoints.taskProxyAddress, Policy: in.opts.MCPPolicy})
 	managedE2B, err := openManagedE2BRuntime(life, in)
 	if err != nil {
 		return nil, err
@@ -155,10 +182,13 @@ func buildExecution(life *lifecycle, in executionInputs, newAgentSandbox agentSa
 	if err != nil {
 		return nil, err
 	}
+	proxyRefs.dev = built.developmentEnvironmentService
+	proxyRefs.tasks = built.remoteManager
+	built.modelProxy, built.managedLLM = in.modelProxy, in.modelProxy
+	built.gitProxy, built.managedGit = in.gitProxy, in.gitProxy
 	built.managedE2B = in.managedE2B
 	if in.managedE2B != nil {
 		built.e2bPreview = in.managedE2B.previewProxy
-		built.managedLLM = in.managedE2B.managedLLM
 		built.managedLive = in.managedE2B.managedLive
 		built.managedMCP = in.managedE2B.managedMCP
 		built.managedApprovals = in.managedE2B.store
@@ -167,6 +197,17 @@ func buildExecution(life *lifecycle, in executionInputs, newAgentSandbox agentSa
 		}
 	}
 	return built, nil
+}
+
+type dynamicDevChecker struct {
+	ref **developmentenvironment.Service
+}
+
+func (c dynamicDevChecker) OwnsSandbox(ctx context.Context, userID, sandboxID string) (bool, error) {
+	if c.ref == nil || *c.ref == nil {
+		return false, nil
+	}
+	return (*c.ref).OwnsSandbox(ctx, userID, sandboxID)
 }
 
 // buildExecutionServices 按原来的顺序创建任务侧服务、任务管理器和开发环境服务。

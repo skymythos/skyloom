@@ -7,7 +7,10 @@ import (
 	taskpolicy "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/task/policy"
 	gitconnector "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/connector/git"
 	executioncore "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/llmproxy"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/toolchain"
+	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	llmgateway "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/model/gateway"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/lifecycle"
 	"maps"
@@ -248,4 +251,121 @@ func (m *Manager) populateToolchain(ctx context.Context, environment *repository
 	}
 	environment.toolchain = lock
 	return nil
+}
+
+func (m *Manager) proxyTaskModel(workspaceID, taskID, sandboxID string, generation int, model llmgateway.ResolvedModel) llmgateway.ResolvedModel {
+	if m == nil || m.llmProxyBaseURL == "" || len(m.tokenKey) < 32 || strings.TrimSpace(sandboxID) == "" {
+		return model
+	}
+	tok, err := llmproxy.Sign(m.tokenKey, llmproxy.Claims{
+		Kind:        "task",
+		WorkspaceID: workspaceID,
+		TaskID:      taskID,
+		SandboxID:   sandboxID,
+		GatewayID:   model.GatewayID,
+		Model:       model.Model,
+		Protocol:    string(model.Protocol),
+		Generation:  generation,
+	})
+	if err != nil {
+		return model
+	}
+	model.BaseURL = llmgateway.RuntimeBaseURL(llmproxy.ProxyBaseURL(m.llmProxyBaseURL, tok), model.Protocol)
+	model.Secret = tok
+	return model
+}
+
+func (m *Manager) proxyRecordModelBaseURL(record persistedRecord) persistedRecord {
+	if m == nil || m.llmProxyBaseURL == "" || len(m.tokenKey) < 32 || strings.TrimSpace(record.SandboxID) == "" {
+		return record
+	}
+	protocol := frozenModelProtocol(record.Model)
+	tok, err := llmproxy.Sign(m.tokenKey, llmproxy.Claims{
+		Kind:        "task",
+		WorkspaceID: record.WorkspaceID,
+		TaskID:      record.TaskID,
+		SandboxID:   record.SandboxID,
+		GatewayID:   record.Model.GatewayID,
+		Model:       record.Model.Profile,
+		Protocol:    string(protocol),
+		Generation:  record.RuntimeGeneration,
+	})
+	if err != nil {
+		return record
+	}
+	record.ModelBaseURL = llmgateway.RuntimeBaseURL(llmproxy.ProxyBaseURL(m.llmProxyBaseURL, tok), protocol)
+	return record
+}
+
+func (m *Manager) ResolveTaskModelProxy(ctx context.Context, claims llmproxy.Claims) (managed.ModelLeaseSpec, error) {
+	record, ok := m.lookupActiveTaskForProxy(claims)
+	if !ok {
+		return managed.ModelLeaseSpec{}, llmproxy.ErrUnavailable
+	}
+	if record.Request.CreatedByUserID != "" {
+		ctx = iam.WithPrincipal(ctx, iam.Principal{SubjectID: record.Request.CreatedByUserID, WorkspaceIDs: []string{record.WorkspaceID}})
+	}
+	resolved, err := m.resolveRecordModel(ctx, record)
+	if err != nil {
+		return managed.ModelLeaseSpec{}, err
+	}
+	return taskModelLeaseSpec(record.TaskID, claims, resolved), nil
+}
+
+func (m *Manager) lookupActiveTaskForProxy(claims llmproxy.Claims) (persistedRecord, bool) {
+	if m == nil || strings.TrimSpace(claims.TaskID) == "" || strings.TrimSpace(claims.SandboxID) == "" {
+		return persistedRecord{}, false
+	}
+	m.mu.RLock()
+	record, exists := m.records[claims.TaskID]
+	route := m.routes[claims.TaskID]
+	m.mu.RUnlock()
+	if !exists || routeIsTerminal(route) || !recordValidForProxy(record, claims) {
+		return persistedRecord{}, false
+	}
+	return record, true
+}
+
+func recordValidForProxy(record persistedRecord, claims llmproxy.Claims) bool {
+	if record.SandboxDeleted || record.Lost {
+		return false
+	}
+	if claims.WorkspaceID != "" && record.WorkspaceID != claims.WorkspaceID {
+		return false
+	}
+	return recordMatchesSandbox(record, claims.SandboxID)
+}
+
+func routeIsTerminal(r *route) bool {
+	if r == nil {
+		return false
+	}
+	r.mu.RLock()
+	status := r.last.Status
+	r.mu.RUnlock()
+	return status == TaskCompleted || status == TaskFailed || status == TaskCanceled
+}
+
+func recordMatchesSandbox(record persistedRecord, sandboxID string) bool {
+	if record.SandboxID == sandboxID {
+		return true
+	}
+	return record.Restore != nil && record.Restore.State == RestorePreparing && record.Restore.NewSandbox.TaskID == sandboxID
+}
+
+func taskModelLeaseSpec(taskID string, claims llmproxy.Claims, resolved llmgateway.ResolvedModel) managed.ModelLeaseSpec {
+	base := resolved.RawBaseURL
+	if base == "" {
+		base = resolved.BaseURL
+	}
+	protocol := strings.TrimSpace(claims.Protocol)
+	if protocol == "" {
+		protocol = string(resolved.Protocol)
+	}
+	return managed.ModelLeaseSpec{
+		RunKey:   "task:" + taskID + ":" + claims.SandboxID,
+		Protocol: protocol,
+		BaseURL:  base,
+		APIKey:   resolved.Secret,
+	}
 }

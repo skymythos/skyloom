@@ -113,3 +113,13 @@ func signPayload(signingKey []byte, payload string) string {
 	_, _ = mac.Write([]byte("preview-token:v1:" + payload))
 	return hex.EncodeToString(mac.Sum(nil))
 }
+
+func DeriveResolverToken(key string) string {
+	trimmed := strings.TrimSpace(key)
+	if len(trimmed) < minSigningKeyLen {
+		return ""
+	}
+	mac := hmac.New(sha256.New, []byte(trimmed))
+	_, _ = mac.Write([]byte("fusion-preview-resolve-bearer:v1"))
+	return hex.EncodeToString(mac.Sum(nil))
+}

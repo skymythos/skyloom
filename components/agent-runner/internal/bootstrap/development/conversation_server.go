@@ -58,8 +58,13 @@ func (e conversationNativeExecutor) ProjectCapacity(ctx context.Context, workspa
 	}
 	return api.ProjectCapacity{Known: false, Source: "unavailable"}
 }
-func conversationHTTPHandler(fallback http.Handler, server *conversations.Server) (http.Handler, func()) {
-	rpc := grpc.NewServer(grpc.MaxRecvMsgSize(api.MaxMessageBytes), grpc.MaxSendMsgSize(api.MaxMessageBytes))
+func conversationHTTPHandler(fallback http.Handler, server *conversations.Server, daemonToken ...string) (http.Handler, func()) {
+	var opts []grpc.ServerOption
+	opts = append(opts, grpc.MaxRecvMsgSize(api.MaxMessageBytes), grpc.MaxSendMsgSize(api.MaxMessageBytes))
+	if len(daemonToken) > 0 && daemonToken[0] != "" {
+		opts = append(opts, grpc.UnaryInterceptor(unaryDaemonAuthInterceptor(daemonToken[0])), grpc.StreamInterceptor(streamDaemonAuthInterceptor(daemonToken[0])))
+	}
+	rpc := grpc.NewServer(opts...)
 	api.Register(rpc, server)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.ProtoMajor == 2 && r.Header.Get("Content-Type") == "application/grpc" {

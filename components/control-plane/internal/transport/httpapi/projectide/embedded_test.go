@@ -22,7 +22,9 @@ func embeddedService(t *testing.T, h http.HandlerFunc) *Service {
 	t.Helper()
 	runtime := httptest.NewServer(h)
 	t.Cleanup(runtime.Close)
-	s, err := New(Config{ConsoleOrigin: "https://console.example.com", RevalidateRequest: func(context.Context, *http.Request) (iam.Principal, bool) { return owner(), true }, ResolveRuntime: func(context.Context, iam.Principal) (Runtime, error) { return Runtime{runtime.URL, 7}, nil }, Authorize: func(_ context.Context, p iam.Principal, w, c string) error {
+	s, err := New(Config{ConsoleOrigin: "https://console.example.com", RevalidateRequest: func(context.Context, *http.Request) (iam.Principal, bool) { return owner(), true }, ResolveRuntime: func(context.Context, iam.Principal) (Runtime, error) {
+		return Runtime{BaseURL: runtime.URL, Generation: 7}, nil
+	}, Authorize: func(_ context.Context, p iam.Principal, w, c string) error {
 		if p.SubjectID != "u1" || w != "w1" || (c != "c1" && c != "c2") {
 			return errors.New("denied")
 		}

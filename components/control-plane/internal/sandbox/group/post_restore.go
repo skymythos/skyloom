@@ -52,6 +52,9 @@ func (n *httpPostRestoreNotifier) NotifyPostRestore(ctx context.Context, target 
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("X-Forwarded-User", target.OwnerID)
 	httpReq.Header.Set("X-Fusion-Runtime-Generation", strconv.FormatUint(target.Generation, 10))
+	if target.BearerToken != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+target.BearerToken)
+	}
 	resp, err := n.client.Do(httpReq)
 	if err != nil {
 		return err
@@ -108,9 +111,10 @@ func (s *Service) notifyPostRestore(ctx context.Context, r Record, status sandbo
 		generation = 1
 	}
 	return s.cfg.PostRestore.NotifyPostRestore(ctx, PostRestoreTarget{
-		OwnerID:    r.GroupChatID,
-		Generation: generation,
-		PodIP:      status.PodIP,
-		Port:       s.cfg.Runtime.WorkspaceAPIPort,
+		OwnerID:     r.GroupChatID,
+		Generation:  generation,
+		PodIP:       status.PodIP,
+		Port:        s.cfg.Runtime.WorkspaceAPIPort,
+		BearerToken: s.daemonToken(r),
 	}, PostRestoreRequest{RestoreEpoch: r.RestoreEpoch})
 }

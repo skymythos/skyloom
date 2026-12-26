@@ -2,10 +2,7 @@ package application
 
 import (
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bootstrap/edition"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bootstrap/integrations"
 	"log/slog"
@@ -17,6 +14,7 @@ import (
 
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/task/requirement"
 	llmgateway "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/model/gateway"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/internalgateway"
 	observability "github.com/SkyMythos-ai/fusion-harness/libraries/platform/telemetry"
 )
 
@@ -122,7 +120,7 @@ func loadPlatformKey() ([]byte, *llmgateway.AESKeyProvider, error) {
 	activeVersion := "local-v1"
 	keyring := map[string][]byte{"local-v1": platformKey}
 	if ringPath := strings.TrimSpace(os.Getenv("FUSION_ENCRYPTION_KEYRING_FILE")); ringPath != "" {
-		ver, extraKeys, ringErr := loadPlatformKeyringFile(ringPath)
+		ver, extraKeys, ringErr := internalgateway.LoadPlatformKeyringFile(ringPath)
 		if ringErr != nil {
 			return nil, nil, failStartup(1, "open platform encryption keyring", ringErr)
 		}
@@ -134,32 +132,4 @@ func loadPlatformKey() ([]byte, *llmgateway.AESKeyProvider, error) {
 		return nil, nil, failStartup(1, "configure credential key provider", keyErr)
 	}
 	return platformKey, keyProvider, nil
-}
-
-func loadPlatformKeyringFile(path string) (string, map[string][]byte, error) {
-	// #nosec G304,G703 -- 密钥环文件路径来自受信任的部署环境变量 FUSION_ENCRYPTION_KEYRING_FILE。
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return "", nil, err
-	}
-	var doc struct {
-		ActiveVersion string            `json:"active_version"`
-		Keys          map[string]string `json:"keys"`
-	}
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return "", nil, fmt.Errorf("decode keyring json: %w", err)
-	}
-	active := strings.TrimSpace(doc.ActiveVersion)
-	if active == "" || len(doc.Keys) == 0 {
-		return "", nil, errors.New("keyring requires active_version and keys")
-	}
-	out := make(map[string][]byte, len(doc.Keys))
-	for ver, encoded := range doc.Keys {
-		decoded, decErr := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
-		if decErr != nil {
-			return "", nil, fmt.Errorf("decode keyring version %q: %w", ver, decErr)
-		}
-		out[strings.TrimSpace(ver)] = decoded
-	}
-	return active, out, nil
 }

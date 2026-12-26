@@ -27,6 +27,13 @@ func TestOrchestratorExecutesDAGParksIdleSandboxesAndWakesParent(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/sandboxes":
+			var req e2bclient.CreateRequest
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Errorf("decode CreateRequest: %v", err)
+			}
+			if req.Secure == nil || !*req.Secure {
+				t.Errorf("expected CreateRequest.Secure=true, got %v", req.Secure)
+			}
 			_ = json.NewEncoder(w).Encode(e2bclient.Sandbox{SandboxID: "sbx-1", TemplateID: "tpl-auto"})
 		case r.Method == http.MethodPost && r.URL.Path == "/sandboxes/sbx-1/pause":
 			mu.Lock()

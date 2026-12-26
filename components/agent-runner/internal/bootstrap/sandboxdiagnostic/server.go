@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/sandboxsecrets"
 	protocol "github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/diagnostic"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/identity"
 )
@@ -94,7 +95,7 @@ func diagnosticArtifacts(executor protocol.Executor) protocol.ArtifactProvider {
 // PrepareEnvironment 必须在任何外部进程启动前调用，生成 CSR 证明后立即移除 bootstrap key。
 // 后续 Attach 只接收已准备身份，不能再次读取或向子进程传递启动密钥。
 func PrepareEnvironment(expected sandboxidentity.Identity) (*sandboxidentity.Runtime, error) {
-	runtime, err := prepare(os.LookupEnv, expected)
+	runtime, err := prepare(sandboxsecrets.LookupEnv, expected)
 	cleanupErr := os.Unsetenv(BootstrapKeyEnv)
 	if err != nil {
 		return nil, err

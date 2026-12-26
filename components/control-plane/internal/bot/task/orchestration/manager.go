@@ -169,10 +169,8 @@ func New(ctx context.Context, config Config) (*Manager, error) {
 		return nil, errors.New("portable Sandbox provider requires a Sandbox resolver")
 	}
 	manager := &Manager{
-		diagnostics:   config.Diagnostics,
-		modelPolicies: config.ModelPolicies, provider: config.Provider, resolveModel: config.ResolveModel, runnerImage: config.RunnerImage,
-		taskCLIURL: config.TaskCLIURL,
-		tokenKey:   append([]byte(nil), config.RunnerTokenKey...),
+		diagnostics: config.Diagnostics, modelPolicies: config.ModelPolicies, provider: config.Provider, resolveModel: config.ResolveModel, runnerImage: config.RunnerImage,
+		taskCLIURL: config.TaskCLIURL, llmProxyBaseURL: strings.TrimRight(strings.TrimSpace(config.LLMProxyBaseURL), "/"), tokenKey: append([]byte(nil), config.RunnerTokenKey...),
 		repository: config.Repository, resolveGit: config.ResolveGit, resolveGitRevision: config.ResolveGitRevision, gitProxyAddress: strings.TrimSpace(config.GitProxyAddress),
 		personalProviderModels: config.PersonalProviderModels,
 		installationID:         config.InstallationID, templateRef: strings.TrimSpace(config.TemplateRef), secretLeases: config.SecretLeases, secretLeaseTTL: config.SecretLeaseTTL,
@@ -1414,6 +1412,7 @@ func (m *Manager) waitReady(ctx context.Context, handle sandbox.Handle, runnerTo
 }
 
 func (m *Manager) runtimeBootstrap(workspaceID, taskID, sandboxID string, runtimeGeneration int, runnerToken string, model llmgateway.ResolvedModel, git gitconnector.ResolvedCredential, knowledge KnowledgeResolution, capabilities CapabilityResolution, toolchainLock toolchain.Lock, workloadKind, workloadID, observabilityRunID string) (runtimeBootstrapMaterial, error) {
+	model = m.proxyTaskModel(workspaceID, taskID, sandboxID, runtimeGeneration, model)
 	pricingJSON, _ := json.Marshal(model.Pricing)
 	environment := []sandbox.EnvVar{
 		{Name: clonebudget.TimeoutEnvironment, Value: m.repositoryCloneBudget().Total.String()},

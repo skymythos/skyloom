@@ -39,7 +39,13 @@ func (s *Service) resolveDevelopment(ctx context.Context, p iam.Principal, targe
 		return target, diagnostics.Endpoint{}, nil, workspaceagent.ErrConflict
 	}
 	target.Generation = liveGeneration
-	return target, diagnostics.Endpoint{ManagementURL: endpoint, Identity: sandboxidentity.Identity{Kind: "development", ID: environment.ID, Generation: liveGeneration}}, evidence, nil
+	var bearer string
+	if tokens, ok := s.Development.(interface {
+		DaemonBearerToken(context.Context, iam.Principal, uint64) string
+	}); ok {
+		bearer = tokens.DaemonBearerToken(ctx, p, liveGeneration)
+	}
+	return target, diagnostics.Endpoint{ManagementURL: endpoint, Identity: sandboxidentity.Identity{Kind: "development", ID: environment.ID, Generation: liveGeneration}, BearerToken: bearer}, evidence, nil
 }
 
 func developmentGenerationMatches(requested, conversation, current uint64) bool {

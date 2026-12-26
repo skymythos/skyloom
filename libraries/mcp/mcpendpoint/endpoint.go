@@ -72,15 +72,14 @@ func parse(raw string) (*url.URL, error) {
 // reserved 是不属于公网的特殊用途网段。
 var reserved = func() []netip.Prefix {
 	var prefixes []netip.Prefix
-	for _, raw := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4", "2001:db8::/32", "2001::/32", "2002::/16", "64:ff9b::/96"} {
+	for _, raw := range []string{"0.0.0.0/8", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4", "2001:db8::/32", "2001::/32", "2002::/16", "64:ff9b::/96"} {
 		prefixes = append(prefixes, netip.MustParsePrefix(raw))
 	}
 	return prefixes
 }()
 
-// AllowsAddress 报告能否连接这个 IP。开关打开时允许内网地址，但回环、链路本地（含云元数据地址
-// 169.254.169.254）、未指定和组播地址始终拒绝：自建 MCP 不需要它们，允许它们会让工具发现成为 SSRF。
-// 开关关闭时只允许公网单播地址。
+var cgnatPrefix = netip.MustParsePrefix("100.64.0.0/10")
+
 func (p Policy) AllowsAddress(ip netip.Addr) bool {
 	ip = ip.Unmap()
 	if neverAllowed(ip) {
@@ -89,9 +88,8 @@ func (p Policy) AllowsAddress(ip netip.Addr) bool {
 	return p.AllowPlaintext || public(ip)
 }
 
-// neverAllowed 报告地址是否在任何规则下都不能连接：回环、链路本地、未指定、组播和带区域的地址。
 func neverAllowed(ip netip.Addr) bool {
-	return ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() || ip.Zone() != ""
+	return ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() || ip.Zone() != "" || cgnatPrefix.Contains(ip)
 }
 
 // public 报告地址是否是公网单播地址。

@@ -96,12 +96,14 @@ func (p *Provider) Create(ctx context.Context, spec sandbox.SandboxSpec) (sandbo
 		installID = "fusion-task"
 	}
 	runtimeGen := runtimeGenerationFromSpec(spec)
+	secure := true
 	sb, _, err := client.EnsureSandbox(ctx, e2bclient.IdempotencyKey{
 		InstallationID:     installID,
 		RunID:              spec.TaskID,
 		SandboxIncarnation: runtimeGen,
 	}, e2bclient.CreateRequest{
 		TemplateID: templateID,
+		Secure:     &secure,
 		Metadata: map[string]string{
 			"fusion.workspace_id":       spec.WorkspaceID,
 			"fusion.task_id":            spec.TaskID,

@@ -31,6 +31,9 @@ func callReclamationRuntime(ctx context.Context, access RuntimeAccess, binding R
 	call, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	call = metadata.AppendToOutgoingContext(call, "x-fusion-user-id", binding.OwnerUserID, "x-fusion-runtime-generation", strconv.FormatUint(binding.Generation, 10))
+	if access.BearerToken != "" {
+		call = metadata.AppendToOutgoingContext(call, "authorization", "Bearer "+access.BearerToken)
+	}
 	response, err := api.Call(call, conn, request)
 	if err != nil {
 		return api.Response{}, ErrUnavailable

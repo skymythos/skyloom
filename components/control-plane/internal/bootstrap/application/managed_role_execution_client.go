@@ -44,6 +44,9 @@ func (c managedRoleExecutionClient) requestCancel(ctx context.Context, principal
 	}
 	req.Header.Set("X-Forwarded-User", principal.SubjectID)
 	req.Header.Set("X-Fusion-Runtime-Generation", strconv.FormatUint(access.Generation, 10))
+	if access.BearerToken != "" {
+		req.Header.Set("Authorization", "Bearer "+access.BearerToken)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	client := http.Client{Timeout: 20 * time.Second}
 	if c.client != nil {
@@ -95,6 +98,9 @@ func (c managedRoleExecutionClient) requestWithAccess(ctx context.Context, princ
 	}
 	req.Header.Set("X-Forwarded-User", principal.SubjectID)
 	req.Header.Set("X-Fusion-Runtime-Generation", strconv.FormatUint(access.Generation, 10))
+	if access.BearerToken != "" {
+		req.Header.Set("Authorization", "Bearer "+access.BearerToken)
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -164,8 +170,9 @@ func (r roleAgentExecutionRouter) Cancel(ctx context.Context, principal identity
 }
 
 type runtimeAccess struct {
-	BaseURL    string
-	Generation uint64
+	BaseURL     string
+	Generation  uint64
+	BearerToken string
 }
 
 func validManagedEndpoint(base *url.URL) bool {

@@ -133,6 +133,10 @@ func (c *AgentConversationClient) CallAgentConversation(ctx context.Context, use
 		if access.GroupID != "" {
 			md.Set("x-fusion-group-id", access.GroupID)
 		}
+		md.Delete("authorization")
+		if access.BearerToken != "" {
+			md.Set("authorization", "Bearer "+access.BearerToken)
+		}
 		reply, callErr := api.Call(metadata.NewOutgoingContext(ctx, md), conn, request)
 		if callErr != nil && shouldEvictGRPCConn(conn, callErr) {
 			pool.Evict(target.Host)
@@ -173,9 +177,9 @@ func (c *AgentConversationClient) CallAgentConversation(ctx context.Context, use
 	if request.WorkspaceID != q.WorkspaceID || !principal.CanAccessWorkspace(request.WorkspaceID) {
 		return empty, ErrForbidden
 	}
-	request.GitCredentials, err = c.service.resolveAgentGitCredentials(ctx, principal, access)
-	if err != nil {
-		return empty, err
+	request.GitCredentials = nil
+	if access.GroupID != "" {
+		request.MCPServers = nil
 	}
 	lifetime, stop, confirmActive := c.grantLifetime(ctx, request.TimeoutSeconds)
 	model, closeModel, e := c.service.agentSessionModels.Open(lifetime, request.WorkspaceID, request.ConversationID, request.TurnID, request.Model)

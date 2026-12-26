@@ -289,23 +289,27 @@ func TestHandlerKnowledgeRecallReportHookAndWorkspaceDocs(t *testing.T) {
 	if rec := doPOST(t, h, "/knowledge/recall", unboundTok, `{"query":"deploy"}`); rec.Code != http.StatusForbidden {
 		t.Fatalf("unbound recall expected 403, got %d body=%s", rec.Code, rec.Body.String())
 	}
+	if rec := doPOST(t, h, "/knowledge/bases/list", unboundTok, `{}`); rec.Code != http.StatusForbidden {
+		t.Fatalf("unbound bases/list expected 403, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if rec := doPOST(t, h, "/knowledge/documents/save", unboundTok, `{"knowledgeBaseId":"`+wsBase.ID+`","path":"new.md","title":"New","content":"hello","expectedRevision":0}`); rec.Code != http.StatusForbidden {
+		t.Fatalf("unbound documents/save expected 403, got %d body=%s", rec.Code, rec.Body.String())
+	}
 
-	// 验证文档列举/保存仅工作区可见，拒绝私人知识库
-	rec := doPOST(t, h, "/knowledge/bases/list", unboundTok, `{}`)
+	boundTok, _ := signer.Sign(Claims{SubjectID: "user-a", OrganizationID: "org-1", WorkspaceID: "ws-1", ScopeKind: ScopeTask, ExecutionID: "task-1", KnowledgePolicyID: "pol-1", KnowledgeBaseIDs: []string{wsBase.ID}}, time.Minute)
+	rec := doPOST(t, h, "/knowledge/bases/list", boundTok, `{}`)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), wsBase.ID) || strings.Contains(rec.Body.String(), selfBase.ID) {
 		t.Fatalf("bases list unexpected: %d %s", rec.Code, rec.Body.String())
 	}
-	rec = doPOST(t, h, "/knowledge/documents/list", unboundTok, `{"knowledgeBaseId":"`+selfBase.ID+`"}`)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "knowledge.forbidden") {
-		t.Fatalf("expected knowledge.forbidden for self base, got %d %s", rec.Code, rec.Body.String())
+	rec = doPOST(t, h, "/knowledge/documents/list", boundTok, `{"knowledgeBaseId":"`+selfBase.ID+`"}`)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for unbound self base, got %d %s", rec.Code, rec.Body.String())
 	}
-	rec = doPOST(t, h, "/knowledge/documents/save", unboundTok, `{"knowledgeBaseId":"`+wsBase.ID+`","path":"new.md","title":"New","content":"hello","expectedRevision":0}`)
+	rec = doPOST(t, h, "/knowledge/documents/save", boundTok, `{"knowledgeBaseId":"`+wsBase.ID+`","path":"new.md","title":"New","content":"hello","expectedRevision":0}`)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"ok"`) {
 		t.Fatalf("save failed: %d %s", rec.Code, rec.Body.String())
 	}
 
-	// 验证绑定策略后的 recall + report + hook
-	boundTok, _ := signer.Sign(Claims{SubjectID: "user-a", OrganizationID: "org-1", WorkspaceID: "ws-1", ScopeKind: ScopeTask, ExecutionID: "task-1", KnowledgePolicyID: "pol-1"}, time.Minute)
 	rec = doPOST(t, h, "/knowledge/recall", boundTok, `{"query":"deploy","limit":5}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("recall failed: %d %s", rec.Code, rec.Body.String())
@@ -361,7 +365,7 @@ func TestHandlerDocumentsGetListAndErrorPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tok, _ := signer.Sign(Claims{SubjectID: "user-a", OrganizationID: "org-1", WorkspaceID: "ws-1", ScopeKind: ScopeTask, ExecutionID: "task-1", KnowledgePolicyID: "pol-1"}, time.Minute)
+	tok, _ := signer.Sign(Claims{SubjectID: "user-a", OrganizationID: "org-1", WorkspaceID: "ws-1", ScopeKind: ScopeTask, ExecutionID: "task-1", KnowledgePolicyID: "pol-1", KnowledgeBaseIDs: []string{wsBase.ID}}, time.Minute)
 
 	listRec := doPOST(t, h, "/knowledge/documents/list", tok, `{"knowledgeBaseId":"`+wsBase.ID+`","query":"a.md"}`)
 	if listRec.Code != http.StatusOK || !strings.Contains(listRec.Body.String(), doc.ID) {

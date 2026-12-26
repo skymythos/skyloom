@@ -14,6 +14,7 @@ import (
 
 	"github.com/SkyMythos-ai/fusion-harness/libraries/harness/agentruntime"
 
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/llmproxy"
 	llmgateway "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/model/gateway"
 	modelv1 "github.com/SkyMythos-ai/fusion-harness/contracts/model/v1"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/harness/agentcli"
@@ -52,17 +53,21 @@ type ProfileSource interface {
 }
 
 type Config struct {
-	Profiles ProfileSource
-	Adapters *agentcli.Registry
-	Leases   sandbox.SecretLeaseBroker
-	LeaseTTL time.Duration
+	Profiles     ProfileSource
+	Adapters     *agentcli.Registry
+	Leases       sandbox.SecretLeaseBroker
+	LeaseTTL     time.Duration
+	ProxyBaseURL string
+	TokenKey     []byte
 }
 
 type Compiler struct {
-	profiles ProfileSource
-	adapters *agentcli.Registry
-	leases   sandbox.SecretLeaseBroker
-	ttl      time.Duration
+	profiles     ProfileSource
+	adapters     *agentcli.Registry
+	leases       sandbox.SecretLeaseBroker
+	ttl          time.Duration
+	proxyBaseURL string
+	tokenKey     []byte
 }
 
 func New(config Config) (*Compiler, error) {
@@ -76,7 +81,7 @@ func New(config Config) (*Compiler, error) {
 	if ttl <= 0 {
 		return nil, errors.New("Development Agent CLI secret lease TTL must be positive")
 	}
-	return &Compiler{profiles: config.Profiles, adapters: config.Adapters, leases: config.Leases, ttl: ttl}, nil
+	return &Compiler{profiles: config.Profiles, adapters: config.Adapters, leases: config.Leases, ttl: ttl, proxyBaseURL: strings.TrimRight(strings.TrimSpace(config.ProxyBaseURL), "/"), tokenKey: append([]byte(nil), config.TokenKey...)}, nil
 }
 
 func (compiler *Compiler) Provision(ctx context.Context, userID, sandboxID string) (Provisioning, error) {
@@ -129,14 +134,29 @@ func (compiler *Compiler) Provision(ctx context.Context, userID, sandboxID strin
 		if resolved.RawBaseURL != "" {
 			baseURL = llmgateway.RuntimeBaseURL(resolved.RawBaseURL, selectedProtocol)
 		}
+		apiKey := resolved.Secret
+		clearString(&resolved.Secret)
+		if compiler.proxyBaseURL != "" && len(compiler.tokenKey) >= 32 {
+			tok, signErr := llmproxy.Sign(compiler.tokenKey, llmproxy.Claims{
+				Kind: "dev-cli", UserID: userID, SandboxID: sandboxID,
+				CLI: profile.CLIID, GatewayID: profile.GatewayID, Model: profile.Model, Protocol: protocol,
+			})
+			if signErr != nil {
+				clearString(&apiKey)
+				compiler.revoke(ctx, result.SecretLeases)
+				return Provisioning{}, fmt.Errorf("sign Developer Agent CLI %q proxy token: %w", profile.CLIID, signErr)
+			}
+			baseURL = llmgateway.RuntimeBaseURL(llmproxy.ProxyBaseURL(compiler.proxyBaseURL, tok), selectedProtocol)
+			apiKey = tok
+		}
 		entry := agentcli.Entry{CLI: profile.CLIID, Generation: generation, ModelID: resolved.ModelID, BaseURL: baseURL, Protocol: protocol, APIKeyEnv: agentcli.APIKeyEnvFor(profile.CLIID), RuntimeCapabilities: modelv1.RuntimeCapabilities{ContextWindowTokens: uint64(max(resolved.ContextWindowTokens, 0)), MaxOutputTokens: uint64(max(resolved.MaxOutputTokens, 0)), InputModalities: slices.Clone(resolved.InputModalities)}}
 		if validateErr := entry.Validate(); validateErr != nil {
-			clearString(&resolved.Secret)
+			clearString(&apiKey)
 			compiler.revoke(ctx, result.SecretLeases)
 			return Provisioning{}, fmt.Errorf("compile Developer Agent CLI %q: %w", profile.CLIID, validateErr)
 		}
-		material := sandbox.SecretMaterial{entry.APIKeyEnv: []byte(resolved.Secret)}
-		clearString(&resolved.Secret)
+		material := sandbox.SecretMaterial{entry.APIKeyEnv: []byte(apiKey)}
+		clearString(&apiKey)
 		lease, issueErr := compiler.leases.Issue(ctx, "runner:"+sandboxID+":agent-cli:"+profile.CLIID, compiler.ttl, true, material)
 		clearMaterial(material)
 		if issueErr != nil {

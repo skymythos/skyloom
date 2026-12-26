@@ -19,7 +19,9 @@ func newTestService(t *testing.T, handler http.HandlerFunc) (*Service, *httptest
 	t.Helper()
 	runtime := httptest.NewServer(handler)
 	t.Cleanup(runtime.Close)
-	s, e := New(Config{ConsoleOrigin: "https://console.example.com", RevalidateRequest: func(context.Context, *http.Request) (iam.Principal, bool) { return owner(), true }, ResolveRuntime: func(context.Context, iam.Principal) (Runtime, error) { return Runtime{runtime.URL, 7}, nil }, Authorize: func(_ context.Context, p iam.Principal, ws, conv string) error {
+	s, e := New(Config{ConsoleOrigin: "https://console.example.com", RevalidateRequest: func(context.Context, *http.Request) (iam.Principal, bool) { return owner(), true }, ResolveRuntime: func(context.Context, iam.Principal) (Runtime, error) {
+		return Runtime{BaseURL: runtime.URL, Generation: 7}, nil
+	}, Authorize: func(_ context.Context, p iam.Principal, ws, conv string) error {
 		if p.SubjectID != "u1" || ws != "w1" || conv != "c1" {
 			return errors.New("denied")
 		}

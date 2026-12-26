@@ -203,7 +203,13 @@ func newManagedRoleExecution(deps roleDeps, agents roleAgents, cli *clibroker.Re
 	}
 	memberModels := newMemberModelGrants(conversations.sessionModels)
 	memberModels.authorize = memberModelAuthorizer{principals: deps.identities, chat: deps.workspace.application, modes: modes}.authorize
-	managedTargets := managedRoleExecutionClient{memberModels: memberModels, gitCredentials: integrations.AgentGitCredentials(deps.git), prepare: managedPreparer.Prepare, endpoint: targetEndpoint{development: developmentEndpointsOf(deps.development), unavailable: managedruntime.ErrUnavailable}.resolve}
+	var daemonToken func(context.Context, identity.Principal, uint64) string
+	if tokens, ok := developmentEndpointsOf(deps.development).(interface {
+		DaemonBearerToken(context.Context, identity.Principal, uint64) string
+	}); ok {
+		daemonToken = tokens.DaemonBearerToken
+	}
+	managedTargets := managedRoleExecutionClient{memberModels: memberModels, gitCredentials: integrations.AgentGitCredentials(deps.git), prepare: managedPreparer.Prepare, endpoint: targetEndpoint{development: developmentEndpointsOf(deps.development), unavailable: managedruntime.ErrUnavailable}.resolve, daemonToken: daemonToken}
 	managedInvoker, err := managedruntime.New(managedruntime.Config{Workspaces: managedConversationWorkspaces{service: conversations.service}, Executions: managedTargets})
 	if err != nil {
 		return managedRoleExecutionClient{}, failStartup(2, "configure Fusion managed Role execution", err)

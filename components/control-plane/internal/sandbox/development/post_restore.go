@@ -27,10 +27,11 @@ type PostRestoreRequest struct {
 
 // PostRestoreTarget identifies the restored Runner endpoint and ownership headers.
 type PostRestoreTarget struct {
-	OwnerID    string
-	Generation uint64
-	PodIP      string
-	Port       int32
+	OwnerID     string
+	Generation  uint64
+	PodIP       string
+	Port        int32
+	BearerToken string
 }
 
 // PostRestoreNotifier notifies a restored Runner after memory wake so it can
@@ -72,6 +73,9 @@ func (n *httpPostRestoreNotifier) NotifyPostRestore(ctx context.Context, target 
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("X-Forwarded-User", target.OwnerID)
 	httpReq.Header.Set("X-Fusion-Runtime-Generation", strconv.FormatUint(target.Generation, 10))
+	if target.BearerToken != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+target.BearerToken)
+	}
 	resp, err := n.client.Do(httpReq)
 	if err != nil {
 		return err

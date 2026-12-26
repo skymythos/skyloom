@@ -71,6 +71,28 @@ func (s *PostgresStore) GetRun(ctx context.Context, workspaceID, runID string) (
 	return rec, err
 }
 
+func (s *PostgresStore) LookupSandboxOwner(ctx context.Context, clusterID, sandboxID string) (string, string, bool, error) {
+	sbID := strings.TrimSpace(sandboxID)
+	if sbID == "" {
+		return "", "", false, nil
+	}
+	const sql = `
+SELECT workspace_id, COALESCE(spec_json->>'actorUserId', '')
+FROM managed_runs
+WHERE sandbox_id = $1 AND ($2 = '' OR cluster_id = $2)
+ORDER BY updated_at DESC
+LIMIT 1`
+	var workspaceID, actorUserID string
+	err := s.query.QueryRow(ctx, sql, sbID, strings.TrimSpace(clusterID)).Scan(&workspaceID, &actorUserID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", false, nil
+	}
+	if err != nil {
+		return "", "", false, err
+	}
+	return workspaceID, actorUserID, true, nil
+}
+
 // ClaimNextRun atomically claims one queued or lease-expired run using FOR UPDATE SKIP LOCKED.
 func (s *PostgresStore) ClaimNextRun(ctx context.Context, owner string, leaseTTL time.Duration, _ time.Time) (RunRecord, bool, error) {
 	const claimSQL = `

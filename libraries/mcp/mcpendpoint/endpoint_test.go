@@ -66,9 +66,10 @@ func TestCheckFollowsThePolicy(t *testing.T) {
 }
 
 func TestAllowsAddress(t *testing.T) {
-	cases := map[string][2]bool{ // 地址 -> {开关打开, 开关关闭}
-		"8.8.8.8": {true, true}, "10.1.2.3": {true, false}, "192.168.1.1": {true, false}, "100.64.0.1": {true, false},
-		"2001:db8::1": {true, false}, "127.0.0.1": {false, false}, "::1": {false, false}, "169.254.169.254": {false, false},
+	cases := map[string][2]bool{
+		"8.8.8.8": {true, true}, "10.1.2.3": {true, false}, "192.168.1.1": {true, false}, "100.64.0.1": {false, false},
+		"100.100.100.200": {false, false},
+		"2001:db8::1":     {true, false}, "127.0.0.1": {false, false}, "::1": {false, false}, "169.254.169.254": {false, false},
 		"fe80::1": {false, false}, "0.0.0.0": {false, false}, "224.0.0.1": {false, false}, "::ffff:192.168.1.1": {true, false},
 	}
 	for raw, want := range cases {

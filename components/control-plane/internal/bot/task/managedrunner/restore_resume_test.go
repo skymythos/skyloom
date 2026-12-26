@@ -32,6 +32,9 @@ func TestProviderCreateUsesRuntimeGenerationForIncarnation(t *testing.T) {
 			callCount++
 			var body e2bclient.CreateRequest
 			_ = json.NewDecoder(r.Body).Decode(&body)
+			if body.Secure == nil || !*body.Secure {
+				t.Errorf("expected CreateRequest.Secure=true, got %v", body.Secure)
+			}
 			seenMetadata = body.Metadata
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"sandboxID":"sbx-gen2","templateID":"tpl-1"}`))

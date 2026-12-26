@@ -132,6 +132,9 @@ func TestSessionLogoutClearsCookieAndRevokesCurrentSession(t *testing.T) {
 	login := httptest.NewRecorder()
 	authenticator.LoginHandler().ServeHTTP(login, httptest.NewRequest(http.MethodPost, "/auth/login", bytes.NewBufferString(`{"email":"admin@example.com","password":"correct horse battery staple"}`)))
 	cookie := login.Result().Cookies()[0]
+	if !cookie.Secure {
+		t.Fatalf("login cookie missing Secure flag: %#v", cookie)
+	}
 	originalRequest := httptest.NewRequest(http.MethodGet, "/__fusion_preview/example/", nil)
 	originalRequest.AddCookie(cookie)
 	if _, ok := authenticator.AuthenticateRequest(t.Context(), originalRequest); !ok {

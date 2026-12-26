@@ -28,10 +28,17 @@ type RuntimeActivityObserver interface {
 	Observe(context.Context, Environment) (RuntimeActivity, error)
 }
 
-type httpRuntimeActivityObserver struct{ client *http.Client }
+type httpRuntimeActivityObserver struct {
+	client *http.Client
+	token  func(sandboxID string, generation uint64) string
+}
 
-func newHTTPRuntimeActivityObserver() RuntimeActivityObserver {
-	return &httpRuntimeActivityObserver{client: safehttp.NewDirect(5 * time.Second)}
+func newHTTPRuntimeActivityObserver(token ...func(string, uint64) string) RuntimeActivityObserver {
+	var fn func(string, uint64) string
+	if len(token) > 0 {
+		fn = token[0]
+	}
+	return &httpRuntimeActivityObserver{client: safehttp.NewDirect(5 * time.Second), token: fn}
 }
 
 func (observer *httpRuntimeActivityObserver) Observe(ctx context.Context, environment Environment) (RuntimeActivity, error) {
@@ -46,6 +53,11 @@ func (observer *httpRuntimeActivityObserver) Observe(ctx context.Context, enviro
 	}
 	request.Header.Set("X-Forwarded-User", environment.OwnerID)
 	request.Header.Set("X-Fusion-Runtime-Generation", strconv.FormatUint(environment.Generation, 10))
+	if observer.token != nil {
+		if tok := observer.token("dev-"+environment.ID, environment.Generation); tok != "" {
+			request.Header.Set("Authorization", "Bearer "+tok)
+		}
+	}
 	response, err := observer.client.Do(request)
 	if err != nil {
 		return empty, err
