@@ -33,7 +33,7 @@ func (b *groupChatIM) collectAutomation(ctx context.Context, c larkChannelBootst
 	if root == "" {
 		root = event.ExternalMessageID
 	}
-	_, err = b.groups.Collect(ctx, groups.CollectRequest{UnsupportedContent: event.UnsupportedContent, Channel: b.collectionChannel(c, event.ExternalChatID), Author: groupExternalAuthor(c, event), ExternalMessageID: event.ExternalMessageID, ExternalThreadID: root, Text: event.Text})
+	_, err = b.groups.Collect(ctx, groups.CollectRequest{UnsupportedContent: event.UnsupportedContent, Channel: groups.Channel{NamespaceID: groups.ChannelNamespace(c.Provider, c.OrganizationID, c.TenantID), Provider: c.Provider, InstallationID: b.installation(c), ExternalGroupID: event.ExternalChatID, ChatName: event.ExternalChatName}, Author: groupExternalAuthor(c, event), ExternalMessageID: event.ExternalMessageID, ExternalThreadID: root, Text: event.Text})
 	return err
 }
 

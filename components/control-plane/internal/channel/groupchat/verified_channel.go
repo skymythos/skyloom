@@ -41,8 +41,9 @@ func (s *Service) EnsureVerifiedChannel(ctx context.Context, p iam.Principal, ch
 		if e = requireLiveGroup(ctx, tx, id); e != nil {
 			return Group{}, e
 		}
+		_, initialName := channelGroupNames(channel)
 		topic := uuid.NewSHA1(uuid.NameSpaceURL, []byte(id+":default")).String()
-		_, e = tx.Exec(ctx, `INSERT INTO fusion_group_chats(id,topic_id,name,owner_id,create_key,create_digest) VALUES($1,$2,$3,$4,$5,$6)`, id, topic, "IM 群 "+channel.ExternalGroupID, p.SubjectID, "channel:"+channelIdentity(channel), channelIdentity(channel))
+		_, e = tx.Exec(ctx, `INSERT INTO fusion_group_chats(id,topic_id,name,owner_id,create_key,create_digest) VALUES($1,$2,$3,$4,$5,$6)`, id, topic, initialName, p.SubjectID, "channel:"+channelIdentity(channel), channelIdentity(channel))
 		if e != nil {
 			return Group{}, e
 		}
@@ -50,6 +51,9 @@ func (s *Service) EnsureVerifiedChannel(ctx context.Context, p iam.Principal, ch
 		if e != nil {
 			return Group{}, e
 		}
+	}
+	if e = upgradePlaceholderGroupName(ctx, tx, id, channel); e != nil {
+		return Group{}, e
 	}
 	if e = registerChannel(ctx, tx, id, channel); e != nil {
 		return Group{}, e

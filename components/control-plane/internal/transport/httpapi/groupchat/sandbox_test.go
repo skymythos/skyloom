@@ -101,3 +101,61 @@ type sandboxWorkFixture struct{}
 func (sandboxWorkFixture) SandboxWorks(context.Context, iam.Principal, domain.Group) ([]SandboxWork, error) {
 	return []SandboxWork{{ID: "work-1", OwnerID: "alice", State: "accepted"}}, nil
 }
+
+func TestSandboxAllowsBoundWorkspaceAdminOnIMChannelGroupAndBlocksMember(t *testing.T) {
+	pool, err := pgxpool.New(t.Context(), pgtest.Isolated(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	s, err := domain.New(t.Context(), pool, diskBodies(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetMemoryStore(memstore.New()); err != nil {
+		t.Fatal(err)
+	}
+	groupID, _, err := s.EnsureAgentChannel(t.Context(), domain.Channel{
+		NamespaceID:     "org-1",
+		Provider:        "feishu",
+		InstallationID:  "autopilot-conn:aim-1",
+		ExternalGroupID: "oc_sandbox_admin_1",
+		ChatName:        "SkyBot Test",
+		ChannelKind:     "managed_agent",
+		ConnectionID:    "aim-1",
+		AgentID:         "ma-1",
+	}, "ws-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, _ := New(s)
+	_ = h.SetSandboxWorks(sandboxWorkFixture{})
+	read := func(actor iam.Principal) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodGet, "/api/v1/group-chats/sandbox?groupChatId="+groupID, nil)
+		r = r.WithContext(iam.WithPrincipal(r.Context(), actor))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	admin := iam.Principal{
+		SubjectID:    "admin-1",
+		Status:       iam.UserActive,
+		PlatformRole: iam.PlatformRoleMember,
+		WorkspaceIDs: []string{"ws-1"},
+		Memberships:  []iam.Membership{{WorkspaceID: "ws-1", Role: iam.WorkspaceAdmin}},
+	}
+	member := iam.Principal{
+		SubjectID:    "member-1",
+		Status:       iam.UserActive,
+		PlatformRole: iam.PlatformRoleMember,
+		WorkspaceIDs: []string{"ws-1"},
+		Memberships:  []iam.Membership{{WorkspaceID: "ws-1", Role: iam.WorkspaceMember}},
+	}
+	if w := read(member); w.Code != 403 {
+		t.Fatalf("ordinary member got %d %s", w.Code, w.Body.String())
+	}
+	w := read(admin)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "SkyBot Test") {
+		t.Fatalf("workspace admin got %d %s", w.Code, w.Body.String())
+	}
+}

@@ -20,13 +20,16 @@ func (channel *larkPlatformChannel) groupLifecycle(bootstrap larkChannelBootstra
 		if event.Provider != bootstrap.Provider || event.TenantID != bootstrap.TenantID || event.AppID != bootstrap.AppID || event.ExternalChatID == "" {
 			return imgateway.ErrForbidden
 		}
-		if event.Kind == imgateway.GroupLifecycleBotRemoved {
+		switch event.Kind {
+		case imgateway.GroupLifecycleBotAdded:
+			return nil
+		case imgateway.GroupLifecycleBotRemoved:
 			if channel.onBotRemoved == nil {
 				return imgateway.ErrForbidden
 			}
 			return channel.onBotRemoved(ctx, bootstrap, event)
-		}
-		if event.Kind != imgateway.GroupLifecycleDisbanded {
+		case imgateway.GroupLifecycleDisbanded:
+		default:
 			return imgateway.ErrForbidden
 		}
 		if channel.groupChats == nil || channel.groupChats.groups == nil {

@@ -70,6 +70,8 @@ type SDKAdapter struct {
 	flow              flowPoster
 	resolveUnionByOID func(context.Context, string) string
 	unionCache        operatorUnionCache
+	resolveChatName   func(context.Context, string) string
+	chatNameCache     operatorUnionCache
 
 	// role 只在角色模式下使用，保存当前运行及其身份门；零值（旧的平台助手
 	// 路径）不使用它。
@@ -131,10 +133,12 @@ func NewOfficialSDKAdapter(config SDKConfig) (*SDKAdapter, error) {
 	adapter.botReplies = config.BotReplies
 	adapter.longAnswers = larkLongAnswerSender{client: client}
 	adapter.resolveUnionByOID = newUnionByOpenIDResolver(client)
+	adapter.resolveChatName = newChatNameResolver(client)
 	// Channel registers only message callbacks here. Register the Card JSON 2.0
 	// action callback directly so its response can provide a safe toast instead
 	// of returning application errors through the long connection.
 	eventDispatcher.OnP2ChatDisbandedV1(adapter.handleChatDisbanded)
+	eventDispatcher.OnP2ChatMemberBotAddedV1(adapter.handleChatBotAdded)
 	eventDispatcher.OnP2ChatMemberBotDeletedV1(adapter.handleChatBotRemoved)
 	eventDispatcher.OnP2MessageRecalledV1(adapter.handleMessageRecalled)
 	eventDispatcher.OnP2CardActionTrigger(func(ctx context.Context, event *callback.CardActionTriggerEvent) (*callback.CardActionTriggerResponse, error) {
@@ -240,6 +244,9 @@ func (adapter *SDKAdapter) handleMessage(ctx context.Context, message *channelty
 	event, admitted, err := adapter.admitMessage(message)
 	if err != nil || !admitted {
 		return err
+	}
+	if event.ChatType == imgateway.ChatTypeGroup && event.ExternalChatName == "" {
+		event.ExternalChatName = adapter.resolveGroupChatName(ctx, event.ExternalChatID)
 	}
 	if adapter.config.InboundHook != nil {
 		updated, handled, hookErr := adapter.config.InboundHook(ctx, event)

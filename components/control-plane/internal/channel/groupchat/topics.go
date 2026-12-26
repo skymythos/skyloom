@@ -174,15 +174,7 @@ func canManageWorkspacePrincipal(p iam.Principal, workspaceID string) bool {
 	if workspaceID == "" || !valid(p) || p.IsService() {
 		return false
 	}
-	if p.PlatformRole == iam.PlatformRoleAdmin {
-		return true
-	}
-	for _, m := range p.Memberships {
-		if m.WorkspaceID == workspaceID && m.Role == iam.WorkspaceAdmin {
-			return true
-		}
-	}
-	return false
+	return p.PlatformRole == iam.PlatformRoleAdmin || p.CanManageWorkspace(workspaceID)
 }
 
 func canMutateGroupSettings(p iam.Principal, ownerID, currentBoundWS, nextBoundWS string) bool {

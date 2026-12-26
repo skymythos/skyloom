@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
@@ -60,7 +61,8 @@ func (s *Service) authorized(ctx context.Context, tx pgx.Tx, p iam.Principal, id
 	if !valid(p) {
 		return g, ErrForbidden
 	}
-	err := tx.QueryRow(ctx, `SELECT g.id,g.topic_id,g.name,g.owner_id,g.bound_workspace_id,g.shared_sandbox_enabled,g.audience_revision,t.generation,t.committed_seq,m.user_id,m.workspace_id,m.can_read,m.can_write,m.history_from FROM fusion_group_chats g JOIN fusion_group_topics t ON t.id=g.topic_id JOIN fusion_group_members m ON m.group_id=g.id AND m.user_id=$2 WHERE g.id=$1 FOR UPDATE OF g`, id, p.SubjectID).Scan(&g.ID, &g.TopicID, &g.Name, &g.OwnerID, &g.BoundWorkspaceID, &g.SharedSandboxEnabled, &g.AudienceRevision, &g.Generation, &g.CommittedSeq, &g.Membership.UserID, &g.Membership.WorkspaceID, &g.Membership.Read, &g.Membership.Write, &g.Membership.HistoryFrom)
+	var member memberRow
+	err := tx.QueryRow(ctx, `SELECT g.id,g.topic_id,g.name,g.owner_id,g.bound_workspace_id,g.shared_sandbox_enabled,g.audience_revision,t.generation,t.committed_seq,m.user_id,m.workspace_id,m.can_read,m.can_write,m.history_from FROM fusion_group_chats g JOIN fusion_group_topics t ON t.id=g.topic_id LEFT JOIN fusion_group_members m ON m.group_id=g.id AND m.user_id=$2 WHERE g.id=$1 FOR UPDATE OF g`, id, p.SubjectID).Scan(&g.ID, &g.TopicID, &g.Name, &g.OwnerID, &g.BoundWorkspaceID, &g.SharedSandboxEnabled, &g.AudienceRevision, &g.Generation, &g.CommittedSeq, &member.userID, &member.workspaceID, &member.canRead, &member.canWrite, &member.historyFrom)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return g, ErrForbidden
 	}
@@ -70,32 +72,150 @@ func (s *Service) authorized(ctx context.Context, tx pgx.Tx, p iam.Principal, id
 	if err := requireLiveGroup(ctx, tx, id); err != nil {
 		return Group{}, err
 	}
-	if !g.Membership.Read || write && !g.Membership.Write || !p.CanAccessWorkspace(g.Membership.WorkspaceID) {
-		return Group{}, ErrForbidden
+	g.Membership, err = resolveAuthorizedMembership(ctx, tx, p, g, member, write)
+	if err != nil {
+		return Group{}, err
 	}
-	var canonical string
-	var mergedRevision int64
-	err = tx.QueryRow(ctx, `SELECT group_id,canonical_audience_revision FROM fusion_group_aliases WHERE alias_group_id=$1`, id).Scan(&canonical, &mergedRevision)
-	if err == nil {
-		// 旧执行仍能读取原冻结日志，但统一群撤权也必须作用于旧URL和快照入口。
-		current, checkErr := s.authorized(ctx, tx, p, canonical, write)
-		if checkErr != nil {
-			return Group{}, checkErr
-		}
-		// 旧快照水位不能直接换算为统一日志水位。收窄历史授权后拒绝旧入口，
-		// 用户需要在当前统一群重新发起，防止旧快照绕过撤权。
-		if current.Membership.HistoryFrom > 1 {
-			return Group{}, ErrForbidden
-		}
-		if current.AudienceRevision != mergedRevision {
-			return Group{}, ErrConflict
-		}
-	} else if !errors.Is(err, pgx.ErrNoRows) {
+	if err := s.checkAliasAuthorization(ctx, tx, p, id, write); err != nil {
 		return Group{}, err
 	}
 	g.Members = []Member{g.Membership}
 	g.ProjectionScope = scope(g)
 	return g, nil
+}
+
+type memberRow struct {
+	userID      *string
+	workspaceID *string
+	canRead     *bool
+	canWrite    *bool
+	historyFrom *int64
+}
+
+func resolveAuthorizedMembership(ctx context.Context, tx pgx.Tx, p iam.Principal, g Group, row memberRow, write bool) (Member, error) {
+	if row.userID != nil {
+		m := Member{
+			UserID:      *row.userID,
+			WorkspaceID: derefStringPtr(row.workspaceID),
+			Read:        derefBoolPtr(row.canRead),
+			Write:       derefBoolPtr(row.canWrite),
+			HistoryFrom: derefInt64Ptr(row.historyFrom),
+		}
+		if !m.Read || (write && !m.Write) || !p.CanAccessWorkspace(m.WorkspaceID) {
+			return Member{}, ErrForbidden
+		}
+		return m, nil
+	}
+	if write {
+		return Member{}, ErrForbidden
+	}
+	return resolveIMGroupAdminMembership(ctx, tx, p, g)
+}
+
+func resolveIMGroupAdminMembership(ctx context.Context, tx pgx.Tx, p iam.Principal, g Group) (Member, error) {
+	var hasChannel bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM fusion_group_channels WHERE group_id=$1)`, g.ID).Scan(&hasChannel); err != nil {
+		return Member{}, err
+	}
+	if !hasChannel {
+		return Member{}, ErrForbidden
+	}
+	adminWS, err := resolveGroupAdminWorkspaceTx(ctx, tx, p, g.ID, g.BoundWorkspaceID)
+	if err != nil {
+		return Member{}, err
+	}
+	if adminWS == "" {
+		return Member{}, ErrForbidden
+	}
+	var historyFrom int64
+	if err := tx.QueryRow(ctx, `SELECT COALESCE((SELECT history_from FROM fusion_group_collection_topics WHERE topic_id=$1),$2)`, g.TopicID, g.CommittedSeq+1).Scan(&historyFrom); err != nil {
+		return Member{}, err
+	}
+	if historyFrom < 1 {
+		historyFrom = 1
+	}
+	return Member{UserID: p.SubjectID, WorkspaceID: adminWS, Read: true, Write: false, HistoryFrom: historyFrom}, nil
+}
+
+func resolveGroupAdminWorkspaceTx(ctx context.Context, tx pgx.Tx, p iam.Principal, groupID, boundWS string) (string, error) {
+	if canManageWorkspacePrincipal(p, boundWS) {
+		return strings.TrimSpace(boundWS), nil
+	}
+	hasAgents, err := hasTableTx(ctx, tx, "fusion_group_agents")
+	if err != nil || !hasAgents {
+		return "", err
+	}
+	rows, err := tx.Query(ctx, `SELECT DISTINCT workspace_id FROM fusion_group_agents WHERE group_id=$1 AND status<>'revoked' AND workspace_id<>'' ORDER BY workspace_id`, groupID)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ws string
+		if err := rows.Scan(&ws); err != nil {
+			return "", err
+		}
+		if canManageWorkspacePrincipal(p, ws) {
+			return strings.TrimSpace(ws), nil
+		}
+	}
+	return "", rows.Err()
+}
+
+func (s *Service) checkAliasAuthorization(ctx context.Context, tx pgx.Tx, p iam.Principal, id string, write bool) error {
+	var canonical string
+	var mergedRevision int64
+	err := tx.QueryRow(ctx, `SELECT group_id,canonical_audience_revision FROM fusion_group_aliases WHERE alias_group_id=$1`, id).Scan(&canonical, &mergedRevision)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	current, checkErr := s.authorized(ctx, tx, p, canonical, write)
+	if checkErr != nil {
+		return checkErr
+	}
+	if current.Membership.HistoryFrom > 1 {
+		return ErrForbidden
+	}
+	if current.AudienceRevision != mergedRevision {
+		return ErrConflict
+	}
+	return nil
+}
+
+func derefStringPtr(v *string) string {
+	if v == nil {
+		return ""
+	}
+	return *v
+}
+
+func derefBoolPtr(v *bool) bool {
+	if v == nil {
+		return false
+	}
+	return *v
+}
+
+func derefInt64Ptr(v *int64) int64 {
+	if v == nil {
+		return 0
+	}
+	return *v
+}
+
+func hasTableTx(ctx context.Context, tx pgx.Tx, tableName string) (bool, error) {
+	var exists bool
+	err := tx.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, tableName).Scan(&exists)
+	return exists, err
+}
+
+func hasTablePool(ctx context.Context, db *pgxpool.Pool, tableName string) (bool, error) {
+	var exists bool
+	err := db.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, tableName).Scan(&exists)
+	return exists, err
 }
 
 // Create 建立群及默认话题，同 owner/key 异 payload 拒绝。创建者休眠不影响成员读取。
@@ -280,26 +400,61 @@ func groupListQuery(page, size int, search []string) (string, error) {
 	return query, nil
 }
 func (s *Service) groupListIDs(ctx context.Context, p iam.Principal, query string) ([]string, error) {
-	rows, e := s.db.Query(ctx, `SELECT g.id,m.workspace_id FROM fusion_group_chats g JOIN fusion_group_members m ON m.group_id=g.id WHERE m.user_id=$1 AND m.can_read AND ($2='' OR strpos(lower(g.name),lower($2))>0) AND NOT EXISTS(SELECT 1 FROM fusion_group_aliases a WHERE a.alias_group_id=g.id) ORDER BY g.id`, p.SubjectID, query)
-	if e != nil {
-		return nil, e
+	seen := make(map[string]struct{})
+	ids, err := collectGroupListIDs(ctx, s.db, `SELECT g.id,m.workspace_id FROM fusion_group_chats g JOIN fusion_group_members m ON m.group_id=g.id WHERE m.user_id=$1 AND m.can_read AND ($2='' OR strpos(lower(g.name),lower($2))>0) AND NOT EXISTS(SELECT 1 FROM fusion_group_aliases a WHERE a.alias_group_id=g.id) ORDER BY g.id`, []any{p.SubjectID, query}, p.CanAccessWorkspace, seen)
+	if err != nil {
+		return nil, err
 	}
+	adminIDs, err := managedIMGroupListIDs(ctx, s.db, p, query, seen)
+	if err != nil {
+		return nil, err
+	}
+	ids = append(ids, adminIDs...)
+	slices.Sort(ids)
+	return ids, nil
+}
+
+func managedIMGroupListIDs(ctx context.Context, db *pgxpool.Pool, p iam.Principal, query string, seen map[string]struct{}) ([]string, error) {
+	if p.IsService() {
+		return nil, nil
+	}
+	canManage := func(ws string) bool { return canManageWorkspacePrincipal(p, ws) }
+	boundSQL := `SELECT g.id,g.bound_workspace_id FROM fusion_group_chats g WHERE g.bound_workspace_id<>'' AND ($2='' OR strpos(lower(g.name),lower($2))>0) AND EXISTS(SELECT 1 FROM fusion_group_channels c WHERE c.group_id=g.id) AND NOT EXISTS(SELECT 1 FROM fusion_group_members m WHERE m.group_id=g.id AND m.user_id=$1) AND NOT EXISTS(SELECT 1 FROM fusion_group_aliases a WHERE a.alias_group_id=g.id) AND NOT EXISTS(SELECT 1 FROM fusion_group_dissolutions d WHERE d.group_id=g.id) ORDER BY g.id`
+	ids, err := collectGroupListIDs(ctx, db, boundSQL, []any{p.SubjectID, query}, canManage, seen)
+	if err != nil {
+		return nil, err
+	}
+	hasAgents, err := hasTablePool(ctx, db, "fusion_group_agents")
+	if err != nil || !hasAgents {
+		return ids, err
+	}
+	agentSQL := `SELECT g.id,ga.workspace_id FROM fusion_group_chats g JOIN fusion_group_agents ga ON ga.group_id=g.id WHERE ga.status<>'revoked' AND ga.workspace_id<>'' AND ($2='' OR strpos(lower(g.name),lower($2))>0) AND EXISTS(SELECT 1 FROM fusion_group_channels c WHERE c.group_id=g.id) AND NOT EXISTS(SELECT 1 FROM fusion_group_members m WHERE m.group_id=g.id AND m.user_id=$1) AND NOT EXISTS(SELECT 1 FROM fusion_group_aliases a WHERE a.alias_group_id=g.id) AND NOT EXISTS(SELECT 1 FROM fusion_group_dissolutions d WHERE d.group_id=g.id) ORDER BY g.id,ga.workspace_id`
+	agentIDs, err := collectGroupListIDs(ctx, db, agentSQL, []any{p.SubjectID, query}, canManage, seen)
+	if err != nil {
+		return nil, err
+	}
+	return append(ids, agentIDs...), nil
+}
+
+func collectGroupListIDs(ctx context.Context, db *pgxpool.Pool, sql string, args []any, allow func(string) bool, seen map[string]struct{}) ([]string, error) {
+	rows, err := db.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
 	var ids []string
 	for rows.Next() {
-		var id, w string
-		if e = rows.Scan(&id, &w); e != nil {
-			rows.Close()
-			return nil, e
+		var id, ws string
+		if err = rows.Scan(&id, &ws); err != nil {
+			return nil, err
 		}
-		if p.CanAccessWorkspace(w) {
-			ids = append(ids, id)
+		if _, dup := seen[id]; dup || !allow(ws) {
+			continue
 		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
 	}
-	rows.Close()
-	if e = rows.Err(); e != nil {
-		return nil, e
-	}
-	return ids, nil
+	return ids, rows.Err()
 }
 
 // SetMemoryStore 绑定群记忆底层存储（PostgreSQL 下支持与群聊消息同事务提交）。

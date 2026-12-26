@@ -136,13 +136,13 @@ func (b *groupChatIM) observePrincipal(ctx context.Context, c larkChannelBootstr
 	if p.SubjectID == "" || p.IsService() || p.Status != iam.UserActive {
 		return groups.ErrForbidden
 	}
-	channel := groups.Channel{NamespaceID: groups.ChannelNamespace(c.Provider, c.OrganizationID, c.TenantID), Provider: c.Provider, InstallationID: b.installation(c), ExternalGroupID: event.ExternalChatID}
+	channel := groups.Channel{NamespaceID: groups.ChannelNamespace(c.Provider, c.OrganizationID, c.TenantID), Provider: c.Provider, InstallationID: b.installation(c), ExternalGroupID: event.ExternalChatID, ChatName: event.ExternalChatName}
 	groupID, _, err := b.groups.ResolveChannel(ctx, channel)
 	var group groups.Group
 	if err == nil {
 		group, err = b.groups.Get(ctx, p, groupID)
 	}
-	if errors.Is(err, groups.ErrNotFound) || errors.Is(err, groups.ErrForbidden) {
+	if errors.Is(err, groups.ErrNotFound) || errors.Is(err, groups.ErrForbidden) || !group.Membership.Write {
 		workspace, e := b.verifiedWorkspace(ctx, c, p, event.ExternalChatID)
 		if e != nil {
 			return e

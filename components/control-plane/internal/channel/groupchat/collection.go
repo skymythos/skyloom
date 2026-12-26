@@ -76,6 +76,33 @@ func validCollection(r CollectRequest) bool {
 	return imgateway.SupportsGroupCollection(r.Channel.Provider) && r.Author.Provider == r.Channel.Provider && len(r.ExternalMessageID) <= 500 && len(r.ExternalThreadID) <= 500 && len(r.Text) <= 64<<10 && strings.TrimSpace(r.Text) != ""
 }
 
+func truncateChannelGroupName(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	runes := []rune(trimmed)
+	if len(runes) > 200 {
+		return strings.TrimSpace(string(runes[:200]))
+	}
+	return trimmed
+}
+
+func channelGroupNames(c Channel) (string, string) {
+	placeholder := "IM 群 " + c.ExternalGroupID
+	if name := truncateChannelGroupName(c.ChatName); name != "" {
+		return placeholder, name
+	}
+	return placeholder, placeholder
+}
+
+func upgradePlaceholderGroupName(ctx context.Context, tx pgx.Tx, groupID string, c Channel) error {
+	name := truncateChannelGroupName(c.ChatName)
+	if name == "" {
+		return nil
+	}
+	placeholder := "IM 群 " + c.ExternalGroupID
+	_, err := tx.Exec(ctx, `UPDATE fusion_group_chats SET name=$2 WHERE id=$1 AND (name='' OR name=$3)`, groupID, name, placeholder)
+	return err
+}
+
 func ensureCollectionChannel(ctx context.Context, tx pgx.Tx, c Channel) (string, error) {
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, channelIdentity(c)); err != nil {
 		return "", err
@@ -90,13 +117,17 @@ func ensureCollectionChannel(ctx context.Context, tx pgx.Tx, c Channel) (string,
 		if err = requireLiveGroup(ctx, tx, id); err != nil {
 			return "", err
 		}
+		_, initialName := channelGroupNames(c)
 		topic := uuid.NewSHA1(uuid.NameSpaceURL, []byte(id+":default")).String()
-		_, err = tx.Exec(ctx, `INSERT INTO fusion_group_chats(id,topic_id,name,owner_id,create_key,create_digest) VALUES($1,$2,$3,'',$4,$5)`, id, topic, "IM 群 "+c.ExternalGroupID, "channel:"+channelIdentity(c), channelIdentity(c))
+		_, err = tx.Exec(ctx, `INSERT INTO fusion_group_chats(id,topic_id,name,owner_id,create_key,create_digest) VALUES($1,$2,$3,'',$4,$5)`, id, topic, initialName, "channel:"+channelIdentity(c), channelIdentity(c))
 		if err == nil {
 			_, err = tx.Exec(ctx, `INSERT INTO fusion_group_topics(id,group_id,external_thread_id,generation) VALUES($1,$2,'',$3)`, topic, id, uuid.NewString())
 		}
 	}
 	if err != nil {
+		return "", err
+	}
+	if err = upgradePlaceholderGroupName(ctx, tx, id, c); err != nil {
 		return "", err
 	}
 	return id, registerChannel(ctx, tx, id, c)

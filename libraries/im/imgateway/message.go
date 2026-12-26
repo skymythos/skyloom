@@ -59,6 +59,7 @@ type InboundEvent struct {
 	// Role 模式为连接命名空间，与 RoleIngress.ExternalScope 一致。
 	TenantID          string
 	ExternalChatID    string
+	ExternalChatName  string
 	EventID           string
 	ExternalMessageID string
 	ExternalThreadID  string

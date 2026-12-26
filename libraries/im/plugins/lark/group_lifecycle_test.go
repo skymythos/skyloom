@@ -160,3 +160,70 @@ func TestRoleModeBotRemovedRecallQuoteReplyAndProposalCardOperator(t *testing.T)
 		t.Fatalf("unexpected proposal card event: %+v", gotCard)
 	}
 }
+
+func TestHandleChatBotAddedResolvesCachesAndValidatesHeader(t *testing.T) {
+	t.Parallel()
+	var got imgateway.GroupLifecycleEvent
+	calls := 0
+	adapter := &SDKAdapter{
+		config: SDKConfig{
+			Provider: "feishu",
+			TenantID: "tenant_1",
+			AppID:    "cli_app_1",
+			GroupLifecycle: func(_ context.Context, ev imgateway.GroupLifecycleEvent) error {
+				got = ev
+				return nil
+			},
+		},
+		resolveChatName: func(_ context.Context, chatID string) string {
+			calls++
+			if chatID == "oc_fallback" {
+				return "Fetched Group"
+			}
+			return ""
+		},
+	}
+
+	chat, name := "oc_named", "SkyBot Test"
+	ev := &larkim.P2ChatMemberBotAddedV1{
+		EventV2Base: &larkevent.EventV2Base{Header: &larkevent.EventHeader{AppID: "cli_app_1", TenantKey: "tenant_1", EventID: "ev-add-1"}},
+		Event:       &larkim.P2ChatMemberBotAddedV1Data{ChatId: &chat, Name: &name},
+	}
+	if err := adapter.handleChatBotAdded(t.Context(), ev); err != nil {
+		t.Fatal(err)
+	}
+	if got.Kind != imgateway.GroupLifecycleBotAdded || got.ExternalChatID != chat || got.ChatName != "SkyBot Test" || calls != 0 {
+		t.Fatalf("unexpected bot added event: %+v calls=%d", got, calls)
+	}
+
+	fbChat := "oc_fallback"
+	fbEv := &larkim.P2ChatMemberBotAddedV1{
+		EventV2Base: &larkevent.EventV2Base{Header: &larkevent.EventHeader{AppID: "cli_app_1", TenantKey: "tenant_1", EventID: "ev-add-2"}},
+		Event:       &larkim.P2ChatMemberBotAddedV1Data{ChatId: &fbChat},
+	}
+	if err := adapter.handleChatBotAdded(t.Context(), fbEv); err != nil {
+		t.Fatal(err)
+	}
+	if got.ChatName != "Fetched Group" || calls != 1 {
+		t.Fatalf("expected fallback resolver once, got %q calls=%d", got.ChatName, calls)
+	}
+	if err := adapter.handleChatBotAdded(t.Context(), fbEv); err != nil {
+		t.Fatal(err)
+	}
+	if got.ChatName != "Fetched Group" || calls != 1 {
+		t.Fatalf("expected cached group name without extra call, got %q calls=%d", got.ChatName, calls)
+	}
+
+	ev.EventV2Base.Header.AppID = "foreign_app"
+	if err := adapter.handleChatBotAdded(t.Context(), ev); !errors.Is(err, imgateway.ErrForbidden) {
+		t.Fatalf("expected ErrForbidden for foreign app, got %v", err)
+	}
+	ev.EventV2Base.Header.AppID = "cli_app_1"
+	ev.EventV2Base.Header.TenantKey = "foreign_tenant"
+	if err := adapter.handleChatBotAdded(t.Context(), ev); !errors.Is(err, imgateway.ErrForbidden) {
+		t.Fatalf("expected ErrForbidden for foreign tenant, got %v", err)
+	}
+	if err := adapter.handleChatBotAdded(t.Context(), nil); !errors.Is(err, imgateway.ErrInvalid) {
+		t.Fatalf("expected ErrInvalid for nil event, got %v", err)
+	}
+}

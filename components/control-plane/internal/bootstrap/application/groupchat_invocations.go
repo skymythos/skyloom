@@ -276,7 +276,7 @@ func (b *groupChatIM) collect(ctx context.Context, c larkChannelBootstrap, event
 	if len(event.Attachments) > 0 && event.UnsupportedContent {
 		text = "[群附件消息：材料等待任务发起人选用]"
 	}
-	_, err = b.groups.Collect(ctx, groups.CollectRequest{GroupCoverage: string(event.GroupCoverage), Attachments: event.Attachments, UnsupportedContent: event.UnsupportedContent, Channel: b.collectionChannel(c, event.ExternalChatID), Author: groupExternalAuthor(c, event), ExternalMessageID: event.ExternalMessageID, ExternalThreadID: thread, Text: text})
+	_, err = b.groups.Collect(ctx, groups.CollectRequest{GroupCoverage: string(event.GroupCoverage), Attachments: event.Attachments, UnsupportedContent: event.UnsupportedContent, Channel: groups.Channel{NamespaceID: groups.ChannelNamespace(c.Provider, c.OrganizationID, c.TenantID), Provider: c.Provider, InstallationID: b.installation(c), ExternalGroupID: event.ExternalChatID, ChatName: event.ExternalChatName}, Author: groupExternalAuthor(c, event), ExternalMessageID: event.ExternalMessageID, ExternalThreadID: thread, Text: text})
 	return err == nil, err
 }
 

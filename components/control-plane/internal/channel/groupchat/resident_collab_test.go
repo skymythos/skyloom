@@ -194,3 +194,102 @@ func TestPureAttachmentCollectionRecallMemoryInvalidationAndAgentHistoryFence(t 
 		t.Fatalf("ordinary member modified group settings: %v", err)
 	}
 }
+
+func TestIMGroupWorkspaceAdminReadOnlyAccessAndChatNameUpgrade(t *testing.T) {
+	s, _, owner, webGroup := serviceFixture(t)
+	ctx := t.Context()
+
+	ch := Channel{
+		NamespaceID:     "org:feishu",
+		Provider:        "feishu",
+		InstallationID:  "autopilot-conn:conn-name-1",
+		ExternalGroupID: "oc_admin_view_1",
+		ChannelKind:     "managed_agent",
+		ConnectionID:    "conn-name-1",
+		AgentID:         "agent-1",
+	}
+	imGroupID, _, err := s.EnsureAgentChannel(ctx, ch, "workspace-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sysBefore, err := s.GetSystemGroup(ctx, imGroupID)
+	if err != nil || sysBefore.Name != "IM 群 oc_admin_view_1" {
+		t.Fatalf("unexpected placeholder name: %+v %v", sysBefore, err)
+	}
+
+	ch.ChatName = "SkyBot Test"
+	if _, _, err := s.EnsureAgentChannel(ctx, ch, "workspace-a"); err != nil {
+		t.Fatal(err)
+	}
+	sysAfter, err := s.GetSystemGroup(ctx, imGroupID)
+	if err != nil || sysAfter.Name != "SkyBot Test" {
+		t.Fatalf("expected upgraded name SkyBot Test, got %+v %v", sysAfter, err)
+	}
+
+	ch.ChatName = "Should Not Overwrite"
+	if _, _, err := s.EnsureAgentChannel(ctx, ch, "workspace-a"); err != nil {
+		t.Fatal(err)
+	}
+	sysKeep, err := s.GetSystemGroup(ctx, imGroupID)
+	if err != nil || sysKeep.Name != "SkyBot Test" {
+		t.Fatalf("custom/real name overwritten: %+v %v", sysKeep, err)
+	}
+
+	wsAdmin := iam.Principal{
+		SubjectID:    "ws-admin-user",
+		Status:       iam.UserActive,
+		PlatformRole: iam.PlatformRoleMember,
+		WorkspaceIDs: []string{"workspace-a"},
+		Memberships:  []iam.Membership{{WorkspaceID: "workspace-a", Role: iam.WorkspaceAdmin}},
+	}
+	ordinaryMember := iam.Principal{
+		SubjectID:    "ws-member-user",
+		Status:       iam.UserActive,
+		PlatformRole: iam.PlatformRoleMember,
+		WorkspaceIDs: []string{"workspace-a"},
+		Memberships:  []iam.Membership{{WorkspaceID: "workspace-a", Role: iam.WorkspaceMember}},
+	}
+
+	if _, err := s.Get(ctx, wsAdmin, webGroup.ID); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("non-member workspace admin read private web group: %v", err)
+	}
+	if _, err := s.Get(ctx, ordinaryMember, imGroupID); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("ordinary workspace member read IM group without membership: %v", err)
+	}
+
+	listed, total, err := s.List(ctx, wsAdmin, 1, 20, "SkyBot")
+	if err != nil || total != 1 || len(listed) != 1 || listed[0].ID != imGroupID || listed[0].Membership.Write {
+		t.Fatalf("workspace admin list IM group = (%+v, %d, %v)", listed, total, err)
+	}
+	got, err := s.Get(ctx, wsAdmin, imGroupID)
+	if err != nil || got.Name != "SkyBot Test" || !got.Membership.Read || got.Membership.Write {
+		t.Fatalf("workspace admin get IM group = (%+v, %v)", got, err)
+	}
+	if _, err := s.Send(ctx, wsAdmin, SendRequest{GroupChatID: imGroupID, TopicID: got.TopicID, Text: "nope", IdempotencyKey: "k-ro"}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("non-member workspace admin bypassed read-only write fence: %v", err)
+	}
+
+	if _, err := s.EnsureVerifiedChannel(ctx, wsAdmin, ch, "workspace-a"); err != nil {
+		t.Fatal(err)
+	}
+	joined, err := s.Get(ctx, wsAdmin, imGroupID)
+	if err != nil || !joined.Membership.Write {
+		t.Fatalf("expected writable membership after EnsureVerifiedChannel: %+v %v", joined, err)
+	}
+	if _, err := s.SetMember(ctx, wsAdmin, MemberRequest{
+		GroupChatID:      imGroupID,
+		ExpectedRevision: joined.AudienceRevision,
+		Member:           Member{UserID: wsAdmin.SubjectID, WorkspaceID: "workspace-a", Read: false, HistoryFrom: 1},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Get(ctx, wsAdmin, imGroupID); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("explicitly revoked workspace admin bypassed revocation: %v", err)
+	}
+	if _, totalRevoked, err := s.List(ctx, wsAdmin, 1, 20, "SkyBot"); err != nil || totalRevoked != 0 {
+		t.Fatalf("revoked workspace admin still sees IM group in list: total=%d err=%v", totalRevoked, err)
+	}
+	if _, err := s.Get(ctx, owner, webGroup.ID); err != nil {
+		t.Fatalf("owner lost access to web group: %v", err)
+	}
+}

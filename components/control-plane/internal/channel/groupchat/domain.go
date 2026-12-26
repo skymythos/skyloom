@@ -52,6 +52,7 @@ type Channel struct {
 	Provider            string `json:"provider"`
 	InstallationID      string `json:"installationId"`
 	ExternalGroupID     string `json:"externalGroupId"`
+	ChatName            string `json:"chatName,omitempty"`
 	ChannelKind         string `json:"channelKind,omitempty"`
 	ConnectionID        string `json:"connectionId,omitempty"`
 	AgentID             string `json:"agentId,omitempty"`

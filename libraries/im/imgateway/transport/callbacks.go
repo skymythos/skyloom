@@ -201,7 +201,8 @@ func (c controlCallbacks) delivery(ctx context.Context, data []byte) (any, error
 }
 func (c controlCallbacks) group(ctx context.Context, data []byte) (any, error) {
 	return effect(ctx, data, func(ctx context.Context, value imgateway.GroupLifecycleEvent) error {
-		if !scoped(c.config, value.Provider, value.TenantID) || value.AppID != c.config.AppID || (value.Kind != imgateway.GroupLifecycleDisbanded && value.Kind != imgateway.GroupLifecycleBotRemoved) || value.EventID == "" || value.ExternalChatID == "" {
+		validKind := value.Kind == imgateway.GroupLifecycleDisbanded || value.Kind == imgateway.GroupLifecycleBotAdded || value.Kind == imgateway.GroupLifecycleBotRemoved
+		if !scoped(c.config, value.Provider, value.TenantID) || value.AppID != c.config.AppID || !validKind || value.EventID == "" || value.ExternalChatID == "" {
 			return imgateway.ErrForbidden
 		}
 		return c.config.GroupLifecycle(ctx, value)
