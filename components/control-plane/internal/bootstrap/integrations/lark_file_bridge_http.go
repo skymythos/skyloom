@@ -3,19 +3,14 @@ package integrations
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"errors"
 	"net/http"
 	"path"
 	"strings"
 	"time"
 
-	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
-	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/localconnector"
-	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/e2bpool"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/mcpgateway/v1"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/platform/safeio"
-	"github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/transcriptstore"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/workspacesync"
 )
 
@@ -30,6 +25,10 @@ var (
 type LocalConnectorFileStore interface {
 	ReadWorkspaceFile(ctx context.Context, userID, directoryID, relPath string) ([]byte, error)
 	WriteWorkspaceFile(ctx context.Context, userID, directoryID, relPath string, data []byte) error
+}
+
+type localConnectorAvailability interface {
+	HasActiveLocalWorkspace(ctx context.Context, userID string) bool
 }
 
 type ManagedRunFileStore interface {
@@ -50,6 +49,20 @@ type LarkFileBridgeConfig struct {
 	Managed ManagedRunFileStore
 	Sandbox PersonalSandboxFileStore
 	Now     func() time.Time
+}
+
+type scopedManagedRunKey struct{}
+
+func withScopedManagedRun(ctx context.Context, runID string) context.Context {
+	if strings.TrimSpace(runID) == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, scopedManagedRunKey{}, strings.TrimSpace(runID))
+}
+
+func scopedManagedRun(ctx context.Context) string {
+	v, _ := ctx.Value(scopedManagedRunKey{}).(string)
+	return v
 }
 
 func RegisterLarkFileBridge(mux *http.ServeMux, cfg LarkFileBridgeConfig) {
@@ -82,13 +95,14 @@ func LarkFileBridgeHandler(cfg LarkFileBridgeConfig) http.Handler {
 }
 
 func handleFileBridgeRequest(w http.ResponseWriter, r *http.Request, cfg LarkFileBridgeConfig, claims FileBridgeClaims) {
-	parsed, err := parseBridgeRef(r.URL.Query().Get("ref"), claims.EnvironmentID)
+	parsed, err := parseBridgeRef(r.URL.Query().Get("ref"), claims)
 	if err != nil {
 		http.Error(w, "invalid ref", http.StatusBadRequest)
 		return
 	}
+	ctx := withScopedManagedRun(r.Context(), claims.ManagedRunID)
 	if r.Method == http.MethodGet {
-		data, readErr := bridgeReadFile(r.Context(), cfg, claims, parsed)
+		data, readErr := bridgeReadFile(ctx, cfg, claims, parsed)
 		if readErr != nil {
 			writeFileBridgeError(w, readErr)
 			return
@@ -99,24 +113,28 @@ func handleFileBridgeRequest(w http.ResponseWriter, r *http.Request, cfg LarkFil
 		return
 	}
 	if r.Method == http.MethodPut {
-		if claims.Shared {
-			http.Error(w, "forbidden in shared mode", http.StatusForbidden)
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, maxLarkFileBridgeBytes)
-		data, err := safeio.ReadAllLimit(r.Body, maxLarkFileBridgeBytes)
-		if err != nil {
-			http.Error(w, "payload too large", http.StatusRequestEntityTooLarge)
-			return
-		}
-		if writeErr := bridgeWriteFile(r.Context(), cfg, claims, parsed, data); writeErr != nil {
-			writeFileBridgeError(w, writeErr)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
+		handleFileBridgePut(w, r, ctx, cfg, claims, parsed)
 		return
 	}
 	http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+}
+
+func handleFileBridgePut(w http.ResponseWriter, r *http.Request, ctx context.Context, cfg LarkFileBridgeConfig, claims FileBridgeClaims, parsed bridgeRef) {
+	if claims.Shared {
+		http.Error(w, "forbidden in shared mode", http.StatusForbidden)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxLarkFileBridgeBytes)
+	data, err := safeio.ReadAllLimit(r.Body, maxLarkFileBridgeBytes)
+	if err != nil {
+		http.Error(w, "payload too large", http.StatusRequestEntityTooLarge)
+		return
+	}
+	if writeErr := bridgeWriteFile(ctx, cfg, claims, parsed, data); writeErr != nil {
+		writeFileBridgeError(w, writeErr)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 type bridgeRef struct {
@@ -126,7 +144,7 @@ type bridgeRef struct {
 	relPath string
 }
 
-func parseBridgeRef(raw, defaultEnvID string) (bridgeRef, error) {
+func parseBridgeRef(raw string, claims FileBridgeClaims) (bridgeRef, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" || len(trimmed) > 1024 || strings.ContainsAny(trimmed, "\x00\r\n\\") || strings.HasPrefix(trimmed, "/") {
 		return bridgeRef{}, errFileBridgeInvalid
@@ -140,7 +158,7 @@ func parseBridgeRef(raw, defaultEnvID string) (bridgeRef, error) {
 	if body, ok := strings.CutPrefix(trimmed, "sandbox://"); ok {
 		return parseSandboxBridgeRef(body)
 	}
-	return parseDefaultBridgeRef(trimmed, defaultEnvID)
+	return parseRelativeBridgeRef(trimmed, claims)
 }
 
 func parseLocalBridgeRef(body string) (bridgeRef, error) {
@@ -178,15 +196,18 @@ func parseSandboxBridgeRef(body string) (bridgeRef, error) {
 	return bridgeRef{scheme: "sandbox", target: target, relPath: rel}, nil
 }
 
-func parseDefaultBridgeRef(trimmed, defaultEnvID string) (bridgeRef, error) {
+func parseRelativeBridgeRef(trimmed string, claims FileBridgeClaims) (bridgeRef, error) {
 	rel := cleanBridgeRelPath(trimmed)
 	if strings.Contains(trimmed, "://") || rel == "" {
 		return bridgeRef{}, errFileBridgeInvalid
 	}
-	if defaultEnvID != "" {
-		return bridgeRef{scheme: "sandbox", target: defaultEnvID, relPath: rel}, nil
+	if claims.ManagedRunID != "" {
+		return bridgeRef{scheme: "managed_auto", target: claims.ManagedRunID, relPath: rel}, nil
 	}
-	return bridgeRef{scheme: "local", relPath: rel}, nil
+	if envID := strings.TrimSpace(claims.EnvironmentID); envID != "" && envID != "default" {
+		return bridgeRef{scheme: "sandbox", target: envID, relPath: rel}, nil
+	}
+	return bridgeRef{scheme: "personal_auto", relPath: rel}, nil
 }
 
 func splitTargetAndRel(body string) (string, string, bool) {
@@ -223,59 +244,187 @@ func isSensitiveBridgePath(cleaned string) bool {
 }
 
 func bridgeReadFile(ctx context.Context, cfg LarkFileBridgeConfig, claims FileBridgeClaims, ref bridgeRef) ([]byte, error) {
+	if err := checkManagedRunFence(claims, ref); err != nil {
+		return nil, err
+	}
 	switch ref.scheme {
 	case "local":
-		if cfg.Local == nil {
-			return nil, errFileBridgeForbidden
-		}
-		return cfg.Local.ReadWorkspaceFile(ctx, claims.OwnerUserID, ref.target, ref.relPath)
+		return readLocalBridgeFile(ctx, cfg, claims, ref.target, ref.relPath)
 	case "s3":
-		if cfg.Managed == nil {
-			return nil, errFileBridgeForbidden
-		}
-		return cfg.Managed.ReadManagedS3File(ctx, claims.OwnerUserID, claims.WorkspaceID, ref.target, ref.layer, ref.relPath)
+		return readS3BridgeFile(ctx, cfg, claims, ref.target, ref.layer, ref.relPath)
 	case "sandbox":
-		if cfg.Managed != nil {
-			data, err := cfg.Managed.ReadManagedSandboxFile(ctx, claims.OwnerUserID, claims.WorkspaceID, ref.target, ref.relPath)
-			if !errors.Is(err, errFileBridgeNotFound) || cfg.Sandbox == nil {
-				return data, err
-			}
-		}
-		if cfg.Sandbox != nil {
-			return cfg.Sandbox.ReadSandboxFile(ctx, claims.OwnerUserID, claims.WorkspaceID, ref.target, ref.relPath)
-		}
-		return nil, errFileBridgeForbidden
+		return readSandboxBridgeFile(ctx, cfg, claims, ref.target, ref.relPath)
+	case "managed_auto":
+		return readManagedAutoFile(ctx, cfg, claims, ref.target, ref.relPath)
+	case "personal_auto":
+		return readPersonalAutoFile(ctx, cfg, claims, ref.relPath)
 	default:
 		return nil, errFileBridgeInvalid
 	}
 }
 
 func bridgeWriteFile(ctx context.Context, cfg LarkFileBridgeConfig, claims FileBridgeClaims, ref bridgeRef, data []byte) error {
+	if err := checkManagedRunFence(claims, ref); err != nil {
+		return err
+	}
 	switch ref.scheme {
 	case "local":
-		if cfg.Local == nil {
-			return errFileBridgeForbidden
-		}
-		return cfg.Local.WriteWorkspaceFile(ctx, claims.OwnerUserID, ref.target, ref.relPath, data)
+		return writeLocalBridgeFile(ctx, cfg, claims, ref.target, ref.relPath, data)
 	case "s3":
-		if cfg.Managed == nil {
-			return errFileBridgeForbidden
-		}
-		return cfg.Managed.WriteManagedS3File(ctx, claims.OwnerUserID, claims.WorkspaceID, ref.target, ref.layer, ref.relPath, data)
+		return writeS3BridgeFile(ctx, cfg, claims, ref.target, ref.layer, ref.relPath, data)
 	case "sandbox":
-		if cfg.Managed != nil {
-			err := cfg.Managed.WriteManagedSandboxFile(ctx, claims.OwnerUserID, claims.WorkspaceID, ref.target, ref.relPath, data)
-			if !errors.Is(err, errFileBridgeNotFound) || cfg.Sandbox == nil {
-				return err
-			}
-		}
-		if cfg.Sandbox != nil {
-			return cfg.Sandbox.WriteSandboxFile(ctx, claims.OwnerUserID, claims.WorkspaceID, ref.target, ref.relPath, data)
-		}
-		return errFileBridgeForbidden
+		return writeSandboxBridgeFile(ctx, cfg, claims, ref.target, ref.relPath, data)
+	case "managed_auto":
+		return writeManagedAutoFile(ctx, cfg, claims, ref.target, ref.relPath, data)
+	case "personal_auto":
+		return writePersonalAutoFile(ctx, cfg, claims, ref.relPath, data)
 	default:
 		return errFileBridgeInvalid
 	}
+}
+
+func checkManagedRunFence(claims FileBridgeClaims, ref bridgeRef) error {
+	if claims.ManagedRunID == "" {
+		return nil
+	}
+	switch ref.scheme {
+	case "local":
+		return errFileBridgeForbidden
+	case "s3", "sandbox", "managed_auto":
+		if ref.target != claims.ManagedRunID {
+			return errFileBridgeForbidden
+		}
+	}
+	return nil
+}
+
+func readLocalBridgeFile(ctx context.Context, cfg LarkFileBridgeConfig, claims FileBridgeClaims, dirID, relPath string) ([]byte, error) {
+	if cfg.Local == nil {
+		return nil, errFileBridgeForbidden
+	}
+	return cfg.Local.ReadWorkspaceFile(ctx, claims.OwnerUserID, dirID, relPath)
+}
+
+func writeLocalBridgeFile(ctx context.Context, cfg LarkFileBridgeConfig, claims FileBridgeClaims, dirID, relPath string, data []byte) error {
+	if cfg.Local == nil {
+		return errFileBridgeForbidden
+	}
+	return cfg.Local.WriteWorkspaceFile(ctx, claims.OwnerUserID, dirID, relPath, data)
+}
+
+func readS3BridgeFile(ctx context.Context, cfg LarkFileBridgeConfig, claims FileBridgeClaims, runID, layer, relPath string) ([]byte, error) {
+	if cfg.Managed == nil {
+		return nil, errFileBridgeForbidden
+	}
+	return cfg.Managed.ReadManagedS3File(ctx, claims.OwnerUserID, claims.WorkspaceID, runID, layer, relPath)
+}
+
+func writeS3BridgeFile(ctx context.Context, cfg LarkFileBridgeConfig, claims FileBridgeClaims, runID, layer, relPath string, data []byte) error {
+	if cfg.Managed == nil {
+		return errFileBridgeForbidden
+	}
+	return cfg.Managed.WriteManagedS3File(ctx, claims.OwnerUserID, claims.WorkspaceID, runID, layer, relPath, data)
+}
+
+func readSandboxBridgeFile(ctx context.Context, cfg LarkFileBridgeConfig, claims FileBridgeClaims, target, relPath string) ([]byte, error) {
+	if cfg.Managed != nil {
+		data, err := cfg.Managed.ReadManagedSandboxFile(ctx, claims.OwnerUserID, claims.WorkspaceID, target, relPath)
+		if !errors.Is(err, errFileBridgeNotFound) || cfg.Sandbox == nil {
+			return data, err
+		}
+	}
+	if cfg.Sandbox != nil {
+		return cfg.Sandbox.ReadSandboxFile(ctx, claims.OwnerUserID, claims.WorkspaceID, target, relPath)
+	}
+	return nil, errFileBridgeForbidden
+}
+
+func writeSandboxBridgeFile(ctx context.Context, cfg LarkFileBridgeConfig, claims FileBridgeClaims, target, relPath string, data []byte) error {
+	if cfg.Managed != nil {
+		err := cfg.Managed.WriteManagedSandboxFile(ctx, claims.OwnerUserID, claims.WorkspaceID, target, relPath, data)
+		if !errors.Is(err, errFileBridgeNotFound) || cfg.Sandbox == nil {
+			return err
+		}
+	}
+	if cfg.Sandbox != nil {
+		return cfg.Sandbox.WriteSandboxFile(ctx, claims.OwnerUserID, claims.WorkspaceID, target, relPath, data)
+	}
+	return errFileBridgeForbidden
+}
+
+func readManagedAutoFile(ctx context.Context, cfg LarkFileBridgeConfig, claims FileBridgeClaims, runID, relPath string) ([]byte, error) {
+	if cfg.Managed == nil {
+		return nil, errFileBridgeForbidden
+	}
+	data, err := cfg.Managed.ReadManagedSandboxFile(ctx, claims.OwnerUserID, claims.WorkspaceID, runID, relPath)
+	if !errors.Is(err, errFileBridgeNotFound) {
+		return data, err
+	}
+	for _, layer := range candidateS3LayersForRead(relPath) {
+		data, s3Err := cfg.Managed.ReadManagedS3File(ctx, claims.OwnerUserID, claims.WorkspaceID, runID, string(layer), relPath)
+		if s3Err == nil || !errors.Is(s3Err, errFileBridgeNotFound) {
+			return data, s3Err
+		}
+	}
+	return nil, errFileBridgeNotFound
+}
+
+func writeManagedAutoFile(ctx context.Context, cfg LarkFileBridgeConfig, claims FileBridgeClaims, runID, relPath string, data []byte) error {
+	if cfg.Managed == nil {
+		return errFileBridgeForbidden
+	}
+	err := cfg.Managed.WriteManagedSandboxFile(ctx, claims.OwnerUserID, claims.WorkspaceID, runID, relPath, data)
+	if !errors.Is(err, errFileBridgeNotFound) {
+		return err
+	}
+	layer := workspacesync.LayerArtifacts
+	if strings.HasPrefix(relPath, "inputs/") {
+		layer = workspacesync.LayerInputs
+	}
+	return cfg.Managed.WriteManagedS3File(ctx, claims.OwnerUserID, claims.WorkspaceID, runID, string(layer), relPath, data)
+}
+
+func candidateS3LayersForRead(relPath string) []workspacesync.Layer {
+	if strings.HasPrefix(relPath, "inputs/") {
+		return []workspacesync.Layer{workspacesync.LayerInputs}
+	}
+	return []workspacesync.Layer{workspacesync.LayerArtifacts, workspacesync.LayerInputs}
+}
+
+func preferLocalConnector(ctx context.Context, cfg LarkFileBridgeConfig, userID string) bool {
+	if cfg.Local == nil {
+		return false
+	}
+	if probe, ok := cfg.Local.(localConnectorAvailability); ok {
+		return probe.HasActiveLocalWorkspace(ctx, userID)
+	}
+	return cfg.Sandbox == nil
+}
+
+func readPersonalAutoFile(ctx context.Context, cfg LarkFileBridgeConfig, claims FileBridgeClaims, relPath string) ([]byte, error) {
+	if preferLocalConnector(ctx, cfg, claims.OwnerUserID) {
+		return cfg.Local.ReadWorkspaceFile(ctx, claims.OwnerUserID, "", relPath)
+	}
+	if cfg.Sandbox != nil {
+		return cfg.Sandbox.ReadSandboxFile(ctx, claims.OwnerUserID, claims.WorkspaceID, "", relPath)
+	}
+	if cfg.Local != nil {
+		return cfg.Local.ReadWorkspaceFile(ctx, claims.OwnerUserID, "", relPath)
+	}
+	return nil, errFileBridgeForbidden
+}
+
+func writePersonalAutoFile(ctx context.Context, cfg LarkFileBridgeConfig, claims FileBridgeClaims, relPath string, data []byte) error {
+	if preferLocalConnector(ctx, cfg, claims.OwnerUserID) {
+		return cfg.Local.WriteWorkspaceFile(ctx, claims.OwnerUserID, "", relPath, data)
+	}
+	if cfg.Sandbox != nil {
+		return cfg.Sandbox.WriteSandboxFile(ctx, claims.OwnerUserID, claims.WorkspaceID, "", relPath, data)
+	}
+	if cfg.Local != nil {
+		return cfg.Local.WriteWorkspaceFile(ctx, claims.OwnerUserID, "", relPath, data)
+	}
+	return errFileBridgeForbidden
 }
 
 func writeFileBridgeError(w http.ResponseWriter, err error) {
@@ -289,120 +438,4 @@ func writeFileBridgeError(w http.ResponseWriter, err error) {
 	default:
 		http.Error(w, "file bridge error", http.StatusBadGateway)
 	}
-}
-
-type LocalConnectorBridgeAdapter struct {
-	Service *localconnector.Service
-}
-
-func (a LocalConnectorBridgeAdapter) ReadWorkspaceFile(ctx context.Context, userID, directoryID, relPath string) ([]byte, error) {
-	res, err := a.Service.ReadWorkspaceFile(ctx, userID, directoryID, relPath)
-	if err != nil {
-		return nil, err
-	}
-	return base64.StdEncoding.DecodeString(res.ContentBase64)
-}
-
-func (a LocalConnectorBridgeAdapter) WriteWorkspaceFile(ctx context.Context, userID, directoryID, relPath string, data []byte) error {
-	_, err := a.Service.MutateWorkspaceFile(ctx, userID, localconnector.WorkspaceFileMutateRequest{
-		DirectoryID:   directoryID,
-		Action:        "write",
-		Path:          relPath,
-		ContentBase64: base64.StdEncoding.EncodeToString(data),
-		Overwrite:     true,
-	})
-	return err
-}
-
-type ManagedFileBridgeAdapter struct {
-	Orchestrator *managed.Orchestrator
-	Pool         *e2bpool.Pool
-	Blobs        transcriptstore.BlobSink
-}
-
-func (a ManagedFileBridgeAdapter) ReadManagedS3File(ctx context.Context, ownerUserID, workspaceID, runID, layer, relPath string) ([]byte, error) {
-	rec, err := a.authorizedRun(ctx, ownerUserID, workspaceID, runID)
-	if err != nil {
-		return nil, err
-	}
-	if a.Orchestrator == nil {
-		return nil, errFileBridgeForbidden
-	}
-	scope := runTenantScope(rec, ownerUserID)
-	return a.Orchestrator.ReadWorkspaceFileFromS3(ctx, scope, workspacesync.Layer(layer), relPath)
-}
-
-func (a ManagedFileBridgeAdapter) WriteManagedS3File(ctx context.Context, ownerUserID, workspaceID, runID, layer, relPath string, data []byte) error {
-	rec, err := a.authorizedRun(ctx, ownerUserID, workspaceID, runID)
-	if err != nil {
-		return err
-	}
-	if a.Blobs == nil {
-		return errFileBridgeForbidden
-	}
-	key, err := runTenantScope(rec, ownerUserID).ObjectKey(workspacesync.Layer(layer), relPath)
-	if err != nil {
-		return errFileBridgeInvalid
-	}
-	return a.Blobs.PutSegment(ctx, key, data)
-}
-
-func (a ManagedFileBridgeAdapter) ReadManagedSandboxFile(ctx context.Context, ownerUserID, workspaceID, targetID, relPath string) ([]byte, error) {
-	rec, err := a.authorizedRun(ctx, ownerUserID, workspaceID, targetID)
-	if err != nil {
-		return nil, err
-	}
-	if a.Pool == nil || rec.SandboxID == "" {
-		return nil, errFileBridgeNotFound
-	}
-	client, _, err := a.Pool.Client(rec.ClusterID)
-	if err != nil {
-		return nil, err
-	}
-	target := a.Pool.ResolveEnvdTarget(ctx, rec.ClusterID, rec.SandboxID)
-	return client.ReadFile(ctx, target, path.Join("/workspace", relPath), "user")
-}
-
-func (a ManagedFileBridgeAdapter) WriteManagedSandboxFile(ctx context.Context, ownerUserID, workspaceID, targetID, relPath string, data []byte) error {
-	rec, err := a.authorizedRun(ctx, ownerUserID, workspaceID, targetID)
-	if err != nil {
-		return err
-	}
-	if a.Pool == nil || rec.SandboxID == "" {
-		return errFileBridgeNotFound
-	}
-	client, _, err := a.Pool.Client(rec.ClusterID)
-	if err != nil {
-		return err
-	}
-	target := a.Pool.ResolveEnvdTarget(ctx, rec.ClusterID, rec.SandboxID)
-	return client.WriteFile(ctx, target, path.Join("/workspace", relPath), "user", bytes.NewReader(data))
-}
-
-func (a ManagedFileBridgeAdapter) authorizedRun(ctx context.Context, ownerUserID, workspaceID, runID string) (managed.RunRecord, error) {
-	if a.Orchestrator == nil {
-		return managed.RunRecord{}, errFileBridgeNotFound
-	}
-	rec, err := a.Orchestrator.GetRun(ctx, workspaceID, runID)
-	if errors.Is(err, managed.ErrRunNotFound) {
-		return managed.RunRecord{}, errFileBridgeNotFound
-	}
-	if err != nil {
-		return managed.RunRecord{}, err
-	}
-	if rec.WorkspaceID != workspaceID || (rec.Spec.ActorUserID != "" && rec.Spec.ActorUserID != ownerUserID) {
-		return managed.RunRecord{}, errFileBridgeForbidden
-	}
-	return rec, nil
-}
-
-func runTenantScope(rec managed.RunRecord, ownerUserID string) workspacesync.TenantScope {
-	if rec.Spec.WorkspaceScope != nil && rec.Spec.WorkspaceScope.Validate() == nil {
-		return *rec.Spec.WorkspaceScope
-	}
-	user := rec.Spec.ActorUserID
-	if user == "" {
-		user = ownerUserID
-	}
-	return workspacesync.TenantScope{OrgID: "default", WorkspaceID: rec.WorkspaceID, UserID: user}
 }

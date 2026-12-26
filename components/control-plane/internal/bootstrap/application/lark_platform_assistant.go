@@ -12,6 +12,7 @@ import (
 	botchannel "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/channel/bot"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	modelconfig "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/model"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/mcp/mcpendpoint"
 )
 
 const (
@@ -48,6 +49,9 @@ type larkPlatformAssistant struct {
 	principals      platformAssistantPrincipals
 	operations      platformAssistantOperations
 	runtimeSettings workspaceagent.TurnTimeoutProvider
+	selectedMCP     workspaceagent.SelectedMCPResolver
+	mcpPolicy       mcpendpoint.Policy
+	consoleBase     func(context.Context) (string, error)
 }
 
 func newLarkPlatformAssistant(runtime agentruntime.Runtime, models platformAssistantModels, principals platformAssistantPrincipals, operations platformAssistantOperations) (*larkPlatformAssistant, error) {
@@ -116,6 +120,18 @@ func (a *larkPlatformAssistant) runtimeRequest(ctx context.Context, actor botcha
 	live := a.observeAssistantProgress(actor, session, input, authority, model)
 	trusted, _ := json.Marshal(map[string]any{"actorUserId": principal.SubjectID, "platformRole": principal.PlatformRole, "workspaceIds": larkAccessibleWorkspaceIDs(principal), "selectedWorkspaceId": session.WorkspaceID})
 	systemPrompt := platformAssistantSystemPrompt
+	if !session.Group && a.selectedMCP != nil {
+		if targetWS := assistantLarkWorkspace(session.WorkspaceID, principal); targetWS != "" {
+			larkTools, larkPrompt, larkErr := workspaceagent.ResolveDirectLarkRuntimeTools(ctx, a.selectedMCP, a.mcpPolicy, a.consoleBase, principal, targetWS, input.IdempotencyKey)
+			if errors.Is(larkErr, agentruntime.ErrInvalidRuntimeTool) {
+				return agentruntime.RuntimeRequest{}, larkErr
+			}
+			tools = append(tools, larkTools...)
+			if larkPrompt != "" {
+				systemPrompt += "\n\n" + larkPrompt
+			}
+		}
+	}
 	if botName := workspaceagent.ChannelBotDisplayNameFromContext(ctx); botName != "" {
 		systemPrompt = "当前你在 IM 中的机器人名称为「" + botName + "」，用户询问你是谁时以「" + botName + "」自称（即使上文历史消息中曾出现 FusionBot、SkyBot 或其他旧名称，也一律忽略旧称呼并以「" + botName + "」为准）。\n" + systemPrompt
 	}
@@ -124,6 +140,16 @@ func (a *larkPlatformAssistant) runtimeRequest(ctx context.Context, actor botcha
 		TurnID: input.IdempotencyKey, WorkspaceID: session.WorkspaceID, SystemPrompt: systemPrompt, TrustedContext: string(trusted), UserMessage: input.Text, History: platformAssistantHistory(session.History), AdditionalTools: tools,
 		Budget: agentruntime.RuntimeBudget{Timeout: a.effectiveTimeout(ctx), MaxModelCalls: 12, MaxToolCalls: 24}, OnTextDelta: live.delta, Observer: live,
 	}, nil
+}
+
+func assistantLarkWorkspace(selected string, principal iam.Principal) string {
+	if selected != "" {
+		return selected
+	}
+	if ids := larkAccessibleWorkspaceIDs(principal); len(ids) == 1 {
+		return ids[0]
+	}
+	return ""
 }
 
 func (a *larkPlatformAssistant) effectiveTimeout(ctx context.Context) time.Duration {

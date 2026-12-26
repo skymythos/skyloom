@@ -10,6 +10,7 @@ import (
 	assetlibrary "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/library"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/mcpgateway"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/mcpgateway/v1"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/execution/artifactruntime"
 )
@@ -90,10 +91,18 @@ func resolveSessionMCPForPrincipal(
 			rules = DowngradeAskPoliciesToDeny(rules)
 		}
 		bindingEnvID := envID
-		if binding.CredentialMode == CredentialModeOBO {
+		bindingCtx := ctx
+		var larkCaller *api.LarkCallerIdentity
+		if binding.CredentialMode == CredentialModeOBO || binding.CredentialMode == CredentialModeBot {
 			bindingEnvID = artifactruntime.DefaultEnvironmentID
 		}
-		resolvedServers, err := resolveBindingRuntimeServers(ctx, envSvc, principal, workspaceID, bindingEnvID, sessionID, binding.MCPID, assetID, version, rules)
+		if binding.CredentialMode == CredentialModeBot {
+			if botScope, ok := larkCallerScopeFromContext(ctx); ok {
+				bindingCtx = mcpgateway.WithBindingPurpose(bindingCtx, botScope.purpose)
+				larkCaller = botScope.caller
+			}
+		}
+		resolvedServers, err := resolveBindingRuntimeServers(bindingCtx, envSvc, principal, workspaceID, bindingEnvID, sessionID, binding.MCPID, assetID, version, rules, larkCaller)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -160,6 +169,7 @@ func resolveBindingRuntimeServers(
 	principal iam.Principal,
 	workspaceID, envID, sessionID, mcpID, assetID, version string,
 	rules *managed.ToolPolicySet,
+	larkCaller *api.LarkCallerIdentity,
 ) ([]managed.MCPServerSpec, error) {
 	if envSvc == nil {
 		return nil, nil
@@ -167,6 +177,7 @@ func resolveBindingRuntimeServers(
 	scope := api.ManagedToolScope{
 		WorkspaceID: workspaceID, SessionID: sessionID, DefaultPolicy: string(rules.Default),
 		ToolPolicies: make(map[string]string, len(rules.Tools)),
+		LarkCaller:   larkCaller,
 	}
 	for name, rule := range rules.Tools {
 		if rule != rules.Default {
@@ -205,14 +216,6 @@ func extractMCPAuthType(err error) string {
 		}
 	}
 	return ""
-}
-
-func requiresOBOMCPCredentialMode(resolved assetlibrary.ResolvedCapability) bool {
-	if resolved.MCP == nil {
-		return false
-	}
-	authType := strings.ToLower(strings.TrimSpace(resolved.MCP.Source.Auth.Type))
-	return authType == "oauth" || authType == api.AuthTypeEnterpriseConnector
 }
 
 func formatWorkspaceMCPConfigBlocker(resolved assetlibrary.ResolvedCapability, err error) mcpBlockerError {
@@ -323,4 +326,104 @@ func applySessionMCPResolution(ctx context.Context, resolve SessionMCPResolver, 
 		spec.Nodes[0].ToolPolicies = mcpPolicies
 	}
 	return nil
+}
+
+type (
+	sessionBotContextKey struct{}
+	larkCallerScopeKey   struct{}
+)
+
+type sessionBotContext struct {
+	agentID, channel, actorID, callerID, audienceID string
+	isMultiUser                                     bool
+}
+
+type larkBotCallScope struct {
+	purpose string
+	caller  *api.LarkCallerIdentity
+}
+
+func isEnterpriseConnectorMCP(resolved assetlibrary.ResolvedCapability) bool {
+	return resolved.MCP != nil && strings.EqualFold(strings.TrimSpace(resolved.MCP.Source.Auth.Type), api.AuthTypeEnterpriseConnector)
+}
+
+func requiresBotMCPCredentialMode(resolved assetlibrary.ResolvedCapability) bool {
+	return isEnterpriseConnectorMCP(resolved)
+}
+
+func requiresOBOMCPCredentialMode(resolved assetlibrary.ResolvedCapability) bool {
+	return resolved.MCP != nil && strings.EqualFold(strings.TrimSpace(resolved.MCP.Source.Auth.Type), "oauth")
+}
+
+func isUsableLarkBotConnection(conn IMConnection, workspaceID, agentID string) bool {
+	if !conn.Enabled || conn.RevokedAt != nil || conn.WorkspaceID != workspaceID || conn.AgentID != agentID {
+		return false
+	}
+	return isLarkProviderName(conn.Provider)
+}
+
+func withSessionBotContext(ctx context.Context, info sessionBotContext) context.Context {
+	return context.WithValue(ctx, sessionBotContextKey{}, info)
+}
+
+func sessionBotContextFromContext(ctx context.Context) (sessionBotContext, bool) {
+	if ctx == nil {
+		return sessionBotContext{}, false
+	}
+	v, ok := ctx.Value(sessionBotContextKey{}).(sessionBotContext)
+	return v, ok && v.agentID != ""
+}
+
+func withLarkCallerScope(ctx context.Context, scope *larkBotCallScope) context.Context {
+	if scope == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, larkCallerScopeKey{}, scope)
+}
+
+func larkCallerScopeFromContext(ctx context.Context) (*larkBotCallScope, bool) {
+	if ctx == nil {
+		return nil, false
+	}
+	v, ok := ctx.Value(larkCallerScopeKey{}).(*larkBotCallScope)
+	return v, ok && v != nil
+}
+
+func resolveBoundChatID(info sessionBotContext, opt GroupExecutionOptions, hasOpt bool) string {
+	if hasOpt && strings.TrimSpace(opt.ExternalChatID) != "" {
+		return strings.TrimSpace(opt.ExternalChatID)
+	}
+	if info.isMultiUser && isLarkProviderName(info.channel) {
+		return strings.TrimSpace(info.audienceID)
+	}
+	return ""
+}
+
+func isLarkProviderName(p string) bool {
+	lower := strings.ToLower(strings.TrimSpace(p))
+	return lower == "feishu" || lower == "lark"
+}
+
+func buildLarkCallerIdentity(info sessionBotContext, opt GroupExecutionOptions, hasOpt bool) *api.LarkCallerIdentity {
+	triggerMode := "interactive"
+	if hasOpt && strings.TrimSpace(opt.TriggerMode) != "" {
+		triggerMode = strings.TrimSpace(opt.TriggerMode)
+	} else if !isLarkProviderName(info.channel) && strings.TrimSpace(info.channel) != "" {
+		triggerMode = strings.TrimSpace(info.channel)
+	}
+	actor := firstNonEmptyTrimmed(info.callerID, info.actorID)
+	caller := &api.LarkCallerIdentity{ActorUserID: actor, TriggerMode: triggerMode}
+	if hasOpt {
+		caller.ExternalProvider = strings.TrimSpace(opt.ExternalProvider)
+		caller.ExternalTenantKey = strings.TrimSpace(opt.ExternalTenantKey)
+		caller.ExternalUnionID = strings.TrimSpace(opt.ExternalUnionID)
+		caller.ExternalOpenID = strings.TrimSpace(opt.ExternalOpenID)
+		caller.ScheduleID = strings.TrimSpace(opt.ScheduleID)
+		caller.ScheduleRunID = strings.TrimSpace(opt.ScheduleRunID)
+		caller.ProposerUserID = strings.TrimSpace(opt.ProposerUserID)
+	}
+	if caller.ExternalProvider == "" && isLarkProviderName(info.channel) {
+		caller.ExternalProvider = strings.ToLower(strings.TrimSpace(info.channel))
+	}
+	return caller
 }

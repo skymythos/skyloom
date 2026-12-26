@@ -1,16 +1,23 @@
 package managed
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
+	"path"
 	"time"
 
 	"github.com/SkyMythos-ai/fusion-harness/libraries/execution/dagengine"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/e2bclient"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/workspacesync"
 )
 
 const (
@@ -350,6 +357,137 @@ func approvalTimeoutForSpec(spec RunSpec) time.Duration {
 		return spec.Session.ApprovalTimeout()
 	}
 	return 7 * 24 * time.Hour
+}
+
+type sessionTurnFilesStore interface {
+	AppendSessionTurnWithFiles(context.Context, string, string, string, []WorkspaceInputFileRef) (RunRecord, error)
+}
+
+func (o *Orchestrator) StageWorkspaceInputFiles(ctx context.Context, scope workspacesync.TenantScope, files []WorkspaceInputFile) ([]WorkspaceInputFileRef, error) {
+	if len(files) == 0 {
+		return nil, nil
+	}
+	if err := scope.Validate(); err != nil {
+		return nil, err
+	}
+	refs := make([]WorkspaceInputFileRef, 0, len(files))
+	for _, f := range files {
+		clean, err := workspacesync.CleanRelativePath(f.RelPath)
+		if err != nil {
+			return nil, err
+		}
+		if o.cfg.Blobs != nil {
+			key, keyErr := scope.ObjectKey(LayerForWorkspaceRelPath(clean), clean)
+			if keyErr != nil {
+				return nil, keyErr
+			}
+			if putErr := o.cfg.Blobs.PutSegment(ctx, key, f.Data); putErr != nil {
+				return nil, putErr
+			}
+		}
+		sum := sha256.Sum256(f.Data)
+		refs = append(refs, WorkspaceInputFileRef{
+			RelPath:   clean,
+			SizeBytes: int64(len(f.Data)),
+			SHA256:    hex.EncodeToString(sum[:]),
+		})
+	}
+	return refs, nil
+}
+
+func (o *Orchestrator) AppendSessionTurnWithFiles(ctx context.Context, workspaceID, runID, input string, files []WorkspaceInputFileRef) (RunRecord, error) {
+	if storeWithFiles, ok := o.cfg.Store.(sessionTurnFilesStore); ok {
+		rec, err := storeWithFiles.AppendSessionTurnWithFiles(ctx, workspaceID, runID, input, files)
+		if err != nil {
+			return RunRecord{}, err
+		}
+		o.notifyWorker()
+		return rec, nil
+	}
+	return o.AppendSessionTurn(ctx, workspaceID, runID, input)
+}
+
+func (o *Orchestrator) prepareDefaultNodeTurn(ctx context.Context, rec RunRecord, client *e2bclient.Client, target e2bclient.EnvdTarget, node *NodeSpec) error {
+	if err := validateTaskRequirement(*node); err != nil {
+		return err
+	}
+	if err := o.materializeSessionTurnFiles(ctx, rec, client, target); err != nil {
+		return err
+	}
+	injectCompletedChildInvocations(ctx, o.cfg.Store, rec, node)
+	return nil
+}
+
+func (o *Orchestrator) materializeSessionTurnFiles(ctx context.Context, rec RunRecord, client *e2bclient.Client, target e2bclient.EnvdTarget) error {
+	refs := collectTurnInputFileRefs(rec)
+	if len(refs) == 0 || client == nil || o.cfg.Blobs == nil || rec.Spec.WorkspaceScope == nil {
+		return nil
+	}
+	tarBytes, err := o.buildInputFilesTar(ctx, *rec.Spec.WorkspaceScope, refs)
+	if err != nil {
+		return err
+	}
+	return unpackWorkspaceTarInSandbox(ctx, client, target, WorkspaceRootForSpec(rec.Spec), tarBytes)
+}
+
+func collectTurnInputFileRefs(rec RunRecord) []WorkspaceInputFileRef {
+	var refs []WorkspaceInputFileRef
+	if rec.Result.TurnCount == 0 && len(rec.Spec.InitialInputFiles) > 0 {
+		refs = append(refs, rec.Spec.InitialInputFiles...)
+	}
+	if len(rec.Result.PendingInputFiles) > 0 {
+		refs = append(refs, rec.Result.PendingInputFiles...)
+	}
+	return refs
+}
+
+func (o *Orchestrator) buildInputFilesTar(ctx context.Context, scope workspacesync.TenantScope, refs []WorkspaceInputFileRef) ([]byte, error) {
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	for _, ref := range refs {
+		err := o.writeOneInputTarEntry(ctx, scope, tw, ref)
+		if err == nil {
+			continue
+		}
+		_ = tw.Close()
+		_ = gz.Close()
+		return nil, err
+	}
+	if err := tw.Close(); err != nil {
+		_ = gz.Close()
+		return nil, err
+	}
+	if err := gz.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func (o *Orchestrator) writeOneInputTarEntry(ctx context.Context, scope workspacesync.TenantScope, tw *tar.Writer, ref WorkspaceInputFileRef) error {
+	clean, err := workspacesync.CleanRelativePath(ref.RelPath)
+	if err != nil {
+		return err
+	}
+	data, err := o.ReadWorkspaceFileFromS3(ctx, scope, LayerForWorkspaceRelPath(clean), clean)
+	if err != nil {
+		return err
+	}
+	if ref.SizeBytes > 0 && int64(len(data)) != ref.SizeBytes {
+		return fmt.Errorf("%w: input file %s size mismatch", ErrInvalidSpec, clean)
+	}
+	if ref.SHA256 != "" {
+		sum := sha256.Sum256(data)
+		if hex.EncodeToString(sum[:]) != ref.SHA256 {
+			return fmt.Errorf("%w: input file %s digest mismatch", ErrInvalidSpec, clean)
+		}
+	}
+	hdr := &tar.Header{Name: path.Clean(clean), Mode: 0o644, Size: int64(len(data))}
+	if err := tw.WriteHeader(hdr); err != nil {
+		return err
+	}
+	_, err = tw.Write(data)
+	return err
 }
 
 func firstPendingApproval(results map[string]NodeResult) *ToolApprovalRequest {

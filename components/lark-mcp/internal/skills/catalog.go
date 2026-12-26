@@ -26,7 +26,7 @@ type Catalog struct {
 	embedded  fstest.MapFS
 }
 
-const mcpMappingNotice = "\n> **MCP Execution Mode**: Do not shell out to `lark-cli`. Invoke flat MCP tool `lark_<service>_<verb>` directly for `lark-cli <service> +<verb>` (replace `-`/`.` with `_`), passing each `--flag-name` as its `flag_name` JSON argument. Pass optional `connection_id` when multiple accounts exist. For APIs without a dedicated tool, call `lark_api_schema` and `lark_api_call`.\n"
+const mcpMappingNotice = "\n> **MCP Execution Mode**: Do not shell out to `lark-cli`. Invoke flat MCP tool `lark_<service>_<verb>` directly for `lark-cli <service> +<verb>` (replace `-`/`.` with `_`), passing each `--flag-name` as its `flag_name` JSON argument. Caller identity (user OBO or bound bot app) is enforced automatically by Fusion; do not pass `--as`. Pass optional `connection_id` only in user mode when multiple accounts exist. For APIs without a dedicated tool, call `lark_api_schema` and `lark_api_call`.\n"
 
 func BuildCatalog() *Catalog {
 	c := &Catalog{
@@ -97,7 +97,7 @@ func allowedSkillPath(rel string) bool {
 
 func rewriteContent(rel string, raw []byte) []byte {
 	text := string(raw)
-	text = strings.ReplaceAll(text, "`--as bot`", "bot identity (unavailable in Fusion)")
+	text = strings.ReplaceAll(text, "`--as bot`", "session identity (enforced by Fusion)")
 	text = strings.ReplaceAll(text, " --as bot", "")
 	text = strings.ReplaceAll(text, "--as=bot", "")
 	text = strings.ReplaceAll(text, "--as bot", "")

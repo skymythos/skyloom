@@ -130,7 +130,7 @@ func newLarkDependencies(f foundation, s services, x *execution, c collabLayer) 
 		RoleAgents: c.roles.agents.service, Capabilities: s.marketplace.CapabilityRegistry, Tasks: c.tasks.application,
 		Development: x.developmentEnvironmentService, Knowledge: s.knowledge.base, Git: f.stores.gitRegistry, Gateways: f.stores.gatewayRegistry,
 		ModelPolicies: f.stores.modelPolicyService, Flows: s.planning.FlowRegistry, GroupChats: s.knowledge.groupChat, Governance: c.roles.governance,
-		RuntimeSettings: c.workspace.runtimeSettings,
+		RuntimeSettings: c.workspace.runtimeSettings, MCPPolicy: f.opts.MCPPolicy,
 	}
 }
 

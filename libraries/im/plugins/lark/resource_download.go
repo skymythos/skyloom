@@ -18,7 +18,10 @@ import (
 var ErrResourceLimit = errors.New("lark.resource_limit")
 var ErrResourceAccess = errors.New("lark.resource_access_denied")
 
-const resourceLimit = 8 << 20
+const (
+	MaxMessageResourceBytes = 16 << 20
+	resourceLimit           = MaxMessageResourceBytes
+)
 
 // DownloadMessageResource 按原安装下载指定消息附件。固定官方区域，禁重定向，SDK 缓冲前限制响应体。
 func DownloadMessageResource(ctx context.Context, c SDKConfig, a gc.Attachment) ([]byte, error) {

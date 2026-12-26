@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/agents/autopilot"
 	assetlibrary "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/library"
 	enterpriseconnector "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/connector/enterprise"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
@@ -141,5 +142,34 @@ func TestBuiltinMCPLarkHandlerGrantsAndSharedGroupIsolation(t *testing.T) {
 	policyHandler.ServeHTTP(polRec, polReq)
 	if polRec.Code != http.StatusOK || !strings.Contains(polRec.Body.String(), `"enabled":true`) {
 		t.Fatalf("policy sync failed: code=%d body=%s", polRec.Code, polRec.Body.String())
+	}
+}
+
+type stubManagedSessionLookup struct {
+	runID string
+}
+
+func (s stubManagedSessionLookup) GetSession(context.Context, string, string) (autopilot.Session, []autopilot.SessionEvent, error) {
+	return autopilot.Session{ID: "sess-1", WorkspaceID: "ws-1", ManagedRunID: s.runID}, nil, nil
+}
+
+func TestPopulateFileBridgeSignsManagedRunID(t *testing.T) {
+	secret := strings.Repeat("m", 32)
+	now := time.Unix(1700000000, 0).UTC()
+	grant := api.BuiltinLarkGrant{OwnerUserID: "user-1"}
+	cfg := BuiltinMCPLarkConfig{
+		Token:          secret,
+		FileBridgeBase: "http://cp.internal:8080",
+		Sessions:       stubManagedSessionLookup{runID: "mrun-99"},
+		Now:            func() time.Time { return now },
+	}
+	populateFileBridge(t.Context(), &grant, cfg, api.BuiltinLarkRequest{
+		WorkspaceID:   "ws-1",
+		EnvironmentID: "default",
+		ManagedCall:   &api.ManagedToolCall{WorkspaceID: "ws-1", SessionID: "sess-1", ServerName: "lark", ToolName: "lark_im_messages_send"},
+	})
+	claims, ok := VerifyFileBridgeToken(secret, grant.FileBridgeToken, now.Add(time.Minute))
+	if !ok || claims.ManagedRunID != "mrun-99" {
+		t.Fatalf("expected ManagedRunID=mrun-99, got ok=%v claims=%+v", ok, claims)
 	}
 }

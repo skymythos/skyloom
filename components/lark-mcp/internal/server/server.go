@@ -140,16 +140,21 @@ func decodeCallContextHeader(header string) (runtimeext.CallContext, error) {
 	}
 	return runtimeext.CallContext{
 		Mode:                  payload.Mode,
+		IdentityMode:          payload.IdentityMode,
 		Provider:              payload.Provider,
 		AppID:                 payload.AppID,
 		AppUserScopes:         payload.AppUserScopes,
+		AppTenantScopes:       payload.AppTenantScopes,
+		AppScopesIntrospected: payload.AppScopesIntrospected,
 		WorkspaceID:           payload.WorkspaceID,
 		OwnerUserID:           payload.OwnerUserID,
 		Shared:                payload.Shared,
 		GroupChatID:           payload.GroupChatID,
+		BoundExternalChatID:   payload.BoundExternalChatID,
 		ExternalTenantID:      payload.ExternalTenantID,
 		SelectedConnectionID:  payload.SelectedConnectionID,
 		UserAccessToken:       payload.UserAccessToken,
+		TenantAccessToken:     payload.TenantAccessToken,
 		GrantedScopes:         payload.GrantedScopes,
 		Connections:           payload.Connections,
 		AllowedTools:          payload.AllowedTools,
@@ -160,5 +165,6 @@ func decodeCallContextHeader(header string) (runtimeext.CallContext, error) {
 		FileBridgeToken:       payload.FileBridgeToken,
 		AuthRequiredReason:    payload.AuthRequiredReason,
 		MissingScopes:         payload.MissingScopes,
+		Caller:                payload.Caller,
 	}, nil
 }

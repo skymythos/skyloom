@@ -12,7 +12,6 @@ import (
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	automation "github.com/SkyMythos-ai/fusion-harness/contracts/automation/v1"
-	gatewayapi "github.com/SkyMythos-ai/fusion-harness/contracts/mcpgateway/v1"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/execution/artifactruntime"
 )
 
@@ -84,11 +83,11 @@ func (s *Service) resolveEmployeeImportMCP(ctx context.Context, p iam.Principal,
 }
 
 func defaultImportedMCPCredentialMode(resolved assetlibrary.ResolvedCapability) CredentialMode {
-	if resolved.MCP != nil {
-		authType := resolved.MCP.Source.Auth.Type
-		if strings.EqualFold(authType, "oauth") || strings.EqualFold(authType, gatewayapi.AuthTypeEnterpriseConnector) {
-			return CredentialModeOBO
-		}
+	if requiresBotMCPCredentialMode(resolved) {
+		return CredentialModeBot
+	}
+	if requiresOBOMCPCredentialMode(resolved) {
+		return CredentialModeOBO
 	}
 	return CredentialModeWorkspace
 }
@@ -192,6 +191,9 @@ func (e mcpBlockerError) Error() string { return e.err.Error() }
 func (e mcpBlockerError) Unwrap() error { return e.err }
 
 func effectiveMCPCredentialMode(mode CredentialMode) CredentialMode {
+	if mode == CredentialModeBot {
+		return CredentialModeBot
+	}
 	if mode == CredentialModeOBO {
 		return CredentialModeOBO
 	}
@@ -249,7 +251,15 @@ func (s *Service) preparePublishedMCPBinding(ctx context.Context, p iam.Principa
 		return PublishedMCPBinding{}, err
 	}
 	mode := effectiveMCPCredentialMode(binding.CredentialMode)
-	if mode == CredentialModeWorkspace && requiresOBOMCPCredentialMode(resolved) {
+	if requiresBotMCPCredentialMode(resolved) {
+		if mode != CredentialModeBot {
+			return PublishedMCPBinding{}, mcpBlockerError{code: "mcp_bot_credential_mode_required", err: ErrInvalid}
+		}
+		info, _ := sessionBotContextFromContext(ctx)
+		if _, botErr := s.requireAgentLarkBotConnection(ctx, workspaceID, info.agentID, ""); botErr != nil {
+			return PublishedMCPBinding{}, mcpBlockerError{code: "mcp_bot_im_binding_required", err: ErrInvalid}
+		}
+	} else if mode == CredentialModeWorkspace && requiresOBOMCPCredentialMode(resolved) {
 		return PublishedMCPBinding{}, mcpBlockerError{code: "mcp_obo_credential_mode_required", err: ErrInvalid}
 	}
 	if mode == CredentialModeWorkspace && s.ValidateWorkspaceEnvironmentMCP != nil {
@@ -278,7 +288,7 @@ func (s *Service) publishedMCPPolicyDigest(ctx context.Context, assetID string) 
 }
 
 func (s *Service) publishedMCPRef(ctx context.Context, p iam.Principal, binding MCPBinding) (automation.CapabilityRef, error) {
-	if binding.CredentialMode != "" && binding.CredentialMode != CredentialModeWorkspace && binding.CredentialMode != CredentialModeOBO {
+	if binding.CredentialMode != "" && binding.CredentialMode != CredentialModeWorkspace && binding.CredentialMode != CredentialModeOBO && binding.CredentialMode != CredentialModeBot {
 		return automation.CapabilityRef{}, mcpBlockerError{code: "mcp_asset_unavailable", err: ErrInvalid}
 	}
 	id, version := ParseMCPBindingAssetRef(binding.MCPID)
@@ -341,6 +351,13 @@ func (s *Service) applyPublishedMCP(ctx context.Context, ver ManagedAgentVersion
 	if err != nil {
 		return err
 	}
+	ctx, botScope, err := s.prepareSessionBotMCPContext(ctx, ver.WorkspaceID, bindings)
+	if err != nil {
+		return err
+	}
+	if botScope != nil {
+		ctx = withLarkCallerScope(ctx, botScope)
+	}
 	servers, policies, err := s.ResolveAuthorizedSessionMCP(ctx, caller, ver.WorkspaceID, ver.ExecutionSpec.EnvironmentID, sessionID, bindings)
 	if err != nil {
 		return err
@@ -389,53 +406,6 @@ func (s *Service) verifyMCPLock(ctx context.Context, caller iam.Principal, works
 	}
 	if lock.Digest != resolved.Digest || lock.PolicyDigest != digest {
 		return ErrReleaseUnavailable
-	}
-	return nil
-}
-
-func (s *Service) checkSessionReleaseUsage(ctx context.Context, sess Session, actorID string) error {
-	release, ok, err := s.loadVerifiedSessionRelease(ctx, sess)
-	if err != nil || !ok {
-		return err
-	}
-	return s.verifySessionReleaseCapabilities(ctx, release, sess.ID, actorID)
-}
-
-func (s *Service) loadVerifiedSessionRelease(ctx context.Context, sess Session) (ManagedAgentVersion, bool, error) {
-	if err := s.requireVersionAvailability(ctx, sess.WorkspaceID, sess.AgentID, sess.AgentVersion, false); err != nil {
-		return ManagedAgentVersion{}, false, err
-	}
-	release, err := s.Store.GetVersion(ctx, sess.WorkspaceID, sess.AgentID, sess.AgentVersion)
-	if err != nil || release.ExecutionSpec == nil {
-		return ManagedAgentVersion{}, false, err
-	}
-	if err := s.checkPublisherAuthority(ctx, release.WorkspaceID, release.PublishedBy); err != nil {
-		return ManagedAgentVersion{}, false, err
-	}
-	if _, err := s.resolveReleaseResources(ctx, release.WorkspaceID, *release.ExecutionSpec); err != nil {
-		return ManagedAgentVersion{}, false, err
-	}
-	return release, true, nil
-}
-
-func (s *Service) verifySessionReleaseCapabilities(ctx context.Context, release ManagedAgentVersion, sessionID, actorID string) error {
-	if len(release.ExecutionSpec.Capabilities) == 0 && len(release.ExecutionSpec.MCPBindings) == 0 {
-		return nil
-	}
-	caller, err := sessionReleasePrincipal(ctx, release.WorkspaceID, actorID)
-	if err != nil {
-		return err
-	}
-	if err := s.verifySkillLocks(ctx, caller, release.WorkspaceID, release.ExecutionSpec.Capabilities); err != nil {
-		return err
-	}
-	bindings, err := s.verifyMCPLocks(ctx, caller, release, release.ExecutionSpec.MCPBindings)
-	if err != nil {
-		return err
-	}
-	if len(bindings) > 0 && s.ResolveAuthorizedSessionMCP != nil {
-		_, _, err = s.ResolveAuthorizedSessionMCP(ctx, caller, release.WorkspaceID, release.ExecutionSpec.EnvironmentID, sessionID, bindings)
-		return err
 	}
 	return nil
 }

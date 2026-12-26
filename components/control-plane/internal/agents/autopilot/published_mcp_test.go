@@ -268,7 +268,16 @@ func TestPublishPreviewGranularMCPBlockers(t *testing.T) {
 		return res, nil
 	}
 	preview, err := s.PreviewAgentRelease(ctx, owner, "ws", draft.ID)
-	if err != nil || !slices.Contains(preview.Blockers, "mcp_obo_credential_mode_required") {
+	if err != nil || !slices.Contains(preview.Blockers, "mcp_bot_credential_mode_required") {
 		t.Fatalf("enterprise connector preview blockers = %+v, %v", preview.Blockers, err)
+	}
+	draft.MCPBindings = []autopilot.MCPBinding{{MCPID: "mcp/" + assetID + "@1.0.0", CredentialMode: autopilot.CredentialModeBot}}
+	draft, err = s.SaveAgent(ctx, owner, draft, draft.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	previewBot, err := s.PreviewAgentRelease(ctx, owner, "ws", draft.ID)
+	if err != nil || !slices.Contains(previewBot.Blockers, "mcp_bot_im_binding_required") {
+		t.Fatalf("enterprise connector bot without IM binding blockers = %+v, %v", previewBot.Blockers, err)
 	}
 }

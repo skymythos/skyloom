@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	autopilotservice "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/agents/autopilot"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bootstrap/integrations"
 	"log/slog"
 	"net/http"
@@ -43,7 +44,7 @@ import (
 )
 
 // registerAccessRoutes 注册认证、Lark 群绑定、文档同步、首次安装、内部和开发终端路由。
-func registerAccessRoutes(mux *http.ServeMux, f foundation, s services, x *execution, c collabLayer, protectedHTTP func(http.Handler) http.Handler) {
+func registerAccessRoutes(mux *http.ServeMux, f foundation, s services, x *execution, c collabLayer, protectedHTTP func(http.Handler) http.Handler, agentBot ...*autopilotservice.Service) {
 	authenticator := f.identity.authenticator
 	if f.skybotPersonal != nil {
 		browserSession := identity.NewSessionAuthenticator(f.identity.service)
@@ -71,7 +72,7 @@ func registerAccessRoutes(mux *http.ServeMux, f foundation, s services, x *execu
 	}
 	registerSetupRoutes(mux, f.identity.setupHandler)
 	registerPublicInternalRoutes(mux, os.LookupEnv, x)
-	registerControlPlaneLarkGateway(mux, f, s, x)
+	registerControlPlaneLarkGateway(mux, f, s, x, agentBot...)
 	if x.developmentEnvironmentService != nil {
 		registerDevelopmentTerminalRoute(mux, x.developmentEnvironmentService, authenticator.Middleware)
 		browser := identity.NewSessionAuthenticator(f.identity.service)
@@ -359,8 +360,11 @@ func newTaskServices(f foundation, x *execution, c collabLayer) httptaskruntime.
 	return services
 }
 
-func registerControlPlaneLarkGateway(mux *http.ServeMux, f foundation, s services, x *execution) {
-	deps := integrations.LarkGatewayRoutesDeps{Enterprise: s.connectors.enterprise, Approvals: x.managedApprovals, Local: f.localConnector}
+func registerControlPlaneLarkGateway(mux *http.ServeMux, f foundation, s services, x *execution, agentBot ...*autopilotservice.Service) {
+	deps := integrations.LarkGatewayRoutesDeps{Enterprise: s.connectors.enterprise, Approvals: x.managedApprovals, Local: f.localConnector, PersonalSandbox: x.developmentEnvironmentService}
+	if len(agentBot) > 0 && agentBot[0] != nil {
+		deps.AgentBot, deps.Sessions = integrations.NewAgentLarkBotAuthority(agentBot[0]), agentBot[0]
+	}
 	if f.stores != nil {
 		deps.Assets = f.stores.marketplaceAssetService
 		if f.stores.webhookConfig != nil {

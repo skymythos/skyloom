@@ -44,7 +44,7 @@ func (b *Bridge) acceptInboundWithPolicy(conn autopilot.IMConnection, ev imgatew
 	return true
 }
 
-func applyPolicyToGroupContext(ctx context.Context, workspaceID string, policy GroupInboundPolicyDecision, _ string, hasLinked bool) context.Context {
+func applyPolicyToGroupContext(ctx context.Context, workspaceID string, conn autopilot.IMConnection, ev imgateway.InboundEvent, policy GroupInboundPolicyDecision, _ string, hasLinked bool) context.Context {
 	opt, _ := autopilot.GroupExecutionOptionsFromContext(ctx)
 	if opt.GroupID == "" && policy.GroupID != "" {
 		opt.GroupID = policy.GroupID
@@ -55,6 +55,7 @@ func applyPolicyToGroupContext(ctx context.Context, workspaceID string, policy G
 	if policy.CostAttribution != "" {
 		opt.CostAttribution = policy.CostAttribution
 	}
+	populateGroupCallerFields(&opt, conn, ev)
 	if policy.AccessMode == "open" {
 		if !hasLinked {
 			opt.OpenExternalCaller = true
@@ -66,6 +67,24 @@ func applyPolicyToGroupContext(ctx context.Context, workspaceID string, policy G
 		opt.ResolvedAttribution = &autopilot.GroupCredentialAttribution{}
 	}
 	return autopilot.WithGroupExecutionOptions(ctx, opt)
+}
+
+func populateGroupCallerFields(opt *autopilot.GroupExecutionOptions, conn autopilot.IMConnection, ev imgateway.InboundEvent) {
+	if opt.ExternalChatID == "" {
+		opt.ExternalChatID = strings.TrimSpace(ev.ExternalChatID)
+	}
+	if opt.ExternalProvider == "" {
+		opt.ExternalProvider = strings.ToLower(strings.TrimSpace(conn.Provider))
+	}
+	if opt.ExternalTenantKey == "" {
+		opt.ExternalTenantKey = strings.TrimSpace(ev.SenderTenantKey)
+	}
+	if opt.ExternalUnionID == "" {
+		opt.ExternalUnionID = strings.TrimSpace(ev.SenderUnionID)
+	}
+	if opt.ExternalOpenID == "" {
+		opt.ExternalOpenID = strings.TrimSpace(ev.SenderExternalID)
+	}
 }
 
 func subtractModelUsage(cur, base managed.ModelUsage) managed.ModelUsage {

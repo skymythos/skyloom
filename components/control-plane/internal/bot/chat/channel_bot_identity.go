@@ -81,6 +81,10 @@ func appendIMOriginInstruction(ctx context.Context, snapshot *InstructionSnapsho
 	return snapshot
 }
 
+func HasIMOriginInstruction(snapshot *InstructionSnapshot) bool {
+	return hasIMOriginInstruction(snapshot)
+}
+
 func hasIMOriginInstruction(snapshot *InstructionSnapshot) bool {
 	if snapshot == nil {
 		return false

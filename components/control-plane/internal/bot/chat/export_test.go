@@ -1813,6 +1813,14 @@ func (recv *Worker) ResolveEinoMCPToolsForTest(ctx context.Context, principal id
 	return recv.resolveEinoMCPTools(ctx, principal, turn)
 }
 
+func (recv *Worker) EffectiveTurnMCPServersForTest(ctx context.Context, principal identity.Principal, turn Turn) ([]agentbotv1.MCPServer, error) {
+	return recv.effectiveTurnMCPServers(ctx, principal, turn)
+}
+
+func BuiltinLarkMCPAssetIDForTest() string {
+	return builtinLarkMCPAssetID()
+}
+
 func (recv *Worker) SessionToolsForTest(ctx context.Context, principal identity.Principal, tracker *designEventTracker, profile sessionToolProfile) ([]agentruntime.RuntimeTool, string, error) {
 	return recv.sessionTools(ctx, principal, tracker, profile)
 }

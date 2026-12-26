@@ -32,7 +32,7 @@ python3 scripts/formal/scripts/run_tlc.py \
 
 ## 同步基线（sync_commit）
 
-- `sync_commit`: `40c0ed5d87299873c2900ac1a8053b3850e8a175`
+- `sync_commit`: `259af49dea2804ffd2584e5bc3e913e6774057de`
 - 受保护源码与指纹校验清单见同目录 `manifest.json`，由 `python3 scripts/quality/check_formal_sync.py check` 在推送前强制核对。
 
 ### 2026-12-12 工作区复验

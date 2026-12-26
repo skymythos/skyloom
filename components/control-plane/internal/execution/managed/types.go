@@ -157,6 +157,17 @@ type NodeSpec struct {
 	Materialize           *NodeMaterializationSpec `json:"-"` // transient per-dispatch capabilities and leases
 }
 
+type WorkspaceInputFile struct {
+	RelPath string
+	Data    []byte
+}
+
+type WorkspaceInputFileRef struct {
+	RelPath   string `json:"relPath"`
+	SizeBytes int64  `json:"sizeBytes"`
+	SHA256    string `json:"sha256"`
+}
+
 // RunSpec freezes non-secret execution metadata for one managed run.
 type RunSpec struct {
 	MaterialDigest      string                     `json:"materialDigest,omitempty"`
@@ -181,6 +192,7 @@ type RunSpec struct {
 	InitialSandboxID    string                     `json:"initialSandboxId,omitempty"`
 	RetainSandboxOnExit bool                       `json:"retainSandboxOnExit,omitempty"`
 	WorkspaceScope      *workspacesync.TenantScope `json:"workspaceScope,omitempty"`
+	InitialInputFiles   []WorkspaceInputFileRef    `json:"initialInputFiles,omitempty"`
 	Parallelism         int                        `json:"parallelism,omitempty"`
 	TimeoutSeconds      int                        `json:"timeoutSeconds,omitempty"`
 	WaitTimeoutSeconds  int                        `json:"waitTimeoutSeconds,omitempty"`
@@ -208,6 +220,9 @@ func (s RunSpec) RedactedCopy() RunSpec {
 		g := *s.Git
 		g.AuthHeader = ""
 		out.Git = &g
+	}
+	if len(s.InitialInputFiles) > 0 {
+		out.InitialInputFiles = append([]WorkspaceInputFileRef(nil), s.InitialInputFiles...)
 	}
 	out.Nodes = make([]NodeSpec, len(s.Nodes))
 	for i, n := range s.Nodes {
@@ -315,6 +330,7 @@ type RunResult struct {
 	ReworkFeedback         map[string]string               `json:"reworkFeedback,omitempty"`
 	BundleObjectKey        string                          `json:"bundleObjectKey,omitempty"`
 	PendingInput           string                          `json:"pendingInput,omitempty"`
+	PendingInputFiles      []WorkspaceInputFileRef         `json:"pendingInputFiles,omitempty"`
 	TraceParent            string                          `json:"traceParent,omitempty"`
 	Branch                 string                          `json:"branch,omitempty"`
 	HeadSHA                string                          `json:"headSha,omitempty"`

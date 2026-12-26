@@ -11,6 +11,7 @@ import (
 
 	assetlibrary "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/library"
 	workspaceagent "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/chat"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	native "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/execution/artifactruntime"
@@ -133,4 +134,100 @@ func AutoLarkSelectionForChannel(ctx context.Context, resolver interface {
 		return sel
 	}
 	return existing
+}
+
+func AutoLarkSelectionForPlatformTurn(ctx context.Context, resolver interface {
+	ResolveSelectedMCP(context.Context, iam.Principal, string, string, *artifactruntime.Selection) ([]native.MCPServer, error)
+}, principal iam.Principal, workspaceID, sessionProvider, eventProvider, configProvider string, group bool, existing *artifactruntime.Selection) *artifactruntime.Selection {
+	if group || existing != nil || resolver == nil || strings.TrimSpace(workspaceID) == "" {
+		return existing
+	}
+	return AutoLarkSelectionForChannel(ctx, resolver, principal, workspaceID, firstPlatformLarkProvider(sessionProvider, eventProvider, configProvider), existing)
+}
+
+func firstPlatformLarkProvider(sessionProvider, eventProvider, configProvider string) string {
+	for _, v := range []string{sessionProvider, eventProvider, configProvider} {
+		if trimmed := strings.TrimSpace(v); trimmed != "" {
+			return trimmed
+		}
+	}
+	return "lark"
+}
+
+type InstallationRuntimeResolver interface {
+	ResolveRuntime(context.Context, iam.Principal, string, string, *artifactruntime.Selection) (artifactruntime.Payload, error)
+}
+
+func CloudTurnMCPServerSpecs(ctx context.Context, resolver InstallationRuntimeResolver, principal iam.Principal, workspaceID, useID string, selection *artifactruntime.Selection, fromIM bool) []managed.MCPServerSpec {
+	if resolver == nil || principal.SubjectID == "" || strings.TrimSpace(workspaceID) == "" || strings.TrimSpace(useID) == "" {
+		return nil
+	}
+	configs := resolveCloudTurnMCPConfigs(ctx, resolver, principal, workspaceID, useID, selection, fromIM)
+	if len(configs) == 0 {
+		return nil
+	}
+	specs := make([]managed.MCPServerSpec, 0, len(configs))
+	for _, cfg := range configs {
+		srv, err := SelectedMCPServer(cfg)
+		if err != nil {
+			continue
+		}
+		specs = append(specs, managed.MCPServerSpec{
+			Name: srv.Name, Type: srv.Type, URL: srv.URL, Command: srv.Command, Args: srv.Args,
+			Headers: headerSliceToMap(srv.Headers),
+		})
+	}
+	return specs
+}
+
+func resolveCloudTurnMCPConfigs(ctx context.Context, resolver InstallationRuntimeResolver, principal iam.Principal, workspaceID, useID string, selection *artifactruntime.Selection, fromIM bool) []artifactruntime.Configuration {
+	var configs []artifactruntime.Configuration
+	if selection != nil && ValidSelectedMCP(selection) && len(selection.Artifacts) > 0 {
+		if payload, err := resolver.ResolveRuntime(ctx, principal, workspaceID, useID, selection); err == nil {
+			configs = append(configs, payload.Configurations...)
+		}
+	}
+	larkID := OfficialMCPID("lark")
+	if fromIM && !selectionHasArtifact(selection, larkID) {
+		autoSel := &artifactruntime.Selection{
+			EnvironmentID: defaultSelectionEnv(selection),
+			Artifacts:     []artifactruntime.Binding{{Kind: "mcp", ID: larkID, Version: "1.0.0", TemplateVersion: "1.0.0"}},
+		}
+		if payload, err := resolver.ResolveRuntime(ctx, principal, workspaceID, useID+":im-lark", autoSel); err == nil {
+			configs = append(configs, payload.Configurations...)
+		}
+	}
+	return configs
+}
+
+func selectionHasArtifact(sel *artifactruntime.Selection, id string) bool {
+	if sel == nil {
+		return false
+	}
+	for _, b := range sel.Artifacts {
+		if b.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func defaultSelectionEnv(sel *artifactruntime.Selection) string {
+	if sel != nil && strings.TrimSpace(sel.EnvironmentID) != "" {
+		return strings.TrimSpace(sel.EnvironmentID)
+	}
+	return "default"
+}
+
+func headerSliceToMap(headers []native.HTTPHeader) map[string]string {
+	if len(headers) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(headers))
+	for _, h := range headers {
+		if h.Name != "" && h.Value != "" {
+			out[h.Name] = h.Value
+		}
+	}
+	return out
 }

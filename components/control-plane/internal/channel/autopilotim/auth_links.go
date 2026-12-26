@@ -153,6 +153,9 @@ func (b *Bridge) handleSessionAccessError(ctx context.Context, conn autopilot.IM
 	if mcpAuthErr, ok := errors.AsType[*autopilot.MCPAuthorizationRequiredError](err); ok {
 		return true, b.notifyMCPAuthLink(ctx, conn, sender, ev, mcpAuthErr)
 	}
+	if errors.Is(err, autopilot.ErrBotIMBindingRequired) {
+		return true, b.sendTextReply(ctx, conn, sender, ev, "该智能体绑定的飞书 MCP 需要先在控制台为该智能体绑定并启用专属飞书或 Lark 机器人。")
+	}
 	if errors.Is(err, autopilot.ErrOBOAccountLinkRequired) {
 		return true, b.notifyOBOAccountAndAuthGuide(ctx, conn, sender, ev)
 	}

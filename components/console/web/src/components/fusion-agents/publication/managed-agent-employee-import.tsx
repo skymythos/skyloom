@@ -83,7 +83,11 @@ function PreviewFieldValue({ field, value, capabilityLabels, t }: {
         {value.map((item) => {
           const binding = item as { mcpId?: string; credentialMode?: string };
           const id = binding.mcpId ?? "";
-          const modeKey = binding.credentialMode === "obo" ? "autopilot.editor.credOBO" : "autopilot.editor.credWorkspace";
+          const modeKey = binding.credentialMode === "bot"
+            ? "autopilot.editor.credBot"
+            : binding.credentialMode === "obo"
+              ? "autopilot.editor.credOBO"
+              : "autopilot.editor.credWorkspace";
           return (
             <li key={id} className="flex flex-wrap items-center gap-2 rounded bg-muted px-2 py-1 text-xs">
               <span>{formatCapabilityRefLabel(id, capabilityLabels)}</span>

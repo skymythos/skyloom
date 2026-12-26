@@ -5,7 +5,7 @@ AutopilotMCPBinding:
     mcpId: {type: string}
     credentialMode:
       type: string
-      enum: [workspace, obo]
+      enum: [workspace, obo, bot]
     toolPolicies:
       type: object
       additionalProperties:

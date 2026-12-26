@@ -40,19 +40,20 @@ type AuthLinkNotifier interface {
 
 // Config 配置 Managed Agent IM 运行时监督器。
 type Config struct {
-	Service             *autopilot.Service
-	Registry            *imgateway.Registry
-	IdentityResolver    ExternalIdentityResolver
-	AuthNotifier        AuthLinkNotifier
-	Owner               string
-	PollInterval        time.Duration
-	LeaseTTL            time.Duration
-	TurnTimeout         time.Duration
-	TurnTimeoutProvider TurnTimeoutProvider
-	ReplyPollInterval   time.Duration
-	CollaborationHooks  GroupCollaborationHooks
-	Logger              *slog.Logger
-	Now                 func() time.Time
+	Service              *autopilot.Service
+	Registry             *imgateway.Registry
+	IdentityResolver     ExternalIdentityResolver
+	AuthNotifier         AuthLinkNotifier
+	AttachmentDownloader AttachmentDownloader
+	Owner                string
+	PollInterval         time.Duration
+	LeaseTTL             time.Duration
+	TurnTimeout          time.Duration
+	TurnTimeoutProvider  TurnTimeoutProvider
+	ReplyPollInterval    time.Duration
+	CollaborationHooks   GroupCollaborationHooks
+	Logger               *slog.Logger
+	Now                  func() time.Time
 }
 
 type runningWorker struct {
@@ -107,6 +108,7 @@ func NewSupervisor(cfg Config) (*Supervisor, error) {
 		nowFn = func() time.Time { return time.Now().UTC() }
 	}
 	b := newBridge(cfg.Service, cfg.IdentityResolver, cfg.AuthNotifier, cfg.TurnTimeout, cfg.TurnTimeoutProvider, cfg.ReplyPollInterval, logger, nowFn)
+	b.attachmentDownloader = cfg.AttachmentDownloader
 	b.setHooks(cfg.CollaborationHooks)
 	return &Supervisor{
 		service:      cfg.Service,

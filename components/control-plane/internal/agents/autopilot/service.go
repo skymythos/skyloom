@@ -3,7 +3,6 @@ package autopilot
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -14,6 +13,7 @@ import (
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	automation "github.com/SkyMythos-ai/fusion-harness/contracts/automation/v1"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/memory/store"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/workspacesync"
 )
 
 // SessionOrchestrator captures the minimal managed-execution contract required by Autopilot.
@@ -173,29 +173,6 @@ func (s *Service) saveAgent(ctx context.Context, p iam.Principal, agent, existin
 	agent.UpdatedBy = p.SubjectID
 	agent.UpdatedAt = now
 	return s.Store.SaveAgent(ctx, agent, expectedRevision)
-}
-
-func (s *Service) validateDraftMCPCredentialModes(ctx context.Context, p iam.Principal, agent ManagedAgent) error {
-	if s.ResolvePublishedCapability == nil {
-		return nil
-	}
-	for _, binding := range agent.MCPBindings {
-		if effectiveMCPCredentialMode(binding.CredentialMode) != CredentialModeWorkspace {
-			continue
-		}
-		ref, err := s.publishedMCPRef(ctx, p, binding)
-		if err != nil {
-			continue
-		}
-		resolved, err := s.resolveExactPublishedMCP(ctx, p, agent.WorkspaceID, ref)
-		if err != nil {
-			continue
-		}
-		if requiresOBOMCPCredentialMode(resolved) {
-			return fmt.Errorf("%w: mcp %s requires obo credential mode", ErrInvalid, binding.MCPID)
-		}
-	}
-	return nil
 }
 
 // DeleteAgent soft-deletes a Managed Agent when called by its creator or a workspace/platform admin.
@@ -363,7 +340,7 @@ func (s *Service) PostSessionEvent(ctx context.Context, workspaceID, sessionID, 
 	}
 	switch input.Type {
 	case "user.message":
-		return s.postUserTurn(ctx, sess, actorID, input.Text)
+		return s.postUserTurn(ctx, sess, actorID, input)
 	case "tool.approval":
 		return s.postToolApproval(ctx, sess, actorID, input)
 	case "session.terminate":
@@ -373,18 +350,29 @@ func (s *Service) PostSessionEvent(ctx context.Context, workspaceID, sessionID, 
 	}
 }
 
-func (s *Service) postUserTurn(ctx context.Context, sess Session, actorID, text string) (Session, error) {
-	if strings.TrimSpace(text) == "" {
+func (s *Service) postUserTurn(ctx context.Context, sess Session, actorID string, input PostEventInput) (Session, error) {
+	if strings.TrimSpace(input.Text) == "" {
 		return Session{}, ErrInvalid
 	}
 	persistCompletedTurnEvent(ctx, s, sess)
-	rec, err := s.Orch.AppendSessionTurn(ctx, sess.WorkspaceID, sess.ManagedRunID, text)
+	var rec managed.RunRecord
+	var err error
+	if stager, ok := s.Orch.(SessionInputFileStager); ok && len(input.Attachments) > 0 {
+		scope := workspacesync.TenantScope{OrgID: iam.DefaultOrganizationID, WorkspaceID: sess.WorkspaceID, UserID: sess.ID}
+		refs, stageErr := s.stageSessionAttachments(ctx, scope, input.Attachments)
+		if stageErr != nil {
+			return Session{}, stageErr
+		}
+		rec, err = stager.AppendSessionTurnWithFiles(ctx, sess.WorkspaceID, sess.ManagedRunID, input.Text, refs)
+	} else {
+		rec, err = s.Orch.AppendSessionTurn(ctx, sess.WorkspaceID, sess.ManagedRunID, input.Text)
+	}
 	if err != nil {
 		return Session{}, mapManagedSessionErr(err)
 	}
 	_, _ = s.Store.AppendEvent(ctx, sess.WorkspaceID, SessionEvent{
 		ID: newID("evt"), SessionID: sess.ID, Kind: "user.message", ActorID: actorID,
-		Payload: mustJSON(map[string]string{"text": text}), CreatedAt: s.now(),
+		Payload: mustJSON(map[string]string{"text": input.Text}), CreatedAt: s.now(),
 	})
 	out := projectSessionFromRun(sess, rec)
 	s.hydrateSessionAgentMeta(ctx, sess.WorkspaceID, &out)

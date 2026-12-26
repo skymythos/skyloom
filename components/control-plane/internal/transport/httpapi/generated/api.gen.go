@@ -606,6 +606,7 @@ func (e AutopilotIMChannelBindingHealth) Valid() bool {
 
 // Defines values for AutopilotMCPBindingCredentialMode.
 const (
+	AutopilotMCPBindingCredentialModeBot       AutopilotMCPBindingCredentialMode = "bot"
 	AutopilotMCPBindingCredentialModeObo       AutopilotMCPBindingCredentialMode = "obo"
 	AutopilotMCPBindingCredentialModeWorkspace AutopilotMCPBindingCredentialMode = "workspace"
 )
@@ -613,6 +614,8 @@ const (
 // Valid indicates whether the value is a known member of the AutopilotMCPBindingCredentialMode enum.
 func (e AutopilotMCPBindingCredentialMode) Valid() bool {
 	switch e {
+	case AutopilotMCPBindingCredentialModeBot:
+		return true
 	case AutopilotMCPBindingCredentialModeObo:
 		return true
 	case AutopilotMCPBindingCredentialModeWorkspace:

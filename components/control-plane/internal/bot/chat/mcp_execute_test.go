@@ -11,6 +11,7 @@ import (
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/agentruntime"
 	workspaceagent "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/chat"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/mcpgateway"
 	chattest "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/testsupport/chattest"
 	native "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/execution/artifactruntime"
@@ -19,12 +20,14 @@ import (
 )
 
 type stubSelectedMCP struct {
-	servers []native.MCPServer
-	calls   int
+	servers  []native.MCPServer
+	calls    int
+	purposes []string
 }
 
-func (s *stubSelectedMCP) ResolveSelectedMCP(context.Context, iam.Principal, string, string, *artifactruntime.Selection) ([]native.MCPServer, error) {
+func (s *stubSelectedMCP) ResolveSelectedMCP(ctx context.Context, _ iam.Principal, _, _ string, _ *artifactruntime.Selection) ([]native.MCPServer, error) {
 	s.calls++
+	s.purposes = append(s.purposes, mcpgateway.BindingPurpose(ctx))
 	return s.servers, nil
 }
 
@@ -188,5 +191,74 @@ func TestResolveEinoMCPToolsDiscovery403AndSoftCallError(t *testing.T) {
 	}
 	if !payload.IsError || !strings.Contains(payload.Content, "远端服务异常") || strings.Contains(payload.Content, "raw-upstream-secret") {
 		t.Fatalf("unexpected soft error payload: %+v", payload)
+	}
+}
+
+func TestEffectiveTurnMCPServersAutoMountsIMDirectOBO(t *testing.T) {
+	t.Parallel()
+	principal := iam.Principal{SubjectID: "user-a", WorkspaceIDs: []string{"ws-1"}}
+	larkID := workspaceagent.BuiltinLarkMCPAssetIDForTest()
+	newWorker := func(resolver *stubSelectedMCP) *workspaceagent.Worker {
+		return workspaceagent.NewWorkerForTest(workspaceagent.TestWorker{
+			Config: workspaceagent.WorkerConfigForTest(workspaceagent.TestWorkerConfig{
+				Repository:  chattest.NewMemoryRepository(),
+				Principals:  workerPrincipalResolver{principal: principal},
+				SelectedMCP: resolver,
+				MCPPolicy:   mcpendpoint.Policy{AllowPlaintext: true},
+			}),
+		})
+	}
+	imInstructions := &workspaceagent.InstructionSnapshot{
+		Sources: []workspaceagent.InstructionSource{{Kind: "channel_origin", ID: "im", Version: "1"}},
+	}
+
+	resolver := &stubSelectedMCP{servers: []native.MCPServer{{CapabilityID: larkID, CapabilityName: "lark", URL: "http://localhost:8080/mcp"}}}
+	servers, err := newWorker(resolver).EffectiveTurnMCPServersForTest(t.Context(), principal, workspaceagent.Turn{ID: "t-im", WorkspaceID: "ws-1", Instructions: imInstructions})
+	if err != nil || len(servers) != 1 || resolver.calls != 1 || resolver.purposes[0] != "" {
+		t.Fatalf("expected personal OBO auto-mount: len=%d calls=%d purposes=%v err=%v", len(servers), resolver.calls, resolver.purposes, err)
+	}
+
+	dupResolver := &stubSelectedMCP{servers: []native.MCPServer{{CapabilityID: larkID, CapabilityName: "lark", URL: "http://localhost:8080/mcp"}}}
+	dupTurn := workspaceagent.Turn{
+		ID: "t-im-dup", WorkspaceID: "ws-1", Instructions: imInstructions,
+		MCPSelection: &artifactruntime.Selection{
+			EnvironmentID: "default",
+			Artifacts:     []artifactruntime.Binding{{Kind: "mcp", ID: larkID, Version: "1.0.0", TemplateVersion: "1.0.0"}},
+		},
+	}
+	servers, err = newWorker(dupResolver).EffectiveTurnMCPServersForTest(t.Context(), principal, dupTurn)
+	if err != nil || len(servers) != 1 || dupResolver.calls != 1 {
+		t.Fatalf("expected no duplicate lark mount: len=%d calls=%d err=%v", len(servers), dupResolver.calls, err)
+	}
+
+	webResolver := &stubSelectedMCP{servers: []native.MCPServer{{CapabilityID: larkID, CapabilityName: "lark", URL: "http://localhost:8080/mcp"}}}
+	servers, err = newWorker(webResolver).EffectiveTurnMCPServersForTest(t.Context(), principal, workspaceagent.Turn{ID: "t-web", WorkspaceID: "ws-1"})
+	if err != nil || len(servers) != 0 || webResolver.calls != 0 {
+		t.Fatalf("non-IM turn must not auto-mount lark: len=%d calls=%d err=%v", len(servers), webResolver.calls, err)
+	}
+}
+
+func TestResolveDirectLarkRuntimeTools(t *testing.T) {
+	t.Parallel()
+	srv := mcp.NewServer(&mcp.Implementation{Name: "lark-direct", Version: "1"}, nil)
+	srv.AddTool(&mcp.Tool{Name: "lark_connections_list", InputSchema: json.RawMessage(`{"type":"object"}`)}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: `{"ok":true}`}}}, nil
+	})
+	httpSrv := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, &mcp.StreamableHTTPOptions{Stateless: true}))
+	defer httpSrv.Close()
+
+	principal := iam.Principal{SubjectID: "user-a", WorkspaceIDs: []string{"ws-1"}}
+	resolver := &stubSelectedMCP{servers: []native.MCPServer{{
+		CapabilityID:   workspaceagent.BuiltinLarkMCPAssetIDForTest(),
+		CapabilityName: "lark",
+		URL:            strings.Replace(httpSrv.URL, "127.0.0.1", "localhost", 1),
+	}}}
+	tools, prompt, err := workspaceagent.ResolveDirectLarkRuntimeTools(
+		t.Context(), resolver, mcpendpoint.Policy{AllowPlaintext: true},
+		func(context.Context) (string, error) { return "https://console.example.com", nil },
+		principal, "ws-1", "turn-direct",
+	)
+	if err != nil || len(tools) != 1 || !strings.Contains(prompt, "https://console.example.com/w/ws-1/connectors") {
+		t.Fatalf("unexpected direct lark result: len=%d prompt=%q err=%v", len(tools), prompt, err)
 	}
 }

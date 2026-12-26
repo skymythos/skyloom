@@ -21,6 +21,7 @@ var (
 	ErrConflict               = errors.New("autopilot revision or state conflict")
 	ErrIMAppAlreadyBound      = fmt.Errorf("%w: im application already bound", ErrConflict)
 	ErrOBOAccountLinkRequired = fmt.Errorf("%w: obo mcp requires linked platform account", ErrForbidden)
+	ErrBotIMBindingRequired   = fmt.Errorf("%w: lark bot mcp requires active feishu or lark im binding", ErrInvalid)
 	ErrUnpublished            = errors.New("managed agent has no published version")
 	ErrUnavailable            = errors.New("autopilot runtime unavailable")
 	ErrCredentialInvalid      = errors.New("im bot credentials rejected by provider")
@@ -90,6 +91,7 @@ type CredentialMode string
 const (
 	CredentialModeWorkspace CredentialMode = "workspace"
 	CredentialModeOBO       CredentialMode = "obo"
+	CredentialModeBot       CredentialMode = "bot"
 )
 
 // VersionMode determines how an IM channel binds to Managed Agent versions.
@@ -276,26 +278,37 @@ type SessionEvent struct {
 	CreatedAt time.Time       `json:"createdAt"`
 }
 
+type SessionInputAttachment struct {
+	RelPath   string `json:"relPath"`
+	Name      string `json:"name,omitempty"`
+	Kind      string `json:"kind,omitempty"`
+	SizeBytes int64  `json:"sizeBytes"`
+	SHA256    string `json:"sha256,omitempty"`
+	Data      []byte `json:"-"`
+}
+
 // CreateSessionInput configures creation of a new stateful session for a published Managed Agent.
 type CreateSessionInput struct {
-	IdempotencyKey string `json:"idempotencyKey,omitempty"`
-	AgentVersion   int    `json:"agentVersion,omitempty"`
-	Channel        string `json:"channel,omitempty"`
-	CallerID       string `json:"callerId,omitempty"`
-	ScopeKey       string `json:"scopeKey,omitempty"`
-	AudienceID     string `json:"audienceId,omitempty"`
-	IsMultiUser    bool   `json:"isMultiUser,omitempty"`
-	InitialMessage string `json:"initialMessage"`
+	IdempotencyKey string                   `json:"idempotencyKey,omitempty"`
+	AgentVersion   int                      `json:"agentVersion,omitempty"`
+	Channel        string                   `json:"channel,omitempty"`
+	CallerID       string                   `json:"callerId,omitempty"`
+	ScopeKey       string                   `json:"scopeKey,omitempty"`
+	AudienceID     string                   `json:"audienceId,omitempty"`
+	IsMultiUser    bool                     `json:"isMultiUser,omitempty"`
+	InitialMessage string                   `json:"initialMessage"`
+	Attachments    []SessionInputAttachment `json:"attachments,omitempty"`
 }
 
 // PostEventInput delivers a user turn, approval resolution, or termination command to an existing Session.
 type PostEventInput struct {
-	Type                 string `json:"type"`
-	Text                 string `json:"text,omitempty"`
-	ApprovalID           string `json:"approvalId,omitempty"`
-	ExpectedWaitRevision uint64 `json:"expectedWaitRevision,omitempty"`
-	Approved             *bool  `json:"approved,omitempty"`
-	Reason               string `json:"reason,omitempty"`
+	Type                 string                   `json:"type"`
+	Text                 string                   `json:"text,omitempty"`
+	Attachments          []SessionInputAttachment `json:"attachments,omitempty"`
+	ApprovalID           string                   `json:"approvalId,omitempty"`
+	ExpectedWaitRevision uint64                   `json:"expectedWaitRevision,omitempty"`
+	Approved             *bool                    `json:"approved,omitempty"`
+	Reason               string                   `json:"reason,omitempty"`
 }
 
 // SessionSubscription carries an initial session snapshot and live execution events from LiveHub.
@@ -340,7 +353,7 @@ func validateMCPBindings(bindings []MCPBinding) error {
 		if strings.TrimSpace(b.MCPID) == "" {
 			return ErrInvalid
 		}
-		if b.CredentialMode != "" && b.CredentialMode != CredentialModeWorkspace && b.CredentialMode != CredentialModeOBO {
+		if b.CredentialMode != "" && b.CredentialMode != CredentialModeWorkspace && b.CredentialMode != CredentialModeOBO && b.CredentialMode != CredentialModeBot {
 			return ErrInvalid
 		}
 		for _, pol := range b.ToolPolicies {

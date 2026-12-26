@@ -472,7 +472,7 @@ func (w *Worker) LocalCapabilities(ctx context.Context, principal iam.Principal,
 		return servers, prompt, closeAll, nil
 	}
 	prompt += installedHint
-	selected, err := w.selectedMCPServers(ctx, principal, frozen)
+	selected, err := w.effectiveTurnMCPServers(ctx, principal, frozen)
 	if err != nil {
 		closeAll()
 		return nil, "", nil, err

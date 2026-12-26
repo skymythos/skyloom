@@ -35,7 +35,10 @@ type CompiledShortcut struct {
 	Risk          string
 	ReadOnly      bool
 	Destructive   bool
+	SupportsUser  bool
+	SupportsBot   bool
 	UserScopes    []string
+	BotScopes     []string
 	Flags         map[string]FlagSpec
 	Tool          *mcp.Tool
 	PriorityScore int
@@ -114,10 +117,18 @@ func eligibleShortcut(sc common.Shortcut) bool {
 	if excludedServices[sc.Service] || sc.Hidden {
 		return false
 	}
-	if len(sc.AuthTypes) > 0 && !slices.Contains(sc.AuthTypes, "user") {
+	supportsUser, supportsBot := shortcutIdentitySupport(sc)
+	if !supportsUser && !supportsBot {
 		return false
 	}
 	return strings.TrimSpace(sc.Service) != "" && strings.TrimSpace(sc.Command) != ""
+}
+
+func shortcutIdentitySupport(sc common.Shortcut) (supportsUser, supportsBot bool) {
+	if len(sc.AuthTypes) == 0 {
+		return true, false
+	}
+	return slices.Contains(sc.AuthTypes, "user"), slices.Contains(sc.AuthTypes, "bot")
 }
 
 func canonicalToolName(service, command string) string {
@@ -188,9 +199,14 @@ func buildCompiledShortcut(name string, sc common.Shortcut, schemaObj dynamicObj
 	if desc == "" {
 		desc = sc.Service + " " + sc.Command
 	}
+	supportsUser, supportsBot := shortcutIdentitySupport(sc)
 	userScopes := cloneNonEmpty(sc.ScopesForIdentity("user"))
 	if len(userScopes) == 0 {
 		userScopes = cloneNonEmpty(sc.Scopes)
+	}
+	botScopes := cloneNonEmpty(sc.ScopesForIdentity("bot"))
+	if len(botScopes) == 0 {
+		botScopes = cloneNonEmpty(sc.Scopes)
 	}
 	tool := &mcp.Tool{
 		Name:        name,
@@ -210,7 +226,10 @@ func buildCompiledShortcut(name string, sc common.Shortcut, schemaObj dynamicObj
 		Risk:          sc.Risk,
 		ReadOnly:      readOnly,
 		Destructive:   destructive,
+		SupportsUser:  supportsUser,
+		SupportsBot:   supportsBot,
 		UserScopes:    userScopes,
+		BotScopes:     botScopes,
 		Flags:         flags,
 		Tool:          tool,
 		PriorityScore: scoreShortcut(sc.Service, sc.Command, readOnly),
@@ -242,7 +261,24 @@ func compileFlagSchema(sc common.Shortcut, f common.Flag) (dynamicObject, bool) 
 	if desc := strings.TrimSpace(f.Desc); desc != "" {
 		prop["description"] = desc
 	}
+	if isWorkspaceFileFlag(f.Name) {
+		hint := "Pass a workspace-relative path (e.g. report.pdf, inputs/attachments/..., downloads/out.pdf); no scheme prefix or leading '/'."
+		if existing, ok := prop["description"].(string); ok && existing != "" {
+			prop["description"] = existing + " " + hint
+		} else {
+			prop["description"] = hint
+		}
+	}
 	return prop, false
+}
+
+func isWorkspaceFileFlag(flagName string) bool {
+	switch strings.ToLower(strings.TrimSpace(flagName)) {
+	case "file", "image", "output", "out", "media":
+		return true
+	default:
+		return false
+	}
 }
 
 func compileExplicitFlagSchema(raw []byte, desc string) (dynamicObject, bool) {
@@ -421,8 +457,8 @@ func buildMetaTools() []*mcp.Tool {
 				"path":          dynamicObject{"type": "string", "description": "OpenAPI path starting with /open-apis/"},
 				"params":        dynamicObject{"type": "object", "description": "URL query parameters"},
 				"data":          dynamicObject{"type": "object", "description": "JSON request body or form fields when file is provided"},
-				"file":          dynamicObject{"type": "string", "description": "Relative file path or opaque file_id for multipart upload ([field=]ref)"},
-				"output":        dynamicObject{"type": "string", "description": "Relative path or file_id to save binary download responses"},
+				"file":          dynamicObject{"type": "string", "description": "Workspace-relative file path for multipart upload ([field=]path, e.g. report.pdf or inputs/attachments/...); no scheme prefix or leading '/'"},
+				"output":        dynamicObject{"type": "string", "description": "Workspace-relative file path to save binary download responses (e.g. downloads/out.pdf); no scheme prefix or leading '/'"},
 				"page_all":      dynamicObject{"type": "boolean"},
 				"page_size":     dynamicObject{"type": "integer"},
 				"connection_id": dynamicObject{"type": "string"},

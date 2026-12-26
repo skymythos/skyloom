@@ -30,6 +30,7 @@ import (
 	developmentenvironment "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/development"
 	httpplatformconfig "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/transport/httpapi/platformconfig"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/im/imgateway"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/mcp/mcpendpoint"
 )
 
 // larkDependencies 列出 Lark 长连接装配读取的前序服务。字段保持 Run 中的具体类型：
@@ -56,6 +57,7 @@ type larkDependencies struct {
 	GroupChats      *groupchat.Service
 	Governance      *botgovernance.Service
 	RuntimeSettings workspaceagent.TurnTimeoutProvider
+	MCPPolicy       mcpendpoint.Policy
 }
 
 // larkModule 是 Lark 长连接装配交给后续段落的服务。没有企业连接器或数据库时，
@@ -97,6 +99,7 @@ func buildLark(deps larkDependencies) (larkModule, error) {
 		return module, failStartup(2, "configure platform Bot assistant", assistantErr)
 	}
 	platformAssistant.runtimeSettings = deps.RuntimeSettings
+	platformAssistant.selectedMCP, platformAssistant.mcpPolicy, platformAssistant.consoleBase = deps.WorkspaceAgent, deps.MCPPolicy, deps.ConsoleBase
 	botNames := newLarkBotNameResolver()
 	platformChannel := newLarkPlatformChannelFor(deps, botStore, platformAssistant, module.AgentRuns, botNames)
 	module.PlatformChannel = platformChannel

@@ -96,7 +96,8 @@ func assembleHTTP(life *lifecycle, mux *http.ServeMux, rt runtimeLayer, c collab
 	if err = wireCoworkIngress(mux, f, s, c, cowork); err != nil {
 		return httpLayer{}, err
 	}
-	if err = wireEditionAutopilot(life, mux, f, s, x, c, &cowork); err != nil {
+	autopilotSvc, err := wireEditionAutopilot(life, mux, f, s, x, c, &cowork)
+	if err != nil {
 		return httpLayer{}, err
 	}
 	if x.managedE2B.publishedSteps != nil {
@@ -115,7 +116,7 @@ func assembleHTTP(life *lifecycle, mux *http.ServeMux, rt runtimeLayer, c collab
 	if err = configurePlatformCLIHandler(f, s, x, c); err != nil {
 		return httpLayer{}, err
 	}
-	registerAccessRoutes(mux, f, s, x, c, protectedHTTP)
+	registerAccessRoutes(mux, f, s, x, c, protectedHTTP, autopilotSvc)
 	registerCatalogRoutes(mux, f, s, c, protectedHTTP)
 	registerOperationsRoutes(mux, f, s, x, c, protectedHTTP)
 	if err = registerConsoleState(life, mux, f, x, c); err != nil {

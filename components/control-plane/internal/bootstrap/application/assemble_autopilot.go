@@ -218,10 +218,10 @@ func autopilotAuthMiddleware(f foundation) func(http.Handler) http.Handler {
 	return newAuthWithRBAC(f)
 }
 
-func wireEditionAutopilot(life *lifecycle, mux *http.ServeMux, f foundation, s services, x *execution, c collabLayer, cowork *coworkLayer) error {
+func wireEditionAutopilot(life *lifecycle, mux *http.ServeMux, f foundation, s services, x *execution, c collabLayer, cowork *coworkLayer) (*autopilotservice.Service, error) {
 	autopilotSvc, err := wireAutopilotRoutes(life, mux, f, s, x, c.lark.Hostname, c.workspace.runtimeSettings, c.lark)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if autopilotSvc != nil && c.workspace.resourceReceipt != nil {
 		c.workspace.resourceReceipt.ManagedAgents = edition.AdaptManagedAgentReceipt(autopilotSvc)
@@ -235,5 +235,5 @@ func wireEditionAutopilot(life *lifecycle, mux *http.ServeMux, f foundation, s s
 		cowork.service.RequireManagedAgents = true
 		cowork.service.PublishedAgents = appcowork.PublishedAgents{Service: autopilotSvc}
 	}
-	return nil
+	return autopilotSvc, nil
 }

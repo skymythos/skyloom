@@ -13,7 +13,6 @@ import (
 	"github.com/SkyMythos-ai/fusion-harness/components/lark-mcp/internal/catalog"
 	"github.com/SkyMythos-ai/fusion-harness/components/lark-mcp/internal/runtimeext"
 	"github.com/SkyMythos-ai/fusion-harness/components/lark-mcp/internal/skills"
-	cliapi "github.com/SkyMythos-ai/fusion-harness/libraries/im/larkcli"
 	"github.com/larksuite/cli/cmd"
 	"github.com/larksuite/cli/errs"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -60,7 +59,7 @@ func (e *Executor) Call(ctx context.Context, callCtx runtimeext.CallContext, too
 	if err != nil {
 		return errorResult("invalid tool arguments: %v", err)
 	}
-	argv := []string{sc.Service, sc.Command, "--as", "user", "--format", "json"}
+	argv := []string{sc.Service, sc.Command, "--as", identityFlagValue(callCtx), "--format", "json"}
 	flagArgs, err := buildShortcutFlagArgs(sc, argsMap)
 	if err != nil {
 		return errorResult("invalid flag argument: %v", err)
@@ -182,14 +181,14 @@ func (e *Executor) handleAPICall(ctx context.Context, callCtx runtimeext.CallCon
 	if err := json.Unmarshal(rawArgs, &in); err != nil {
 		return errorResult("invalid api_call arguments: %v", err)
 	}
-	argv, errMsg := buildRawAPICLIArgs(in)
+	argv, errMsg := buildRawAPICLIArgs(in, identityFlagValue(callCtx))
 	if errMsg != "" {
 		return errorResult("%s", errMsg)
 	}
 	return e.executeAuthorizedCommand(ctx, callCtx, argv)
 }
 
-func buildRawAPICLIArgs(in apiCallArgs) ([]string, string) {
+func buildRawAPICLIArgs(in apiCallArgs, asIdentity string) ([]string, string) {
 	method := strings.ToUpper(strings.TrimSpace(in.Method))
 	apiPath := strings.TrimSpace(in.Path)
 	if method == "" || apiPath == "" {
@@ -199,7 +198,7 @@ func buildRawAPICLIArgs(in apiCallArgs) ([]string, string) {
 	if strings.HasPrefix(lowerPath, "/open-apis/spark/") || strings.Contains(lowerPath, "/apps/") {
 		return nil, "apps API domain is disabled in Fusion"
 	}
-	argv := []string{"api", method, apiPath, "--as", "user", "--format", "json"}
+	argv := []string{"api", method, apiPath, "--as", asIdentity, "--format", "json"}
 	argv = appendJSONFlag(argv, "--params", in.Params)
 	argv = appendJSONFlag(argv, "--data", in.Data)
 	if fileRef := strings.TrimSpace(in.File); fileRef != "" {
@@ -229,12 +228,7 @@ func (e *Executor) executeAuthorizedCommand(ctx context.Context, callCtx runtime
 	if e.proxy == nil {
 		return errorResult("internal proxy is not initialized")
 	}
-	nonce, unregister, err := e.proxy.RegisterRequest(cliapi.Access{
-		Provider:    callCtx.Provider,
-		Token:       callCtx.UserAccessToken,
-		GroupChatID: callCtx.GroupChatID,
-		Shared:      callCtx.Shared,
-	})
+	nonce, unregister, err := e.proxy.RegisterRequest(proxyAccessForCall(callCtx))
 	if err != nil {
 		return errorResult("register request context failed: %v", err)
 	}
@@ -275,17 +269,7 @@ func (e *Executor) runInProcess(ctx context.Context, callCtx runtimeext.CallCont
 }
 
 func ensureAuthorizedConnection(callCtx runtimeext.CallContext) *mcp.CallToolResult {
-	if strings.TrimSpace(callCtx.UserAccessToken) != "" && strings.TrimSpace(callCtx.AppID) != "" {
-		return nil
-	}
-	payload := authRequiredPayload{
-		Error:                 "lark_authorization_required",
-		Reason:                callCtx.AuthRequiredReason,
-		Connections:           callCtx.Connections,
-		AuthorizationGuidance: callCtx.AuthorizationGuidance,
-	}
-	raw, _ := json.MarshalIndent(payload, "", "  ")
-	return textResult(string(raw), true)
+	return ensureBotOrUserAuthorized(callCtx)
 }
 
 func decodeArgs(raw json.RawMessage) (jsonObject, error) {
@@ -379,7 +363,7 @@ func formatCommandError(err error, outText, errText string, callCtx runtimeext.C
 	var permErr *errs.PermissionError
 	if errors.As(err, &permErr) && permErr != nil {
 		payload := larkErrorPayload{
-			Error:                 "lark_permission_required",
+			Error:                 permissionErrorCode(callCtx),
 			Subtype:               string(permErr.Subtype),
 			Message:               redactSecrets(permErr.Error(), callCtx),
 			MissingScopes:         permErr.MissingScopes,
@@ -392,7 +376,7 @@ func formatCommandError(err error, outText, errText string, callCtx runtimeext.C
 	var authErr *errs.AuthenticationError
 	if errors.As(err, &authErr) && authErr != nil {
 		payload := larkErrorPayload{
-			Error:                 "lark_authentication_required",
+			Error:                 authErrorCode(callCtx),
 			Subtype:               string(authErr.Subtype),
 			Message:               redactSecrets(authErr.Error(), callCtx),
 			AuthorizationGuidance: callCtx.AuthorizationGuidance,
@@ -412,7 +396,7 @@ func formatCommandError(err error, outText, errText string, callCtx runtimeext.C
 }
 
 func redactSecrets(text string, callCtx runtimeext.CallContext) string {
-	for _, secret := range []string{callCtx.UserAccessToken, callCtx.FileBridgeToken, callCtx.FileBridgeURL, callCtx.RequestNonce} {
+	for _, secret := range []string{callCtx.UserAccessToken, callCtx.TenantAccessToken, callCtx.FileBridgeToken, callCtx.FileBridgeURL, callCtx.RequestNonce} {
 		if secret != "" {
 			text = strings.ReplaceAll(text, secret, "[REDACTED]")
 		}

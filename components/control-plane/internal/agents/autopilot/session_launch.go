@@ -16,6 +16,32 @@ const (
 	defaultSessionModelKeyEnv = "FUSION_MODEL_API_KEY"
 )
 
+type SessionInputFileStager interface {
+	StageWorkspaceInputFiles(ctx context.Context, scope workspacesync.TenantScope, files []managed.WorkspaceInputFile) ([]managed.WorkspaceInputFileRef, error)
+	AppendSessionTurnWithFiles(ctx context.Context, workspaceID, runID, input string, files []managed.WorkspaceInputFileRef) (managed.RunRecord, error)
+}
+
+func (s *Service) stageSessionAttachments(ctx context.Context, scope workspacesync.TenantScope, attachments []SessionInputAttachment) ([]managed.WorkspaceInputFileRef, error) {
+	if len(attachments) == 0 {
+		return nil, nil
+	}
+	stager, ok := s.Orch.(SessionInputFileStager)
+	if !ok {
+		return nil, nil
+	}
+	files := make([]managed.WorkspaceInputFile, 0, len(attachments))
+	for _, a := range attachments {
+		if strings.TrimSpace(a.RelPath) == "" || len(a.Data) == 0 {
+			continue
+		}
+		files = append(files, managed.WorkspaceInputFile{RelPath: a.RelPath, Data: a.Data})
+	}
+	if len(files) == 0 {
+		return nil, nil
+	}
+	return stager.StageWorkspaceInputFiles(ctx, scope, files)
+}
+
 func (s *Service) prepareSessionLaunch(ctx context.Context, workspaceID string, agent ManagedAgent, actorID string, input CreateSessionInput) (ManagedAgentVersion, string, managed.RunSpec, error) {
 	ver, err := s.resolvePublishVersion(ctx, workspaceID, agent.ID, input.AgentVersion)
 	if err != nil {
@@ -35,8 +61,23 @@ func (s *Service) prepareSessionLaunch(ctx context.Context, workspaceID string, 
 		spec.Nodes[0].ToolPolicies = DowngradeAskPoliciesToDeny(spec.Nodes[0].ToolPolicies)
 	}
 	applySessionMemoryFirewall(&spec, ver.Snapshot, sessionID, actorID, input)
+	ctx = withSessionBotContext(ctx, sessionBotContext{
+		agentID:     ver.AgentID,
+		channel:     input.Channel,
+		actorID:     actorID,
+		callerID:    input.CallerID,
+		isMultiUser: input.IsMultiUser,
+		audienceID:  input.AudienceID,
+	})
 	if err := s.materializeBoundSession(ctx, &spec, ver, actorID, sessionID, input); err != nil {
 		return ManagedAgentVersion{}, "", managed.RunSpec{}, err
+	}
+	if len(input.Attachments) > 0 && spec.WorkspaceScope != nil {
+		refs, stageErr := s.stageSessionAttachments(ctx, *spec.WorkspaceScope, input.Attachments)
+		if stageErr != nil {
+			return ManagedAgentVersion{}, "", managed.RunSpec{}, stageErr
+		}
+		spec.InitialInputFiles = refs
 	}
 	s.injectSessionMemory(ctx, &spec, ver.Snapshot, sessionID, actorID, input)
 	return ver, imageDigest, spec, nil
@@ -274,6 +315,13 @@ func (s *Service) applyLegacySessionMCP(ctx context.Context, ver ManagedAgentVer
 		}
 	}
 	snap.MCPBindings = s.normalizeLegacySnapshotMCPBindings(ctx, ver.WorkspaceID, actorID, snap.MCPBindings)
+	ctx, botScope, err := s.prepareSessionBotMCPContext(ctx, ver.WorkspaceID, snap.MCPBindings)
+	if err != nil {
+		return err
+	}
+	if botScope != nil {
+		ctx = withLarkCallerScope(ctx, botScope)
+	}
 	return applySessionMCPResolution(ctx, s.ResolveSessionMCP, ver.WorkspaceID, actorID, sessionID, snap, spec)
 }
 
@@ -288,9 +336,6 @@ func (s *Service) normalizeLegacySnapshotMCPBindings(ctx context.Context, worksp
 	normalized := make([]MCPBinding, len(bindings))
 	copy(normalized, bindings)
 	for i := range normalized {
-		if normalized[i].CredentialMode == CredentialModeOBO {
-			continue
-		}
 		ref, refErr := s.publishedMCPRef(ctx, caller, normalized[i])
 		if refErr != nil {
 			continue
@@ -299,7 +344,9 @@ func (s *Service) normalizeLegacySnapshotMCPBindings(ctx context.Context, worksp
 		if resolveErr != nil {
 			continue
 		}
-		if requiresOBOMCPCredentialMode(resolved) {
+		if requiresBotMCPCredentialMode(resolved) {
+			normalized[i].CredentialMode = CredentialModeBot
+		} else if normalized[i].CredentialMode != CredentialModeOBO && requiresOBOMCPCredentialMode(resolved) {
 			normalized[i].CredentialMode = CredentialModeOBO
 		}
 	}

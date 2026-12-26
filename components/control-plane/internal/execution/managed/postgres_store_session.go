@@ -29,6 +29,7 @@ func (s *PostgresStore) ParkSessionIdleWarm(
 	}
 	res := params.Result
 	res.PendingInput = ""
+	res.PendingInputFiles = nil
 	res.TurnCount++
 	resJSON, err := json.Marshal(res)
 	if err != nil {
@@ -158,8 +159,18 @@ SELECT ` + managedRunColumns + ` FROM demoted`
 	return rec, true, nil
 }
 
-// AppendSessionTurn re-queues an idle_warm or idle_cold DomainSession with new user turn input.
 func (s *PostgresStore) AppendSessionTurn(ctx context.Context, workspaceID, runID, input string) (RunRecord, error) {
+	return s.AppendSessionTurnWithFiles(ctx, workspaceID, runID, input, nil)
+}
+
+func (s *PostgresStore) AppendSessionTurnWithFiles(ctx context.Context, workspaceID, runID, input string, files []WorkspaceInputFileRef) (RunRecord, error) {
+	filesJSON, err := json.Marshal(files)
+	if err != nil {
+		return RunRecord{}, err
+	}
+	if len(files) == 0 {
+		filesJSON = []byte("[]")
+	}
 	const sql = `
 UPDATE managed_runs
 SET state = 'queued',
@@ -171,15 +182,15 @@ SET state = 'queued',
     wait_expires_at = NULL,
     wait_revision = wait_revision + 1,
     dag_checkpoint = '{}'::jsonb,
-    result_json = COALESCE(result_json, '{}'::jsonb) || jsonb_build_object('pendingInput', $1::text),
+    result_json = COALESCE(result_json, '{}'::jsonb) || jsonb_build_object('pendingInput', $1::text, 'pendingInputFiles', $2::jsonb),
     updated_at = NOW()
-WHERE workspace_id = $2
-  AND run_id = $3
+WHERE workspace_id = $3
+  AND run_id = $4
   AND domain = 'session'
   AND state = 'waiting'
   AND wait_kind IN ('idle_warm', 'idle_cold')
 RETURNING ` + managedRunColumns
-	rec, err := scanRun(s.query.QueryRow(ctx, sql, input, workspaceID, runID))
+	rec, err := scanRun(s.query.QueryRow(ctx, sql, input, filesJSON, workspaceID, runID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		existing, getErr := s.GetRun(ctx, workspaceID, runID)
 		if getErr != nil {

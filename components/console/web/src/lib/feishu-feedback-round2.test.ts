@@ -90,6 +90,6 @@ describe("Feishu feedback round 2 helpers", () => {
         { key: "mcp:corp-feishu", kind: "mcp", name: "corp-feishu", displayName: "Feishu", description: "", scope: "workspace", owner: "ws-1", authType: "enterprise_connector", reference: { kind: "mcp", name: "corp-feishu", version: "1.0.0", digest: "sha256:bbb", assetId: "feishu-id" } },
       ],
     );
-    expect(next.mcpBindings?.map((item) => item.credentialMode)).toEqual(["obo", "obo"]);
+    expect(next.mcpBindings?.map((item) => item.credentialMode)).toEqual(["obo", "bot"]);
   });
 });

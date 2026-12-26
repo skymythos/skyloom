@@ -18,15 +18,16 @@ const (
 )
 
 type BuiltinLarkRequest struct {
-	Mode          string           `json:"mode"`
-	AssetID       string           `json:"assetId"`
-	OwnerUserID   string           `json:"ownerUserId,omitempty"`
-	WorkspaceID   string           `json:"workspaceId,omitempty"`
-	EnvironmentID string           `json:"environmentId,omitempty"`
-	Purpose       string           `json:"purpose,omitempty"`
-	ToolName      string           `json:"toolName,omitempty"`
-	ConnectionID  string           `json:"connectionId,omitempty"`
-	ManagedCall   *ManagedToolCall `json:"managedCall,omitempty"`
+	Mode          string              `json:"mode"`
+	AssetID       string              `json:"assetId"`
+	OwnerUserID   string              `json:"ownerUserId,omitempty"`
+	WorkspaceID   string              `json:"workspaceId,omitempty"`
+	EnvironmentID string              `json:"environmentId,omitempty"`
+	Purpose       string              `json:"purpose,omitempty"`
+	ToolName      string              `json:"toolName,omitempty"`
+	ConnectionID  string              `json:"connectionId,omitempty"`
+	ManagedCall   *ManagedToolCall    `json:"managedCall,omitempty"`
+	Caller        *LarkCallerIdentity `json:"caller,omitempty"`
 }
 
 type BuiltinLarkConnectionSummary struct {
@@ -45,16 +46,21 @@ type BuiltinLarkGrant struct {
 	ManagedCallAllowed    bool                           `json:"managedCallAllowed,omitempty"`
 	AllowedTools          []string                       `json:"allowedTools,omitempty"`
 	DeniedTools           []string                       `json:"deniedTools,omitempty"`
+	IdentityMode          string                         `json:"identityMode,omitempty"`
 	Provider              string                         `json:"provider,omitempty"`
 	AppID                 string                         `json:"appId,omitempty"`
 	AppUserScopes         []string                       `json:"appUserScopes,omitempty"`
+	AppTenantScopes       []string                       `json:"appTenantScopes,omitempty"`
+	AppScopesIntrospected bool                           `json:"appScopesIntrospected,omitempty"`
 	WorkspaceID           string                         `json:"workspaceId,omitempty"`
 	OwnerUserID           string                         `json:"ownerUserId,omitempty"`
 	Shared                bool                           `json:"shared,omitempty"`
 	GroupChatID           string                         `json:"groupChatId,omitempty"`
+	BoundExternalChatID   string                         `json:"boundExternalChatId,omitempty"`
 	ExternalTenantID      string                         `json:"externalTenantId,omitempty"`
 	SelectedConnectionID  string                         `json:"selectedConnectionId,omitempty"`
 	UserAccessToken       string                         `json:"userAccessToken,omitempty"`
+	TenantAccessToken     string                         `json:"tenantAccessToken,omitempty"`
 	GrantedScopes         []string                       `json:"grantedScopes,omitempty"`
 	Connections           []BuiltinLarkConnectionSummary `json:"connections,omitempty"`
 	AuthorizationGuidance string                         `json:"authorizationGuidance,omitempty"`
@@ -62,6 +68,7 @@ type BuiltinLarkGrant struct {
 	FileBridgeToken       string                         `json:"fileBridgeToken,omitempty"`
 	AuthRequiredReason    string                         `json:"authRequiredReason,omitempty"`
 	MissingScopes         []string                       `json:"missingScopes,omitempty"`
+	Caller                *LarkCallerIdentity            `json:"caller,omitempty"`
 }
 
 func FormatLarkSharedGroupPurpose(provider, tenantID, groupChatID string) string {
@@ -94,7 +101,10 @@ func ValidLarkEnterpriseBindingPurpose(purpose string) bool {
 	if strings.TrimSpace(purpose) == "" {
 		return true
 	}
-	_, _, _, ok := ParseLarkSharedGroupPurpose(purpose)
+	if _, _, _, ok := ParseLarkSharedGroupPurpose(purpose); ok {
+		return true
+	}
+	_, _, _, ok := ParseLarkAgentBotPurpose(purpose)
 	return ok
 }
 
@@ -108,16 +118,21 @@ func UnmarshalLarkGrant(raw []byte) (BuiltinLarkGrant, error) {
 
 type LarkContextPayload struct {
 	Mode                  string                         `json:"mode,omitempty"`
+	IdentityMode          string                         `json:"identityMode,omitempty"`
 	Provider              string                         `json:"provider,omitempty"`
 	AppID                 string                         `json:"appId,omitempty"`
 	AppUserScopes         []string                       `json:"appUserScopes,omitempty"`
+	AppTenantScopes       []string                       `json:"appTenantScopes,omitempty"`
+	AppScopesIntrospected bool                           `json:"appScopesIntrospected,omitempty"`
 	WorkspaceID           string                         `json:"workspaceId,omitempty"`
 	OwnerUserID           string                         `json:"ownerUserId,omitempty"`
 	Shared                bool                           `json:"shared,omitempty"`
 	GroupChatID           string                         `json:"groupChatId,omitempty"`
+	BoundExternalChatID   string                         `json:"boundExternalChatId,omitempty"`
 	ExternalTenantID      string                         `json:"externalTenantId,omitempty"`
 	SelectedConnectionID  string                         `json:"selectedConnectionId,omitempty"`
 	UserAccessToken       string                         `json:"userAccessToken,omitempty"`
+	TenantAccessToken     string                         `json:"tenantAccessToken,omitempty"`
 	GrantedScopes         []string                       `json:"grantedScopes,omitempty"`
 	Connections           []BuiltinLarkConnectionSummary `json:"connections,omitempty"`
 	AllowedTools          []string                       `json:"allowedTools,omitempty"`
@@ -128,6 +143,7 @@ type LarkContextPayload struct {
 	FileBridgeToken       string                         `json:"fileBridgeToken,omitempty"`
 	AuthRequiredReason    string                         `json:"authRequiredReason,omitempty"`
 	MissingScopes         []string                       `json:"missingScopes,omitempty"`
+	Caller                *LarkCallerIdentity            `json:"caller,omitempty"`
 }
 
 func EncodeLarkContextHeader(payload LarkContextPayload) (string, error) {

@@ -14,12 +14,13 @@ import (
 )
 
 type ManagedToolScope struct {
-	WorkspaceID       string             `json:"workspaceId"`
-	SessionID         string             `json:"sessionId"`
-	ServerName        string             `json:"serverName"`
-	DefaultPolicy     string             `json:"defaultPolicy"`
-	ToolPolicies      map[string]string  `json:"toolPolicies,omitempty"`
-	GroupRuntimeScope *GroupRuntimeScope `json:"groupRuntimeScope,omitempty"`
+	WorkspaceID       string              `json:"workspaceId"`
+	SessionID         string              `json:"sessionId"`
+	ServerName        string              `json:"serverName"`
+	DefaultPolicy     string              `json:"defaultPolicy"`
+	ToolPolicies      map[string]string   `json:"toolPolicies,omitempty"`
+	GroupRuntimeScope *GroupRuntimeScope  `json:"groupRuntimeScope,omitempty"`
+	LarkCaller        *LarkCallerIdentity `json:"larkCaller,omitempty"`
 }
 
 type ManagedToolCall struct {
@@ -52,6 +53,9 @@ func (s ManagedToolScope) Valid() bool {
 		}
 	}
 	if s.GroupRuntimeScope != nil && (!s.GroupRuntimeScope.Valid() || s.GroupRuntimeScope.WorkspaceID != s.WorkspaceID) {
+		return false
+	}
+	if s.LarkCaller != nil && !s.LarkCaller.Valid() {
 		return false
 	}
 	return true

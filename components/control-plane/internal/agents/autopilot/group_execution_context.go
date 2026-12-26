@@ -19,6 +19,7 @@ type GroupCredentialAttribution struct {
 type GroupExecutionOptions struct {
 	TriggerMode         string
 	GroupID             string
+	ScheduleID          string
 	ScheduleRunID       string
 	TraceID             string
 	Depth               int
@@ -28,6 +29,11 @@ type GroupExecutionOptions struct {
 	CostAttribution     string
 	OpenExternalCaller  bool
 	OpenWorkspaceGuest  bool
+	ExternalChatID      string
+	ExternalProvider    string
+	ExternalTenantKey   string
+	ExternalUnionID     string
+	ExternalOpenID      string
 	ResolvedAttribution *GroupCredentialAttribution
 }
 
