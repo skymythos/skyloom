@@ -15,14 +15,14 @@ import (
 )
 
 type larkPlatformChannel struct {
-	groupChats           *groupChatIM
-	consoleBase          func(context.Context) (string, error)
-	interactions         *chatbridge.LarkInteractionBridge
-	store                botchannel.Store
-	botNames             *larkBotNameResolver
-	backend              func(larkChannelBootstrap) (botchannel.Backend, error)
-	onGroupMentionClaim  func(context.Context, larkChannelBootstrap, conversation.InboundEvent)
-	onGroupScheduleReply func(context.Context, larkChannelBootstrap, conversation.InboundEvent, botchannel.Route) (bool, error)
+	groupChats            *groupChatIM
+	consoleBase           func(context.Context) (string, error)
+	interactions          *chatbridge.LarkInteractionBridge
+	store                 botchannel.Store
+	botNames              *larkBotNameResolver
+	backend               func(larkChannelBootstrap) (botchannel.Backend, error)
+	onGroupMentionClaim   func(context.Context, larkChannelBootstrap, conversation.InboundEvent) bool
+	onGroupScheduleReply  func(context.Context, larkChannelBootstrap, conversation.InboundEvent, botchannel.Route) (bool, error)
 	onBotRemoved          func(context.Context, larkChannelBootstrap, imgateway.GroupLifecycleEvent) error
 	onMessageRecalled     func(context.Context, larkChannelBootstrap, imgateway.MessageLifecycleEvent) error
 	onGroupManagedInbound func(context.Context, larkChannelBootstrap, imgateway.ReplySender, conversation.InboundEvent) (bool, error)
@@ -116,8 +116,8 @@ func isPlatformControlCommand(text string) bool {
 }
 
 func (channel *larkPlatformChannel) handleGroupMentionedInbound(ctx context.Context, bootstraps []larkChannelBootstrap, in *conversation.InboundEvent, event *botchannel.Event) (bool, error) {
-	if len(bootstraps) == 1 && channel.onGroupMentionClaim != nil {
-		channel.onGroupMentionClaim(ctx, bootstraps[0], *in)
+	if len(bootstraps) == 1 && channel.onGroupMentionClaim != nil && channel.onGroupMentionClaim(ctx, bootstraps[0], *in) {
+		return true, nil
 	}
 	if len(bootstraps) == 1 && channel.onGroupScheduleReply != nil {
 		if done, err := channel.tryHandleGroupScheduleThread(ctx, bootstraps[0], in, event.ThreadID); done || err != nil {

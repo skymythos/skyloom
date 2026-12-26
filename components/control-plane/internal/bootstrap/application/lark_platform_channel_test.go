@@ -124,3 +124,27 @@ func TestLarkPlatformHookOrdinaryGroupQuoteReplyAndMessageRecallLifecycle(t *tes
 		t.Fatalf("messageLifecycle recall failed: id=%q err=%v", recalledMsgID, err)
 	}
 }
+
+func TestLarkPlatformHookHonorsMultiMentionYield(t *testing.T) {
+	t.Parallel()
+	bootstrap := larkChannelBootstrap{Provider: "lark", OrganizationID: "org", TenantID: "tenant", AppID: "app"}
+	store := &platformChannelStore{}
+	ch := &larkPlatformChannel{
+		store: store,
+		onGroupMentionClaim: func(context.Context, larkChannelBootstrap, conversation.InboundEvent) bool {
+			return true
+		},
+	}
+	in := platformInbound(conversation.ChatTypeGroup, "hello both")
+	in.MentionedBot = true
+	if _, handled, err := ch.hook(bootstrap)(t.Context(), in); err != nil || !handled || len(store.enqueued) != 0 {
+		t.Fatalf("expected yield without enqueue: handled=%v enqueued=%d err=%v", handled, len(store.enqueued), err)
+	}
+
+	ch.onGroupMentionClaim = func(context.Context, larkChannelBootstrap, conversation.InboundEvent) bool {
+		return false
+	}
+	if _, handled, err := ch.hook(bootstrap)(t.Context(), in); err != nil || !handled || len(store.enqueued) != 1 {
+		t.Fatalf("expected enqueue when not yielding: handled=%v enqueued=%d err=%v", handled, len(store.enqueued), err)
+	}
+}

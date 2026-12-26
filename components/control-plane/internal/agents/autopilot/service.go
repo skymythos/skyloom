@@ -3,6 +3,7 @@ package autopilot
 import (
 	"context"
 	"errors"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -54,6 +55,7 @@ type Service struct {
 	ResolveActivePrincipal          func(context.Context, string) (iam.Principal, error)
 	LoadEmployeeSource              func(context.Context, iam.Principal, string, string) (employee.Instance, error)
 	ResolveSessionMCP               SessionMCPResolver
+	MountInternalRoutes             func(*http.ServeMux)
 	ResolveGroupCollabMCP           func(ctx context.Context, workspaceID, agentID, sessionID, managedRunID string, input CreateSessionInput) (*managed.MCPServerSpec, error)
 	MemoryRecall                    func(ctx context.Context, chain store.ReadChain, query string) string
 	DefaultClusterID                string
