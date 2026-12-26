@@ -82,7 +82,7 @@ function RegistryMCPDetail() {
         actions={
           <>
             <SkybotInstallButton kind="mcp" id={item.id} name={mcpName} workspaceId={workspaceId} />
-            {definition && <Button asChild variant="outline" size="sm"><Link to={`/w/${workspaceId}/connectors/mcp/${encodeURIComponent(item.id)}`}>{t("mcp.marketplaceMcpDetailPage.configureConnection")}</Link></Button>}
+            {definition && <Button asChild variant="outline"><Link to={`/w/${workspaceId}/connectors/mcp/${encodeURIComponent(item.id)}`}>{t("mcp.marketplaceMcpDetailPage.configureConnection")}</Link></Button>}
             {canDelete && (
               <CapabilityDeleteActions
                 resourceName={mcpName}

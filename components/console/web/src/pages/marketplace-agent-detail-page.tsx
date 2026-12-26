@@ -137,8 +137,8 @@ function AgentDetail({ asset, backTo, workspaceId }: { asset: MarketplaceAsset; 
         description={managed.description || t("agent.marketplaceAgentDetailPage.thisRoleHasNoDescription")}
         meta={<><span>{t("agent.marketplaceAgentDetailPage.fusionManagedRole")}</span><span>{`${t("resourceLifecycle.visibility")} · ${scopeLabel(t, asset)}`}</span>{asset.authorDisplayName && <span>{t("catalog.sentences.marketplace_agent_detail_page.maintainer46", { value0: asset.authorDisplayName })}</span>}</>}
         actions={<>
-          {localEmployee && <Button asChild variant="outline" size="sm"><Link to={`/w/${encodeURIComponent(workspaceId)}/my-ai?section=employees&employee=${encodeURIComponent(localEmployee.id)}`}>{t("employee.catalog.viewEmployee")}</Link></Button>}
-          {!localEmployee && latestRelease && !contextEmployeeId && <Button variant="outline" size="sm" disabled={!viewerId} onClick={() => setHiring(true)}>{t("agent.marketplaceAgentDetailPage.hireEmployee")}</Button>}
+          {localEmployee && <Button asChild variant="outline"><Link to={`/w/${encodeURIComponent(workspaceId)}/my-ai?section=employees&employee=${encodeURIComponent(localEmployee.id)}`}>{t("employee.catalog.viewEmployee")}</Link></Button>}
+          {!localEmployee && latestRelease && !contextEmployeeId && <Button variant="outline" disabled={!viewerId} onClick={() => setHiring(true)}>{t("agent.marketplaceAgentDetailPage.hireEmployee")}</Button>}
           {canMaintain && <AgentAssetManagement key={asset.id} asset={asset} identity={viewerId ? identity.data : undefined} workspaceId={workspaceId} compact detail onSaved={() => {}} onEdit={() => setEditOpen(true)} editLabel={t("employee.platform.header.basicInfo")} menuActions={edition.capabilities.employeeAutonomousTraining && viewerId === asset.authorUserId ? <DropdownMenuItem onSelect={() => { const next = new URLSearchParams(searchParams); next.set("manage", "train"); setSearchParams(next, { state: location.state }); }}>{t("employee.catalog.training")}</DropdownMenuItem> : undefined} />}
         </>}
       />

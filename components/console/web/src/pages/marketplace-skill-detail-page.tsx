@@ -146,9 +146,9 @@ export function MarketplaceSkillDetailPage() {
           <>
             {release && <SkybotInstallButton kind="skill" id={capabilityId} name={skillName} workspaceId={workspaceId} />}
             {canManage && (source?.type === "git" ? (
-              <><SkillSourceAuthorization workspaceId={workspaceId} source={source} /><Button variant="outline" size="sm" disabled={sync.isPending} onClick={() => sync.mutate()}><RefreshCw size={14} aria-hidden="true" />{t("skill.marketplaceSkillDetailPage.syncRepository")}</Button></>
+              <><SkillSourceAuthorization workspaceId={workspaceId} source={source} /><Button variant="outline" disabled={sync.isPending} onClick={() => sync.mutate()}><RefreshCw size={14} aria-hidden="true" />{t("skill.marketplaceSkillDetailPage.syncRepository")}</Button></>
             ) : (
-              <Button variant="outline" size="sm" disabled={restore.isPending} onClick={() => restore.mutate()}>{t("skill.lifecycle.edit")}</Button>
+              <Button variant="outline" disabled={restore.isPending} onClick={() => restore.mutate()}>{t("skill.lifecycle.edit")}</Button>
             ))}
             {canDelete && (
               <CapabilityDeleteActions

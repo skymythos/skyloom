@@ -67,7 +67,6 @@ export function CapabilityDeleteActions({
             ref={moreRef}
             type="button"
             variant="outline"
-            size="sm"
             disabled={disabled}
             aria-label={t("mcp.mcpAssetActions.moreActionsFor", { value0: resourceName })}
           >

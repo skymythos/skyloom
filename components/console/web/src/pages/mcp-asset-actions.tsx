@@ -74,7 +74,7 @@ export function MarketplaceAssetActions({ asset, identity, workspaceId, compact 
       {canDelete && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button ref={moreRef} variant="outline" size="sm" aria-label={t("mcp.mcpAssetActions.moreActionsFor", { value0: asset.displayName })}>
+            <Button ref={moreRef} variant="outline" aria-label={t("mcp.mcpAssetActions.moreActionsFor", { value0: asset.displayName })}>
               {t("mcp.mcpAssetActions.more")}
               <ChevronDown size={12} aria-hidden="true" />
             </Button>

@@ -241,25 +241,23 @@ export function SkyBotSchedulesPage() {
           <div className="inline-flex items-center">
             <Button
               type="button"
-              size="sm"
               className="rounded-r-none"
               onClick={() => {
                 createMutation.reset();
                 setCreateSeed({});
               }}
             >
-              <Plus className="size-3.5" aria-hidden="true" />
+              <Plus className="size-4" aria-hidden="true" />
               {t("skybot.schedules.createAction")}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
-                  size="sm"
                   className="rounded-l-none border-l border-primary-foreground/20 px-2"
                   aria-label={t("skybot.schedules.createMoreAria")}
                 >
-                  <ChevronDown className="size-3.5" aria-hidden="true" />
+                  <ChevronDown className="size-4" aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">

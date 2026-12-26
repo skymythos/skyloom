@@ -2,7 +2,7 @@ import { useState, type ComponentProps } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "react-router-dom";
 import type { NotificationConnection } from "../api/generated/models";
-import { PageBackLink, PageColumn, PageFrame, PageHeader, PageState } from "../components/product/page";
+import { PageBackLink, PageFrame, PageHeader, PageState } from "../components/product/page";
 import { QueryState } from "../components/query-state";
 import { ResourceTable, usePagination } from "../components/fusion-agents/resource-table";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
@@ -24,10 +24,10 @@ export function NotificationConnectionsPage() {
   const scope = params.get("scope") === "platform" ? "platform" : "workspace";
   const flowId = params.get("flowId");
   const changeScope = (value: string) => setParams(current => { const next = new URLSearchParams(current); next.set("scope", value); return next; });
-  return <PageFrame><PageColumn variant="settings"><NotificationConnections key={`${workspaceId}:${scope}`} scope={scope} workspaceId={workspaceId} onScopeChange={changeScope} header={{
+  return <PageFrame className="grid grid-cols-1 content-start"><NotificationConnections key={`${workspaceId}:${scope}`} scope={scope} workspaceId={workspaceId} onScopeChange={changeScope} header={{
     title: t("automation.notify.connections"), description: t("automation.notify.description"),
     breadcrumb: flowId ? <PageBackLink to={`/w/${encodeURIComponent(workspaceId)}/agents/flows/${encodeURIComponent(flowId)}`}>{t("automation.run.edit")}</PageBackLink> : undefined,
-  }} /></PageColumn></PageFrame>;
+  }} /></PageFrame>;
 }
 
 /** 平台与 Workspace 共用的管理列表和表单，权限判定先于管理数据读取。 */

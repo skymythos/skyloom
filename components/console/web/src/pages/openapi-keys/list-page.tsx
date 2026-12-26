@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { Plus } from "lucide-react";
-import { PageColumn, PageCount, PageFrame, PageHeader, PageSearch, PageState, PageToolbar } from "../../components/product/page";
+import { PageCount, PageFrame, PageHeader, PageSearch, PageState, PageToolbar } from "../../components/product/page";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { ExpiryDatePicker, expiryPayload, type ExpiryValue } from "../../components/ui/expiry-date-picker";
@@ -92,8 +92,7 @@ export function OpenApiKeysListPage() {
   ]), [t]);
 
   return (
-    <PageFrame>
-      <PageColumn variant="settings" className="gap-5">
+    <PageFrame className="grid grid-cols-1 content-start gap-5">
         <PageHeader
           breadcrumb={(workspace.data ? formatWorkspaceName(t, workspace.data.name, workspace.data.public) : "") || t("workspaceSettings.title")}
           title={t("openApiKeys.title")}
@@ -164,7 +163,7 @@ export function OpenApiKeysListPage() {
             description={!search && !domain && !status ? t("openApiKeys.emptyDescription") : undefined}
           />
         ) : (
-          <Table className="w-full table-fixed text-xs" aria-label={t("openApiKeys.tableAria")}>
+          <Table className="w-full min-w-200 table-fixed text-xs" aria-label={t("openApiKeys.tableAria")}>
             <TableHeader>
               <TableRow>
                 <TableHead className="w-2/12 whitespace-normal">{t("openApiKeys.colName")}</TableHead>
@@ -243,7 +242,6 @@ export function OpenApiKeysListPage() {
             </TableBody>
           </Table>
         )}
-      </PageColumn>
     </PageFrame>
   );
 }

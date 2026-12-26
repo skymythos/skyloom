@@ -71,6 +71,13 @@ describe("RowActions", () => {
     expect(grid.className).toContain("grid-cols-[2.25rem_2.25rem]");
     expect(within(grid).getByRole("button", { name: "运行" }).textContent).toBe("");
   });
+  it("lays out multiple primary icons side-by-side without overlapping the menu slot", () => {
+    const { container } = render(<RowActions variant="icon-group" primary={<><button aria-label="会话" /><button aria-label="用量" /><button aria-label="编辑" /></>} menu={<button aria-label="更多" />} />);
+    const grid = container.firstElementChild as HTMLElement;
+    expect(grid.className).toContain("grid-cols-[auto_2rem]");
+    expect(grid.children[0].className).toContain("flex");
+    expect(within(grid).getAllByRole("button")).toHaveLength(4);
+  });
   it("gives the primary action a fixed slot so rows line up", () => {
     const { container } = render(<RowActions primary={<button type="button">继续编辑</button>} menu={<button type="button">更多</button>} />);
     const grid = container.firstElementChild as HTMLElement;

@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, RefreshCw } from "lucide-react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { ModelCostTable } from "../components/observability/analytics";
-import { PageColumn, PageFrame, PageHeader } from "../components/product/page";
+import { PageFrame, PageHeader } from "../components/product/page";
 import { Button } from "../components/ui/button";
 import { SelectControl } from "../components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
@@ -128,8 +128,7 @@ export function AgentCoworkDashboardPage() {
   const blockingAutomationLoading = showAutomation && !query.isError && !data;
 
   return (
-    <PageFrame data-slot="cowork-dashboard">
-      <PageColumn variant="settings" className="@container gap-6">
+    <PageFrame data-slot="cowork-dashboard" className="grid grid-cols-1 content-start gap-6">
       <PageHeader
         breadcrumb="Autopilot"
         title={t("autopilot.usage.title")}
@@ -380,7 +379,6 @@ export function AgentCoworkDashboardPage() {
           )}
         </>
       )}
-      </PageColumn>
     </PageFrame>
   );
 }

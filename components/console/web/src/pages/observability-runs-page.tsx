@@ -167,7 +167,6 @@ function ObservabilityRunsContent() {
             </span>
             <Button
               variant="outline"
-              size="sm"
               disabled={busy}
               onClick={() =>
                 queryClient.invalidateQueries({

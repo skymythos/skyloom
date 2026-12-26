@@ -235,7 +235,7 @@ function CapabilityCatalogBody({ loading, unavailable, resultCount, viewLabel, v
     );
   }
   return (
-    <Table aria-label={t("marketplace.directory")} className="w-full table-fixed text-xs">
+    <Table aria-label={t("marketplace.directory")} className="w-full min-w-200 table-fixed text-xs">
       <TableHeader><TableRow><TableHead className="w-48">{t("catalog.marketplacePage.resourceName")}</TableHead><TableHead className="w-auto">{t("catalog.marketplacePage.purpose")}</TableHead><TableHead className="w-24">{t("marketplace.scope")}</TableHead><TableHead className="w-28">{t("marketplace.referencingAgents")}</TableHead><TableHead className="w-24">{t("catalog.marketplacePage.publisher")}</TableHead><TableHead className="w-24">{t("catalog.marketplacePage.updatedAt")}</TableHead><TableHead className="w-36 text-right">{t("catalog.marketplacePage.actions")}</TableHead></TableRow></TableHeader>
       <TableBody>{pageEntries.map((entry) => entry.source === "asset" ? <MarketplaceAssetRow key={`asset:${entry.asset.id}`} identity={identity} asset={entry.asset} workspaceId={workspaceId} agentCount={refCountFor(entry)} /> : <CapabilityRow key={entry.item.id} item={entry.item} workspaceId={workspaceId} ownerLabel={capabilityOwnerLabel(entry.item, resolveActor, t)} agentCount={refCountFor(entry)} canManage={canMaintainCapability(identity, entry.item)} canDelete={canDeleteCapability(identity, entry.item)} onEdit={() => onEdit(entry.item)} onDelete={() => onDelete(entry.item)} />)}</TableBody>
     </Table>

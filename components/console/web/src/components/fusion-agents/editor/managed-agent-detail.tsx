@@ -106,7 +106,7 @@ export function ManagedAgentDetail({
         description={draft.responsibility && <span className="break-all">{draft.responsibility}</span>}
         actions={<>
           {canDelete && (
-            <Button type="button" variant="destructive-ghost" size="sm" disabled={busy} onClick={onDelete}>
+            <Button type="button" variant="destructive-ghost" disabled={busy} onClick={onDelete}>
               <Trash2 className="size-4" aria-hidden="true" />
               {t("autopilot.agents.actionDelete")}
             </Button>

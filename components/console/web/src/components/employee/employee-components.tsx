@@ -127,13 +127,12 @@ export function EmployeeHeader({
         <EmployeeStatusBadge employee={employee} />
       </>}
       actions={<>
-        {employee.kind !== "root" && <Button variant="ghost" size="sm" onClick={() => setWorkOpen(true)}>{t("employee.platform.work.title")}</Button>}
-        {editable && api.share && <Button variant="ghost" size="sm" onClick={() => { share.reset(); setShareOpen(true); }}>{t("employee.platform.share.title")}</Button>}
-        {editable && <Button variant="outline" size="sm" onClick={() => setIdentityOpen(true)}>{t("employee.platform.header.basicInfo")}</Button>}
-        {canCopy && <Button variant="outline" size="sm" onClick={() => setCopyOpen(true)}>{t("employee.platform.copy.action")}</Button>}
+        {employee.kind !== "root" && <Button variant="ghost" onClick={() => setWorkOpen(true)}>{t("employee.platform.work.title")}</Button>}
+        {editable && api.share && <Button variant="ghost" onClick={() => { share.reset(); setShareOpen(true); }}>{t("employee.platform.share.title")}</Button>}
+        {editable && <Button variant="outline" onClick={() => setIdentityOpen(true)}>{t("employee.platform.header.basicInfo")}</Button>}
+        {canCopy && <Button variant="outline" onClick={() => setCopyOpen(true)}>{t("employee.platform.copy.action")}</Button>}
         <EmployeeManagementActions key={employee.id} employee={employee} scope={scope} api={api} />
         <Button
-          size="sm"
           onClick={onStart}
           disabled={employee.lifecycle !== "active" || employee.status !== "ready"}
           title={employee.lifecycle === "retired"

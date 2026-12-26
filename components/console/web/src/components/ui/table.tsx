@@ -4,16 +4,79 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../lib/utils";
 
-const tableVariants = cva("w-full caption-bottom text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground/60", {
+const stickyFirstColumnClasses = [
+  "[&_tr:has(>:nth-child(3))>:first-child]:sticky",
+  "[&_tr:has(>:nth-child(3))>:first-child]:left-0",
+  "[&_tr:has(>:nth-child(3))>:first-child]:after:pointer-events-none",
+  "[&_tr:has(>:nth-child(3))>:first-child]:after:absolute",
+  "[&_tr:has(>:nth-child(3))>:first-child]:after:inset-y-0",
+  "[&_tr:has(>:nth-child(3))>:first-child]:after:right-0",
+  "[&_tr:has(>:nth-child(3))>:first-child]:after:w-px",
+  "[&_tr:has(>:nth-child(3))>:first-child]:after:bg-border-soft",
+  "[&_thead_tr:has(>:nth-child(3))>:first-child]:z-20",
+  "[&_thead_tr:has(>:nth-child(3))>:first-child]:bg-surface-subtle",
+  "[&_tbody_tr:has(>:nth-child(3))>:first-child]:z-10",
+  "[&_tbody_tr:has(>:nth-child(3))>:first-child]:bg-background",
+  "[&_tbody_tr:hover:has(>:nth-child(3))>:first-child]:bg-surface-hover",
+  "[&_tbody_tr:has([aria-expanded=true]):has(>:nth-child(3))>:first-child]:bg-muted",
+  "[&_tbody_tr[data-state=selected]:has(>:nth-child(3))>:first-child]:bg-muted",
+  "[&_tbody_tr[aria-selected=true]:has(>:nth-child(3))>:first-child]:bg-muted",
+].join(" ");
+
+const stickyLastColumnBothClasses = [
+  "[&_tr:has(>:nth-child(3))>:last-child]:sticky",
+  "[&_tr:has(>:nth-child(3))>:last-child]:right-0",
+  "[&_tr:has(>:nth-child(3))>:last-child]:before:pointer-events-none",
+  "[&_tr:has(>:nth-child(3))>:last-child]:before:absolute",
+  "[&_tr:has(>:nth-child(3))>:last-child]:before:inset-y-0",
+  "[&_tr:has(>:nth-child(3))>:last-child]:before:left-0",
+  "[&_tr:has(>:nth-child(3))>:last-child]:before:w-px",
+  "[&_tr:has(>:nth-child(3))>:last-child]:before:bg-border-soft",
+  "[&_thead_tr:has(>:nth-child(3))>:last-child]:z-20",
+  "[&_thead_tr:has(>:nth-child(3))>:last-child]:bg-surface-subtle",
+  "[&_tbody_tr:has(>:nth-child(3))>:last-child]:z-10",
+  "[&_tbody_tr:has(>:nth-child(3))>:last-child]:bg-background",
+  "[&_tbody_tr:hover:has(>:nth-child(3))>:last-child]:bg-surface-hover",
+  "[&_tbody_tr:has([aria-expanded=true]):has(>:nth-child(3))>:last-child]:bg-muted",
+  "[&_tbody_tr[data-state=selected]:has(>:nth-child(3))>:last-child]:bg-muted",
+  "[&_tbody_tr[aria-selected=true]:has(>:nth-child(3))>:last-child]:bg-muted",
+].join(" ");
+
+const stickyEndColumnClasses = [
+  "[&_tr>:last-child]:sticky",
+  "[&_tr>:last-child]:right-0",
+  "[&_tr>:last-child]:before:pointer-events-none",
+  "[&_tr>:last-child]:before:absolute",
+  "[&_tr>:last-child]:before:inset-y-0",
+  "[&_tr>:last-child]:before:left-0",
+  "[&_tr>:last-child]:before:w-px",
+  "[&_tr>:last-child]:before:bg-border-soft",
+  "[&_thead_tr>:last-child]:z-20",
+  "[&_thead_tr>:last-child]:bg-surface-subtle",
+  "[&_tbody_tr>:last-child]:z-10",
+  "[&_tbody_tr>:last-child]:bg-background",
+  "[&_tbody_tr:hover>:last-child]:bg-surface-hover",
+  "[&_tbody_tr:has([aria-expanded=true])>:last-child]:bg-muted",
+  "[&_tbody_tr[data-state=selected]>:last-child]:bg-muted",
+  "[&_tbody_tr[aria-selected=true]>:last-child]:bg-muted",
+].join(" ");
+
+const tableVariants = cva("w-full border-separate border-spacing-0 caption-bottom text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground/60 [&_thead_tr>th]:border-b [&_thead_tr>th]:border-border [&_tbody_tr>td]:border-b [&_tbody_tr>td]:border-border [&_tbody_tr:last-child>td]:border-b-0 [&_tbody_tr>th]:border-b [&_tbody_tr>th]:border-border [&_tbody_tr:last-child>th]:border-b-0", {
   variants: {
-    stickyActions: {
-      true: "[&_tr>:last-child]:sticky [&_tr>:last-child]:right-0 [&_tr>:last-child]:border-l [&_tr>:last-child]:border-border [&_tbody_tr>:last-child]:bg-background [&_thead_tr>:last-child]:bg-surface-subtle",
+    stickyColumns: {
+      both: `${stickyFirstColumnClasses} ${stickyLastColumnBothClasses}`,
+      end: stickyEndColumnClasses,
+      none: "",
     },
+  },
+  defaultVariants: {
+    stickyColumns: "both",
   },
 });
 
-/** 宽表格可固定末尾操作列，横向浏览时保留主要操作入口。 */
-function Table({ className, containerClassName, stickyActions, ...props }: React.ComponentProps<"table"> & VariantProps<typeof tableVariants> & { containerClassName?: string }) {
+function Table({ className, containerClassName, stickyActions, stickyColumns, ...props }: React.ComponentProps<"table"> & VariantProps<typeof tableVariants> & { stickyActions?: boolean; containerClassName?: string }) {
+  const resolvedSticky = stickyColumns ?? "both";
+  void stickyActions;
   return (
     <div
       data-slot="table-container"
@@ -21,7 +84,8 @@ function Table({ className, containerClassName, stickyActions, ...props }: React
     >
       <table
         data-slot="table"
-        className={cn(tableVariants({ stickyActions }), className)}
+        data-sticky-columns={resolvedSticky}
+        className={cn(tableVariants({ stickyColumns: resolvedSticky }), className)}
         {...props}
       />
     </div>
@@ -53,7 +117,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-border transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted aria-selected:bg-muted",
+        "border-b border-border transition-colors hover:bg-surface-hover has-aria-expanded:bg-surface-hover data-[state=selected]:bg-muted aria-selected:bg-muted",
         className,
       )}
       {...props}
@@ -66,7 +130,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5",
+        "h-10 bg-surface-subtle px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5",
         className,
       )}
       {...props}

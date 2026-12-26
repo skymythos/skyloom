@@ -7,7 +7,7 @@ import { ManagedAgentDeleteDialog } from "../../components/fusion-agents/managed
 import { useAgentsHref } from "../../components/fusion-agents/primitives";
 import { FilterSelect, ResourceTable, RowActions, usePagination } from "../../components/fusion-agents/resource-table";
 import { compact } from "../../components/observability/analytics";
-import { PageColumn, PageFrame, PageHeader } from "../../components/product/page";
+import { PageFrame, PageHeader } from "../../components/product/page";
 import { QueryState } from "../../components/query-state";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -103,8 +103,7 @@ export function ManagedAgentsPage() {
   );
 
   return (
-    <PageFrame className="@container">
-      <PageColumn variant="settings">
+    <PageFrame className="grid grid-cols-1 content-start">
         <PageHeader title={t("autopilot.agents.title")} description={t("autopilot.agents.description")} actions={headerActions} />
         <ResourceTable
           label={t("autopilot.agents.title")}
@@ -131,18 +130,18 @@ export function ManagedAgentsPage() {
             empty={{ title: t("autopilot.agents.empty"), hideAvatar: true }}
             filteredEmpty={filtered ? { title: t("autopilot.agents.emptyNoMatch"), onClear: () => { setSearch(""); setFilter("all"); } } : undefined}
           >
-            <Table className="text-xs">
+            <Table className="min-w-240 text-xs">
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("autopilot.agents.columnName")}</TableHead>
                   <TableHead>{t("autopilot.agents.columnSource")}</TableHead>
                   <TableHead>{t("autopilot.agents.columnVersion")}</TableHead>
-                  <TableHead className="hidden @3xl:table-cell">{t("autopilot.agents.columnEnvironment")}</TableHead>
+                  <TableHead>{t("autopilot.agents.columnEnvironment")}</TableHead>
                   <TableHead>{t("autopilot.agents.columnChannels")}</TableHead>
                   <TableHead>{t("autopilot.agents.columnSessions")}</TableHead>
-                  <TableHead className="hidden @xl:table-cell">{t("autopilot.agents.columnUsage")}</TableHead>
-                  <TableHead className="hidden @2xl:table-cell">{t("autopilot.agents.columnUpdated")}</TableHead>
-                  <TableHead className="w-36"><span className="sr-only">{t("autopilot.agents.columnActions")}</span></TableHead>
+                  <TableHead>{t("autopilot.agents.columnUsage")}</TableHead>
+                  <TableHead>{t("autopilot.agents.columnUpdated")}</TableHead>
+                  <TableHead className="w-40 text-right">{t("autopilot.agents.columnActions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -180,8 +179,12 @@ export function ManagedAgentsPage() {
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="hidden @3xl:table-cell">
-                      {agent.environmentId ? (envMap.get(agent.environmentId) ?? agent.environmentId) : "—"}
+                    <TableCell className="max-w-52">
+                      {agent.environmentId ? (
+                        <span className="block truncate" title={envMap.get(agent.environmentId) ?? agent.environmentId}>
+                          {envMap.get(agent.environmentId) ?? agent.environmentId}
+                        </span>
+                      ) : "—"}
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -209,7 +212,7 @@ export function ManagedAgentsPage() {
                         ) : null}
                       </Link>
                     </TableCell>
-                    <TableCell className="hidden @xl:table-cell">
+                    <TableCell>
                       <Link to={usageTo} className="inline-flex flex-col gap-0.5 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-focus-soft">
                         <span className="font-medium tabular-nums">
                           {metrics && metrics.totalTokens > 0 ? t("autopilot.sessions.tokensShort", { total: compact(metrics.totalTokens) }) : "—"}
@@ -221,12 +224,12 @@ export function ManagedAgentsPage() {
                         )}
                       </Link>
                     </TableCell>
-                    <TableCell className="hidden whitespace-nowrap text-muted-foreground @2xl:table-cell">
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
                       {formatDateTime(language, agent.updatedAt)}
                     </TableCell>
                     <TableCell>
                       <RowActions
-                        variant="icon"
+                        variant="icon-group"
                         primary={
                           <div className="flex items-center justify-end gap-0.5">
                             <Button asChild variant="ghost" size="icon" title={t("autopilot.agents.viewSessions")}>
@@ -287,7 +290,6 @@ export function ManagedAgentsPage() {
           onClose={() => setRemoving(null)}
           onDeleted={() => setRemoving(null)}
         />
-      </PageColumn>
     </PageFrame>
   );
 }

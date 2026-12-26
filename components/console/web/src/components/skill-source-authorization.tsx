@@ -37,7 +37,7 @@ export function SkillSourceAuthorization({ workspaceId, source }: { workspaceId:
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const complete = Boolean(source.gitServiceId && source.scope && source.pollInterval && source.revision && (source.scope !== "public" || source.workspaceId));
-  return <><div className="inline-flex flex-col items-end gap-1"><Button variant="outline" size="sm" disabled={!complete} onClick={() => setOpen(true)}>{t("workspaceSettings.reviewSync")}</Button>{!complete && <span className="text-2xs text-muted-foreground">{t("workspaceSettings.syncIncomplete")}</span>}</div>{open && <SyncAuthorizationEditor workspaceId={workspaceId} initial={source} onClose={() => setOpen(false)} />}</>;
+  return <><div className="inline-flex flex-col items-end gap-1"><Button variant="outline" disabled={!complete} onClick={() => setOpen(true)}>{t("workspaceSettings.reviewSync")}</Button>{!complete && <span className="text-2xs text-muted-foreground">{t("workspaceSettings.syncIncomplete")}</span>}</div>{open && <SyncAuthorizationEditor workspaceId={workspaceId} initial={source} onClose={() => setOpen(false)} />}</>;
 }
 
 function SyncAuthorizationEditor({ workspaceId, initial, onClose }: { workspaceId: string; initial: SkillSourceView; onClose: () => void }) {

@@ -158,7 +158,7 @@ export function useHasPageHeaderGuide(): boolean {
 }
 
 /** 页头与对话顶部共享的「新手引导」触发按钮。 */
-export function PageHeaderGuideToggle() {
+export function PageHeaderGuideToggle({ size = "default" }: { size?: "default" | "sm" } = {}) {
   const { t } = useI18n();
   const guide = useContext(UserGuideContext);
   const suppressed = useContext(SuppressGuideContext);
@@ -180,14 +180,13 @@ export function PageHeaderGuideToggle() {
       ref={anchorRef}
       type="button"
       variant={isRunning ? "secondary" : "outline"}
-      size="sm"
+      size={size}
       onPointerEnter={() => { void preloadUserGuideRuntime(); }}
       onFocus={() => { void preloadUserGuideRuntime(); }}
       onClick={guide.startPageTour}
       data-guide-toggle="page"
-      className="gap-1.5"
     >
-      <HelpCircle className="size-3.5" aria-hidden="true" />
+      <HelpCircle className={size === "sm" ? "size-3.5" : "size-4"} aria-hidden="true" />
       <span>{t("userGuide.trigger.page")}</span>
     </Button>
   );

@@ -202,7 +202,7 @@ function TaskListContent({ initialCreateOpen = false }: { initialCreateOpen?: bo
 /** 任务队列表格：列宽固定，整行可点击打开任务。 */
 function TaskTable({ items, workspaceId, statusLabel, en, onOpen, onRebuild, onDelete }: { items: TaskQueueItem[]; workspaceId: string; statusLabel: Record<TaskQueueStatus, string>; en: boolean; onOpen: (task: TaskSnapshot) => void; onRebuild: (task: TaskSnapshot) => void; onDelete: (task: TaskSnapshot) => void }) {
   const { t } = useI18n();
-  return <Table stickyActions className="w-full table-fixed text-xs">
+  return <Table stickyActions className="w-full min-w-200 table-fixed text-xs">
     <TableHeader><TableRow><TableHead scope="col" className="w-20">{t("task.taskListPage.status")}</TableHead><TableHead scope="col">{t("task.taskListPage.task")}</TableHead><TableHead scope="col">{t("taskQueue.execution")}</TableHead><TableHead scope="col">{t("work.context")}</TableHead><TableHead scope="col" className="w-48">{t("task.taskListPage.actions")}</TableHead></TableRow></TableHeader>
     <TableBody>{items.map(item => <TaskRow key={item.id} task={item.task} workspaceId={workspaceId} statusLabel={statusLabel} en={en} onOpen={() => onOpen(item.task)} onRebuild={() => onRebuild(item.task)} onDelete={() => onDelete(item.task)} />)}</TableBody>
   </Table>;

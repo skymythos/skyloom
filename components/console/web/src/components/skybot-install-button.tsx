@@ -49,7 +49,7 @@ export function SkybotInstallButton({
     (uninstall.isError && uninstall.variables?.id === id && uninstall.error) ||
     null;
 
-  const size = compact ? "xs" : "sm";
+  const size = compact ? "xs" : "default";
   const manageHref = `/w/${encodeURIComponent(workspaceId)}/development-environments?tab=extensions`;
 
   if (!installed) {

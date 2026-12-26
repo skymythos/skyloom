@@ -105,7 +105,7 @@ export function MarketplaceMCPAssetDetail() {
         actions={
           <>
             <SkybotInstallButton kind="mcp" id={item.id} name={item.displayName} workspaceId={workspaceId} />
-            <Button asChild variant="outline" size="sm"><Link to={connectionHref}>{t("mcp.marketplaceMcpAssetDetail.configureConnection")}</Link></Button>
+            <Button asChild variant="outline"><Link to={connectionHref}>{t("mcp.marketplaceMcpAssetDetail.configureConnection")}</Link></Button>
             <MarketplaceAssetActions hideEditLink asset={item} identity={identity.data} workspaceId={workspaceId} />
           </>
         }

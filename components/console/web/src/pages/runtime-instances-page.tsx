@@ -59,9 +59,9 @@ export function RuntimeInstancesPage() {
       to={`/w/${workspaceId}/settings?section=platform-sandbox&runtimeTab=clusters`}
     />
   ) : (
-    <PageFrame><PageColumn variant="settings">
+    <PageFrame className="grid grid-cols-1 content-start">
       <RuntimeCategoryInventory workspaceId={workspaceId} />
-    </PageColumn></PageFrame>
+    </PageFrame>
   );
 }
 

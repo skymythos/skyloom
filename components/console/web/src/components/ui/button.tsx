@@ -36,7 +36,7 @@ const buttonRecipe = cva(
         sm: "t-size-s",
         /** 标签行里的次要操作，例如“插入引用”“编辑”。 */
         xs: "t-size-s h-6 min-h-6 gap-1 px-1.5 text-xs",
-        icon: "t-size-m size-9 min-h-9 p-0",
+        icon: "t-size-m size-8 min-h-8 p-0",
         /** 文字中的行内链接：不占按钮高度和内边距，与周围文字对齐。通常与 variant="link" 一起使用。 */
         inline: "t-size-s h-auto min-h-0 p-0 text-sm",
       },

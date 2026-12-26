@@ -70,21 +70,20 @@ export function RunsPage() {
   const statusOptions = STATUS_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }));
   const flowOptions = [{ value: "all", label: t("automation.traces.allFlows") }, ...Array.from(new Map((runs.data ?? []).map((run) => [run.flowId, { value: run.flowId, label: run.flowName }])).values())];
   return (
-    <PageFrame>
-      <PageColumn variant="settings" className="@container">
+    <PageFrame className="grid grid-cols-1 content-start">
         <PageHeader title={t("agents.term.runs")} description={t("automation.traces.scope")} meta={<SampleDataNotice />} />
         <ResourceTable label={t("agents.term.runs")} search={query} onSearch={(value) => updateFilter("q", value)} searchPlaceholder={t("agents.runs.list.searchPlaceholder")} pager={pager}
           filter={<><FilterSelect label={t("agents.runs.list.status")} value={status} options={statusOptions} onChange={(value) => updateFilter("status", value)} /><FilterSelect label={t("automation.traces.flow")} value={flow} options={flowOptions} onChange={(value) => updateFilter("flow", value)} /></>}>
           <QueryState query={runs} isEmpty={shown.length === 0} empty={{ title: t("agents.runs.list.empty"), action: goToFlows }} filteredEmpty={filtered ? { title: t("agents.runs.list.noMatch"), onClear: clearFilters } : undefined}>
-          <Table stickyActions className="text-xs">
-            <TableHeader><TableRow><TableHead>ID</TableHead><TableHead>{t("automation.traces.flow")}</TableHead><TableHead>{t("agents.runs.list.result")}</TableHead><TableHead className="hidden @2xl:table-cell">{t("agents.runs.list.source")}</TableHead><TableHead>{t("automation.traces.executionDuration")}</TableHead><TableHead>{t("automation.traces.actualCost")}</TableHead><TableHead>{t("agents.runs.list.time")}</TableHead><TableHead className="w-36"><span className="sr-only">{t("agents.runs.list.actions")}</span></TableHead></TableRow></TableHeader>
+          <Table stickyActions className="min-w-224 text-xs">
+            <TableHeader><TableRow><TableHead>ID</TableHead><TableHead>{t("automation.traces.flow")}</TableHead><TableHead>{t("agents.runs.list.result")}</TableHead><TableHead>{t("agents.runs.list.source")}</TableHead><TableHead>{t("automation.traces.executionDuration")}</TableHead><TableHead>{t("automation.traces.actualCost")}</TableHead><TableHead>{t("agents.runs.list.time")}</TableHead><TableHead className="w-36 text-right">{t("agents.runs.list.actions")}</TableHead></TableRow></TableHeader>
             <TableBody>
               {pager.rows.map((r) => (
                 <TableRow key={r.id} className="cursor-pointer" onClick={() => navigate(href(`runs/${r.id}`))}>
                   <TableCell className="max-w-36 overflow-hidden"><Link to={href(`runs/${r.id}`)} className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-focus-soft" onClick={(event) => event.stopPropagation()}><IdCell id={r.id} /></Link></TableCell>
                   <TableCell className="font-semibold">{r.flowName}{r.trial && <span className="ml-2 text-xs font-normal text-muted-foreground">{t("agents.action.testRun")}</span>}</TableCell>
                   <TableCell><span className="flex min-w-0 max-w-64 items-center gap-2"><RunStatusText status={r.status} /><span className="hidden min-w-0 truncate text-xs @3xl:inline">{runText(t, r.conclusion)}</span></span></TableCell>
-                  <TableCell className="hidden @2xl:table-cell">{runText(t, r.source)}</TableCell>
+                  <TableCell>{runText(t, r.source)}</TableCell>
                   <TableCell className="whitespace-nowrap tabular-nums">{r.activeMillis == null ? "—" : formatDurationMillis(r.activeMillis)}</TableCell>
                   <TableCell className="whitespace-nowrap tabular-nums">{formatRunCost(r.usage, locale)}</TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">{r.createdAt}</TableCell>
@@ -95,7 +94,6 @@ export function RunsPage() {
           </Table>
           </QueryState>
         </ResourceTable>
-      </PageColumn>
     </PageFrame>
   );
 }
@@ -303,7 +301,7 @@ export function RunPage() {
   return (
     <PageFrame variant="workbench-bleed">
       <PageColumn variant="settings" className="flex min-h-0 flex-1 flex-col">
-        <div className="shrink-0 px-7 pt-4 xl:px-10"><PageHeader title={r?.flowName ?? ""} actions={<><Button asChild variant="file" size="xs"><Link data-focus-fallback="" to={href("runs")}>{t("agents.term.runs")}</Link></Button>{r && <><RunStatusText status={r.status} />{canCancel(r.status) && <Button variant="outline" size="sm" disabled={cancelRun.isPending} onClick={() => cancelRun.mutate(r.id)}>{t("agents.runs.action.cancelRun")}</Button>}</>}</>}
+        <div className="shrink-0 px-7 pt-4 xl:px-10"><PageHeader title={r?.flowName ?? ""} actions={<><Button asChild variant="outline"><Link data-focus-fallback="" to={href("runs")}>{t("agents.term.runs")}</Link></Button>{r && <><RunStatusText status={r.status} />{canCancel(r.status) && <Button variant="outline" disabled={cancelRun.isPending} onClick={() => cancelRun.mutate(r.id)}>{t("agents.runs.action.cancelRun")}</Button>}</>}</>}
           meta={r && <RunMeta run={r} envs={envs} />} /></div>
         {notFound ? <RunNotFound /> : (
           <QueryState query={run} isEmpty={false} empty={{ title: t("agents.runs.detail.notFound") }}>

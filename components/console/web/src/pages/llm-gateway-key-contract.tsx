@@ -10,7 +10,7 @@ const components: Components = {
   h1: ({ children }) => <h3 className="mb-4 text-xl font-semibold leading-snug">{children}</h3>,
   h2: ({ children }) => <h4 className="mt-7 mb-3 text-base font-semibold">{children}</h4>,
   p: ({ children }) => <p className="mb-3">{children}</p>,
-  table: ({ children }) => <Table containerClassName="mb-4 max-w-full rounded-lg border border-border" className="w-full min-w-160 table-fixed text-left">
+  table: ({ children }) => <Table stickyColumns="none" containerClassName="mb-4 max-w-full rounded-lg border border-border" className="w-full min-w-160 table-fixed text-left">
       <colgroup><col className="w-1/4" /><col /><col /></colgroup>
       {children}
     </Table>,

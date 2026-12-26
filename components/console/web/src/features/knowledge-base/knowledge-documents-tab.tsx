@@ -182,13 +182,13 @@ export function KnowledgeDocumentsTab({
             ) : documentsError ? (
               <KnowledgeError title={t("knowledge.knowledgeBasePage.unableToReadDocument")} detail={knowledgeError(documentsError, t)} />
             ) : (
-              <Table containerClassName="overflow-x-auto" className="w-full table-fixed text-xs">
+              <Table containerClassName="overflow-x-auto" className="w-full min-w-200 table-fixed text-xs">
                 <TableHeader className="sticky top-0 z-10 bg-surface-subtle">
                   <TableRow>
                     <TableHead>{t("knowledge.knowledgeBasePage.name")}</TableHead>
                     <TableHead className="w-28 table-cell">{t("knowledge.knowledgeBasePage.source")}</TableHead>
                     <TableHead className="w-28 table-cell">{t("knowledge.knowledgeBasePage.indexStatus")}</TableHead>
-                    <TableHead className="hidden w-32 @3xl/documents:table-cell">{t("knowledge.knowledgeBasePage.updateTime")}</TableHead>
+                    <TableHead className="w-32">{t("knowledge.knowledgeBasePage.updateTime")}</TableHead>
                     <TableHead className="w-20">
                       <span className="sr-only">{t("knowledge.knowledgeBasePage.operation")}</span>
                     </TableHead>
@@ -206,7 +206,7 @@ export function KnowledgeDocumentsTab({
                         </TableCell>
                         <TableCell className="table-cell" />
                         <TableCell className="table-cell" />
-                        <TableCell className="hidden @3xl/documents:table-cell" />
+                        <TableCell />
                         <TableCell>
                           {canManage && (
                             <div className="flex">
@@ -250,7 +250,7 @@ export function KnowledgeDocumentsTab({
                       </TableCell>
                       <TableCell className="text-xs table-cell">{knowledgeSourceLabel(doc, t)}</TableCell>
                       <TableCell className="text-xs table-cell">{labels[knowledgeSyncState(doc)]}</TableCell>
-                      <TableCell className="hidden text-xs text-muted-foreground @3xl/documents:table-cell">
+                      <TableCell className="text-xs text-muted-foreground">
                         {knowledgeDate(doc.updatedAt, t)}
                       </TableCell>
                       <TableCell>

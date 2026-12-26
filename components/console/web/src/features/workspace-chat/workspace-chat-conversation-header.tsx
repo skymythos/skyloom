@@ -119,7 +119,7 @@ export function WorkspaceChatConversationHeader({
       )}
     >
       {conversationId && (
-        <Button type="button" variant="ghost" size="icon" className={threadChat || assistant ? "size-7 min-h-7" : undefined} aria-label={t("chat.history.search")} onClick={onOpenMessageSearch}>
+        <Button type="button" variant="ghost" size="icon" className="size-7 min-h-7" aria-label={t("chat.history.search")} onClick={onOpenMessageSearch}>
           <Search size={14} />
         </Button>
       )}
@@ -195,7 +195,7 @@ export function WorkspaceChatConversationHeader({
       {isAgentSession && conversationId && !projectMainSelected && !threadChat && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" ref={sessionToolsTriggerRef} aria-label={t("chat.history.options")}>
+            <Button type="button" variant="ghost" size="icon" className="size-7 min-h-7" ref={sessionToolsTriggerRef} aria-label={t("chat.history.options")}>
               <MoreHorizontal size={14} />
             </Button>
           </DropdownMenuTrigger>
@@ -262,7 +262,7 @@ export function WorkspaceChatConversationHeader({
           <div ref={chatHeaderToolsRef} data-slot="chat-header-tools" className="flex flex-wrap items-center gap-2">
             {tools}
             <SectionQuestionGuideButton sectionId="chat-modes" />
-            <PageHeaderGuideToggle />
+            <PageHeaderGuideToggle size="sm" />
           </div>
         </div>
       )}

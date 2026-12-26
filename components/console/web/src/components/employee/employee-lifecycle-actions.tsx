@@ -20,7 +20,7 @@ export function EmployeeLifecycleActions({ employee, scope, api, children, trigg
   if (employee.kind === "root") return null;
   return <>
     <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button ref={triggerRef} type="button" variant="outline" size="sm"><MoreHorizontal size={16} />{t("employee.overview.more")}</Button></DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild><Button ref={triggerRef} type="button" variant="outline"><MoreHorizontal size={16} />{t("employee.overview.more")}</Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {children}
         <DropdownMenuLabel>{t("employee.overview.usageManagement")}</DropdownMenuLabel>

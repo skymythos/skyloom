@@ -210,7 +210,7 @@ const components: Components = {
   "chat-file-link": FileLink,
   "chat-file-image": FileImage,
   pre: CodeFence,
-  table: (props: unknown) => <Table containerClassName="my-5" className="w-full border-collapse text-left text-chat">{(props as { children?: ReactNode }).children}</Table>,
+  table: (props: unknown) => <Table stickyColumns="none" containerClassName="my-5" className="w-full border-collapse text-left text-chat">{(props as { children?: ReactNode }).children}</Table>,
   th: (props: unknown) => <th className="border-b border-border px-3 py-2 font-semibold">{(props as { children?: ReactNode }).children}</th>,
   td: (props: unknown) => <td className="border-b border-border px-3 py-2">{(props as { children?: ReactNode }).children}</td>,
   code: ({ children }) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-chat">{children}</code>,

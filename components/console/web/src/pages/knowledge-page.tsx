@@ -26,7 +26,7 @@ import { knowledgeCatalogParams, readKnowledgeCatalog, selectKnowledgeCatalog, t
 import { readResourceScope } from "../lib/resource-scope";
 import { InvalidResourceScope } from "./resource-scope-boundary";
 import { useSearchDraft } from "../lib/use-search-draft";
-import { PageColumn, PageCount, PageFrame, PageHeader, PageState } from "../components/product/page";
+import { PageCount, PageFrame, PageHeader, PageState } from "../components/product/page";
 import { Button } from "../components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { useI18n } from "../components/use-i18n";
@@ -167,8 +167,7 @@ function KnowledgeCatalogPage({ initialCreateScope }: { initialCreateScope: Know
     setCreating(true);
   };
   return (
-    <PageFrame>
-      <PageColumn variant="settings">
+    <PageFrame className="grid grid-cols-1 content-start">
       <PageHeader
         breadcrumb={currentScope}
         title={t("product.knowledge")}
@@ -238,7 +237,6 @@ function KnowledgeCatalogPage({ initialCreateScope }: { initialCreateScope: Know
         onSubmit={() => { if (canCreate) create.mutate(); }}
         onClose={() => setCreating(false)}
       />
-      </PageColumn>
     </PageFrame>
   );
 }
@@ -274,7 +272,7 @@ function KnowledgeDirectory({
 }) {
   const { t, formatDateTime } = useI18n();
   return (
-    <Table aria-label={t("knowledge.listLabel")} className="table-fixed text-xs">
+    <Table aria-label={t("knowledge.listLabel")} className="min-w-200 table-fixed text-xs">
       <TableHeader>
         <TableRow>
           <TableHead className="w-14">

@@ -6,7 +6,7 @@ import { useAgentsHref } from "../../components/fusion-agents/primitives";
 import { FilterSelect, IdCell, ResourceTable, usePagination } from "../../components/fusion-agents/resource-table";
 import { SessionChannelLabel } from "../../components/fusion-agents/session-channel-label";
 import { compact } from "../../components/observability/analytics";
-import { PageColumn, PageFormField, PageFrame, PageHeader } from "../../components/product/page";
+import { PageFormField, PageFrame, PageHeader } from "../../components/product/page";
 import { QueryState } from "../../components/query-state";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -120,8 +120,7 @@ export function ManagedSessionsPage() {
   };
 
   return (
-    <PageFrame className="@container">
-      <PageColumn variant="settings">
+    <PageFrame className="grid grid-cols-1 content-start">
         <PageHeader title={t("autopilot.sessions.title")} description={t("autopilot.sessions.description")} actions={startButton} />
         <ResourceTable
           label={t("autopilot.sessions.title")}
@@ -202,17 +201,17 @@ export function ManagedSessionsPage() {
             empty={{ title: t("autopilot.sessions.empty"), action: startButton }}
             filteredEmpty={filtered ? { title: t("autopilot.sessions.emptyNoMatch"), onClear: () => { setQuery(""); setSearchParams({}, { replace: true }); } } : undefined}
           >
-            <Table className="text-xs">
+            <Table className="min-w-224 text-xs">
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("autopilot.sessions.colSession")}</TableHead>
                   <TableHead>{t("autopilot.sessions.colAgent")}</TableHead>
                   <TableHead>{t("autopilot.sessions.colChannel")}</TableHead>
-                  <TableHead className="hidden @2xl:table-cell">{t("autopilot.sessions.colEnvironment")}</TableHead>
+                  <TableHead>{t("autopilot.sessions.colEnvironment")}</TableHead>
                   <TableHead>{t("autopilot.sessions.colStatus")}</TableHead>
                   <TableHead className="text-right">{t("autopilot.sessions.colUsage")}</TableHead>
-                  <TableHead className="hidden @2xl:table-cell">{t("autopilot.sessions.colUpdated")}</TableHead>
-                  <TableHead className="w-24"><span className="sr-only">{t("autopilot.sessions.colActions")}</span></TableHead>
+                  <TableHead>{t("autopilot.sessions.colUpdated")}</TableHead>
+                  <TableHead className="w-24 text-right">{t("autopilot.sessions.colActions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -245,7 +244,7 @@ export function ManagedSessionsPage() {
                       <TableCell className="whitespace-nowrap">
                         <SessionChannelLabel channel={s.channel} />
                       </TableCell>
-                      <TableCell className="hidden @2xl:table-cell text-xs text-muted-foreground">
+                      <TableCell className="text-xs text-muted-foreground">
                         {envLabel}
                       </TableCell>
                       <TableCell>
@@ -261,10 +260,10 @@ export function ManagedSessionsPage() {
                           <div className="text-muted-foreground">{t("autopilot.sessions.tokensShort", { total: compact(totalTok) })}</div>
                         )}
                       </TableCell>
-                      <TableCell className="hidden whitespace-nowrap text-muted-foreground @2xl:table-cell">
+                      <TableCell className="whitespace-nowrap text-muted-foreground">
                         {formatDateTime(language, s.updatedAt)}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="text-right">
                         <Button asChild variant="ghost" size="sm" onClick={(e) => e.stopPropagation()}>
                           <Link to={href(`sessions/${s.id}?tab=trace`)}>
                             <GitBranch className="size-3.5" aria-hidden="true" />
@@ -324,7 +323,6 @@ export function ManagedSessionsPage() {
             </form>
           )}
         </Dialog>
-      </PageColumn>
     </PageFrame>
   );
 }

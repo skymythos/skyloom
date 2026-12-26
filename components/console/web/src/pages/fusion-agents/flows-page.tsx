@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { usePermissions } from "../../lib/permissions";
 import { DegradedHint, isDegraded } from "../../components/fusion-agents/degraded-hint";
 import { RunStatusText, SampleDataNotice, useAgentsHref } from "../../components/fusion-agents/primitives";
-import { PageColumn, PageFrame, PageHeader } from "../../components/product/page";
+import { PageFrame, PageHeader } from "../../components/product/page";
 import { Checkbox } from "../../components/ui/checkbox";
 import { FilterSelect, ResourceTable, RowActions, usePagination } from "../../components/fusion-agents/resource-table";
 import { QueryState } from "../../components/query-state";
@@ -60,7 +60,7 @@ export function FlowsPage() {
   const createButton = canCreate ? <Button onClick={create}><Plus className="size-4" aria-hidden="true" />{t("agents.flows.create")}</Button> : undefined;
   const stateOptions = STATE_OPTION_KEYS.map((o) => ({ value: o.value, label: t(o.key) }));
   return (
-    <PageFrame className="@container"><PageColumn variant="settings">
+    <PageFrame className="grid grid-cols-1 content-start">
       <PageHeader title={t("agents.flows.productName")} description={t("agents.flows.productDescription")} meta={<><SampleDataNotice /><DegradedHint active={isDegraded(environments)} message={t("agents.degraded.flowEnvironments")} onRetry={() => void environments.refetch()} /></>} actions={createButton} />
       {deletedCount > 0 && <p role="status" className="mb-3 text-xs text-success">{t("automation.flows.bulkDeleted", { count: deletedCount })}</p>}
       <ResourceTable label={t("agents.term.flows")} search={query} onSearch={value => { setQuery(value); setSelected([]); }} searchPlaceholder={t("agents.flows.searchPlaceholder")} pager={pager}
@@ -70,8 +70,8 @@ export function FlowsPage() {
             <Button variant="outline" disabled={!selectedFlows.length || flows.isError || flows.isPending} onClick={() => { setDeletedCount(0); setRemoving(selectedFlows); }}>{t("automation.flows.bulkDelete")}</Button>
           </div></>}>
         <QueryState query={flows} isEmpty={shown.length === 0} empty={{ title: t("agents.flows.emptyNone"), action: createButton }} filteredEmpty={filtered ? { title: t("agents.flows.emptyNoMatch"), onClear: clearFilters } : undefined}>
-        <Table stickyActions className="text-xs">
-          <TableHeader><TableRow><TableHead><span className="flex items-center gap-3"><Checkbox aria-label={t("automation.flows.selectPage")} disabled={deletableRows.length === 0} checked={pageSelected > 0 && pageSelected < deletableRows.length ? "indeterminate" : pageSelected > 0} onCheckedChange={checked => toggle(deletableRows.map(flow => flow.id), checked === true)} />{t("agents.flows.columnName")}</span></TableHead><TableHead>{t("template.lifecycle.state")}</TableHead><TableHead>{t("agents.term.trigger")}</TableHead><TableHead className="hidden @3xl:table-cell">{t("agents.term.environment")}</TableHead><TableHead>{t("agents.flows.columnLastRun")}</TableHead><TableHead className="text-right">{t("agents.flows.columnTotalRuns")}</TableHead><TableHead className="text-right">{t("agents.flows.columnSuccessRate")}</TableHead><TableHead className="text-right">{t("agents.flows.columnTotalCost")}</TableHead><TableHead className="hidden @2xl:table-cell">{t("agents.flows.columnUpdated")}</TableHead><TableHead className="w-20"><span className="sr-only">{t("agents.flows.columnActions")}</span></TableHead></TableRow></TableHeader>
+        <Table stickyActions className="min-w-240 text-xs">
+          <TableHeader><TableRow><TableHead><span className="flex items-center gap-3"><Checkbox aria-label={t("automation.flows.selectPage")} disabled={deletableRows.length === 0} checked={pageSelected > 0 && pageSelected < deletableRows.length ? "indeterminate" : pageSelected > 0} onCheckedChange={checked => toggle(deletableRows.map(flow => flow.id), checked === true)} />{t("agents.flows.columnName")}</span></TableHead><TableHead>{t("template.lifecycle.state")}</TableHead><TableHead>{t("agents.term.trigger")}</TableHead><TableHead>{t("agents.term.environment")}</TableHead><TableHead>{t("agents.flows.columnLastRun")}</TableHead><TableHead className="text-right">{t("agents.flows.columnTotalRuns")}</TableHead><TableHead className="text-right">{t("agents.flows.columnSuccessRate")}</TableHead><TableHead className="text-right">{t("agents.flows.columnTotalCost")}</TableHead><TableHead>{t("agents.flows.columnUpdated")}</TableHead><TableHead className="w-20 text-right">{t("agents.flows.columnActions")}</TableHead></TableRow></TableHeader>
           <TableBody>
             {pager.rows.map((f) => { const name = f.name || untitled; const deletable = canDelete("automation.schedule:delete_any", "automation.schedule:delete_own", f.createdBy).allowed; const environmentNames = envs.filter((e) => e.usedBy.some((u) => u.flowId === f.id)).map((e) => e.name).join(t("agents.flows.listSeparator")); return (
               <TableRow key={f.id}>
@@ -86,12 +86,12 @@ export function FlowsPage() {
                 </TableCell>
                 <TableCell><Badge tone={f.state === "active" ? "success" : f.state === "paused" ? "warning" : "muted"}>{t(PUBLICATION_LABELS[f.state])}</Badge></TableCell>
                 <TableCell>{triggerLabel(f.trigger, t)}</TableCell>
-                <TableCell className="hidden @3xl:table-cell">{environmentNames || <span className="text-muted-foreground">{t(environments.isPending ? "agents.flows.environmentLoading" : environments.isError ? "agents.flows.environmentUnavailable" : "agents.flows.environmentNotConfigured")}</span>}</TableCell>
+                <TableCell>{environmentNames || <span className="text-muted-foreground">{t(environments.isPending ? "agents.flows.environmentLoading" : environments.isError ? "agents.flows.environmentUnavailable" : "agents.flows.environmentNotConfigured")}</span>}</TableCell>
                 <TableCell>{f.lastRun ? <RunStatusText status={f.lastRun.status} /> : <span className="text-xs text-muted-foreground">{t("agents.flows.neverRun")}</span>}</TableCell>
                 <TableCell className="text-right tabular-nums">{f.statistics?.totalRuns.toLocaleString(locale) ?? "—"}</TableCell>
                 <TableCell className="text-right tabular-nums" title={t("agents.flows.successRateHelp")}>{f.statistics?.completedRuns ? new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(f.statistics.succeededRuns / f.statistics.completedRuns) : "—"}</TableCell>
                 <TableCell className="text-right tabular-nums" title={f.statistics?.totalRuns && !f.statistics.costKnown ? t("agents.flows.costIncomplete") : undefined}>{f.statistics?.totalRuns ? formatRunCost({ inputTokens: 0, outputTokens: 0, ...f.statistics }, locale) : "--"}</TableCell>
-                <TableCell className="hidden text-muted-foreground @2xl:table-cell">{f.updatedAt}</TableCell>
+                <TableCell className="text-muted-foreground">{f.updatedAt}</TableCell>
                 <TableCell>
                   <RowActions variant="icon" menu={<FlowActions flow={f} />} primary={canRun(f)
                     ? <Button variant="ghost" size="icon" title={t("agents.action.run")} aria-label={t("agents.flows.runNamed", { name })} onClick={() => navigate(href(`flows/${f.id}/run`))}><Play className="size-4" aria-hidden="true" /></Button>
@@ -104,6 +104,6 @@ export function FlowsPage() {
         </QueryState>
       </ResourceTable>
       {removing && <FlowBulkDeleteDialog flows={removing} onClose={() => setRemoving(null)} onDeleted={ids => { setSelected(current => current.filter(id => !ids.includes(id))); setDeletedCount(count => count + ids.length); }} />}
-    </PageColumn></PageFrame>
+    </PageFrame>
   );
 }

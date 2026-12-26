@@ -152,7 +152,7 @@ function TemplateCatalogBody({ isLoading, isError, refetch, entries, allCount, q
     );
   }
   return (
-    <Table aria-label={t("catalog.marketplaceTemplateCatalog.catalog", { value0: title(t, kind) })} className="w-full table-fixed text-xs">
+    <Table aria-label={t("catalog.marketplaceTemplateCatalog.catalog", { value0: title(t, kind) })} className="w-full min-w-200 table-fixed text-xs">
       <TableHeader><TableRow><TableHead>{t("catalog.marketplaceTemplateCatalog.resourceName")}</TableHead><TableHead className="table-cell">{t("catalog.marketplaceTemplateCatalog.purpose")}</TableHead><TableHead className="w-24">{t("marketplace.scope")}</TableHead><TableHead className="table-cell">{t("template.lifecycle.creator")}</TableHead><TableHead className="text-right">{t("catalog.marketplaceTemplateCatalog.actions")}</TableHead></TableRow></TableHeader>
       <TableBody>{entries.map((asset) => (
         <TableRow key={asset.id}>
