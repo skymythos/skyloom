@@ -1,4 +1,4 @@
-import { splitToolPolicies, withToolPolicies } from "../../lib/employee/mcp-policies";
+import { activeEdition } from "../../edition";import { splitToolPolicies, withToolPolicies } from "../../lib/employee/mcp-policies";
 import { CursorPagination, useCursorPagination } from "../../components/cursor-pagination";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -478,8 +478,8 @@ function SpecialistEmployeeDetail(props: EmployeeDetailProps) {
     setDirty(previous => ({ ...previous, mcp: true }));
   }
   const busy = saveConfiguration.isPending;
-  const runtimeActions = canEdit ? <div className="grid gap-3" aria-busy={busy}>
-    <p className="text-sm leading-6 text-muted-foreground">{t("employee.platform.editor.runtimeHint")}</p>
+  const trainingEnabled = activeEdition().capabilities.employeeAutonomousTraining, runtimeActions = canEdit ? <div className="grid gap-3" aria-busy={busy}>
+    <p className="text-sm leading-6 text-muted-foreground">{t(trainingEnabled ? "employee.platform.editor.runtimeHint" : "employee.platform.editor.runtimeHintBasic")}</p>
     <div className="flex flex-wrap items-center gap-2">
       <SaveButton
         pending={saveConfiguration.isPending}
@@ -489,7 +489,7 @@ function SpecialistEmployeeDetail(props: EmployeeDetailProps) {
       >
         {t("employee.platform.editor.saveConfig")}
       </SaveButton>
-      <Button variant="outline" disabled={busy} onClick={() => props.onOpenTrainingChanges?.()}>{t("employee.platform.editor.goTraining")}</Button>
+      {trainingEnabled && <Button variant="outline" disabled={busy} onClick={() => props.onOpenTrainingChanges?.()}>{t("employee.platform.editor.goTraining")}</Button>}
     </div>
     {emptyInstructions && <p role="alert" className="text-sm text-destructive">{t("employee.platform.editor.proposeEmpty")}</p>}
   </div> : <p className="text-sm leading-6 text-muted-foreground">{t("employee.platform.trial.readOnly")}</p>;

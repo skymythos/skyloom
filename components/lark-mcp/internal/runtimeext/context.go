@@ -21,22 +21,28 @@ import (
 
 const (
 	managedUATSentinel = "fusion-managed-user-token"
+	managedTATSentinel = "fusion-managed-bot-token"
 	proxyNonceHeader   = "X-Fusion-Cliproxy-Nonce"
 	fileBridgeMaxBytes = 16 << 20
 )
 
 type CallContext struct {
 	Mode                  string
+	IdentityMode          string
 	Provider              string
 	AppID                 string
 	AppUserScopes         []string
+	AppTenantScopes       []string
+	AppScopesIntrospected bool
 	WorkspaceID           string
 	OwnerUserID           string
 	Shared                bool
 	GroupChatID           string
+	BoundExternalChatID   string
 	ExternalTenantID      string
 	SelectedConnectionID  string
 	UserAccessToken       string
+	TenantAccessToken     string
 	GrantedScopes         []string
 	Connections           []mcpgatewayv1.BuiltinLarkConnectionSummary
 	AllowedTools          []string
@@ -48,6 +54,11 @@ type CallContext struct {
 	RequestNonce          string
 	MissingScopes         []string
 	AuthRequiredReason    string
+	Caller                *mcpgatewayv1.LarkCallerIdentity
+}
+
+func (c CallContext) IsBotIdentity() bool {
+	return c.IdentityMode == mcpgatewayv1.LarkIdentityBot
 }
 
 type callContextKey struct{}

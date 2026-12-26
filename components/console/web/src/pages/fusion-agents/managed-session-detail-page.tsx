@@ -67,8 +67,24 @@ export function ManagedSessionDetailPage() {
   const [approvalReason, setApprovalReason] = useState("");
   const refetch = detailQuery.refetch;
 
-  const fetchedStatus = detailQuery.data?.session.status;
+  const fetchedSession = detailQuery.data?.session;
+  const fetchedStatus = fetchedSession?.status;
   const shouldStream = Boolean(fetchedStatus && !TERMINAL_STATUSES.has(fetchedStatus) && !liveEnded);
+
+  useEffect(() => {
+    if (!fetchedSession) return;
+    setLiveSession((prev) => {
+      if (!prev) return null;
+      if (
+        fetchedSession.status !== prev.status ||
+        (fetchedSession.turnCount ?? 0) > (prev.turnCount ?? 0) ||
+        fetchedSession.updatedAt > prev.updatedAt
+      ) {
+        return null;
+      }
+      return prev;
+    });
+  }, [fetchedSession]);
   const persistedEvents = detailQuery.data?.events ?? [];
   const projectedEvents = useMemo(
     () => projectSessionEvents(persistedEvents, liveEvents),

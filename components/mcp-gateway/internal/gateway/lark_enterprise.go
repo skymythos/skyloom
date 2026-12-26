@@ -56,6 +56,12 @@ func larkAuthStatus(ctx context.Context, cfg Config, binding api.BindingRequest)
 	if !grant.Enabled {
 		return "authorization_required", nil
 	}
+	if grant.IdentityMode == api.LarkIdentityBot {
+		if strings.TrimSpace(grant.AppID) != "" && grant.AuthRequiredReason == "" {
+			return "authorized", nil
+		}
+		return "authorization_required", nil
+	}
 	for _, conn := range grant.Connections {
 		if conn.Ready && conn.Active {
 			return "authorized", nil
@@ -125,16 +131,21 @@ func buildLarkContextHeader(grant api.BuiltinLarkGrant, c connection, mode strin
 	allowedList, hasFilter := computeEffectiveAllowedTools(grant, c, scopedTools)
 	payload := api.LarkContextPayload{
 		Mode:                  mode,
+		IdentityMode:          grant.IdentityMode,
 		Provider:              grant.Provider,
 		AppID:                 grant.AppID,
 		AppUserScopes:         grant.AppUserScopes,
+		AppTenantScopes:       grant.AppTenantScopes,
+		AppScopesIntrospected: grant.AppScopesIntrospected,
 		WorkspaceID:           grant.WorkspaceID,
 		OwnerUserID:           grant.OwnerUserID,
 		Shared:                grant.Shared,
 		GroupChatID:           grant.GroupChatID,
+		BoundExternalChatID:   grant.BoundExternalChatID,
 		ExternalTenantID:      grant.ExternalTenantID,
 		SelectedConnectionID:  grant.SelectedConnectionID,
 		UserAccessToken:       grant.UserAccessToken,
+		TenantAccessToken:     grant.TenantAccessToken,
 		GrantedScopes:         grant.GrantedScopes,
 		Connections:           grant.Connections,
 		AllowedTools:          allowedList,
@@ -145,6 +156,7 @@ func buildLarkContextHeader(grant api.BuiltinLarkGrant, c connection, mode strin
 		FileBridgeToken:       grant.FileBridgeToken,
 		AuthRequiredReason:    grant.AuthRequiredReason,
 		MissingScopes:         grant.MissingScopes,
+		Caller:                grant.Caller,
 	}
 	return api.EncodeLarkContextHeader(payload)
 }
@@ -276,6 +288,10 @@ func resolveLarkToolCallGrant(ctx context.Context, cfg Config, c connection, nam
 	if err != nil {
 		return api.BuiltinLarkGrant{}, nil, err
 	}
+	var caller *api.LarkCallerIdentity
+	if managed != nil {
+		caller = managed.LarkCaller
+	}
 	grant, err := fetchBuiltinLarkGrant(ctx, cfg, api.BuiltinLarkRequest{
 		Mode:          api.LarkModeCall,
 		AssetID:       c.Binding.AssetID,
@@ -286,6 +302,7 @@ func resolveLarkToolCallGrant(ctx context.Context, cfg Config, c connection, nam
 		ToolName:      name,
 		ConnectionID:  extractLarkConnectionID(cleanArgs),
 		ManagedCall:   managedCall,
+		Caller:        caller,
 	})
 	if err != nil {
 		return api.BuiltinLarkGrant{}, nil, err

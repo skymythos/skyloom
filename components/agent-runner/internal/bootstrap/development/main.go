@@ -325,6 +325,7 @@ func Run(parent context.Context) error {
 	configureProjectPurger(conversationStore, projectIDE, agentSessions, "/workspace", purgeGate, editor)
 	activity.AddSource(func() (bool, error) { return agentSessions.Active(), nil })
 	healthMux.Handle("/internal/v1/agent-sessions/", agentSessions.Handler())
+	healthMux.Handle(workspaceFileBridgePath, newWorkspaceFileBridgeHandler("/workspace", userID, runtimeGeneration, agentSessions.ActiveWorkingDirectory, activity))
 	artifactInstallations := artifactinstall.NewArtifactInstallationHandler("/home/fusion", userID, activity)
 	healthMux.Handle("/internal/v1/artifact-installations", artifactInstallations)
 	healthMux.Handle("/internal/v1/artifact-installations/", artifactInstallations)

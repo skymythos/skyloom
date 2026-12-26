@@ -59,7 +59,7 @@ SkyBot threads now benefit from **Full-Chain Durable Execution**:
 
 - **SkyBot Schedules (`skybot/schedules`)**: Create recurring scheduled prompts for daily check-ins, triage digests, or personal briefings directly inside SkyBot without building a full multi-step Automation Flow.
 - **Conversation Archiving**: Archive finished exploratory threads from **Other conversations** in the sidebar while retaining searchable read-only transcripts.
-- **User-Scoped Extensions & Declarative CLI Sync**: Install user-scoped Marketplace extensions directly into your SkyBot workspace, and sync your personal CLI packages declaratively across sessions via `/account/preferences`.
+- **User-Scoped Extensions & Declarative CLI Sync**: Install user-scoped Capabilities extensions directly into your SkyBot workspace, and sync your personal CLI packages declaratively across sessions via `/account/preferences`.
 
 ## Reviewing Results, Archiving, and FAQ
 

@@ -84,6 +84,14 @@ export const autopilotFeedbackMessages = {
     en: "The selected workspace runtime environment is unavailable or inaccessible in Overview → Runtime settings (or Hosting & channels when creating).",
   },
 
+  "autopilot.publish.blocker.mcpBotCredentialModeRequired": {
+    "zh-CN": "飞书/Lark MCP 必须使用绑定机器人身份 (bot)，请保存后重试。",
+    en: "Feishu/Lark MCP must use the bound bot app identity (bot).",
+  },
+  "autopilot.publish.blocker.mcpBotImBindingRequired": {
+    "zh-CN": "启用飞书/Lark MCP 前，请先为该数字员工绑定并启用专属飞书或 Lark 机器人。",
+    en: "Bind and enable a dedicated Feishu or Lark bot on this agent before publishing with Feishu/Lark MCP.",
+  },
   "autopilot.import.reason.credentialModeRequired": { "zh-CN": "需要确认 MCP 凭据模式", en: "MCP credential mode selection required" },
   "autopilot.import.reason.workspaceModelUnavailable": {
     "zh-CN": "员工默认模型在当前工作区不可用，导入后需手动重新选择模型",

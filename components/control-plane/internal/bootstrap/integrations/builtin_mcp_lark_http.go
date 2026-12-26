@@ -28,12 +28,15 @@ import (
 type LarkGatewayRoutesDeps struct {
 	Assets                *assetlibrary.Service
 	Enterprise            any
+	AgentBot              AgentLarkBotAuthority
 	ResolveUser           func(ctx context.Context, userID string) (identity.Principal, error)
 	Approvals             MCPApprovalConsumer
 	Local                 *localconnector.Service
 	Orchestrator          *managed.Orchestrator
 	Pool                  *e2bpool.Pool
 	Blobs                 transcriptstore.BlobSink
+	PersonalSandbox       PersonalSandboxRuntime
+	Sessions              ManagedSessionLookup
 	ResolveConsoleBaseURL func(context.Context) (string, error)
 }
 
@@ -45,14 +48,17 @@ func RegisterControlPlaneLarkGatewayRoutes(mux *http.ServeMux, deps LarkGatewayR
 		larkEnabled = authority.LarkMCPEnabled
 	}
 	RegisterBuiltinMCPPolicyWithLark(mux, deps.Assets, token, deps.Approvals, larkEnabled)
-	if authority == nil || deps.ResolveUser == nil || len(token) < 32 {
+	if (authority == nil || deps.ResolveUser == nil) && deps.AgentBot == nil || len(token) < 32 {
 		return
 	}
 	RegisterBuiltinMCPLark(mux, BuiltinMCPLarkConfig{
 		Assets:                deps.Assets,
 		Enterprise:            authority,
+		AgentBot:              deps.AgentBot,
 		ResolveUser:           deps.ResolveUser,
 		Approvals:             deps.Approvals,
+		Sessions:              deps.Sessions,
+		Orchestrator:          deps.Orchestrator,
 		Token:                 token,
 		FileBridgeBase:        resolveFileBridgeBase(),
 		ConsoleBaseURL:        strings.TrimRight(strings.TrimSpace(os.Getenv("FUSION_PUBLIC_BASE_URL")), "/"),
@@ -66,7 +72,11 @@ func RegisterControlPlaneLarkGatewayRoutes(mux *http.ServeMux, deps LarkGatewayR
 	if deps.Orchestrator != nil || deps.Pool != nil || deps.Blobs != nil {
 		managedStore = ManagedFileBridgeAdapter{Orchestrator: deps.Orchestrator, Pool: deps.Pool, Blobs: deps.Blobs}
 	}
-	RegisterLarkFileBridge(mux, LarkFileBridgeConfig{Token: token, Local: localStore, Managed: managedStore})
+	var sandboxStore PersonalSandboxFileStore
+	if deps.PersonalSandbox != nil && deps.ResolveUser != nil {
+		sandboxStore = PersonalSandboxBridgeAdapter{Runtime: deps.PersonalSandbox, ResolveUser: deps.ResolveUser}
+	}
+	RegisterLarkFileBridge(mux, LarkFileBridgeConfig{Token: token, Local: localStore, Managed: managedStore, Sandbox: sandboxStore})
 }
 
 func resolveFileBridgeBase() string {
@@ -89,8 +99,11 @@ type LarkEnterpriseAuthority interface {
 type BuiltinMCPLarkConfig struct {
 	Assets                *assetlibrary.Service
 	Enterprise            LarkEnterpriseAuthority
+	AgentBot              AgentLarkBotAuthority
 	ResolveUser           func(ctx context.Context, userID string) (identity.Principal, error)
 	Approvals             MCPApprovalConsumer
+	Sessions              ManagedSessionLookup
+	Orchestrator          *managed.Orchestrator
 	Token                 string
 	FileBridgeBase        string
 	ConsoleBaseURL        string
@@ -115,7 +128,7 @@ func BuiltinMCPLarkHandler(cfg BuiltinMCPLarkConfig) http.Handler {
 }
 
 func serveBuiltinLark(w http.ResponseWriter, r *http.Request, cfg BuiltinMCPLarkConfig) {
-	if cfg.Assets == nil || cfg.Enterprise == nil || cfg.ResolveUser == nil {
+	if cfg.Assets == nil {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
 	}
@@ -126,6 +139,14 @@ func serveBuiltinLark(w http.ResponseWriter, r *http.Request, cfg BuiltinMCPLark
 	policy, err := cfg.Assets.BuiltinMCPToolPolicy(r.Context(), req.AssetID)
 	if err != nil {
 		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	if agentID, connID, boundChatID, isBot := api.ParseLarkAgentBotPurpose(req.Purpose); isBot {
+		serveBuiltinLarkAgentBot(w, r, cfg, policy, req, agentID, connID, boundChatID)
+		return
+	}
+	if cfg.Enterprise == nil || cfg.ResolveUser == nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	principal, err := cfg.ResolveUser(r.Context(), strings.TrimSpace(req.OwnerUserID))
@@ -183,7 +204,7 @@ func buildBuiltinLarkGrant(ctx context.Context, cfg BuiltinMCPLarkConfig, policy
 		grant.ManagedCallAllowed = allowed
 	}
 	if enabled {
-		populateFileBridge(&grant, cfg, req)
+		populateFileBridge(ctx, &grant, cfg, req)
 		if req.Mode == api.LarkModeCall {
 			attachCallCredential(ctx, cfg, entPrincipal, req, conns, sharedProvider, sharedTenant, shared, &grant)
 		}
@@ -234,7 +255,7 @@ func checkManagedCallApproval(ctx context.Context, policy assetlibrary.BuiltinMC
 	return allowed, http.StatusOK, nil
 }
 
-func populateFileBridge(grant *api.BuiltinLarkGrant, cfg BuiltinMCPLarkConfig, req api.BuiltinLarkRequest) {
+func populateFileBridge(ctx context.Context, grant *api.BuiltinLarkGrant, cfg BuiltinMCPLarkConfig, req api.BuiltinLarkRequest) {
 	base := strings.TrimRight(strings.TrimSpace(cfg.FileBridgeBase), "/")
 	if base == "" {
 		return
@@ -247,6 +268,7 @@ func populateFileBridge(grant *api.BuiltinLarkGrant, cfg BuiltinMCPLarkConfig, r
 		OwnerUserID:   grant.OwnerUserID,
 		WorkspaceID:   req.WorkspaceID,
 		EnvironmentID: req.EnvironmentID,
+		ManagedRunID:  resolveManagedRunIDForBridge(ctx, cfg, req),
 		Purpose:       req.Purpose,
 		Shared:        grant.Shared,
 		ExpiresAtUnix: now().UTC().Add(10 * time.Minute).Unix(),
@@ -257,6 +279,27 @@ func populateFileBridge(grant *api.BuiltinLarkGrant, cfg BuiltinMCPLarkConfig, r
 	}
 	grant.FileBridgeURL = base + api.LarkFileBridgePath
 	grant.FileBridgeToken = token
+}
+
+func resolveManagedRunIDForBridge(ctx context.Context, cfg BuiltinMCPLarkConfig, req api.BuiltinLarkRequest) string {
+	if req.ManagedCall == nil {
+		return ""
+	}
+	sessionID := strings.TrimSpace(req.ManagedCall.SessionID)
+	if sessionID == "" {
+		return ""
+	}
+	if cfg.Sessions != nil {
+		if sess, _, err := cfg.Sessions.GetSession(ctx, req.WorkspaceID, sessionID); err == nil && strings.TrimSpace(sess.ManagedRunID) != "" {
+			return strings.TrimSpace(sess.ManagedRunID)
+		}
+	}
+	if cfg.Orchestrator != nil {
+		if rec, err := cfg.Orchestrator.GetRun(ctx, req.WorkspaceID, sessionID); err == nil && strings.TrimSpace(rec.RunID) != "" {
+			return strings.TrimSpace(rec.RunID)
+		}
+	}
+	return ""
 }
 
 func attachCallCredential(ctx context.Context, cfg BuiltinMCPLarkConfig, entPrincipal enterpriseconnector.Principal, req api.BuiltinLarkRequest, conns []enterpriseconnector.LarkCLIConnection, sharedProvider, sharedTenant string, shared bool, grant *api.BuiltinLarkGrant) {
@@ -364,6 +407,7 @@ type FileBridgeClaims struct {
 	OwnerUserID   string `json:"ownerUserId"`
 	WorkspaceID   string `json:"workspaceId"`
 	EnvironmentID string `json:"environmentId,omitempty"`
+	ManagedRunID  string `json:"managedRunId,omitempty"`
 	Purpose       string `json:"purpose,omitempty"`
 	Shared        bool   `json:"shared,omitempty"`
 	ExpiresAtUnix int64  `json:"exp"`

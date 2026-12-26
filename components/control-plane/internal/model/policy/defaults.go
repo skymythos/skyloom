@@ -39,7 +39,7 @@ func (s *Service) GetDefault(ctx context.Context, principal identity.Principal, 
 
 func (s *Service) SelectDefault(ctx context.Context, principal identity.Principal, request SelectWorkspaceAgentModelRequest) (ModelPurposeSelection, error) {
 	request.WorkspaceID, request.ModelKey = strings.TrimSpace(request.WorkspaceID), strings.TrimSpace(request.ModelKey)
-	if !canManageWorkspace(principal, request.WorkspaceID) {
+	if !canManageWorkspace(ctx, principal, request.WorkspaceID) {
 		return ModelPurposeSelection{}, ErrForbidden
 	}
 	if request.ModelKey != "" {

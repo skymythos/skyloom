@@ -5438,6 +5438,7 @@ export type AutopilotMCPBindingCredentialMode = typeof AutopilotMCPBindingCreden
 export const AutopilotMCPBindingCredentialMode = {
   workspace: 'workspace',
   obo: 'obo',
+  bot: 'bot',
 } as const;
 
 export type AutopilotMCPBindingToolPolicies = {[key: string]: 'allow' | 'ask' | 'deny'};

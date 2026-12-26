@@ -38,6 +38,17 @@ func (c *Client) Do(ctx context.Context, access Access, input *http.Request) (Re
 	if c == nil || c.HTTP == nil {
 		return Response{}, ErrForbidden
 	}
+	if !access.Shared && access.BoundChatID != "" {
+		body, readErr := readBounded(input.Body)
+		if readErr != nil {
+			return Response{}, readErr
+		}
+		if err := c.checkBoundChatPreRequest(ctx, access, input, body); err != nil {
+			return Response{}, err
+		}
+		input = input.Clone(ctx)
+		input.Body = io.NopCloser(bytes.NewReader(body))
+	}
 	req, err := prepareRequest(ctx, access, input)
 	if err != nil {
 		return Response{}, err
@@ -48,6 +59,8 @@ func (c *Client) Do(ctx context.Context, access Access, input *http.Request) (Re
 	}
 	if access.Shared {
 		response.Body, err = c.checkGroupResponse(ctx, access, input.URL.Path, response.Body)
+	} else if access.BoundChatID != "" {
+		response.Body, err = c.checkBoundChatResponse(ctx, access, input.URL.Path, response.Body)
 	}
 	return response, err
 }

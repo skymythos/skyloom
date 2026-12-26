@@ -3,6 +3,7 @@ package autopilot
 import (
 	"context"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -26,6 +27,23 @@ func cloneIMConnection(c IMConnection) IMConnection {
 		c.RevokedAt = &ts
 	}
 	return c
+}
+
+func (s *MemoryStore) checkIMAppClaim(ctx context.Context, workspaceID, agentID, provider, providerFamily, appID string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var selfID string
+	if existing, ok := s.findAgentProviderConnLocked(workspaceID, agentID, provider); ok {
+		selfID = existing.ID
+	}
+	return s.activeAppClaimConflictLocked(IMConnection{
+		ID:             selfID,
+		ProviderFamily: providerFamily,
+		AppID:          strings.TrimSpace(appID),
+	})
 }
 
 func (s *MemoryStore) activeAppClaimConflictLocked(conn IMConnection) error {

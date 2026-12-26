@@ -227,7 +227,7 @@ func TestPGAuthorityPageProjectsAndAuxiliaryZeroLegacyRPC(t *testing.T) {
 		JournalReplayed: true, RecoverCompleted: true,
 		Conversations: []conversationpg.Conversation{{ID: "c-page", Document: json.RawMessage(`{"title":"Paged Session"}`)}},
 		Messages: []conversationpg.Message{
-			{ID: "m-1", ConversationID: "c-page", Ordinal: 1, Document: json.RawMessage(`{"role":"user","text":"first"}`)},
+			{ID: "m-1", ConversationID: "c-page", Ordinal: 1, Document: json.RawMessage(`{"role":"user","text":"first","recipient":{"kind":"role_agent","agentAssetId":"emp-1","sessionId":"rs-1","displayName":"Ops"}}`)},
 			{ID: "m-2", ConversationID: "c-page", Ordinal: 2, Document: json.RawMessage(`{"role":"assistant","text":"second"}`)},
 		},
 		Turns:  []conversationpg.Turn{{ID: "t-1", ConversationID: "c-page", Status: "completed"}},
@@ -243,6 +243,9 @@ func TestPGAuthorityPageProjectsAndAuxiliaryZeroLegacyRPC(t *testing.T) {
 	}
 	if len(page.Messages) != 1 || page.Messages[0].ID != "m-2" || page.Messages[0].Ordinal != 2 || page.History == nil || !page.History.HasOlderMessages || !page.History.EventsComplete {
 		t.Fatalf("unexpected conversation page: msgs=%+v history=%+v", page.Messages, page.History)
+	}
+	if page.Conversation.StickyRecipient == nil || page.Conversation.StickyRecipient.SessionID != "rs-1" || page.Conversation.StickyRecipient.AgentAssetID != "emp-1" {
+		t.Fatalf("expected StickyRecipient from earlier page user message, got %+v", page.Conversation.StickyRecipient)
 	}
 	forked, err := repo.ForkConversation(ctx, workspaceagent.Conversation{
 		ID: "c-fork-pg", UserID: "u-pg", WorkspaceID: "ws-1", Type: workspaceagent.ConversationTypeAgentSession,

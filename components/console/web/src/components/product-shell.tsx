@@ -12,6 +12,7 @@ import { WorkCoordinationNavigation } from "./work-coordination-navigation";
 import { ConsoleStateNotice, ConsoleStateProvider, useConsoleStateMutation as useMutation, useConsoleStateQueryClient as useQueryClient, useConsoleStateQuery as useQuery } from "./console-state-provider";
 import type { Translator } from "../lib/i18n";
 const StaffNavigation = lazy(() => import("./my-ai-navigation").then((module) => ({ default: module.StaffNavigation })));
+import { hasAnyPlatformPermission, hasPlatformPermission } from "../lib/permissions";
 import { canManageWorkspaceSettings } from "../lib/workspace-settings-api";
 import { formatWorkspaceName } from "../lib/workspace-name";
 import { SettingsScopeNavigation } from "./settings-scope-navigation";
@@ -453,8 +454,9 @@ function ProductShellContent({ personal }: { personal: boolean }) { const { t } 
       onSelect: () => setTheme(theme === "light" ? "dark" : theme === "dark" ? "system" : "light"),
     },
   ];
-  const workspaceSwitcher = workspaceId ? <HeaderWorkspaceSwitcher workspace={workspace} workspaceOptions={workspaceOptions} userId={identity.data?.userId} canGovernTeam={canGovernTeam} canManageWorkspaceSettings={canManageTeam} canManagePlatform={canManagePlatform} onSwitchWorkspace={switchWorkspace} /> : null;
-  const compactWorkspaceSwitcher = workspaceId ? <HeaderWorkspaceSwitcher compact workspace={workspace} workspaceOptions={workspaceOptions} userId={identity.data?.userId} canGovernTeam={canGovernTeam} canManageWorkspaceSettings={canManageTeam} canManagePlatform={canManagePlatform} onSwitchWorkspace={switchWorkspace} /> : null;
+  const wsCanRead = hasAnyPlatformPermission(identity.data, ["platform.workspaces:read", "platform.workspaces:manage"]), wsCanCreate = hasPlatformPermission(identity.data, "platform.workspaces:manage"), wsCanJoin = canGovernTeam || Boolean(identity.data?.globalWorkspacePermissions?.includes("workspace.members:manage"));
+  const workspaceSwitcher = workspaceId ? <HeaderWorkspaceSwitcher workspace={workspace} workspaceOptions={workspaceOptions} userId={identity.data?.userId} canJoinWorkspaces={wsCanJoin} canReadWorkspaces={wsCanRead} canCreateWorkspace={wsCanCreate} canManageWorkspaceSettings={canManageTeam} onSwitchWorkspace={switchWorkspace} /> : null;
+  const compactWorkspaceSwitcher = workspaceId ? <HeaderWorkspaceSwitcher compact workspace={workspace} workspaceOptions={workspaceOptions} userId={identity.data?.userId} canJoinWorkspaces={wsCanJoin} canReadWorkspaces={wsCanRead} canCreateWorkspace={wsCanCreate} canManageWorkspaceSettings={canManageTeam} onSwitchWorkspace={switchWorkspace} /> : null;
   const sidebarTitle = personalSettings ? t("shell.navigation.personalSettings") : primaryLabel(t, contextActiveTab, en);
   const collapseSidebarButton = (
     <TooltipProvider delayDuration={250}>
@@ -566,21 +568,15 @@ function ProductShellContent({ personal }: { personal: boolean }) { const { t } 
   </div></TaskCreationProvider></AssistantAuthoringProvider></ResourceCreationSessionProvider></MarketplaceCreationProvider>;
 }
 
-function HeaderWorkspaceSwitcher({ compact = false, workspace, workspaceOptions, userId, canGovernTeam, canManageWorkspaceSettings, canManagePlatform, onSwitchWorkspace }: {
-  compact?: boolean; workspace: WorkspaceOption; workspaceOptions: WorkspaceOption[]; userId?: string; canGovernTeam: boolean; canManageWorkspaceSettings: boolean; canManagePlatform: boolean; onSwitchWorkspace: (workspaceId: string) => void;
+function HeaderWorkspaceSwitcher({ compact = false, workspace, workspaceOptions, userId, canJoinWorkspaces, canReadWorkspaces, canCreateWorkspace, canManageWorkspaceSettings, onSwitchWorkspace }: {
+  compact?: boolean; workspace: WorkspaceOption; workspaceOptions: WorkspaceOption[]; userId?: string; canJoinWorkspaces: boolean; canReadWorkspaces: boolean; canCreateWorkspace: boolean; canManageWorkspaceSettings: boolean; onSwitchWorkspace: (workspaceId: string) => void;
 }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const selectedRef = useRef<HTMLButtonElement>(null);
   const label = t("catalog.paired.productShell.switchWorkspace");
-  const managedWorkspaces = useQuery({
-    queryKey: ["admin", "workspaces"],
-    queryFn: listManagedWorkspaces,
-    enabled: canManagePlatform && open,
-    retry: false,
-    staleTime: 30_000,
-  });
+  const managedWorkspaces = useQuery({ queryKey: ["admin", "workspaces"], queryFn: listManagedWorkspaces, enabled: canReadWorkspaces && open, retry: false, staleTime: 30_000 });
   const joinAndSwitch = useMutation({
     mutationFn: async (targetWorkspaceId: string) => {
       if (!userId) return;
@@ -635,7 +631,7 @@ function HeaderWorkspaceSwitcher({ compact = false, workspace, workspaceOptions,
         <div role="separator" className="my-1 h-px bg-border" />
         <p className="px-2 py-1 text-2xs font-medium text-muted-foreground">{t("catalog.paired.productShell.otherWorkspaces")}</p>
         <div className="flex max-h-40 flex-col gap-0.5 overflow-y-auto overscroll-contain" data-slot="unjoined-workspace-options">
-          {otherWorkspaces.map((item) => canGovernTeam && userId ? (
+          {otherWorkspaces.map((item) => canJoinWorkspaces && userId ? (
             <Button key={item.id} type="button" variant="ghost" disabled={joinAndSwitch.isPending} title={item.name} className="min-h-9 w-full justify-between gap-2 px-2 font-normal" onClick={() => joinAndSwitch.mutate(item.id)}>
               <span className="flex min-w-0 items-center gap-2.5"><span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-md bg-muted text-2xs font-semibold">{item.initials}</span><span className="min-w-0 truncate text-sm">{item.name}</span></span>
               <span className="shrink-0 text-xs text-muted-foreground">{t("catalog.paired.productShell.joinWorkspace")}</span>
@@ -651,9 +647,9 @@ function HeaderWorkspaceSwitcher({ compact = false, workspace, workspaceOptions,
         </div>
         {joinAndSwitch.isError && <p role="alert" className="px-2 pt-1 text-xs text-destructive">{t("catalog.paired.productShell.joinWorkspaceFailed")}</p>}
       </>}
-      {(canManageWorkspaceSettings || canManagePlatform) && <div role="separator" className="my-1 h-px bg-border" />}
+      {(canManageWorkspaceSettings || canCreateWorkspace) && <div role="separator" className="my-1 h-px bg-border" />}
       {canManageWorkspaceSettings && <Button asChild variant="ghost" className="min-h-9 shrink-0 justify-start gap-2.5 px-2 text-xs text-muted-foreground"><Link to={`/w/${encodeURIComponent(workspace.id)}/workspace-settings?section=basic`} onClick={() => setOpen(false)}><span aria-hidden="true" className="grid size-6 shrink-0 place-items-center"><Pencil size={14} /></span>{t("workspaceSettings.rename")}</Link></Button>}
-      {canManagePlatform && <Link className="flex min-h-9 shrink-0 items-center gap-2.5 rounded-lg px-2 text-xs text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" to={`/w/${encodeURIComponent(workspace.id)}/settings?section=platform-workspaces`} onClick={() => setOpen(false)}><span aria-hidden="true" className="grid size-6 shrink-0 place-items-center"><Plus size={14} /></span>{t("catalog.paired.productShell.createWorkspace")}</Link>}
+      {canCreateWorkspace && <Link className="flex min-h-9 shrink-0 items-center gap-2.5 rounded-lg px-2 text-xs text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" to={`/w/${encodeURIComponent(workspace.id)}/settings?section=platform-workspaces`} onClick={() => setOpen(false)}><span aria-hidden="true" className="grid size-6 shrink-0 place-items-center"><Plus size={14} /></span>{t("catalog.paired.productShell.createWorkspace")}</Link>}
     </SelectionPopoverContent>
   </SelectionPopover>;
 }

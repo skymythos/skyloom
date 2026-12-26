@@ -30,7 +30,7 @@ Inside **SkyBot → Tasks → Flow Templates** (`flows`) and **WorkNodes**, orch
 When authoring a reusable WorkNode, define four contracts clearly:
 
 1. **Role Prompt & Typed I/O**: State which named inputs the node consumes and which deliverable files it must produce.
-2. **Model & Locked Capabilities**: Select a compatible model protocol and bind Marketplace `Skills` or `MCP` servers (pinned via `CapabilityLock` at task launch).
+2. **Model & Locked Capabilities**: Select a compatible model protocol and bind Capabilities `Skills` or `MCP` servers (pinned via `CapabilityLock` at task launch).
 3. **Artifact Output Contract**: Require structured handoff artifacts (`result.md`, `artifacts.json` manifest, or immutable `Code Change Artifacts`) rather than free-form chat claims.
 4. **Deterministic Unit Gate**: Attach executable verification commands (such as `npm run typecheck` or `go test ./...`). Failing gates block downstream nodes automatically and preserve exact diagnostic logs.
 
@@ -46,6 +46,6 @@ Whether editing YAML directly, inspecting the visual DAG, or collaborating with 
 
 When creating a Task without pinning a custom Flow, Preflight follows a governed two-step strategy:
 
-1. Prefer an existing published `Flow Release` from your workspace or the Marketplace if one fits.
+1. Prefer an existing published `Flow Release` from your workspace or the Capabilities if one fits.
 2. Otherwise, synthesize an auditable `Generated Flow Snapshot` tailored to the task. This snapshot **belongs solely to that Task** and does not clutter the workspace Flow catalog.
 3. Once a dynamically generated plan proves valuable across real deliveries, promote it into a workspace `Flow Template` draft, refine its Unit Gates, and publish it as a reusable team standard.

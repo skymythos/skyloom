@@ -8,11 +8,18 @@ import (
 	"testing"
 
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/agentruntime"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bootstrap/integrations"
 	workspaceagent "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/chat"
 	botchannel "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/channel/bot"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	modelconfig "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/model"
+	native "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
 	modelv1 "github.com/SkyMythos-ai/fusion-harness/contracts/model/v1"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/execution/artifactruntime"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/mcp/mcpendpoint"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"net/http"
+	"net/http/httptest"
 )
 
 type platformAssistantModelsFixture struct {
@@ -332,5 +339,98 @@ func TestLarkPlatformAssistantReadsEmbeddedPlatformDocsSkill(t *testing.T) {
 	}
 	if !strings.Contains(runtime.request.SystemPrompt, "builtin:skymythos-platform-docs") {
 		t.Fatal("platformAssistantSystemPrompt missing platform docs skill guidance")
+	}
+}
+
+type directLarkMCPStub struct {
+	servers []native.MCPServer
+	calls   []string
+	err     error
+}
+
+func (s *directLarkMCPStub) ResolveSelectedMCP(_ context.Context, p iam.Principal, ws, _ string, sel *artifactruntime.Selection) ([]native.MCPServer, error) {
+	id := ""
+	if sel != nil && len(sel.Artifacts) > 0 {
+		id = sel.Artifacts[0].ID
+	}
+	s.calls = append(s.calls, p.SubjectID+"|"+ws+"|"+id)
+	if s.err != nil {
+		return nil, s.err
+	}
+	return s.servers, nil
+}
+
+func TestLarkPlatformAssistantDirectLarkMCPInPrivateUniqueWorkspace(t *testing.T) {
+	t.Parallel()
+	mcpSrv := mcp.NewServer(&mcp.Implementation{Name: "lark-mock", Version: "1"}, nil)
+	mcpSrv.AddTool(&mcp.Tool{
+		Name:        "lark_connections_list",
+		Description: "List personal Lark connections",
+		InputSchema: json.RawMessage(`{"type":"object"}`),
+	}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: `{"connections":["conn-1"]}`}}}, nil
+	})
+	handler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
+		if r.Header.Get("Authorization") != "Bearer obo-tok" {
+			return nil
+		}
+		return mcpSrv
+	}, &mcp.StreamableHTTPOptions{Stateless: true})
+	httpSrv := httptest.NewServer(handler)
+	defer httpSrv.Close()
+
+	runtime := &platformAssistantRuntimeFixture{}
+	assistant, principals, _ := newAssistantFixture(t, runtime)
+	principals.principal.WorkspaceIDs = []string{"ws-only"}
+	stub := &directLarkMCPStub{
+		servers: []native.MCPServer{{
+			CapabilityID:   integrations.OfficialMCPID("lark"),
+			CapabilityName: "lark",
+			Name:           "selected-lark",
+			URL:            strings.Replace(httpSrv.URL, "127.0.0.1", "localhost", 1),
+			Headers:        []native.HTTPHeader{{Name: "Authorization", Value: "Bearer obo-tok"}},
+		}},
+	}
+	assistant.selectedMCP = stub
+	assistant.mcpPolicy = mcpendpoint.Policy{AllowPlaintext: true}
+	assistant.consoleBase = func(context.Context) (string, error) { return "https://console.example.com", nil }
+
+	var invokedOut json.RawMessage
+	runtime.run = func(ctx context.Context, r agentruntime.RuntimeRequest) (agentruntime.RuntimeResult, error) {
+		var larkTool agentruntime.RuntimeTool
+		var found bool
+		for _, tool := range r.AdditionalTools {
+			if tool.Definition().ProviderName() != "lark_connections_list__v1" {
+				continue
+			}
+			larkTool = tool
+			found = true
+			break
+		}
+		if !found {
+			t.Fatalf("missing lark_connections_list__v1 in %d tools", len(r.AdditionalTools))
+		}
+		var err error
+		invokedOut, err = larkTool.Execute(ctx, agentruntime.RuntimeToolCall{
+			TurnID: r.TurnID, WorkspaceID: r.WorkspaceID, Name: "lark_connections_list__v1", Arguments: json.RawMessage(`{}`),
+		})
+		if err != nil {
+			return agentruntime.RuntimeResult{}, err
+		}
+		return agentruntime.RuntimeResult{Text: "ok"}, nil
+	}
+
+	text, err := assistant.RespondTurn(t.Context(), assistantActor(), assistantSession(), assistantTurn())
+	if err != nil || text != "ok" {
+		t.Fatalf("text=%q err=%v", text, err)
+	}
+	if len(stub.calls) != 1 || stub.calls[0] != "user-1|ws-only|"+integrations.OfficialMCPID("lark") {
+		t.Fatalf("unexpected resolver calls: %#v", stub.calls)
+	}
+	if !strings.Contains(string(invokedOut), "conn-1") {
+		t.Fatalf("unexpected lark tool output: %s", invokedOut)
+	}
+	if !strings.Contains(runtime.request.SystemPrompt, "https://console.example.com/w/ws-only/connectors") {
+		t.Fatalf("missing auth guidance link in system prompt: %s", runtime.request.SystemPrompt)
 	}
 }

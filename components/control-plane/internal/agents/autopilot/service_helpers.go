@@ -1,13 +1,17 @@
 package autopilot
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
+	"slices"
 	"strings"
+	"time"
 
 	assetlibrary "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/library"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/library/mcpassetpolicy"
@@ -213,6 +217,109 @@ func projectStatus(rec managed.RunRecord) string {
 		}
 	}
 	return string(rec.State)
+}
+
+func isRunTurnSettled(rec managed.RunRecord) bool {
+	if rec.State == managed.StateCompleted {
+		return true
+	}
+	return rec.State == managed.StateWaiting && (rec.WaitKind == managed.WaitKindIdleWarm || rec.WaitKind == managed.WaitKindIdleCold)
+}
+
+func extractRunAssistantOutput(rec managed.RunRecord) (string, bool) {
+	if !isRunTurnSettled(rec) || len(rec.Result.Nodes) == 0 {
+		return "", false
+	}
+	if node, ok := rec.Result.Nodes["agent"]; ok {
+		if text := strings.TrimSpace(node.OutputText); text != "" {
+			return text, true
+		}
+		return "", false
+	}
+	if len(rec.Result.Nodes) == 1 {
+		for _, node := range rec.Result.Nodes {
+			if text := strings.TrimSpace(node.OutputText); text != "" {
+				return text, true
+			}
+		}
+	}
+	return "", false
+}
+
+func needsAssistantTurnEvent(events []SessionEvent, text string) bool {
+	if strings.TrimSpace(text) == "" {
+		return false
+	}
+	for _, ev := range slices.Backward(events) {
+		switch ev.Kind {
+		case "assistant.message":
+			return false
+		case "user.message", "tool.approval_resolved":
+			return true
+		}
+	}
+	return true
+}
+
+func resolveAssistantEventTime(sess Session, rec managed.RunRecord, minTime time.Time) time.Time {
+	ts := sess.UpdatedAt
+	if rec.SuspendedAt != nil && !rec.SuspendedAt.IsZero() {
+		ts = *rec.SuspendedAt
+	} else if !rec.UpdatedAt.IsZero() {
+		ts = rec.UpdatedAt
+	}
+	if ts.IsZero() || ts.Before(minTime) {
+		return minTime
+	}
+	return ts
+}
+
+func buildAssistantTurnEvent(sess Session, rec managed.RunRecord, events []SessionEvent, id, text string) SessionEvent {
+	nextSeq := uint64(1)
+	minTime := sess.CreatedAt
+	if len(events) > 0 {
+		last := events[len(events)-1]
+		nextSeq = last.Seq + 1
+		minTime = last.CreatedAt
+	}
+	ts := resolveAssistantEventTime(sess, rec, minTime)
+	return SessionEvent{
+		ID:        id,
+		SessionID: sess.ID,
+		Seq:       nextSeq,
+		Kind:      "assistant.message",
+		ActorID:   sess.AgentID,
+		Payload:   mustJSON(map[string]string{"text": text}),
+		CreatedAt: ts.UTC(),
+	}
+}
+
+func projectSessionEventsFromRun(sess Session, rec managed.RunRecord, events []SessionEvent) []SessionEvent {
+	text, ok := extractRunAssistantOutput(rec)
+	if !ok || !needsAssistantTurnEvent(events, text) {
+		return events
+	}
+	id := fmt.Sprintf("evt_assistant_%s_%d", sess.ID, max(rec.Result.TurnCount, 1))
+	return append(slices.Clone(events), buildAssistantTurnEvent(sess, rec, events, id, text))
+}
+
+func persistCompletedTurnEvent(ctx context.Context, s *Service, sess Session) {
+	rec, err := s.Orch.GetRun(ctx, sess.WorkspaceID, sess.ManagedRunID)
+	if err != nil {
+		return
+	}
+	text, ok := extractRunAssistantOutput(rec)
+	if !ok {
+		return
+	}
+	events, err := s.Store.ListEvents(ctx, sess.WorkspaceID, sess.ID)
+	if err != nil || !needsAssistantTurnEvent(events, text) {
+		return
+	}
+	evt := buildAssistantTurnEvent(sess, rec, events, newID("evt"), text)
+	if _, err := s.Store.AppendEvent(ctx, sess.WorkspaceID, evt); err != nil {
+		return
+	}
 }
 
 func mapManagedSessionErr(err error) error {

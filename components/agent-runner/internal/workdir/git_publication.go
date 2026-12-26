@@ -25,7 +25,7 @@ func publicationBody(request PublishRequest) string {
 	if strings.TrimSpace(request.Body) != "" {
 		return request.Body
 	}
-	return "Automated delivery created by Fusion.\n\nTask: `" + request.TaskID + "`"
+	return "Automated delivery created by SkyMythos.\n\nTask: `" + request.TaskID + "`"
 }
 
 func publicationHTTPClient(request PublishRequest) (*http.Client, error) {

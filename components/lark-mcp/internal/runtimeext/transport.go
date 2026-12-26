@@ -50,8 +50,12 @@ func (i *managedInterceptor) PreRoundTripE(req *http.Request) (func(*http.Respon
 	if err := validateOpenAPITarget(req.URL, req.Method); err != nil {
 		return nil, err
 	}
-	if req.Header.Get("Authorization") != "Bearer "+managedUATSentinel {
-		return nil, errors.New("managed user credential is required")
+	expectedAuth := "Bearer " + managedUATSentinel
+	if callCtx.IsBotIdentity() {
+		expectedAuth = "Bearer " + managedTATSentinel
+	}
+	if req.Header.Get("Authorization") != expectedAuth {
+		return nil, errors.New("managed credential is required")
 	}
 	req.URL.Scheme = "http"
 	req.URL.Host = i.proxy.Addr()

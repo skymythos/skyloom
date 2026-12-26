@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { useI18n } from "../../components/use-i18n";
 import { useAutopilotAgents, useAutopilotSessions } from "../../lib/autopilot/queries";
 import { useCurrentIdentity } from "../../lib/auth-api";
+import { canDeleteByOwnership } from "../../lib/permissions";
 import { colleagueApi } from "../../lib/colleague-api";
 import { useEnvironments } from "../../lib/fusion-agents/api-context";
 import { formatDateTime } from "../../lib/i18n";
@@ -259,7 +260,11 @@ export function ManagedAgentsPage() {
                                 <Play className="size-4" aria-hidden="true" />
                                 {t("autopilot.agents.actionStartSession")}
                               </DropdownMenuItem>
-                              <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(agent)}>
+                              <DropdownMenuItem
+                                variant="destructive"
+                                disabled={!canDeleteByOwnership(identity.data, workspaceId, "agent.managed:delete_any", "agent.managed:delete_own", agent.createdBy).allowed}
+                                onSelect={() => setRemoving(agent)}
+                              >
                                 <Trash2 className="size-4" aria-hidden="true" />
                                 {t("autopilot.agents.actionDelete")}
                               </DropdownMenuItem>

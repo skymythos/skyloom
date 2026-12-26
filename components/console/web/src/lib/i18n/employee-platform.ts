@@ -70,6 +70,7 @@ export const employeePlatformMessages = {
   "employee.platform.editor.proposeFailed": { "zh-CN": "提交改进失败，请重试。", en: "Failed to submit the change. Try again." },
   "employee.platform.editor.goTraining": { "zh-CN": "前往训练", en: "Go to training" },
   "employee.platform.editor.runtimeHint": { "zh-CN": "归属成员可调整角色 Prompt、Skills、MCP 与模型，点击「保存配置」即可立即生效；如需从工作经验沉淀改进，可前往「训练」页签。", en: "Workspace maintainers can edit the role prompt, Skills, MCP and model, then click \"Save configuration\" to apply immediately. Go to \"Training\" to distill improvements from experience." },
+  "employee.platform.editor.runtimeHintBasic": { "zh-CN": "归属成员可调整角色 Prompt、Skills、MCP 与模型，点击「保存配置」即可立即生效。", en: "Workspace maintainers can edit the role prompt, Skills, MCP and model, then click \"Save configuration\" to apply immediately." },
   "employee.platform.editor.promptSkillPending": { "zh-CN": "MCP 与模型可直接保存；Prompt、Skills 变更会加入训练，检查并应用后生效。", en: "MCP and model save directly. Prompt and Skill changes go to training and apply after verification." },
   "employee.platform.editor.saveConfig": { "zh-CN": "保存配置", en: "Save configuration" },
   "employee.platform.editor.saveConfigFailed": { "zh-CN": "保存配置失败，请重试。", en: "Failed to save configuration. Try again." },

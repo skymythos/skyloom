@@ -76,3 +76,61 @@ func TestMessageResourceDownloadUsesMessageEndpointAndLimitsBeforeSDKBuffer(t *t
 		t.Fatal("closed endpoint succeeded")
 	}
 }
+
+func TestPostAttachmentsAndUnsupportedMediaInspection(t *testing.T) {
+	direct := &channeltypes.NormalizedMessage{
+		MessageID:      "om-post-1",
+		ChatID:         "oc-chat",
+		ChatType:       "p2p",
+		EventID:        "evt-post-1",
+		UserID:         "ou-1",
+		RawContentType: "post",
+		Content:        `{"title":"t","content":[[{"tag":"img","image_key":"img_a"},{"tag":"file","file_key":"file_b","file_name":"spec.pdf"},{"tag":"media","file_key":"vid_c"}]]}`,
+	}
+	ev, err := normalizeSDKMessage("feishu", "tenant", direct)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ev.Attachments) != 2 || ev.Attachments[0].Kind != "image" || ev.Attachments[0].ResourceKey != "img_a" || ev.Attachments[1].Name != "spec.pdf" {
+		t.Fatalf("unexpected direct post attachments: %+v", ev.Attachments)
+	}
+	if got := InspectUnsupportedMedia(ev.Payload); len(got) != 1 || got[0] != "media" {
+		t.Fatalf("unexpected post unsupported media: %+v", got)
+	}
+
+	localized := &channeltypes.NormalizedMessage{
+		MessageID:      "om-post-2",
+		ChatID:         "oc-chat",
+		ChatType:       "group",
+		EventID:        "evt-post-2",
+		UserID:         "ou-1",
+		RawContentType: "post",
+		Content:        `{"zh_cn":{"title":"t","content":[[{"tag":"img","image_key":"img_zh"},{"tag":"img","image_key":"img_zh"},{"tag":"img","image_key":"../bad"}]]}}`,
+	}
+	evLoc, err := normalizeSDKMessage("lark", "tenant", localized)
+	if err != nil || len(evLoc.Attachments) != 1 || evLoc.Attachments[0].ResourceKey != "img_zh" {
+		t.Fatalf("unexpected localized post attachments: %+v %v", evLoc.Attachments, err)
+	}
+
+	for _, kind := range []string{"audio", "media", "merge_forward"} {
+		msg := &channeltypes.NormalizedMessage{
+			MessageID:      "om-" + kind,
+			ChatID:         "oc-chat",
+			ChatType:       "p2p",
+			EventID:        "evt-" + kind,
+			UserID:         "ou-1",
+			RawContentType: kind,
+			Content:        `{}`,
+		}
+		unsupportedEv, uErr := normalizeSDKMessage("feishu", "tenant", msg)
+		if uErr != nil || !unsupportedEv.UnsupportedContent {
+			t.Fatalf("%s normalize failed: %+v %v", kind, unsupportedEv, uErr)
+		}
+		if got := InspectUnsupportedMedia(unsupportedEv.Payload); len(got) != 1 || got[0] != kind {
+			t.Fatalf("%s inspect failed: %+v", kind, got)
+		}
+	}
+	if MaxMessageResourceBytes != 16<<20 || resourceLimit != 16<<20 {
+		t.Fatalf("unexpected resource limit: %d", resourceLimit)
+	}
+}

@@ -234,6 +234,9 @@ func workspaceIDFromPath(path string) string {
 
 type workspaceIDEnvelope struct {
 	WorkspaceID string `json:"workspaceId"`
+	Connector   *struct {
+		WorkspaceID string `json:"workspaceId"`
+	} `json:"connector"`
 }
 
 func peekWorkspaceIDFromJSON(r *http.Request) string {
@@ -253,5 +256,11 @@ func peekWorkspaceIDFromJSON(r *http.Request) string {
 	if json.Unmarshal(buf, &env) != nil {
 		return ""
 	}
-	return strings.TrimSpace(env.WorkspaceID)
+	if wsID := strings.TrimSpace(env.WorkspaceID); wsID != "" {
+		return wsID
+	}
+	if env.Connector != nil {
+		return strings.TrimSpace(env.Connector.WorkspaceID)
+	}
+	return ""
 }

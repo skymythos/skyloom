@@ -251,7 +251,7 @@ func (adapter *SDKAdapter) handleMessage(ctx context.Context, message *channelty
 		}
 		event = updated
 	}
-	if event.UnsupportedContent && (!adapter.roleModeEnabled() || len(event.Attachments) == 0) {
+	if event.UnsupportedContent && !adapter.roleModeEnabled() {
 		// No compatibility text is invented for an attachment. A configured
 		// platform hook may have consumed it above; legacy routing keeps rejecting.
 		return imgateway.ErrInvalid

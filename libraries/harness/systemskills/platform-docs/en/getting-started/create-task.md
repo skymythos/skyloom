@@ -43,7 +43,7 @@ Provide context through four governed channels:
 1. **Attach Published Knowledge Bases**: Select only the Knowledge Bases needed and authorized for the task (unpublished drafts are excluded from search).
 2. **Upload Files or Screenshots**: Attach text files, PDFs, or images directly for inspection.
 3. **Bind Repository & Base Branch**: In Projects or Tasks, pick an authorized Git repository and choose a safe base branch rather than a protected release branch.
-4. **Select AI Employees & Skills**: Assign a specialized [AI Employee](en/features/employees.md) or Marketplace Skill instead of retyping long instruction blocks every time.
+4. **Select AI Employees & Skills**: Assign a specialized [AI Employee](en/features/employees.md) or Capabilities Skill instead of retyping long instruction blocks every time.
 
 > **Never Paste Plaintext Secrets in Prompts**
 > Never enter API keys, Git tokens, or OAuth secrets inside chat messages or task descriptions. Store all credentials securely under [Model Configuration](en/features/models-tools.md) and [Connectors](en/features/connectors.md).

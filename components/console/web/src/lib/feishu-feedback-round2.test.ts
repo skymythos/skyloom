@@ -15,6 +15,13 @@ describe("Feishu feedback round 2 helpers", () => {
     });
     expect(formatConsoleError("zh-CN", agentErr)).toContain("账单查询助手");
 
+    const tracedAgentErr = Object.assign(new Error("conflict"), {
+      status: 409,
+      code: "enterprise_connector.im_app_already_bound",
+      data: { traceId: "tr-1", details: { holderKind: "managed_agent", holderName: "财务助手", holderId: "agent-2" } },
+    });
+    expect(formatConsoleError("zh-CN", tracedAgentErr)).toContain("财务助手");
+
     const platformErr = Object.assign(new Error("already bound to platform shared IM connector"), {
       status: 409,
       code: "autopilot.im_app_already_bound",
@@ -83,6 +90,6 @@ describe("Feishu feedback round 2 helpers", () => {
         { key: "mcp:corp-feishu", kind: "mcp", name: "corp-feishu", displayName: "Feishu", description: "", scope: "workspace", owner: "ws-1", authType: "enterprise_connector", reference: { kind: "mcp", name: "corp-feishu", version: "1.0.0", digest: "sha256:bbb", assetId: "feishu-id" } },
       ],
     );
-    expect(next.mcpBindings?.map((item) => item.credentialMode)).toEqual(["obo", "obo"]);
+    expect(next.mcpBindings?.map((item) => item.credentialMode)).toEqual(["obo", "bot"]);
   });
 });

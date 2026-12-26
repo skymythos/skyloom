@@ -129,13 +129,13 @@ class FusionWorkspaceExtension {
 
   async addToConversation() {
     if (!this.clientId) {
-      await this.vscode.window.showWarningMessage("请先从 Fusion 对话打开文件，以绑定当前 IDE 窗口。");
+      await this.vscode.window.showWarningMessage("请先从 SkyMythos 对话打开文件，以绑定当前 IDE 窗口。");
       return;
     }
     const editor = this.vscode.window.activeTextEditor;
     const event = editor && selectionEvent(this.vscode, editor, this.scopeRoots);
     if (!event) {
-      await this.vscode.window.showWarningMessage("当前文件不在 Fusion 项目目录内，或选区超过 24 KiB。");
+      await this.vscode.window.showWarningMessage("当前文件不在 SkyMythos 项目目录内，或选区超过 24 KiB。");
       return;
     }
     await this.control.event(this.clientId, { ...event, dirty: this.vscode.workspace.textDocuments.some((document) => document.isDirty) });

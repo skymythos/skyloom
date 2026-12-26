@@ -10,7 +10,6 @@ import (
 )
 
 func (r *Registry) ListTools(callCtx runtimeext.CallContext) []*mcp.Tool {
-	appScopes := makeScopeSet(callCtx.AppUserScopes)
 	deniedSet := makeScopeSet(callCtx.DeniedTools)
 	var allowedSet map[string]bool
 	if callCtx.HasAllowedToolsFilter {
@@ -18,14 +17,14 @@ func (r *Registry) ListTools(callCtx runtimeext.CallContext) []*mcp.Tool {
 	}
 	selected := make([]*mcp.Tool, 0, DefaultRuntimeCap)
 	for _, meta := range r.metaTools {
-		if metaToolVisible(meta.Name, callCtx.Shared, deniedSet, allowedSet, callCtx.HasAllowedToolsFilter) {
+		if metaToolVisible(meta.Name, callCtx, deniedSet, allowedSet) {
 			copyTool := *meta
 			selected = append(selected, &copyTool)
 		}
 	}
 	applyCap := callCtx.Mode != mcpgatewayv1.LarkModeDiscover && !callCtx.HasAllowedToolsFilter && !callCtx.Shared
 	for _, sc := range r.shortcuts {
-		if !toolPermittedByContext(sc, appScopes, callCtx.Shared, deniedSet, allowedSet, callCtx.HasAllowedToolsFilter) {
+		if !toolPermittedForCallContext(sc, callCtx, deniedSet, allowedSet) {
 			continue
 		}
 		if applyCap && len(selected) >= DefaultRuntimeCap {
@@ -37,15 +36,15 @@ func (r *Registry) ListTools(callCtx runtimeext.CallContext) []*mcp.Tool {
 	return selected
 }
 
-func metaToolVisible(name string, shared bool, deniedSet, allowedSet map[string]bool, hasAllowed bool) bool {
-	if (shared && name == ToolAPICall) || deniedSet[name] {
+func metaToolVisible(name string, callCtx runtimeext.CallContext, deniedSet, allowedSet map[string]bool) bool {
+	if (callCtx.Shared && name == ToolAPICall) || (callCtx.IsBotIdentity() && name == ToolConnectionsList) || deniedSet[name] {
 		return false
 	}
-	return !hasAllowed || allowedSet[name]
+	return !callCtx.HasAllowedToolsFilter || allowedSet[name]
 }
 
 func (r *Registry) AllowToolCall(name string, callCtx runtimeext.CallContext) bool {
-	if callCtx.Shared && name == ToolAPICall {
+	if (callCtx.Shared && name == ToolAPICall) || (callCtx.IsBotIdentity() && name == ToolConnectionsList) {
 		return false
 	}
 	if slices.Contains(callCtx.DeniedTools, name) {
@@ -61,7 +60,7 @@ func (r *Registry) AllowToolCall(name string, callCtx runtimeext.CallContext) bo
 	if !ok {
 		return false
 	}
-	return toolPermittedByContext(sc, makeScopeSet(callCtx.AppUserScopes), callCtx.Shared, nil, nil, false)
+	return toolPermittedForCallContext(sc, callCtx, nil, nil)
 }
 
 func isMetaToolName(name string) bool {
@@ -73,24 +72,44 @@ func isMetaToolName(name string) bool {
 	}
 }
 
-func toolPermittedByContext(sc CompiledShortcut, appScopes map[string]bool, shared bool, deniedSet, allowedSet map[string]bool, hasAllowed bool) bool {
+func toolPermittedForCallContext(sc CompiledShortcut, callCtx runtimeext.CallContext, deniedSet, allowedSet map[string]bool) bool {
 	if deniedSet[sc.ToolName] {
 		return false
 	}
-	if hasAllowed && !allowedSet[sc.ToolName] {
+	if callCtx.HasAllowedToolsFilter && !allowedSet[sc.ToolName] {
 		return false
 	}
-	if shared && !sharedGroupSafeShortcut(sc) {
+	if callCtx.IsBotIdentity() {
+		return botToolPermitted(sc, callCtx)
+	}
+	if !sc.SupportsUser {
 		return false
 	}
-	if len(sc.UserScopes) == 0 {
+	if callCtx.Shared && !sharedGroupSafeShortcut(sc) {
+		return false
+	}
+	return scopesSatisfied(sc.UserScopes, makeScopeSet(callCtx.AppUserScopes))
+}
+
+func botToolPermitted(sc CompiledShortcut, callCtx runtimeext.CallContext) bool {
+	if !sc.SupportsBot {
+		return false
+	}
+	if !callCtx.AppScopesIntrospected {
 		return true
 	}
-	if len(appScopes) == 0 {
+	return scopesSatisfied(sc.BotScopes, makeScopeSet(callCtx.AppTenantScopes))
+}
+
+func scopesSatisfied(required []string, granted map[string]bool) bool {
+	if len(required) == 0 {
+		return true
+	}
+	if len(granted) == 0 {
 		return false
 	}
-	for _, requiredScope := range sc.UserScopes {
-		if !appScopes[requiredScope] {
+	for _, scope := range required {
+		if !granted[scope] {
 			return false
 		}
 	}

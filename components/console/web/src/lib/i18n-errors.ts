@@ -153,7 +153,8 @@ export function formatConsoleError(locale: ConsoleLocale, error: unknown, fallba
 
 function formatIMAppConflict(t: Translator, error: unknown): string | undefined {
   if (typeof error !== "object" || error === null) return undefined;
-  const data = "data" in error && typeof error.data === "object" && error.data !== null ? error.data : undefined;
+  const rawData = "data" in error && typeof error.data === "object" && error.data !== null ? error.data : undefined;
+  const data = rawData && "details" in rawData && typeof rawData.details === "object" && rawData.details !== null ? rawData.details : rawData;
   const holderKind = data && "holderKind" in data && typeof data.holderKind === "string" ? data.holderKind : "";
   const holderName = data && "holderName" in data && typeof data.holderName === "string" ? data.holderName.trim() : "";
   if (holderKind === "managed_agent" && holderName) return t("autopilot.error.imAppAlreadyBoundToAgent", { name: holderName });

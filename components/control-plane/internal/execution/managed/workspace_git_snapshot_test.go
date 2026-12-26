@@ -267,7 +267,7 @@ func writeSnapshotTestUpload(w http.ResponseWriter, r *http.Request) {
 
 func TestWorkspaceLegacyRootAndCheckoutConversion(t *testing.T) {
 	spec := RunSpec{Domain: DomainSession, Git: &GitSpec{RepositoryURL: "repo"}, Nodes: []NodeSpec{{WorkDir: "/workspace"}}}
-	if root := workspaceRootForSpec(spec); root != "/workspace" {
+	if root := WorkspaceRootForSpec(spec); root != "/workspace" {
 		t.Fatal(root)
 	}
 	repo := localSnapshotGitRepo(t)

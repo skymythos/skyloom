@@ -78,8 +78,8 @@ func New(repository Repository) (*Service, error) {
 func allowed(principal identity.Principal, workspaceID string) bool {
 	return principal.SubjectID != "" && (principal.HasRole(identity.RoleSystemAdmin) || principal.CanAccessWorkspace(workspaceID))
 }
-func canManageWorkspace(principal identity.Principal, workspaceID string) bool {
-	return principal.CanManageWorkspace(workspaceID)
+func canManageWorkspace(ctx context.Context, principal identity.Principal, workspaceID string) bool {
+	return principal.CanManageWorkspace(workspaceID) || identity.HasAuthorizerGrant(ctx, identity.GrantWorkspaceSettingsManage, workspaceID)
 }
 func (s *Service) ListModelPolicies(ctx context.Context, principal identity.Principal, workspaceID string) ([]ModelPolicy, error) {
 	workspaceID = strings.TrimSpace(workspaceID)
@@ -90,7 +90,7 @@ func (s *Service) ListModelPolicies(ctx context.Context, principal identity.Prin
 }
 func (s *Service) SaveModelPolicy(ctx context.Context, principal identity.Principal, request SaveModelPolicyRequest) (ModelPolicy, error) {
 	request.WorkspaceID, request.ModelKey = strings.TrimSpace(request.WorkspaceID), strings.TrimSpace(request.ModelKey)
-	if !canManageWorkspace(principal, request.WorkspaceID) {
+	if !canManageWorkspace(ctx, principal, request.WorkspaceID) {
 		return ModelPolicy{}, ErrForbidden
 	}
 	if request.ModelKey == "" || len(request.ModelKey) > 240 || strings.HasPrefix(request.ModelKey, workspaceAgentModelPolicyPrefix) || request.MonthlyCostLimitUSD < 0 {

@@ -45,7 +45,7 @@ beforeEach(() => {
       ? { id: "current", name: "Current team", status: "active", revision: 1 }
       : url.pathname.endsWith("/workspace-access/get") ? { members: [], invitations: [] }
       : url.pathname.endsWith("/governance/model-default-get") ? { workspaceId: "current", modelKey: "", revision: 0 } : []);
-    return new Response(JSON.stringify({ code: "ok", data }), { status: 200 });
+    return new Response(JSON.stringify({ code: "ok", data, ...(Array.isArray(data) ? { total: data.length } : {}) }), { status: 200 });
   }));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });

@@ -29,7 +29,7 @@ export function WorkspaceModelSettings({ workspaceId }: { workspaceId: string })
 }
 
 function WorkspaceModelsForm({ workspaceId, models, policies, defaults }: { workspaceId: string; models: ModelProfile[]; policies: WorkspaceModelPolicy[]; defaults: WorkspaceDefault }) {
-  const { t } = useI18n();
+  const { t, formatError } = useI18n();
   const client = useQueryClient();
   const identity = useCurrentIdentity();
   const canOperatePlatform = hasPlatformPermission(identity.data, "platform.ai_gateway:manage");
@@ -39,13 +39,14 @@ function WorkspaceModelsForm({ workspaceId, models, policies, defaults }: { work
   const [editing, setEditing] = useState<WorkspaceModelPolicy | null>(null);
   const save = useSettingsMutation({ meta: { feedback: { error: "inline" } }, mutationFn: () => selectWorkspaceModelDefault({ workspaceId, modelKey: selected === "inherit" ? "" : selected, expectedRevision: revision }), onSuccess: value => { setRevision(value.revision); client.setQueryData(["workspace-model-default", workspaceId], value); } });
   const refresh = useMutation({ mutationFn: () => getWorkspaceModelDefault(workspaceId), onSuccess: value => { client.setQueryData(["workspace-model-default", workspaceId], value); setSelected(value.modelKey || "inherit"); setRevision(value.revision); save.reset(); } });
+  const conflict = save.error instanceof HTTPClientError && save.error.status === 409;
   const dirty = selected !== (defaults.modelKey || "inherit");
   const guard = useSettingsDraftGuard(dirty, save.isPending || refresh.isPending, () => setSelected(defaults.modelKey || "inherit"));
   const enabledModels = models.filter(model => policies.find(policy => policy.modelKey === modelKey(model))?.enabled !== false);
   return <div className="grid gap-6">
     <PageSection title={t("workspaceSettings.defaultModel")} description={t("workspaceSettings.newTasks")} actions={platformGatewayAction}>
-      <div className="flex max-w-2xl items-end gap-3"><PageFormField className="min-w-0 flex-1" label={t("workspaceSettings.model")}><SelectControl ariaLabel={t("workspaceSettings.defaultModel")} value={selected} placeholder={t("workspaceSettings.inherit")} disabled={save.isPending || refresh.isPending} options={[{ value: "inherit", label: t("workspaceSettings.inherit") }, ...enabledModels.map(model => ({ value: modelKey(model), label: `${model.gatewayName} / ${model.logicalName}` }))]} onChange={setSelected} /></PageFormField><SaveButton type="button" pending={save.isPending} disabled={!dirty || refresh.isPending || save.isError} onClick={() => save.mutate()} /></div>
-      {save.isError && <div role="alert" className="mt-3 flex items-center gap-3 text-xs text-destructive"><span>{t("workspaceSettings.changed")}</span><Button variant="outline" size="sm" disabled={refresh.isPending} onClick={() => refresh.mutate()}>{t("workspaceSettings.refresh")}</Button></div>}
+      <div className="flex max-w-2xl items-end gap-3"><PageFormField className="min-w-0 flex-1" label={t("workspaceSettings.model")}><SelectControl ariaLabel={t("workspaceSettings.defaultModel")} value={selected} placeholder={t("workspaceSettings.inherit")} disabled={save.isPending || refresh.isPending} options={[{ value: "inherit", label: t("workspaceSettings.inherit") }, ...enabledModels.map(model => ({ value: modelKey(model), label: `${model.gatewayName} / ${model.logicalName}` }))]} onChange={value => { setSelected(value); if (save.isError && !conflict) save.reset(); }} /></PageFormField><SaveButton type="button" pending={save.isPending} disabled={!dirty || refresh.isPending || conflict} onClick={() => save.mutate()} /></div>
+      {save.isError && <div role="alert" className="mt-3 flex items-center gap-3 text-xs text-destructive"><span>{conflict ? t("workspaceSettings.changed") : formatError(save.error, "workspaceSettings.saveFailed")}</span>{conflict && <Button variant="outline" size="sm" disabled={refresh.isPending} onClick={() => refresh.mutate()}>{t("workspaceSettings.refresh")}</Button>}</div>}
       {refresh.isError && <p role="alert" className="mt-3 text-xs text-destructive">{t("workspaceSettings.refreshFailed")}</p>}
     </PageSection>
     <PageSection title={t("workspaceSettings.modelLimits")} description={t("workspaceSettings.platformLimits")}>
@@ -58,8 +59,13 @@ function WorkspaceModelsForm({ workspaceId, models, policies, defaults }: { work
 function ModelPolicyEditor({ policy, onClose }: { policy: WorkspaceModelPolicy; onClose: () => void }) {
   const { t, formatError } = useI18n();
   const client = useQueryClient();
-  const [draft, setDraft] = useState(policy);
+  const [enabled, setEnabled] = useState(policy.enabled);
+  const [tokenText, setTokenText] = useState(String(policy.monthlyTokenLimit));
+  const [costText, setCostText] = useState(String(policy.monthlyCostLimitUsd));
   const [revision, setRevision] = useState(policy.revision);
+  const monthlyTokenLimit = tokenText.trim() === "" ? 0 : Number(tokenText);
+  const monthlyCostLimitUsd = costText.trim() === "" ? 0 : Number(costText);
+  const draft: WorkspaceModelPolicy = { ...policy, enabled, monthlyTokenLimit, monthlyCostLimitUsd };
   const save = useSettingsMutation({
     meta: { feedback: { error: "inline" } },
     mutationFn: () => saveWorkspaceModelPolicy({ ...draft, expectedRevision: revision }),
@@ -76,12 +82,13 @@ function ModelPolicyEditor({ policy, onClose }: { policy: WorkspaceModelPolicy; 
   const refresh = useMutation({ mutationFn: () => listWorkspaceModelPolicies(policy.workspaceId), onSuccess: values => { client.setQueryData(["workspace-model-policies", policy.workspaceId], values); setRevision(values.find(value => value.modelKey === policy.modelKey)?.revision ?? 0); save.reset(); } });
   const conflict = save.error instanceof HTTPClientError && save.error.status === 409;
   const busy = save.isPending || refresh.isPending;
-  const guard = useSettingsDraftGuard(JSON.stringify(draft) !== JSON.stringify(policy), busy, onClose);
-  const valid = Number.isSafeInteger(draft.monthlyTokenLimit) && draft.monthlyTokenLimit >= 0 && Number.isFinite(draft.monthlyCostLimitUsd) && draft.monthlyCostLimitUsd >= 0;
+  const dirty = enabled !== policy.enabled || monthlyTokenLimit !== policy.monthlyTokenLimit || monthlyCostLimitUsd !== policy.monthlyCostLimitUsd;
+  const guard = useSettingsDraftGuard(dirty, busy, onClose);
+  const valid = Number.isSafeInteger(monthlyTokenLimit) && monthlyTokenLimit >= 0 && Number.isFinite(monthlyCostLimitUsd) && monthlyCostLimitUsd >= 0;
   return <><Dialog open title={t("workspaceSettings.quota")} onClose={guard.requestClose} footer={<><Button variant="outline" disabled={busy} onClick={guard.requestClose}>{t("workspaceSettings.cancel")}</Button><SaveButton type="button" pending={save.isPending} disabled={!valid || refresh.isPending || conflict} onClick={() => save.mutate()} /></>}>
-    <PageFormGrid><PageFormField label={t("workspaceSettings.accessPolicy")} hint={t("workspaceSettings.blockUsageHint")}><SelectControl ariaLabel={t("workspaceSettings.accessPolicy")} placeholder={t("workspaceSettings.enabled")} value={draft.enabled ? "enabled" : "disabled"} options={[{ value: "enabled", label: t("workspaceSettings.enabled") }, { value: "disabled", label: t("workspaceSettings.disabled") }]} onChange={value => setDraft({ ...draft, enabled: value === "enabled" })} disabled={busy} /></PageFormField>
-      <PageFormField label={t("workspaceSettings.tokens")} htmlFor="model-token-limit" hint={t("workspaceSettings.zeroLimit")}><Input id="model-token-limit" type="number" min={0} value={draft.monthlyTokenLimit} disabled={busy || !draft.enabled} onChange={event => setDraft({ ...draft, monthlyTokenLimit: Number(event.target.value) })} /></PageFormField>
-      <PageFormField label={t("workspaceSettings.cost")} htmlFor="model-cost-limit" hint={t("workspaceSettings.zeroLimit")}><Input id="model-cost-limit" type="number" min={0} step="0.01" value={draft.monthlyCostLimitUsd} disabled={busy || !draft.enabled} onChange={event => setDraft({ ...draft, monthlyCostLimitUsd: Number(event.target.value) })} /></PageFormField>
+    <PageFormGrid><PageFormField label={t("workspaceSettings.accessPolicy")} hint={t("workspaceSettings.blockUsageHint")}><SelectControl ariaLabel={t("workspaceSettings.accessPolicy")} placeholder={t("workspaceSettings.enabled")} value={enabled ? "enabled" : "disabled"} options={[{ value: "enabled", label: t("workspaceSettings.enabled") }, { value: "disabled", label: t("workspaceSettings.disabled") }]} onChange={value => setEnabled(value === "enabled")} disabled={busy} /></PageFormField>
+      <PageFormField label={t("workspaceSettings.tokens")} htmlFor="model-token-limit" hint={t("workspaceSettings.zeroLimit")}><Input id="model-token-limit" type="number" min={0} value={tokenText} disabled={busy || !enabled} onChange={event => setTokenText(event.target.value)} /></PageFormField>
+      <PageFormField label={t("workspaceSettings.cost")} htmlFor="model-cost-limit" hint={t("workspaceSettings.zeroLimit")}><Input id="model-cost-limit" type="number" min={0} step="0.01" value={costText} disabled={busy || !enabled} onChange={event => setCostText(event.target.value)} /></PageFormField>
     </PageFormGrid>{save.isError && <p role="alert" className="mt-4 text-xs text-destructive">{conflict ? t("workspaceSettings.changed") : formatError(save.error, "workspaceSettings.saveFailed")}</p>}
     {conflict && <Button type="button" variant="outline" className="mt-3" disabled={refresh.isPending} onClick={() => refresh.mutate()}>{t("workspaceSettings.refresh")}</Button>}
     {refresh.isError && <p role="alert" className="mt-3 text-xs text-destructive">{t("workspaceSettings.refreshFailed")}</p>}

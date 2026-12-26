@@ -89,7 +89,7 @@ func (o *Orchestrator) captureWorkspaceSnapshot(
 	ctx context.Context, client *e2bclient.Client, target e2bclient.EnvdTarget, rec RunRecord,
 	spec RunSpec, engine *workspacesync.SyncEngine, prev *workspacesync.CheckpointManifest,
 ) (workspacesync.SyncResult, error) {
-	root := workspaceRootForSpec(spec)
+	root := WorkspaceRootForSpec(spec)
 	scope := *spec.WorkspaceScope
 	inc := uint64(max(rec.SandboxIncarnation, 1))
 	if hasManagedGitWorkspace(rec, spec) {
@@ -133,7 +133,7 @@ func (o *Orchestrator) restoreWorkspaceFromS3(
 	if err != nil {
 		return workspaceRestoreError(rec, spec, err)
 	}
-	workDir := workspaceRootForSpec(spec)
+	workDir := WorkspaceRootForSpec(spec)
 	if manifest.GitRevision != "" {
 		if !hasWorkspaceGit(spec) {
 			return ErrInvalidSpec
@@ -224,7 +224,7 @@ func (o *Orchestrator) ReadWorkspaceFileFromS3(
 	return io.ReadAll(io.LimitReader(rc, maxWorkspaceSyncTar))
 }
 
-func workspaceRootForSpec(spec RunSpec) string {
+func WorkspaceRootForSpec(spec RunSpec) string {
 	if spec.Git != nil && strings.TrimSpace(spec.Git.WorkspacePath) != "" {
 		return strings.TrimSpace(spec.Git.WorkspacePath)
 	}
@@ -340,7 +340,7 @@ func readWorkspaceArchiveFile(tr *tar.Reader, hdr *tar.Header, baseline map[stri
 		return workspacesync.LocalFile{}, errors.New("workspace sync archive exceeds size budget")
 	}
 	content, err := io.ReadAll(io.LimitReader(tr, remaining+1))
-	return workspacesync.LocalFile{Layer: layerForWorkspaceRelPath(clean), RelPath: clean, Content: content}, err
+	return workspacesync.LocalFile{Layer: LayerForWorkspaceRelPath(clean), RelPath: clean, Content: content}, err
 }
 
 func verifyWorkspaceTrailer(gz *gzip.Reader) error {
@@ -354,7 +354,7 @@ func verifyWorkspaceTrailer(gz *gzip.Reader) error {
 	return nil
 }
 
-func layerForWorkspaceRelPath(rel string) workspacesync.Layer {
+func LayerForWorkspaceRelPath(rel string) workspacesync.Layer {
 	switch {
 	case strings.HasPrefix(rel, "inputs/"):
 		return workspacesync.LayerInputs

@@ -225,7 +225,7 @@ export function useWorkspaceChatInteractions(input: WorkspaceChatInteractionsInp
     quoteSetReference: input.messageDraft.setReference, setReferenceFocus: input.setReferenceFocus,
     setReferenceError: input.setReferenceError, editingHistoryMessage: input.editingHistoryMessage, setEditingHistoryMessage: input.setEditingHistoryMessage,
     locateConversationMessage: input.locateConversationMessage, verifyThreadConversation: input.verifyThreadConversation,
-    roleAgentSessions: input.roleAgentSessions, sendChatMessage: input.sendChatMessage,
+    roleAgentSessions: input.roleAgentSessions, selectedEmployeeId: input.selectedEmployeeId, sendChatMessage: input.sendChatMessage,
   });
   const send = (value = input.getInput()) => executeWorkspaceChatSend({
     rawValue: value, historyBlocksSend: input.historyBlocksSend, employeeBlocked: input.employeeBlocked,

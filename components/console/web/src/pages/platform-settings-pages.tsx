@@ -107,7 +107,8 @@ function WorkspaceManagement({ identity, workspaceId }: { identity: AuthIdentity
   const [confirmArchive, setConfirmArchive] = useState<{ id: string; revision: number; name: string } | null>(null);
   const [draft, setDraft] = useState({ organizationId: identity.organizations?.find((item) => item.status === "active")?.id ?? "", name: "", region: "" });
   const joinedWorkspaceIds = new Set((identity.workspaceMemberships ?? []).map((membership) => membership.workspaceId));
-  const canJoinWorkspace = hasPlatformPermission(identity, "platform.workspaces:manage");
+  const canManageWorkspaces = hasPlatformPermission(identity, "platform.workspaces:manage");
+  const canJoinWorkspace = identity.platformRole === "admin" || Boolean(identity.globalWorkspacePermissions?.includes("workspace.members:manage"));
   const refresh = () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ["admin", "workspaces"] }),
     queryClient.invalidateQueries({ queryKey: ["auth", "me"] }),
@@ -143,7 +144,7 @@ function WorkspaceManagement({ identity, workspaceId }: { identity: AuthIdentity
     <section data-slot="workspace-management" className={panelClassName}>
       <header className={panelHeaderClassName}>
         <Input className="max-w-xs" aria-label={t("settings.platformSettingsPages.searchWorkspaces")} placeholder={t("settings.platformSettingsPages.searchWorkspaceNamesOrIds")} value={search} onChange={event => setSearch(event.target.value)} />
-        <Button size="sm" disabled={workspaces.isLoading || workspaces.isError} onClick={() => { setDraft({ organizationId: identity.organizations?.find(item => item.status === "active")?.id ?? "", name: "", region: rows.find(item => item.id === workspaceId)?.region ?? "" }); create.reset(); setCreating(true); }}>{t("settings.platformSettingsPages.newWorkspace")}</Button>
+        <Button size="sm" disabled={!canManageWorkspaces || workspaces.isLoading || workspaces.isError} onClick={() => { setDraft({ organizationId: identity.organizations?.find(item => item.status === "active")?.id ?? "", name: "", region: rows.find(item => item.id === workspaceId)?.region ?? "" }); create.reset(); setCreating(true); }}>{t("settings.platformSettingsPages.newWorkspace")}</Button>
       </header>
       <SettingsEditor open={creating} onOpenChange={open => { setCreating(open); if (!open) setDraft(value => ({ ...value, name: "", region: "" })); }} title={t("settings.platformSettingsPages.newWorkspace")} description={t("settings.platformSettingsPages.enterANameAndConfirmTheWorkspaceSRuntime")} dirty={!!draft.name || draft.region !== (rows.find(item => item.id === workspaceId)?.region ?? "")} pending={create.isPending}>
         <form data-slot="workspace-create-form" className="grid gap-5" onSubmit={(event) => { event.preventDefault(); if (draft.organizationId && draft.name.trim() && draft.region.trim()) create.mutate(); }}>
@@ -166,8 +167,8 @@ function WorkspaceManagement({ identity, workspaceId }: { identity: AuthIdentity
               ? <Button asChild variant="outline" size="sm"><Link to={`/w/${encodeURIComponent(value.id)}/chat`}>{t("settings.platformSettingsPages.enterWorkspace")}</Link></Button>
               : canJoinWorkspace && <Button type="button" variant="outline" size="sm" disabled={joinAndEnter.isPending} onClick={() => joinAndEnter.mutate(value.id)}>{t("settings.platformSettingsPages.joinAndEnterWorkspace")}</Button>)}
             <Button asChild variant="ghost" size="sm"><Link to={detailLink(value.id)}>{t("settings.platformSettingsPages.manage")}</Link></Button>
-            {!value.public && value.status === "active" && value.id !== workspaceId && <Button variant="ghost" size="sm" onClick={() => setConfirmArchive({ id: value.id, revision: value.revision, name: displayName })}>{t("settings.platformSettingsPages.archive")}</Button>}
-            {!value.public && canRestore && <Button variant="outline" size="sm" disabled={restore.isPending} onClick={() => restore.mutate({ id: value.id, revision: value.revision })}>{t("settings.platformSettingsPages.restore")}</Button>}</div></TableCell>
+            {canManageWorkspaces && !value.public && value.status === "active" && value.id !== workspaceId && <Button variant="ghost" size="sm" onClick={() => setConfirmArchive({ id: value.id, revision: value.revision, name: displayName })}>{t("settings.platformSettingsPages.archive")}</Button>}
+            {canManageWorkspaces && !value.public && canRestore && <Button variant="outline" size="sm" disabled={restore.isPending} onClick={() => restore.mutate({ id: value.id, revision: value.revision })}>{t("settings.platformSettingsPages.restore")}</Button>}</div></TableCell>
           </TableRow>;
         })}
         {!visible.length && <TableRow><TableCell colSpan={4} className="py-8 text-center text-muted-foreground">{t("settings.platformSettingsPages.noMatchingWorkspaces")}</TableCell></TableRow>}

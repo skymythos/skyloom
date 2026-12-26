@@ -8,12 +8,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bootstrap/integrations"
 	workspaceagent "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/chat"
 	botchannel "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/channel/bot"
 	executionenvironment "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/environment"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/mcpgateway"
 	modelconfig "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/model"
 	chattest "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/testsupport/chattest"
+	native "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/execution/artifactruntime"
 )
 
 type nativeAssistantModels struct {
@@ -334,4 +338,93 @@ func TestPrepareNativeAssistantColdContinuation(t *testing.T) {
 			t.Fatalf("expected ErrAgentServerUnavailable on retry, got %v", err)
 		}
 	})
+}
+
+type recordingSelectedMCP struct {
+	servers  []native.MCPServer
+	err      error
+	purposes []string
+	users    []string
+	ids      []string
+}
+
+func (r *recordingSelectedMCP) ResolveSelectedMCP(ctx context.Context, p iam.Principal, _, _ string, sel *artifactruntime.Selection) ([]native.MCPServer, error) {
+	r.purposes = append(r.purposes, mcpgateway.BindingPurpose(ctx))
+	r.users = append(r.users, p.SubjectID)
+	if sel != nil && len(sel.Artifacts) > 0 {
+		r.ids = append(r.ids, sel.Artifacts[0].ID)
+	}
+	if r.err != nil {
+		return nil, r.err
+	}
+	return r.servers, nil
+}
+
+func TestNativeDefaultAssistantAutoSelectsPersonalLarkMCPAndSkipsGroup(t *testing.T) {
+	t.Parallel()
+	backend, principal, models, inline := nativeAssistantBackend(t)
+	mcpStub := &recordingSelectedMCP{servers: []native.MCPServer{{CapabilityID: integrations.OfficialMCPID("lark"), CapabilityName: "lark", URL: "https://gateway.example/mcp"}}}
+	if err := backend.WorkspaceAgent.SetMCPResolver(mcpStub); err != nil {
+		t.Fatal(err)
+	}
+	actor := botchannel.Actor{UserID: principal.SubjectID}
+	session := botchannel.Session{UserID: principal.SubjectID, Provider: "lark"}
+	accepted, err := backend.Process(t.Context(), actor, session, botchannel.Input{Text: "查我今天日程", IdempotencyKey: "auto-lark-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	detail, err := backend.WorkspaceAgent.GetConversation(t.Context(), principal, accepted.Session.WorkspaceID, accepted.Session.ConversationID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sel := detail.Turns[0].MCPSelection
+	if sel == nil || sel.EnvironmentID != "default" || len(sel.Artifacts) != 1 || sel.Artifacts[0].ID != integrations.OfficialMCPID("lark") {
+		t.Fatalf("unexpected MCPSelection: %#v", sel)
+	}
+	for i := range mcpStub.users {
+		if mcpStub.users[i] != principal.SubjectID || mcpStub.purposes[i] != "" {
+			t.Fatalf("unexpected caller/purpose: user=%q purpose=%q", mcpStub.users[i], mcpStub.purposes[i])
+		}
+	}
+	lease, err := models.repository.Claim(t.Context(), workspaceagent.ClaimRequest{WorkerID: "native-lark-test", LeaseTTL: time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = models.repository.Apply(t.Context(), lease, workspaceagent.Update{Disposition: workspaceagent.Fail, ExpectedRevision: lease.Turn.Revision, Checkpoint: json.RawMessage(`{}`), FailureCode: "runtime-failed", FailureMessage: "test failure", Event: workspaceagent.Event{Type: workspaceagent.EventTurnFailed, Data: json.RawMessage(`{}`)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	retried, err := backend.Process(t.Context(), actor, accepted.Session, botchannel.Input{Command: "retry", IdempotencyKey: "auto-lark-retry"})
+	if err != nil || retried.Execution == nil {
+		t.Fatalf("retry failed: %#v %v", retried, err)
+	}
+	after, err := backend.WorkspaceAgent.GetConversation(t.Context(), principal, accepted.Session.WorkspaceID, accepted.Session.ConversationID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	retryTurn, ok := findTurn(after, retried.Execution.ID)
+	if !ok || retryTurn.MCPSelection == nil || retryTurn.MCPSelection.Artifacts[0].ID != integrations.OfficialMCPID("lark") {
+		t.Fatalf("retry turn missing lark MCPSelection: %#v", retryTurn)
+	}
+	if inline.calls != 0 {
+		t.Fatalf("inline assistant called %d times", inline.calls)
+	}
+
+	if got := integrations.AutoLarkSelectionForPlatformTurn(t.Context(), mcpStub, principal, principal.WorkspaceIDs[0], "lark", "", "lark", true, nil); got != nil {
+		t.Fatalf("group turn must not auto-select personal lark MCP: %#v", got)
+	}
+
+	mcpStub.err = workspaceagent.ErrCapabilityUnavailable
+	fallbackSession := botchannel.Session{UserID: principal.SubjectID, Provider: "lark"}
+	fbAccepted, err := backend.Process(t.Context(), actor, fallbackSession, botchannel.Input{Text: "hello", IdempotencyKey: "auto-lark-fallback"})
+	if err != nil {
+		t.Fatalf("unavailable lark mcp should fallback gracefully: %v", err)
+	}
+	fbDetail, err := backend.WorkspaceAgent.GetConversation(t.Context(), principal, fbAccepted.Session.WorkspaceID, fbAccepted.Session.ConversationID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fbDetail.Turns[0].MCPSelection != nil {
+		t.Fatalf("expected nil MCPSelection on graceful fallback, got %#v", fbDetail.Turns[0].MCPSelection)
+	}
 }

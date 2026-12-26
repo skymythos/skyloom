@@ -25,7 +25,7 @@ const Instructions = begin + `
 
 - 查询项目知识、产品约定、架构决策或核对仓库之外的事实时，先读取 skills/skymythos-kg-query/SKILL.md，普通会话使用平台提供的 knowledge_recall__v1 工具，Workflow/Employee/Task Sandbox 使用已授权的 skymythos knowledge recall 命令；按 Skill 说明查询并引用返回的证据。
 - 需要在 Sandbox 中查询/读写工作区知识文档、查询工作区任务状态或发现平台项目与仓库时，先读取 skills/skymythos-platform-cli/SKILL.md，使用内置 skymythos CLI（knowledge / tasks / projects 子命令）。
-- SkyMythos 知识、平台 CLI 与代码导航 Skill 随 Harness 提供，无需用户选择或 Marketplace 发布。只有相关场景才调用。平台能力仍使用运行时提供的短期令牌与实时身份；缺少上下文或无权访问时如实报告，不索取机器凭据，不直连数据库。
+- SkyMythos 知识、平台 CLI 与代码导航 Skill 随 Harness 提供，无需用户选择或能力市场发布。只有相关场景才调用。平台能力仍使用运行时提供的短期令牌与实时身份；缺少上下文或无权访问时如实报告，不索取机器凭据，不直连数据库。
 
 ## Lark/飞书
 

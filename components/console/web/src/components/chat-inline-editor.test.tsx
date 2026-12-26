@@ -73,4 +73,23 @@ describe("ChatInlineEditor Slate point helpers and guards", () => {
     const mentionDoc = promptDocument("@Reviewer ", [], mention);
     expect(offsetPoint(mentionDoc, "@Reviewer ".length)).toEqual({ path: [0, 2], offset: 1 });
   });
+
+  it("remounts cleanly when external DOM clearing strips Slate elements before inserting @平台助手", () => {
+    const ref = { current: null as { focus: () => void; value: string; selectionStart: number; setSelectionRange: (s: number, e: number) => void } | null };
+    const onChange = vi.fn();
+    const mention = { agentAssetId: "platform-assistant", employeeId: "platform-assistant", sessionId: "platform-assistant", displayName: "平台助手", releaseVersion: "", description: "", scope: "workspace" as const };
+    const { rerender } = render(
+      <ChatInlineEditor ref={ref} value="" references={[]} ariaLabel="Main Input" onChange={onChange} onCaretChange={vi.fn()} onKeyDown={vi.fn()} onCompositionStart={vi.fn()} onCompositionEnd={vi.fn()} />,
+    );
+    const textbox = screen.getByRole("textbox", { name: "Main Input" });
+    textbox.innerHTML = "";
+    textbox.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(() => {
+      rerender(<ChatInlineEditor ref={ref} value="@平台助手 " references={[]} mention={mention} ariaLabel="Main Input" onChange={onChange} onCaretChange={vi.fn()} onKeyDown={vi.fn()} onCompositionStart={vi.fn()} onCompositionEnd={vi.fn()} />);
+      ref.current?.focus();
+    }).not.toThrow();
+    const pill = screen.getByRole("textbox", { name: "Main Input" }).querySelector('[data-slot="prompt-mention"]');
+    expect(pill?.textContent).toBe("@平台助手");
+    expect(onChange.mock.calls.every(([val, , , mentionKey]) => val !== "" || mentionKey !== undefined)).toBe(true);
+  });
 });

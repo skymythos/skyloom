@@ -36,7 +36,7 @@ Follow-up: Prepare diff and summary for human code review; do not auto-merge or 
 
 ### 3. Monitor Isolated Stages & Resume Cleanly if Needed
 
-The Control Plane freezes `TaskSpec` and launches an isolated Sandbox. Track "Understand → Implement → Unit Gate" progress on the detail page. If a gate fails, inspect the exact error logs and invoke `Fusion Resume` on that WorkNode with targeted guidance.
+The Control Plane freezes `TaskSpec` and launches an isolated Sandbox. Track "Understand → Implement → Unit Gate" progress on the detail page. If a gate fails, inspect the exact error logs and invoke `Targeted Resume` on that WorkNode with targeted guidance.
 
 ### 4. Review Diffs, Verify Gates & Merge Manually
 

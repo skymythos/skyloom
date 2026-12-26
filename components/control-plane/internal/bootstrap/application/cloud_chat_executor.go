@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bootstrap/integrations"
 	workspaceagent "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/chat"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
 	identity "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
@@ -125,62 +126,42 @@ func (e *managedCloudChatExecutor) buildRunSpec(ctx context.Context, req workspa
 	if runtimeID == "" {
 		runtimeID = "claude"
 	}
+	var principal identity.Principal
+	if e.identities != nil {
+		principal, _ = e.identities.ResolveActivePrincipal(ctx, req.Conversation.UserID)
+	}
 	selectedEnvID := ""
 	if req.Turn.MCPSelection != nil {
 		selectedEnvID = strings.TrimSpace(req.Turn.MCPSelection.EnvironmentID)
 	}
-	plainEnv, vaultSecrets := e.resolveWorkspaceVaultBindings(ctx, req.Conversation.UserID, req.Conversation.WorkspaceID, selectedEnvID)
+	plainEnv, vaultSecrets := e.resolveWorkspaceVaultBindings(ctx, principal, req.Conversation.WorkspaceID, selectedEnvID)
 	envMap := map[string]string{"FUSION_RUNNER_STATELESS_CLOUD": "true"}
 	maps.Copy(envMap, plainEnv)
-
-	prompt := composeCloudTurnPrompt(req)
 	runID := "skybot-turn-" + req.Turn.ID
+	var materialize *managed.NodeMaterializationSpec
+	if specs := integrations.CloudTurnMCPServerSpecs(ctx, e.environments, principal, req.Conversation.WorkspaceID, runID, req.Turn.MCPSelection, workspaceagent.HasIMOriginInstruction(req.Turn.Instructions)); len(specs) > 0 {
+		materialize = &managed.NodeMaterializationSpec{MCPServers: specs}
+	}
 	return managed.RunSpec{
-		WorkspaceID:         req.Conversation.WorkspaceID,
-		RunID:               runID,
-		Domain:              managed.DomainTask,
-		ActorUserID:         strings.TrimSpace(req.Conversation.UserID),
-		ClusterID:           e.runtime.cfg.taskClusterID,
-		TemplateKey:         e.runtime.cfg.taskTemplateID,
-		InitialSandboxID:    e.lookupWarmSandbox(req.Conversation.UserID, req.Conversation.WorkspaceID),
-		RetainSandboxOnExit: true,
-		WorkspaceScope: &workspacesync.TenantScope{
-			OrgID:       "default",
-			WorkspaceID: req.Conversation.WorkspaceID,
-			UserID:      req.Conversation.UserID,
-		},
+		WorkspaceID: req.Conversation.WorkspaceID, RunID: runID, Domain: managed.DomainTask,
+		ActorUserID: strings.TrimSpace(req.Conversation.UserID), ClusterID: e.runtime.cfg.taskClusterID, TemplateKey: e.runtime.cfg.taskTemplateID,
+		InitialSandboxID: e.lookupWarmSandbox(req.Conversation.UserID, req.Conversation.WorkspaceID), RetainSandboxOnExit: true,
+		WorkspaceScope: &workspacesync.TenantScope{OrgID: "default", WorkspaceID: req.Conversation.WorkspaceID, UserID: req.Conversation.UserID},
 		TimeoutSeconds: int(runTimeout / time.Second),
 		Nodes: []managed.NodeSpec{{
-			ID:           cloudChatNodeID,
-			Name:         "SkyBot Turn",
-			Prompt:       prompt,
-			WorkDir:      "/workspace",
-			RuntimeID:    runtimeID,
-			Env:          envMap,
-			VaultSecrets: vaultSecrets,
+			ID: cloudChatNodeID, Name: "SkyBot Turn", Prompt: composeCloudTurnPrompt(req), WorkDir: "/workspace",
+			RuntimeID: runtimeID, Env: envMap, VaultSecrets: vaultSecrets, Materialize: materialize,
 			Model: managed.ModelSpec{
-				RuntimeID:           runtimeID,
-				ModelID:             req.Prepared.Model.ModelID,
-				BaseURL:             req.Prepared.Model.BaseURL,
-				Protocol:            req.Prepared.Model.Protocol,
-				APIKeyEnv:           "FUSION_MODEL_API_KEY",
-				APIKey:              req.Prepared.Model.APIKey,
-				RuntimeCapabilities: req.Prepared.Model.ToRuntime(),
-				Instructions:        req.Prepared.Context,
+				RuntimeID: runtimeID, ModelID: req.Prepared.Model.ModelID, BaseURL: req.Prepared.Model.BaseURL,
+				Protocol: req.Prepared.Model.Protocol, APIKeyEnv: "FUSION_MODEL_API_KEY", APIKey: req.Prepared.Model.APIKey,
+				RuntimeCapabilities: req.Prepared.Model.ToRuntime(), Instructions: req.Prepared.Context,
 			},
 		}},
 	}
 }
 
-func (e *managedCloudChatExecutor) resolveWorkspaceVaultBindings(
-	ctx context.Context,
-	userID, workspaceID, selectedEnvID string,
-) (map[string]string, []managed.VaultSecretBinding) {
-	if e.environments == nil || e.identities == nil || strings.TrimSpace(selectedEnvID) == "" {
-		return nil, nil
-	}
-	principal, err := e.identities.ResolveActivePrincipal(ctx, userID)
-	if err != nil {
+func (e *managedCloudChatExecutor) resolveWorkspaceVaultBindings(ctx context.Context, principal identity.Principal, workspaceID, selectedEnvID string) (map[string]string, []managed.VaultSecretBinding) {
+	if e.environments == nil || principal.SubjectID == "" || strings.TrimSpace(selectedEnvID) == "" {
 		return nil, nil
 	}
 	envs, err := e.environments.ListEnvironments(ctx, principal, workspaceID)
@@ -195,11 +176,7 @@ func (e *managedCloudChatExecutor) resolveWorkspaceVaultBindings(
 	return nil, nil
 }
 
-func (e *managedCloudChatExecutor) collectEnvVaultBindings(
-	ctx context.Context,
-	principal identity.Principal,
-	envID string,
-) (map[string]string, []managed.VaultSecretBinding) {
+func (e *managedCloudChatExecutor) collectEnvVaultBindings(ctx context.Context, principal identity.Principal, envID string) (map[string]string, []managed.VaultSecretBinding) {
 	vars, err := e.environments.ListVariables(ctx, principal, envID)
 	if err != nil || len(vars) == 0 {
 		return nil, nil
@@ -215,13 +192,8 @@ func (e *managedCloudChatExecutor) collectEnvVaultBindings(
 	bindings := make([]managed.VaultSecretBinding, 0, len(envVault))
 	for _, vb := range envVault {
 		bindings = append(bindings, managed.VaultSecretBinding{
-			EnvName:      vb.Key,
-			EntryID:      vb.EntryID,
-			OrgID:        vb.Scope.OrgID,
-			WorkspaceID:  vb.Scope.WorkspaceID,
-			OwnerID:      vb.Scope.OwnerID,
-			Purpose:      vb.Scope.Purpose,
-			AllowedHosts: vb.AllowedHosts,
+			EnvName: vb.Key, EntryID: vb.EntryID, OrgID: vb.Scope.OrgID, WorkspaceID: vb.Scope.WorkspaceID,
+			OwnerID: vb.Scope.OwnerID, Purpose: vb.Scope.Purpose, AllowedHosts: vb.AllowedHosts,
 		})
 	}
 	return envPlain, bindings

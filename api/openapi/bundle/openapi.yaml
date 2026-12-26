@@ -30010,6 +30010,7 @@ components:
           enum:
             - workspace
             - obo
+            - bot
         toolPolicies:
           type: object
           additionalProperties:

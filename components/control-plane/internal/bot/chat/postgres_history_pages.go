@@ -64,9 +64,7 @@ func readPGHistoryPage(ctx context.Context, tx pgx.Tx, conversation Conversation
 	if detail.HistoryObservations, err = readPGHistoryObservations(ctx, tx, conversation); err != nil {
 		return detail, err
 	}
-	if detail.Conversation.StickyRecipient, err = loadConversationStickyRecipient(ctx, tx, conversation.ID); err != nil {
-		return detail, err
-	}
+	detail.Conversation.StickyRecipient = deriveConversationStickyRecipient(detail.Messages)
 	return detail, nil
 }
 
@@ -171,7 +169,8 @@ func isStickyEmployeeRecipient(agent *MessageAgent) bool {
 	if agent == nil || strings.TrimSpace(agent.SessionID) == "" {
 		return false
 	}
-	return strings.TrimSpace(agent.AgentAssetID) != platformAssistantAssetID
+	assetID := strings.TrimSpace(agent.AgentAssetID)
+	return assetID != platformAssistantAssetID && assetID != PlatformAssistantEmployeeID
 }
 
 // deriveConversationStickyRecipient derives the active direct-employee target
@@ -188,24 +187,4 @@ func deriveConversationStickyRecipient(messages []Message) *MessageAgent {
 		return nil
 	}
 	return nil
-}
-
-func loadConversationStickyRecipient(ctx context.Context, query pgx.Tx, conversationID string) (*MessageAgent, error) {
-	var raw []byte
-	err := query.QueryRow(ctx, `SELECT recipient FROM workspace_chat_messages WHERE conversation_id=$1 AND role='user' ORDER BY delivered_at DESC, id DESC LIMIT 1`, conversationID).Scan(&raw)
-	if errors.Is(err, pgx.ErrNoRows) || len(raw) == 0 {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	if !json.Valid(raw) {
-		return nil, nil
-	}
-	var agent MessageAgent
-	_ = json.Unmarshal(raw, &agent)
-	if !isStickyEmployeeRecipient(&agent) {
-		return nil, nil
-	}
-	return &agent, nil
 }

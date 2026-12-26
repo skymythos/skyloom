@@ -25,6 +25,12 @@ func cloneRunRecord(rec RunRecord) RunRecord {
 	rec.Result.ResumeReceipts = maps.Clone(rec.Result.ResumeReceipts)
 	rec.Result.StageDirectives = maps.Clone(rec.Result.StageDirectives)
 	rec.Result.LastApprovalDecision = cloneToolApprovalDecision(rec.Result.LastApprovalDecision)
+	if len(rec.Result.PendingInputFiles) > 0 {
+		rec.Result.PendingInputFiles = append([]WorkspaceInputFileRef(nil), rec.Result.PendingInputFiles...)
+	}
+	if len(rec.Spec.InitialInputFiles) > 0 {
+		rec.Spec.InitialInputFiles = append([]WorkspaceInputFileRef(nil), rec.Spec.InitialInputFiles...)
+	}
 	return rec
 }
 

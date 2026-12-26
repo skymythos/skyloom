@@ -17,3 +17,9 @@ export function useOverlayLayer() {
 export function useModalOverlay() {
   return useContext(ModalOverlayContext);
 }
+
+export const ComposerToolbarDismissContext = createContext(0);
+
+export function useComposerToolbarDismissSignal(): number {
+  return useContext(ComposerToolbarDismissContext);
+}

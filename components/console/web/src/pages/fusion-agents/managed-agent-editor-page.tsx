@@ -3,7 +3,7 @@ import { LoaderCircle, Rocket } from "lucide-react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { AutopilotManagedAgent, AutopilotPublishPreview } from "../../api/generated/models";
 import { ManagedAgentDeleteDialog } from "../../components/fusion-agents/managed-agent-delete-dialog";
-import { ManagedAgentEmployeeImport } from "../../components/fusion-agents/publication/managed-agent-employee-import";
+import { ManagedAgentEmployeeImport, ManagedAgentImportAction } from "../../components/fusion-agents/publication/managed-agent-employee-import";
 import { ManagedAgentPublishDialog } from "../../components/fusion-agents/publication/managed-agent-publish-dialog";
 import { ManagedAgentDetail, managedAgentTab, type ManagedAgentTab } from "../../components/fusion-agents/editor/managed-agent-detail";
 import { ManagedAgentStepDefine } from "../../components/fusion-agents/managed-agent-step-define";
@@ -233,7 +233,7 @@ function AgentEditor() {
     };
     publishMutation.reset();
     previewMutation.reset();
-    if (draft.id && baseline === JSON.stringify(draft)) {
+    if (draft.id && baseline === JSON.stringify(draft) && !(draft.sourceMode === "employee" && !draft.employeeSource)) {
       previewDraft(draft);
       return;
     }
@@ -288,13 +288,7 @@ function AgentEditor() {
   const { resourceSession, selectedChildDraft, conflictCandidate } = creation;
 
   const importAction = (
-    <div className="flex flex-wrap items-center gap-3">
-      <Button type="button" variant="outline" disabled={busy || hasUnsavedFields} onClick={() => setShowImport(true)}>
-        {t(draft.employeeSource ? "autopilot.import.refresh" : "autopilot.import.title")}
-      </Button>
-      {draft.employeeSource && <span className="text-xs text-muted-foreground">{t("autopilot.import.sourceRevision", { revision: draft.employeeSource.revision })}</span>}
-      {hasUnsavedFields && <span className="text-xs text-muted-foreground">{t("autopilot.import.saveFirst")}</span>}
-    </div>
+    <ManagedAgentImportAction workspaceId={workspaceId} draft={draft} busy={busy} hasUnsavedFields={hasUnsavedFields} onOpen={() => setShowImport(true)} />
   );
   const mcp = (
     <ManagedAgentStepMcp
@@ -451,7 +445,7 @@ function AgentEditor() {
 
         {showImport && (
           <ManagedAgentEmployeeImport workspaceId={workspaceId} draft={draft}
-            initialEmployeeId={draft.employeeSource?.employeeId ?? initialEmployee ?? undefined}
+            initialEmployeeId={draft.employeeSource?.employeeId ?? (draft.employeeRefId || undefined) ?? initialEmployee ?? undefined}
             onClose={closeImport}
             onImported={(saved) => {
               applySavedDraft(saved);

@@ -465,10 +465,9 @@ func nonWaitingNodes(done []NodeResult) []NodeResult {
 }
 
 func (o *Orchestrator) defaultNodeExecutor(ctx context.Context, rec RunRecord, client *e2bclient.Client, target e2bclient.EnvdTarget, node NodeSpec) (NodeResult, error) {
-	if err := validateTaskRequirement(node); err != nil {
+	if err := o.prepareDefaultNodeTurn(ctx, rec, client, target, &node); err != nil {
 		return NodeResult{}, err
 	}
-	injectCompletedChildInvocations(ctx, o.cfg.Store, rec, &node)
 	return runACPNodeWithGate(ctx, o, rec, client, target, node, rec.Result.PendingInput)
 }
 

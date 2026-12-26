@@ -1,6 +1,6 @@
 {
   "id": "managed-pause-snapshot",
-  "sync_commit": "c30d461c022a8c7ef6b548faf61fd550cab385eb",
+  "sync_commit": "994cba860fb628da5d78fe233ab3aadfbf71d284",
   "specs": [
     {
       "engine": "tlc",
@@ -27,10 +27,10 @@
     "components/control-plane/internal/execution/managed/migrations/008_managed_child_wait_reconciliation.sql": "ab40fd6afe8e15812b17aa8c725566d2fd5f07c3240685ff33b32717b84b561a",
     "components/control-plane/internal/execution/managed/node_gate.go": "ec3a88224d956ac93d45f2babb25efa091905025f5054f5cfbba9890d1917c43",
     "components/control-plane/internal/execution/managed/orchestrator.go": "47e9ce80ac022920397c24246d2c7e0140b87d11fcbd1ad0898c0bbed939a665",
-    "components/control-plane/internal/execution/managed/orchestrator_exec.go": "ae8af5551aac4f5f13e962be75d199dc6861df930239044e6be337808bc6fc28",
-    "components/control-plane/internal/execution/managed/postgres_store_session.go": "97128621cff9ae13eee3543eb8ef3bb1c0eb1108d4890402d79c2c9a44051951",
+    "components/control-plane/internal/execution/managed/orchestrator_exec.go": "ce165316e3cc533f6646dad39ac3b5113f9e9421097154c324fb02c1e92f907f",
+    "components/control-plane/internal/execution/managed/postgres_store_session.go": "e757fbcd780d8fc9757c64179a568c79c19f29815e9fe097b335ffcd925a79f8",
     "components/control-plane/internal/execution/managed/run_progress.go": "ab74ffdfaca1a913c178979fa5057fd6f5592650fb052572f10fd2b1f2081433",
     "components/control-plane/internal/execution/managed/sandbox_exec.go": "4f8443bdba33259e324328d1484acc9b139f5f6b30b942430cd73fc84cce6fe1",
-    "components/control-plane/internal/execution/managed/workspace_sync.go": "4ff017ddf11c03aa927ca4fdd49d250328cd20af832a72c94d470b12bf96e10c"
+    "components/control-plane/internal/execution/managed/workspace_sync.go": "cba3d2f4640a65e60c577a4a3696e25eb416b2c207f91e9b72ab94ca64a75fa1"
   }
 }

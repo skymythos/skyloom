@@ -183,8 +183,19 @@ func (s *service) prepareSavedProviderConfig(ctx context.Context, principal Prin
 	return config, nil
 }
 
+type imApplicationClaimChecker interface {
+	CheckIMApplicationClaim(ctx context.Context, organizationID, providerID, appID string) error
+}
+
 func (s *service) persistProviderConfig(ctx context.Context, config ProviderConfig, plaintext string, secretSupplied bool, secretUpdate *tokenEnvelope, expectedRevision uint64) (ProviderConfig, error) {
 	var err error
+	if checker, ok := s.repository.(imApplicationClaimChecker); ok &&
+		strings.TrimSpace(config.AppID) != "" &&
+		(config.MessageEnabled || config.LoginEnabled || config.ContentEnabled || config.LarkCLIEnabled) {
+		if err = checker.CheckIMApplicationClaim(ctx, config.OrganizationID, config.ID, config.AppID); err != nil {
+			return ProviderConfig{}, err
+		}
+	}
 	if config, err = s.discoverTenant(ctx, config, plaintext, secretSupplied); err != nil {
 		return ProviderConfig{}, err
 	}

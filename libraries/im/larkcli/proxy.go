@@ -11,8 +11,8 @@ var ErrUnavailable = errors.New("lark CLI upstream is unavailable")
 
 // Access 仅在代理请求期间持有 UAT，Shared/GroupChatID 由已核验入口决定。
 type Access struct {
-	Provider, Token, GroupChatID string
-	Shared                       bool
+	Provider, Token, GroupChatID, BoundChatID string
+	Shared                                    bool
 }
 
 // Response 是完成授权复验前的有界供应商响应，不允许直接流向 Agent。

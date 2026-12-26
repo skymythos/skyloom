@@ -18,6 +18,7 @@ import (
 	native "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
 	mcpgatewayv1 "github.com/SkyMythos-ai/fusion-harness/contracts/mcpgateway/v1"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/execution/artifactruntime"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/mcp/mcpendpoint"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/platform/safehttp"
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -43,10 +44,49 @@ func (w *Worker) effectiveTurnMCPServers(ctx context.Context, principal iam.Prin
 	if err != nil {
 		return nil, err
 	}
-	if shared && w.config.SelectedMCP != nil && !selectionContainsArtifact(turn.MCPSelection, larkID) {
+	imDirect := !shared && audienceOK && (IsIMChannelTurn(ctx) || hasIMOriginInstruction(turn.Instructions))
+	if (shared || imDirect) && w.config.SelectedMCP != nil && !selectionContainsArtifact(turn.MCPSelection, larkID) {
 		servers = append(servers, w.autoChannelLarkServers(ctx, principal, turn, larkID)...)
 	}
 	return servers, nil
+}
+
+func ResolveDirectLarkRuntimeTools(ctx context.Context, resolver SelectedMCPResolver, policy mcpendpoint.Policy, consoleBase func(context.Context) (string, error), principal iam.Principal, workspaceID, turnID string) ([]agentruntime.RuntimeTool, string, error) {
+	if resolver == nil || principal.SubjectID == "" || strings.TrimSpace(workspaceID) == "" || strings.TrimSpace(turnID) == "" {
+		return nil, "", nil
+	}
+	helper := &Worker{config: WorkerConfig{SelectedMCP: resolver, MCPPolicy: policy, ConsolePublicBaseURL: consoleBase}}
+	turn := Turn{
+		ID: turnID, UserID: principal.SubjectID, WorkspaceID: workspaceID,
+		MCPSelection: &artifactruntime.Selection{
+			EnvironmentID: "default",
+			Artifacts:     []artifactruntime.Binding{{Kind: "mcp", ID: builtinLarkMCPAssetID(), Version: "1.0.0", TemplateVersion: "1.0.0"}},
+		},
+	}
+	servers, err := helper.selectedMCPServers(ctx, principal, turn)
+	if err != nil {
+		return nil, "", err
+	}
+	if len(servers) == 0 {
+		return nil, "", nil
+	}
+	authGuidance := native.LarkAuthorizationGuidanceWithBaseURL(helper.consolePublicBaseURL(ctx), workspaceID)
+	tools, hasLark, diagnostics, err := helper.collectRuntimeMCPTools(ctx, servers, authGuidance, agentruntime.RuntimeToolScopeIdentity)
+	if err != nil {
+		return nil, "", err
+	}
+	return tools, formatLarkMCPPrompt(hasLark, diagnostics, authGuidance), nil
+}
+
+func formatLarkMCPPrompt(hasLark bool, diagnostics []string, authGuidance string) string {
+	var parts []string
+	if hasLark {
+		parts = append(parts, "Lark/Feishu MCP 已按需挂载。先用 lark_connections_list 查看可用连接，并用 lark_skill_read 读取对应流程 Skill。若提示缺少授权，请按以下指引协助用户完成授权："+authGuidance)
+	}
+	if len(diagnostics) > 0 {
+		parts = append(parts, "以下 MCP 本轮未成功挂载，请勿假定其工具可用，并如实向用户说明原因："+strings.Join(diagnostics, "；"))
+	}
+	return strings.Join(parts, "\n")
 }
 
 func (w *Worker) autoChannelLarkServers(ctx context.Context, principal iam.Principal, turn Turn, larkID string) []native.MCPServer {
@@ -186,27 +226,20 @@ func (w *Worker) resolveEinoMCPTools(ctx context.Context, principal iam.Principa
 		return nil, "", nil
 	}
 	authGuidance := native.LarkAuthorizationGuidanceWithBaseURL(w.consolePublicBaseURL(ctx), turn.WorkspaceID)
-	allTools, hasLark, diagnostics, err := w.collectRuntimeMCPTools(ctx, servers, authGuidance)
+	allTools, hasLark, diagnostics, err := w.collectRuntimeMCPTools(ctx, servers, authGuidance, "")
 	if err != nil {
 		return nil, "", err
 	}
-	var parts []string
-	if hasLark {
-		parts = append(parts, "Lark/Feishu MCP 已按需挂载。先用 lark_connections_list 查看可用连接，并用 lark_skill_read 读取对应流程 Skill。若提示缺少授权，请按以下指引协助用户完成授权："+authGuidance)
-	}
-	if len(diagnostics) > 0 {
-		parts = append(parts, "以下 MCP 本轮未成功挂载，请勿假定其工具可用，并如实向用户说明原因："+strings.Join(diagnostics, "；"))
-	}
-	return allTools, strings.Join(parts, "\n"), nil
+	return allTools, formatLarkMCPPrompt(hasLark, diagnostics, authGuidance), nil
 }
 
-func (w *Worker) collectRuntimeMCPTools(ctx context.Context, servers []native.MCPServer, larkAuthGuidance string) ([]agentruntime.RuntimeTool, bool, []string, error) {
+func (w *Worker) collectRuntimeMCPTools(ctx context.Context, servers []native.MCPServer, larkAuthGuidance string, scope agentruntime.RuntimeToolScope) ([]agentruntime.RuntimeTool, bool, []string, error) {
 	var allTools []agentruntime.RuntimeTool
 	var diagnostics []string
 	var hasLark bool
 	seen := make(map[string]struct{})
 	for _, srv := range servers {
-		tools, larkOK, diag, err := w.collectSingleServerMCPTools(ctx, srv, seen, larkAuthGuidance)
+		tools, larkOK, diag, err := w.collectSingleServerMCPTools(ctx, srv, seen, larkAuthGuidance, scope)
 		if err != nil {
 			return nil, false, nil, err
 		}
@@ -219,12 +252,12 @@ func (w *Worker) collectRuntimeMCPTools(ctx context.Context, servers []native.MC
 	return allTools, hasLark, diagnostics, nil
 }
 
-func (w *Worker) collectSingleServerMCPTools(ctx context.Context, srv native.MCPServer, seen map[string]struct{}, larkAuthGuidance string) ([]agentruntime.RuntimeTool, bool, string, error) {
+func (w *Worker) collectSingleServerMCPTools(ctx context.Context, srv native.MCPServer, seen map[string]struct{}, larkAuthGuidance string, scope agentruntime.RuntimeToolScope) ([]agentruntime.RuntimeTool, bool, string, error) {
 	display := mcpServerDisplayName(srv)
 	if srv.Type == "stdio" || strings.TrimSpace(srv.URL) == "" {
 		return nil, false, display + "（当前运行环境不支持 stdio 或未配置远端地址）", nil
 	}
-	tools, statusCode, err := w.discoverServerRuntimeTools(ctx, srv, seen)
+	tools, statusCode, err := w.discoverServerRuntimeTools(ctx, srv, seen, scope)
 	if err != nil {
 		if errors.Is(err, agentruntime.ErrInvalidRuntimeTool) {
 			return nil, false, "", err
@@ -242,7 +275,7 @@ func (w *Worker) collectSingleServerMCPTools(ctx context.Context, srv native.MCP
 	return tools, isLarkMCPServer(srv), "", nil
 }
 
-func (w *Worker) discoverServerRuntimeTools(ctx context.Context, srv native.MCPServer, seen map[string]struct{}) ([]agentruntime.RuntimeTool, int64, error) {
+func (w *Worker) discoverServerRuntimeTools(ctx context.Context, srv native.MCPServer, seen map[string]struct{}, scope agentruntime.RuntimeToolScope) ([]agentruntime.RuntimeTool, int64, error) {
 	discCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	var lastStatus atomic.Int64
@@ -258,7 +291,7 @@ func (w *Worker) discoverServerRuntimeTools(ctx context.Context, srv native.MCPS
 	defs := make([]agentruntime.RuntimeToolDefinition, 0, len(res.Tools))
 	remoteNames := make(map[string]string, len(res.Tools))
 	for _, t := range res.Tools {
-		def, ok := buildEinoMCPToolDef(t, srv.ReadOnlyTools, seen)
+		def, ok := buildEinoMCPToolDef(t, srv.ReadOnlyTools, seen, scope)
 		if !ok {
 			continue
 		}
@@ -272,7 +305,7 @@ func (w *Worker) discoverServerRuntimeTools(ctx context.Context, srv native.MCPS
 	return tools, lastStatus.Load(), err
 }
 
-func buildEinoMCPToolDef(t *mcp.Tool, readOnlyAllow []string, seen map[string]struct{}) (agentruntime.RuntimeToolDefinition, bool) {
+func buildEinoMCPToolDef(t *mcp.Tool, readOnlyAllow []string, seen map[string]struct{}, scope agentruntime.RuntimeToolScope) (agentruntime.RuntimeToolDefinition, bool) {
 	if t == nil || t.Name == "" {
 		return agentruntime.RuntimeToolDefinition{}, false
 	}
@@ -295,6 +328,7 @@ func buildEinoMCPToolDef(t *mcp.Tool, readOnlyAllow []string, seen map[string]st
 	outSchema := json.RawMessage(`{"type":"object"}`)
 	return agentruntime.RuntimeToolDefinition{
 		Kind:           agentruntime.RuntimeToolCommand,
+		Scope:          scope,
 		Name:           localName,
 		Version:        "v1",
 		Description:    desc,

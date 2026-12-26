@@ -234,6 +234,7 @@ func (s *Service) previewReleaseCapabilities(ctx context.Context, p iam.Principa
 	if hasOBOMCPBinding(draft.MCPBindings) {
 		preview.Blockers = append(preview.Blockers, "mcp_automation_unavailable")
 	}
+	ctx = withSessionBotContext(ctx, sessionBotContext{agentID: draft.ID})
 	bindings, err := s.lockPublishedMCP(ctx, p, draft.WorkspaceID, spec.EnvironmentID, draft.MCPBindings)
 	if releaseResourceRejected(err) {
 		blocker := "workspace_mcp_configuration_unavailable"

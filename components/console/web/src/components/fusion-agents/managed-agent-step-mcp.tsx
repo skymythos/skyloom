@@ -45,9 +45,12 @@ export function ManagedAgentStepMcp({
   const selectedMcps = capabilities.filter((ref) => ref.kind === "mcp");
   const bindings = draft.mcpBindings ?? [];
   const workspaceMcpRefStrings = bindings
-    .filter((b) => b.credentialMode !== "obo")
+    .filter((b) => b.credentialMode !== "obo" && b.credentialMode !== "bot")
     .map((b) => b.mcpId.trim())
     .filter((ref) => ref.startsWith("mcp/"));
+  const hasLarkBotBinding = (draft.channels?.imBindings ?? []).some(
+    (item) => item.enabled && (item.provider === "feishu" || item.provider === "lark"),
+  );
   const settled = useSettledCapabilities(workspaceMcpRefStrings);
 
   const requiredDeps = environmentDependencies(
@@ -126,6 +129,7 @@ export function ManagedAgentStepMcp({
                 displayName={matched?.displayName}
                 authType={matched?.authType}
                 binding={binding}
+                hasLarkBotBinding={hasLarkBotBinding}
                 onUpdate={(patch) => updateBinding(idx, patch)}
                 onRemove={() => onPatch({ mcpBindings: bindings.filter((_, i) => i !== idx) })}
               />
@@ -143,6 +147,7 @@ function ManagedAgentBindingPolicyCard({
   displayName,
   authType,
   binding,
+  hasLarkBotBinding,
   onUpdate,
   onRemove,
 }: {
@@ -151,12 +156,23 @@ function ManagedAgentBindingPolicyCard({
   displayName?: string;
   authType?: string;
   binding: AutopilotMCPBinding;
+  hasLarkBotBinding: boolean;
   onUpdate: (patch: Partial<AutopilotMCPBinding>) => void;
   onRemove: () => void;
 }) {
   const { t } = useI18n();
   const { assetId, version } = parseMcpBindingRef(binding.mcpId);
-  const requiresOBO = authType === "oauth" || authType === "enterprise_connector";
+  const requiresBot = authType === "enterprise_connector" || binding.credentialMode === "bot";
+  const requiresOBO = !requiresBot && authType === "oauth";
+  const selectValue = requiresBot ? "bot" : requiresOBO ? "obo" : (binding.credentialMode ?? "workspace");
+  const selectOptions = requiresBot
+    ? [{ value: "bot", label: t("autopilot.editor.credBot") }]
+    : requiresOBO
+      ? [{ value: "obo", label: t("autopilot.editor.credOBO") }]
+      : [
+          { value: "workspace", label: t("autopilot.editor.credWorkspace") },
+          { value: "obo", label: t("autopilot.editor.credOBO") },
+        ];
   return (
     <div className="grid min-w-0 gap-2 rounded-lg border border-border p-3" data-mcp-binding={binding.mcpId}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -169,18 +185,29 @@ function ManagedAgentBindingPolicyCard({
             width="auto"
             ariaLabel={t("autopilot.editor.mcpCredentialMode")}
             placeholder={t("autopilot.editor.mcpCredentialMode")}
-            value={requiresOBO ? "obo" : (binding.credentialMode ?? "workspace")}
-            options={requiresOBO ? [{ value: "obo", label: t("autopilot.editor.credOBO") }] : [
-              { value: "workspace", label: t("autopilot.editor.credWorkspace") },
-              { value: "obo", label: t("autopilot.editor.credOBO") },
-            ]}
-            onChange={v => onUpdate({ credentialMode: requiresOBO || v === "obo" ? "obo" : "workspace" })}
+            value={selectValue}
+            options={selectOptions}
+            onChange={(v) => {
+              if (requiresBot) {
+                onUpdate({ credentialMode: "bot" });
+                return;
+              }
+              onUpdate({ credentialMode: requiresOBO || v === "obo" ? "obo" : "workspace" });
+            }}
           />
           <Button type="button" variant="ghost" size="sm" aria-label={t("agentCreate.removeCapability", { kind: "MCP", name: binding.mcpId })} onClick={onRemove}>
             <Trash2 className="size-3.5" aria-hidden="true" />
           </Button>
         </div>
       </div>
+      {requiresBot && (
+        <p
+          role="status"
+          className={hasLarkBotBinding ? "text-xs text-muted-foreground" : "text-xs text-warning"}
+        >
+          {t(hasLarkBotBinding ? "autopilot.editor.larkBotCollabHint" : "autopilot.editor.larkBotBindingMissingHint")}
+        </p>
+      )}
       <McpToolPolicyEditor workspaceId={workspaceId} environmentId={environmentId}
         reference={{ assetId, version: version ?? "current", toolPolicies: binding.toolPolicies }}
         onChange={toolPolicies => onUpdate({ toolPolicies })}

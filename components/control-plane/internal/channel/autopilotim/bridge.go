@@ -29,15 +29,16 @@ func (noopReplyDeliveryStore) SaveReplyDelivery(context.Context, imgateway.Reply
 
 // Bridge 负责将已验真的 IM 入站消息路由到 Managed Agent Session 并异步回传回复。
 type Bridge struct {
-	service             *autopilot.Service
-	identityResolver    ExternalIdentityResolver
-	authNotifier        AuthLinkNotifier
-	cards               *cardStore
-	turnTimeout         time.Duration
-	turnTimeoutProvider TurnTimeoutProvider
-	pollInterval        time.Duration
-	logger              *slog.Logger
-	now                 func() time.Time
+	service              *autopilot.Service
+	identityResolver     ExternalIdentityResolver
+	authNotifier         AuthLinkNotifier
+	attachmentDownloader AttachmentDownloader
+	cards                *cardStore
+	turnTimeout          time.Duration
+	turnTimeoutProvider  TurnTimeoutProvider
+	pollInterval         time.Duration
+	logger               *slog.Logger
+	now                  func() time.Time
 
 	hooksMu sync.RWMutex
 	hooks   GroupCollaborationHooks
@@ -112,9 +113,8 @@ func (b *Bridge) HandleInbound(ctx context.Context, conn autopilot.IMConnection,
 			claimFn(ctx, conn, ev)
 		}
 	}
-	text := cleanInboundTextForConn(conn, ev)
-	text = appendAttachmentSummary(text, ev)
-	if text == "" {
+	rawText, unsupportedMedia := b.inspectInboundPrompt(conn, ev)
+	if rawText == "" && len(ev.Attachments) == 0 && len(unsupportedMedia) == 0 {
 		return b.sendTextReply(ctx, conn, sender, ev, "请直接发送你的问题，或输入 /new 开启新会话。")
 	}
 	if policy.ContextMode == "none" {
@@ -122,14 +122,11 @@ func (b *Bridge) HandleInbound(ctx context.Context, conn autopilot.IMConnection,
 		matchedRoute = autopilot.IMRoute{}
 	}
 	threadKey := resolveEffectiveThreadKey(ev, matchedRoute, hasMatchedRoute)
-	if isResetCommand(text) {
+	if isResetCommand(rawText) && len(ev.Attachments) == 0 {
 		_ = b.service.Store.DeleteIMRoute(ctx, conn.ID, ev.ExternalChatID, threadKey)
 		return b.sendTextReply(ctx, conn, sender, ev, "已开启新会话，请直接发送你的问题。")
 	}
-	if err := b.dispatchToSession(ctx, conn, sender, ev, threadKey, matchedRoute, hasMatchedRoute, text, policy); err != nil {
-		return err
-	}
-	return nil
+	return b.dispatchToSession(ctx, conn, sender, ev, threadKey, matchedRoute, hasMatchedRoute, rawText, unsupportedMedia, policy)
 }
 
 func (b *Bridge) dedupInbound(ctx context.Context, connectionID, eventID string) (bool, error) {
@@ -140,7 +137,7 @@ func (b *Bridge) dedupInbound(ctx context.Context, connectionID, eventID string)
 	return b.service.Store.RecordIMInboundEvent(ctx, connectionID, key, b.now())
 }
 
-func (b *Bridge) dispatchToSession(ctx context.Context, conn autopilot.IMConnection, sender imgateway.ReplySender, ev imgateway.InboundEvent, threadKey string, matchedRoute autopilot.IMRoute, hasMatchedRoute bool, text string, policy GroupInboundPolicyDecision) error {
+func (b *Bridge) dispatchToSession(ctx context.Context, conn autopilot.IMConnection, sender imgateway.ReplySender, ev imgateway.InboundEvent, threadKey string, matchedRoute autopilot.IMRoute, hasMatchedRoute bool, rawText string, unsupported []string, policy GroupInboundPolicyDecision) error {
 	agent, err := b.service.Store.GetAgent(ctx, conn.WorkspaceID, conn.AgentID)
 	if err != nil || agent.PublishedVersion == nil {
 		return b.sendTextReply(ctx, conn, sender, ev, "当前托管 Agent 尚未发布，请先在控制台发布后再通过 IM 对话。")
@@ -157,14 +154,13 @@ func (b *Bridge) dispatchToSession(ctx context.Context, conn autopilot.IMConnect
 		}
 	}
 	if hasMatchedRoute {
-		enriched := b.enrichGroupTurnText(authCtx, conn, ev, matchedRoute.SessionID, text, policy)
-		handled, hErr := b.continueExistingSession(authCtx, conn, agent, sender, ev, matchedRoute, actor, enriched, policy)
-		if handled || hErr != nil {
+		if handled, hErr := b.continueExistingSession(authCtx, conn, agent, sender, ev, matchedRoute, actor, rawText, unsupported, policy); handled || hErr != nil {
 			return hErr
 		}
 	}
-	enriched := b.enrichGroupTurnText(authCtx, conn, ev, "", text, policy)
-	return b.startNewSession(authCtx, conn, agent, sender, ev, threadKey, actor, enriched, policy)
+	att := b.prepareTurnAttachments(authCtx, conn, ev, rawText, unsupported)
+	enriched := b.enrichGroupTurnText(authCtx, conn, ev, "", att.promptText, policy)
+	return b.startNewSession(authCtx, conn, agent, sender, ev, threadKey, actor, enriched, att.attachments, policy)
 }
 
 func (b *Bridge) prepareGroupDispatchContext(authCtx context.Context, conn autopilot.IMConnection, ev imgateway.InboundEvent, policy GroupInboundPolicyDecision, actor string, hasLinked bool) (context.Context, string) {
@@ -176,7 +172,7 @@ func (b *Bridge) prepareGroupDispatchContext(authCtx context.Context, conn autop
 	if wrap := b.currentHooks().WrapGroupSessionContext; wrap != nil {
 		authCtx = wrap(authCtx, conn, ev.ExternalChatID, actor)
 	}
-	return applyPolicyToGroupContext(authCtx, conn.WorkspaceID, policy, actor, hasLinked), ""
+	return applyPolicyToGroupContext(authCtx, conn.WorkspaceID, conn, ev, policy, actor, hasLinked), ""
 }
 
 func (b *Bridge) enrichGroupTurnText(ctx context.Context, conn autopilot.IMConnection, ev imgateway.InboundEvent, sessionID, text string, policy GroupInboundPolicyDecision) string {
@@ -194,23 +190,23 @@ func (b *Bridge) enrichGroupTurnText(ctx context.Context, conn autopilot.IMConne
 	return text
 }
 
-func (b *Bridge) continueExistingSession(ctx context.Context, conn autopilot.IMConnection, agent autopilot.ManagedAgent, sender imgateway.ReplySender, ev imgateway.InboundEvent, route autopilot.IMRoute, actor, text string, policy GroupInboundPolicyDecision) (bool, error) {
+func (b *Bridge) continueExistingSession(ctx context.Context, conn autopilot.IMConnection, agent autopilot.ManagedAgent, sender imgateway.ReplySender, ev imgateway.InboundEvent, route autopilot.IMRoute, actor, rawText string, unsupported []string, policy GroupInboundPolicyDecision) (bool, error) {
 	sess, ok := b.loadRouteSession(ctx, conn.WorkspaceID, route.SessionID)
 	if !ok {
 		return false, nil
 	}
-	// 优先计入成员模式下禁止跨成员复用同一 Session，防止串用他人个人 API Key。
 	if policy.CostAttribution == "prefer_member" && sess.CreatedBy != "" && sess.CreatedBy != actor {
 		return false, nil
 	}
 	switch sess.Status {
 	case "waiting_approval":
-		return true, b.handleApprovalReply(ctx, conn, agent, sender, ev, sess, actor, text)
+		return true, b.handleApprovalReply(ctx, conn, agent, sender, ev, sess, actor, b.enrichGroupTurnText(ctx, conn, ev, route.SessionID, rawText, policy))
 	case "idle_warm", "idle_cold":
 		if b.shouldSwitchSessionVersion(conn, agent, sess, "inbound") {
 			return false, nil
 		}
-		return b.appendExistingTurn(ctx, conn, agent, sender, ev, sess, actor, text)
+		att := b.prepareTurnAttachments(ctx, conn, ev, rawText, unsupported)
+		return b.appendExistingTurn(ctx, conn, agent, sender, ev, sess, actor, b.enrichGroupTurnText(ctx, conn, ev, route.SessionID, att.promptText, policy), att.attachments)
 	case "queued", "running":
 		return true, b.sendTextReply(ctx, conn, sender, ev, "正在处理上一轮请求，请稍候片刻后再发送新消息。")
 	default:
@@ -226,13 +222,10 @@ func (b *Bridge) loadRouteSession(ctx context.Context, workspaceID, sessionID st
 	return sess, true
 }
 
-func (b *Bridge) appendExistingTurn(ctx context.Context, conn autopilot.IMConnection, agent autopilot.ManagedAgent, sender imgateway.ReplySender, ev imgateway.InboundEvent, sess autopilot.Session, actor, text string) (bool, error) {
+func (b *Bridge) appendExistingTurn(ctx context.Context, conn autopilot.IMConnection, agent autopilot.ManagedAgent, sender imgateway.ReplySender, ev imgateway.InboundEvent, sess autopilot.Session, actor, text string, attachments []autopilot.SessionInputAttachment) (bool, error) {
 	baseTurn, baseRev := sess.TurnCount, sess.WaitRevision
 	baseCursorSeq, baseUsage, baseActiveMs := b.currentRunCursorAndUsage(ctx, conn.WorkspaceID, sess.ManagedRunID)
-	updated, err := b.service.PostSessionEvent(ctx, conn.WorkspaceID, sess.ID, actor, autopilot.PostEventInput{
-		Type: "user.message",
-		Text: text,
-	})
+	updated, err := b.service.PostSessionEvent(ctx, conn.WorkspaceID, sess.ID, actor, autopilot.PostEventInput{Type: "user.message", Text: text, Attachments: attachments})
 	if err == nil {
 		if isLarkFamily(conn.Provider) {
 			b.spawnLarkCardWatcher(ctx, conn, sender, ev, agent, updated, text, baseTurn, baseRev, baseCursorSeq, baseUsage, baseActiveMs)
@@ -261,6 +254,9 @@ func (b *Bridge) handleApprovalReply(ctx context.Context, conn autopilot.IMConne
 	baseTurn, baseRev := sess.TurnCount, sess.WaitRevision
 	baseCursorSeq, baseUsage, baseActiveMs := b.currentRunCursorAndUsage(ctx, conn.WorkspaceID, sess.ManagedRunID)
 	existingCard := b.cards.findPendingApproval(conn.ID, sess.ID, sess.PendingApproval.ApprovalID)
+	if !b.checkTextApprovalAuthority(ctx, conn, sess, existingCard, ev, actor) {
+		return b.sendTextReply(ctx, conn, sender, ev, "仅发起该轮请求的用户本人可审批此操作。")
+	}
 	updated, err := b.service.PostSessionEvent(ctx, conn.WorkspaceID, sess.ID, actor, autopilot.PostEventInput{
 		Type:                 "tool.approval",
 		ApprovalID:           sess.PendingApproval.ApprovalID,
@@ -286,7 +282,7 @@ func (b *Bridge) handleApprovalReply(ctx context.Context, conn autopilot.IMConne
 	return nil
 }
 
-func (b *Bridge) startNewSession(ctx context.Context, conn autopilot.IMConnection, agent autopilot.ManagedAgent, sender imgateway.ReplySender, ev imgateway.InboundEvent, threadKey, actor, text string, policy GroupInboundPolicyDecision) error {
+func (b *Bridge) startNewSession(ctx context.Context, conn autopilot.IMConnection, agent autopilot.ManagedAgent, sender imgateway.ReplySender, ev imgateway.InboundEvent, threadKey, actor, text string, attachments []autopilot.SessionInputAttachment, policy GroupInboundPolicyDecision) error {
 	requestedVersion := requestedIMAgentVersion(agent)
 	scopeKey := fmt.Sprintf("im:%s:%s:%s", conn.Provider, ev.ExternalChatID, threadKey)
 	isGroup := ev.ChatType == imgateway.ChatTypeGroup
@@ -299,13 +295,9 @@ func (b *Bridge) startNewSession(ctx context.Context, conn autopilot.IMConnectio
 		audienceID = strings.TrimSpace(ev.ExternalChatID)
 	}
 	sess, err := b.service.CreateSession(ctx, conn.WorkspaceID, conn.AgentID, actor, autopilot.CreateSessionInput{
-		AgentVersion:   requestedVersion,
-		Channel:        conn.Provider,
-		CallerID:       callerID,
-		ScopeKey:       scopeKey,
-		AudienceID:     audienceID,
-		IsMultiUser:    isGroup,
-		InitialMessage: text,
+		AgentVersion: requestedVersion, Channel: conn.Provider, CallerID: callerID,
+		ScopeKey: scopeKey, AudienceID: audienceID, IsMultiUser: isGroup,
+		InitialMessage: text, Attachments: attachments,
 	})
 	if err != nil {
 		if handled, accessErr := b.handleSessionAccessError(ctx, conn, sender, ev, err); handled {

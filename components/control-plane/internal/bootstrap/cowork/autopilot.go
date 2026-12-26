@@ -15,6 +15,7 @@ import (
 	sandboxsettings "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/control/settings"
 	environmentconfig "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/profile"
 	automation "github.com/SkyMythos-ai/fusion-harness/contracts/automation/v1"
+	gc "github.com/SkyMythos-ai/fusion-harness/contracts/groupcontext"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/execution/artifactruntime"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/im/imgateway"
 	larkplugin "github.com/SkyMythos-ai/fusion-harness/libraries/im/plugins/lark"
@@ -156,14 +157,75 @@ func NewAutopilotAuthLinkNotifier(enterprise enterpriseconnector.Service, resolv
 	}
 }
 
-// AutopilotIMConfig 组装托管 Agent IM Supervisor 所需的运行配置（含跨应用身份解析与授权私聊通知器）。
+func NewAutopilotAttachmentDownloader(svc *autopilotservice.Service, enterprise enterpriseconnector.Service, resolveLarkDomain func(enterpriseconnector.ProviderRegion, string) string) autopilotim.AttachmentDownloader {
+	return func(ctx context.Context, conn autopilotservice.IMConnection, _ imgateway.InboundEvent, att gc.Attachment) ([]byte, error) {
+		if !imgateway.IsLarkProvider(conn.Provider) {
+			return nil, autopilotservice.ErrUnavailable
+		}
+		cfg, err := resolveAutopilotLarkDownloadConfig(ctx, svc, enterprise, resolveLarkDomain, conn)
+		if err != nil {
+			return nil, err
+		}
+		return larkplugin.DownloadMessageResource(ctx, cfg, att)
+	}
+}
+
+func resolveAutopilotLarkDownloadConfig(ctx context.Context, svc *autopilotservice.Service, enterprise enterpriseconnector.Service, resolveLarkDomain func(enterpriseconnector.ProviderRegion, string) string, conn autopilotservice.IMConnection) (larkplugin.SDKConfig, error) {
+	if strings.HasPrefix(conn.ID, "platform-group:") {
+		return resolvePlatformGroupLarkDownloadConfig(ctx, enterprise, resolveLarkDomain, conn)
+	}
+	return resolveDedicatedBotLarkDownloadConfig(ctx, svc, resolveLarkDomain, conn)
+}
+
+func resolvePlatformGroupLarkDownloadConfig(ctx context.Context, enterprise enterpriseconnector.Service, resolveLarkDomain func(enterpriseconnector.ProviderRegion, string) string, conn autopilotservice.IMConnection) (larkplugin.SDKConfig, error) {
+	if enterprise == nil {
+		return larkplugin.SDKConfig{}, autopilotservice.ErrUnavailable
+	}
+	ch, err := enterprise.ResolveMessageChannel(ctx, iam.DefaultOrganizationID)
+	if err != nil || !ch.MessageEnabled || strings.TrimSpace(ch.AppID) == "" || strings.TrimSpace(ch.AppSecret) == "" {
+		return larkplugin.SDKConfig{}, autopilotservice.ErrUnavailable
+	}
+	if strings.TrimSpace(ch.ExternalTenantID) != "" && strings.TrimSpace(conn.ExternalScope) != "" && ch.ExternalTenantID != conn.ExternalScope {
+		return larkplugin.SDKConfig{}, autopilotservice.ErrForbidden
+	}
+	return larkplugin.SDKConfig{AppID: ch.AppID, AppSecret: ch.AppSecret, Domain: larkDomainForProvider(ch.Region, ch.ID, resolveLarkDomain)}, nil
+}
+
+func resolveDedicatedBotLarkDownloadConfig(ctx context.Context, svc *autopilotservice.Service, resolveLarkDomain func(enterpriseconnector.ProviderRegion, string) string, conn autopilotservice.IMConnection) (larkplugin.SDKConfig, error) {
+	if svc == nil {
+		return larkplugin.SDKConfig{}, autopilotservice.ErrUnavailable
+	}
+	creds, err := svc.DecryptIMCredentials(ctx, conn)
+	if err != nil {
+		return larkplugin.SDKConfig{}, err
+	}
+	appID, appSecret := strings.TrimSpace(creds["appId"]), strings.TrimSpace(creds["appSecret"])
+	if appID == "" || appSecret == "" {
+		return larkplugin.SDKConfig{}, autopilotservice.ErrUnavailable
+	}
+	return larkplugin.SDKConfig{AppID: appID, AppSecret: appSecret, Domain: larkDomainForProvider("", conn.Provider, resolveLarkDomain)}, nil
+}
+
+func larkDomainForProvider(region enterpriseconnector.ProviderRegion, provider string, resolve func(enterpriseconnector.ProviderRegion, string) string) string {
+	if resolve != nil {
+		if domain := strings.TrimSpace(resolve(region, provider)); domain != "" {
+			return domain
+		}
+	}
+	if strings.EqualFold(strings.TrimSpace(provider), "lark") {
+		return "https://open.larksuite.com"
+	}
+	return "https://open.feishu.cn"
+}
+
 func AutopilotIMConfig(svc *autopilotservice.Service, registry *imgateway.Registry, identity *iam.Service, enterprise enterpriseconnector.Service, resolveBaseURL func() string, resolveLarkDomain func(enterpriseconnector.ProviderRegion, string) string, owner string, turnTimeouts autopilotim.TurnTimeoutProvider) autopilotim.Config {
 	return autopilotim.Config{
-		Service:             svc,
-		Registry:            registry,
-		IdentityResolver:    NewAutopilotIdentityResolver(identity),
-		AuthNotifier:        NewAutopilotAuthLinkNotifier(enterprise, resolveBaseURL, resolveLarkDomain),
-		Owner:               owner,
-		TurnTimeoutProvider: turnTimeouts,
+		Service:              svc,
+		Registry:             registry,
+		IdentityResolver:     NewAutopilotIdentityResolver(identity),
+		AuthNotifier:         NewAutopilotAuthLinkNotifier(enterprise, resolveBaseURL, resolveLarkDomain),
+		AttachmentDownloader: NewAutopilotAttachmentDownloader(svc, enterprise, resolveLarkDomain),
+		Owner:                owner,
+		TurnTimeoutProvider:  turnTimeouts,
 	}
 }

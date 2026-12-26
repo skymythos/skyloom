@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { translate, type Translator } from "../i18n";
 import type { Capability, EventTrigger, FlowDefinition, RunEnvironment, ScheduleTrigger } from "./contract";
 import { newSchedule } from "./schedule";
-import { apiRunCommand, bindStep, formatBytes, bindSteps, capabilityAvailable, capabilityState, crossEnvironmentSources, dependencyError, environmentGaps, environmentMissing, environmentOption, flowInputs, flowIssues, isUpstream, parseStateSource, promptReferences, referenceCandidates, renameStep, stepEnvironmentId, triggerLabel } from "./flow-rules";
+import { apiRunCommand, bindStep, formatBytes, bindSteps, capabilityAvailable, capabilityState, crossEnvironmentSources, dependencyError, environmentGaps, environmentMissing, environmentOption, flowInputs, flowIssues, isUpstream, parseStateSource, promptReferences, referenceCandidates, renameStep, stepEnvironmentId, triggerLabel, webhookCommand } from "./flow-rules";
 import { SEED_CAPABILITIES, SEED_ENVIRONMENTS, SEED_FLOWS, newStep } from "./test/mock-seed";
 
 const zh: Translator = (key, values) => translate("zh-CN", key, values);
@@ -232,11 +232,13 @@ describe("helpers", () => {
   });
   it("builds the run and webhook commands", () => {
     const run = apiRunCommand(single, { text: "today" });
-    expect(run).toContain('"$FUSION_URL/api/v1/agent-flows/run-create"');
-    expect(run).toContain("Authorization: Bearer $FUSION_FLOW_TOKEN");
+    expect(run).toContain('"$SKYMYTHOS_URL/api/v1/agent-flows/run-create"');
+    expect(run).toContain("Authorization: Bearer $SKYMYTHOS_FLOW_TOKEN");
     expect(run).toContain("Idempotency-Key: $(uuidgen)");
     expect(run).toContain('"definitionId":"daily-release","inputs":{"text":"today"}');
-
+    const hook = webhookCommand(single);
+    expect(hook).toContain('"$SKYMYTHOS_WEBHOOK_URL"');
+    expect(hook).toContain("$SKYMYTHOS_HOOK_SECRET");
   });
 });
 

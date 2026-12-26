@@ -8,6 +8,8 @@ export const PUBLISH_BLOCKER_KEYS: Readonly<Record<string, MessageKey>> = {
   skill_downloads_unavailable: "autopilot.publish.blocker.skillDownloadsUnavailable",
   mcp_automation_unavailable: "autopilot.publish.blocker.mcpAutomationUnavailable",
   mcp_obo_credential_mode_required: "autopilot.publish.blocker.mcpOboCredentialModeRequired",
+  mcp_bot_credential_mode_required: "autopilot.publish.blocker.mcpBotCredentialModeRequired",
+  mcp_bot_im_binding_required: "autopilot.publish.blocker.mcpBotImBindingRequired",
   workspace_mcp_configuration_unavailable: "autopilot.publish.blocker.workspaceMcpConfigurationUnavailable",
   mcp_requires_workspace_environment: "autopilot.publish.blocker.mcpRequiresWorkspaceEnvironment",
   mcp_duplicate_binding: "autopilot.publish.blocker.mcpDuplicateBinding",

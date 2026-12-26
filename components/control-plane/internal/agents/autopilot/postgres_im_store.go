@@ -3,6 +3,7 @@ package autopilot
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -277,19 +278,49 @@ SET workspace_id=EXCLUDED.workspace_id, agent_id=EXCLUDED.agent_id, session_id=E
 	return err
 }
 
-func (s PostgresStore) imClaimConflictError(ctx context.Context, providerFamily, appID string) error {
+func (s PostgresStore) checkIMAppClaim(ctx context.Context, workspaceID, agentID, provider, providerFamily, appID string) error {
+	trimmedApp := strings.TrimSpace(appID)
+	if trimmedApp == "" {
+		return nil
+	}
+	q := s.query
+	if s.pool != nil {
+		q = s.pool
+	}
 	var table, connID string
-	err := s.query.QueryRow(ctx, `SELECT connection_table, connection_id FROM im_application_claims WHERE provider_family=$1 AND app_id=$2`, providerFamily, appID).Scan(&table, &connID)
+	err := q.QueryRow(ctx, `SELECT connection_table, connection_id FROM im_application_claims WHERE provider_family=$1 AND app_id=$2`, providerFamily, trimmedApp).Scan(&table, &connID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if table == "autopilot_im_connections" {
+		existing, getErr := s.GetIMConnectionByAgentProvider(ctx, workspaceID, agentID, provider)
+		if getErr == nil && existing.ID == connID {
+			return nil
+		}
+	}
+	return s.imClaimConflictError(ctx, providerFamily, trimmedApp)
+}
+
+func (s PostgresStore) imClaimConflictError(ctx context.Context, providerFamily, appID string) error {
+	q := s.query
+	if s.pool != nil {
+		q = s.pool
+	}
+	var table, connID string
+	err := q.QueryRow(ctx, `SELECT connection_table, connection_id FROM im_application_claims WHERE provider_family=$1 AND app_id=$2`, providerFamily, appID).Scan(&table, &connID)
 	if err != nil {
 		return ErrIMAppAlreadyBound
 	}
 	switch table {
 	case "autopilot_im_connections":
 		var name, agentID string
-		if qErr := s.query.QueryRow(ctx, `SELECT a.id, COALESCE(a.body->>'name', a.slug, a.id) FROM autopilot_im_connections c JOIN autopilot_managed_agents a ON a.workspace_id=c.workspace_id AND a.id=c.agent_id WHERE c.id=$1`, connID).Scan(&agentID, &name); qErr == nil && name != "" {
+		if qErr := q.QueryRow(ctx, `SELECT a.id, COALESCE(NULLIF(a.body->>'name', ''), a.slug, a.id) FROM autopilot_im_connections c JOIN autopilot_managed_agents a ON a.workspace_id=c.workspace_id AND a.id=c.agent_id WHERE c.id=$1`, connID).Scan(&agentID, &name); qErr == nil && name != "" {
 			return &IMAppAlreadyBoundError{AppID: appID, HolderKind: "managed_agent", HolderName: name, HolderID: agentID}
 		}
-	case "enterprise_connector_provider_configs":
+	case "enterprise_connector_provider_configs", "im_bot_connections":
 		return &IMAppAlreadyBoundError{AppID: appID, HolderKind: "platform_bot", HolderID: connID}
 	}
 	return ErrIMAppAlreadyBound
@@ -301,7 +332,7 @@ func (s PostgresStore) upsertIMBindingTx(ctx context.Context, workspaceID, agent
 		return IMConnection{}, ManagedAgent{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	scoped := PostgresStore{query: tx}
+	scoped := PostgresStore{pool: s.pool, query: tx}
 	agent, err := scoped.getAgentForUpdate(ctx, workspaceID, agentID)
 	if err != nil {
 		return IMConnection{}, ManagedAgent{}, err
@@ -331,7 +362,7 @@ func (s PostgresStore) setIMBindingStateTx(ctx context.Context, workspaceID, age
 		return IMConnection{}, ManagedAgent{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	scoped := PostgresStore{query: tx}
+	scoped := PostgresStore{pool: s.pool, query: tx}
 	agent, err := scoped.getAgentForUpdate(ctx, workspaceID, agentID)
 	if err != nil {
 		return IMConnection{}, ManagedAgent{}, err

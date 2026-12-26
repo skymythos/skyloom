@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -38,6 +39,7 @@ func (s *MemoryStore) ParkSessionIdleWarm(
 	rec.SandboxID = params.SandboxID
 	res := params.Result
 	res.PendingInput = ""
+	res.PendingInputFiles = nil
 	res.TurnCount++
 	rec.Result = res
 	rec.DAGCheckpoint = make(map[string]dagengine.State)
@@ -143,8 +145,11 @@ func (s *MemoryStore) MarkSessionIdleCold(ctx context.Context, expected RunRecor
 	return cloneRunRecord(rec), true, nil
 }
 
-// AppendSessionTurn re-queues an idle_warm or idle_cold DomainSession with new user turn input.
 func (s *MemoryStore) AppendSessionTurn(ctx context.Context, workspaceID, runID, input string) (RunRecord, error) {
+	return s.AppendSessionTurnWithFiles(ctx, workspaceID, runID, input, nil)
+}
+
+func (s *MemoryStore) AppendSessionTurnWithFiles(ctx context.Context, workspaceID, runID, input string, files []WorkspaceInputFileRef) (RunRecord, error) {
 	if err := ctx.Err(); err != nil {
 		return RunRecord{}, err
 	}
@@ -167,6 +172,7 @@ func (s *MemoryStore) AppendSessionTurn(ctx context.Context, workspaceID, runID,
 	rec.WaitExpiresAt = nil
 	rec.WaitRevision++
 	rec.Result.PendingInput = input
+	rec.Result.PendingInputFiles = slices.Clone(files)
 	rec.DAGCheckpoint = make(map[string]dagengine.State)
 	rec.UpdatedAt = s.now().UTC()
 	s.runs[k] = rec

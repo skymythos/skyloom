@@ -21,6 +21,18 @@ func (p *ManagedCredentialProvider) Priority() int {
 
 func (p *ManagedCredentialProvider) ResolveAccount(ctx context.Context) (*credential.Account, error) {
 	if callCtx, ok := CallContextFromContext(ctx); ok {
+		if callCtx.IsBotIdentity() {
+			if strings.TrimSpace(callCtx.AppID) == "" || strings.TrimSpace(callCtx.TenantAccessToken) == "" {
+				return nil, &credential.BlockError{Provider: p.Name(), Reason: "managed bot connection is required"}
+			}
+			return &credential.Account{
+				AppID:               callCtx.AppID,
+				AppSecret:           credential.NoAppSecret,
+				Brand:               credential.Brand(callCtx.Provider),
+				DefaultAs:           credential.IdentityBot,
+				SupportedIdentities: credential.SupportsBot,
+			}, nil
+		}
 		if strings.TrimSpace(callCtx.AppID) == "" || strings.TrimSpace(callCtx.UserAccessToken) == "" {
 			return nil, &credential.BlockError{Provider: p.Name(), Reason: "managed user connection is required"}
 		}
@@ -43,7 +55,23 @@ func (p *ManagedCredentialProvider) ResolveAccount(ctx context.Context) (*creden
 
 func (p *ManagedCredentialProvider) ResolveToken(ctx context.Context, spec credential.TokenSpec) (*credential.Token, error) {
 	callCtx, ok := CallContextFromContext(ctx)
-	if !ok || strings.TrimSpace(callCtx.AppID) == "" || strings.TrimSpace(callCtx.UserAccessToken) == "" {
+	if !ok || strings.TrimSpace(callCtx.AppID) == "" {
+		return nil, &credential.BlockError{Provider: p.Name(), Reason: "managed connection is required"}
+	}
+	if callCtx.IsBotIdentity() {
+		if strings.TrimSpace(callCtx.TenantAccessToken) == "" {
+			return nil, &credential.BlockError{Provider: p.Name(), Reason: "managed bot connection is required"}
+		}
+		if spec.Type != credential.TokenTypeTAT {
+			return nil, &credential.BlockError{Provider: p.Name(), Reason: "only bot identity is supported"}
+		}
+		return &credential.Token{
+			Value:  managedTATSentinel,
+			Scopes: strings.Join(callCtx.AppTenantScopes, " "),
+			Source: p.Name(),
+		}, nil
+	}
+	if strings.TrimSpace(callCtx.UserAccessToken) == "" {
 		return nil, &credential.BlockError{Provider: p.Name(), Reason: "managed user connection is required"}
 	}
 	if spec.Type != credential.TokenTypeUAT {

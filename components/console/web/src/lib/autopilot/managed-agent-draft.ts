@@ -79,7 +79,7 @@ function parseMcpBindings(raw: unknown): AutopilotMCPBinding[] | undefined {
     if (!mcpId) continue;
     out.push({
       mcpId,
-      credentialMode: item.credentialMode === "obo" ? "obo" : "workspace",
+      credentialMode: item.credentialMode === "bot" ? "bot" : item.credentialMode === "obo" ? "obo" : "workspace",
       toolPolicies: parseToolPolicies(item.toolPolicies),
     });
   }

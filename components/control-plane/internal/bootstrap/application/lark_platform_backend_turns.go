@@ -106,7 +106,13 @@ func (backend *larkPlatformBackend) submitWorkspaceTurn(ctx context.Context, ses
 	if notice != "" {
 		return reply(session, notice), nil
 	}
-	accepted, err := backend.WorkspaceAgent.SubmitTurn(backend.withChannelBotName(ctx), principal, buildWorkspaceTurnRequest(session, input, retryID))
+	req := buildWorkspaceTurnRequest(session, input, retryID)
+	eventProvider := ""
+	if input.Event != nil {
+		eventProvider = input.Event.Provider
+	}
+	req.MCPSelection = integrations.AutoLarkSelectionForPlatformTurn(ctx, backend.WorkspaceAgent, principal, session.WorkspaceID, session.Provider, eventProvider, backend.External.config.Provider, session.Group, req.MCPSelection)
+	accepted, err := backend.WorkspaceAgent.SubmitTurn(backend.withChannelBotName(ctx), principal, req)
 	if err != nil {
 		if errors.Is(err, workspaceagent.ErrSandboxRecoveryRequired) {
 			return reply(session, "个人开发沙箱需要恢复或清理，请前往控制台个人沙箱设置处理。"), nil

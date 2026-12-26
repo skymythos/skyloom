@@ -486,3 +486,67 @@ func TestSessionProjectsAgentNameSummaryTraceAndUsage(t *testing.T) {
 		t.Fatalf("GetSession telemetry = %+v", got)
 	}
 }
+
+func TestSessionProjectsAndPersistsAssistantMessagesAcrossTurns(t *testing.T) {
+	store := autopilot.NewMemoryStore()
+	orch := newFakeOrch()
+	svc := &autopilot.Service{Store: store, Orch: orch}
+	owner := memberPrincipal("u-owner", "ws-1", iam.WorkspaceMember)
+
+	agent, err := svc.SaveAgent(t.Context(), owner, autopilot.ManagedAgent{
+		WorkspaceID: "ws-1", Name: "回复投影助手", Model: "claude-sonnet-4", SourceMode: autopilot.SourceModeDirect,
+	}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.PublishAgent(t.Context(), owner, "ws-1", agent.ID); err != nil {
+		t.Fatal(err)
+	}
+	sess, err := svc.CreateSession(t.Context(), "ws-1", agent.ID, "u-owner", autopilot.CreateSessionInput{
+		InitialMessage: "请仅回复 OK 两个字母",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec := orch.runs["ws-1:"+sess.ManagedRunID]
+	rec.State = managed.StateWaiting
+	rec.WaitKind = managed.WaitKindIdleWarm
+	rec.Result.TurnCount = 1
+	rec.Result.Nodes = map[string]managed.NodeResult{"agent": {OutputText: "OK"}}
+	orch.runs["ws-1:"+sess.ManagedRunID] = rec
+
+	got, events, err := svc.GetSession(t.Context(), "ws-1", sess.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != "idle_warm" || len(events) != 2 || events[0].Kind != "user.message" || events[1].Kind != "assistant.message" || events[1].Seq != 2 || !strings.Contains(string(events[1].Payload), `"text":"OK"`) {
+		t.Fatalf("turn 1 GetSession events = %+v, session = %+v", events, got)
+	}
+
+	if _, err := svc.PostSessionEvent(t.Context(), "ws-1", sess.ID, "u-owner", autopilot.PostEventInput{Type: "user.message", Text: "第二问"}); err != nil {
+		t.Fatal(err)
+	}
+	persisted, err := store.ListEvents(t.Context(), "ws-1", sess.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(persisted) != 3 || persisted[1].Kind != "assistant.message" || !strings.Contains(string(persisted[1].Payload), `"text":"OK"`) || persisted[2].Kind != "user.message" {
+		t.Fatalf("turn 1 assistant event was not persisted before turn 2: %+v", persisted)
+	}
+
+	rec = orch.runs["ws-1:"+sess.ManagedRunID]
+	rec.State = managed.StateWaiting
+	rec.WaitKind = managed.WaitKindIdleWarm
+	rec.Result.TurnCount = 2
+	rec.Result.Nodes = map[string]managed.NodeResult{"agent": {OutputText: "第二答"}}
+	orch.runs["ws-1:"+sess.ManagedRunID] = rec
+
+	_, events, err = svc.GetSession(t.Context(), "ws-1", sess.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 4 || events[0].Kind != "user.message" || events[1].Kind != "assistant.message" || events[2].Kind != "user.message" || events[3].Kind != "assistant.message" || events[3].Seq != 4 || !strings.Contains(string(events[3].Payload), `"text":"第二答"`) {
+		t.Fatalf("turn 2 GetSession events = %+v", events)
+	}
+}

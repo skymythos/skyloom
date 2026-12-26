@@ -39,7 +39,7 @@ Follow the correlated OpenTelemetry `Trace` (execution evidence) and `Span` tree
 Use these checks to investigate an unexpected result.
 
 - **Context Bloat**: If input tokens climb sharply across consecutive turns while outputs remain small, tighten named input bindings or switch from pasting raw files to scoped Knowledge retrieval.
-- **Repeated Gate Failures**: Multiple `Attempt` retries failing on the same deterministic Unit Gate error indicate a missing constraint or environment mismatch—step in via `Fusion Resume` with targeted guidance instead of looping blindly.
+- **Repeated Gate Failures**: Multiple `Attempt` retries failing on the same deterministic Unit Gate error indicate a missing constraint or environment mismatch—step in via `Targeted Resume` with targeted guidance instead of looping blindly.
 - **Missing costs.** Check the model’s pricing configuration first. Unknown cost does not mean a free call.
 - <Enterprise /> **Collection** shows connectivity and ingestion issues with OpenTelemetry Collector and GreptimeDB.
 

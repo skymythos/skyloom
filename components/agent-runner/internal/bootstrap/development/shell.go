@@ -37,5 +37,5 @@ func prepareDevelopmentShell(home string) (err error) {
 			return err
 		}
 	}
-	return root.WriteFile(".zshrc", []byte("# Fusion 开发机创建的空配置，可自由修改。\n"), 0o600)
+	return root.WriteFile(".zshrc", []byte("# SkyMythos 云电脑创建的空配置，可自由修改。\n"), 0o600)
 }

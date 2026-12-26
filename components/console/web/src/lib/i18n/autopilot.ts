@@ -203,6 +203,15 @@ export const autopilotMessages = {
   "autopilot.editor.mcpCredentialMode": { "zh-CN": "凭据模式", en: "Credential mode" },
   "autopilot.editor.credWorkspace": { "zh-CN": "工作区共享凭据 (workspace)", en: "Workspace Vault (workspace)" },
   "autopilot.editor.credOBO": { "zh-CN": "调用方委托令牌 (obo)", en: "Caller OBO Token (obo)" },
+  "autopilot.editor.credBot": { "zh-CN": "绑定机器人身份 (bot)", en: "Bound Bot App Identity (bot)" },
+  "autopilot.editor.larkBotCollabHint": {
+    "zh-CN": "该数字员工在对话、开放群与定时任务中统一使用所绑定飞书/Lark 机器人的应用身份。请确保已在开放平台开通对应应用权限并发布版本，且在目标文档、多维表格、知识库或日历中将该机器人添加为协作者。",
+    en: "This agent always uses its bound Feishu/Lark bot app identity across chats, open groups, and schedules. Enable required app permissions in the developer console, publish the app version, and add the bot as a collaborator on target docs, bases, wikis, or calendars.",
+  },
+  "autopilot.editor.larkBotBindingMissingHint": {
+    "zh-CN": "启用飞书/Lark MCP 需要先在接入渠道中为该数字员工绑定并启用专属飞书或 Lark 机器人。",
+    en: "Using Feishu/Lark MCP requires binding and enabling a dedicated Feishu or Lark bot for this agent first.",
+  },
   "autopilot.editor.policyAdd": { "zh-CN": "添加工具策略", en: "Add tool policy" },
   "autopilot.editor.policyTool": { "zh-CN": "工具名称", en: "Tool name" },
   "autopilot.editor.policyDecision": { "zh-CN": "审批策略", en: "Gate policy" },
