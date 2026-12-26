@@ -56,9 +56,13 @@ python3 scripts/formal/scripts/run_lean.py \
 
 ## 同步基线（sync_commit）
 
-- `sync_commit`: `40c0ed5d87299873c2900ac1a8053b3850e8a175`
+- `sync_commit`: `21115a0d97e62b4a32ad6ccab08337d8958a96b3`
 - 受保护源码与指纹校验清单见同目录 `manifest.json`，由 `python3 scripts/quality/check_formal_sync.py check` 在推送前强制核对。
 
 ### 2026-12-20 定时任务结果分拣收口至全局收件箱增量复验
 
 本次仅调整前端 `skybot-schedules-page.tsx` 与 `skybot-schedule-detail-panel.tsx`（移除页内重复的收件箱页签、将 `?view=triage` 重定向到全局收件箱并联动顶栏未读缓存失效），不改变控制面调度策略、认领锁或运行生命周期。已复跑本目录 TLA+/TLC 模型及全部 8 个负面变异体通过（`states=1353 distinct=462 depth=23 mutants=8/8`）；本机未安装 `lean`（`SchedulePolicyAlgebra.lean` 未改动），`run_lean.py` 本次未验证。
+
+### 2026-12-26 页头按钮尺寸对齐增量同步
+
+`21115a0d97e6` 仅将 `skybot-schedules-page.tsx` 页头创建按钮由 `size="sm"`（`size-3.5` 图标）对齐为默认尺寸（`size-4` 图标）以与 `新手引导` 等按钮保持一致，不涉及任何状态机或调度策略变更。

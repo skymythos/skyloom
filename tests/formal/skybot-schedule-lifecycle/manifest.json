@@ -1,6 +1,6 @@
 {
   "id": "skybot-schedule-lifecycle",
-  "sync_commit": "40c0ed5d87299873c2900ac1a8053b3850e8a175",
+  "sync_commit": "21115a0d97e62b4a32ad6ccab08337d8958a96b3",
   "specs": [
     {
       "engine": "tlc",
@@ -34,7 +34,7 @@
     "components/agent-runner/internal/workdir/project/thread_workspace_retention.go": "edec2761b85f3ddecea2a0c7afeaa90c9fc74e3d54c1bbcd5cb9a4e675a39915",
     "components/agent-runner/internal/workdir/project/thread_workspace_retention_test.go": "3bcee4ba12001e3032816cf0990de822c23706007715d5047397aeff7f8acad7",
     "components/console/web/src/components/skybot-schedule-detail-panel.tsx": "dbb918b6dc08b5f7ae85b7fdcbc6ff9c6e1e1660580344b54cebf239fc0742dd",
-    "components/console/web/src/pages/skybot-schedules-page.tsx": "149ab7a115fee4fd9349dc4e1740b8cd48152684ade9863d47e7c10b57519110",
+    "components/console/web/src/pages/skybot-schedules-page.tsx": "96de92593c8bde8940e411508ab8d6c3b1fd7a58a28fb6dcaf30f7af2bfc9085",
     "components/control-plane/internal/bootstrap/skybot/schedules.go": "ea7e4a0102811604f57487f8cc4bde95be1e725154c3c405e131dce2563eec7a",
     "components/control-plane/internal/bot/chat/migrations/052_skybot_schedules.sql": "dd1d47a96050c008b593b7baac850f0ada96233955681a697fc351b4035ec4b7",
     "components/control-plane/internal/bot/chat/migrations/057_skybot_schedule_run_recovery.sql": "5ced2edf98b3f1119fc6ef315eae000965e923315a91882fbd655ccebc3b4269",
