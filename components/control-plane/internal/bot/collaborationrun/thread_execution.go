@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
+	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -22,25 +25,44 @@ type ThreadExecution struct {
 	ID, RootID, OwnerUserID, WorkspaceID            string
 	ParentConversationID, SourceTurnID              string
 	ConversationID, TurnID, StartKey, RequestDigest string
+	WorkItemID                                      string
+	ExecutionGeneration                             uint64
+	RequirementsRevision                            uint64
 	Target                                          ExecutionTarget
 	State                                           ThreadExecutionState
 	Revision                                        int64
 	TerminalStatus                                  string
 	RawUsage                                        json.RawMessage
+	AcceptedAt                                      *time.Time
+	LastStage                                       string
+	LastError                                       string
+	FailureCount                                    int
+	NextObserveAt                                   *time.Time
+	CreatedAt                                       time.Time
 }
 
-const threadExecutionColumns = `id,root_id,owner_user_id,workspace_id,parent_conversation_id,source_turn_id,conversation_id,turn_id,target,start_key,request_digest,state,revision,terminal_status,raw_usage`
+func (e ThreadExecution) Accepted() bool {
+	return e.State == ThreadAccepted || e.AcceptedAt != nil
+}
+
+const threadExecutionColumns = `id,root_id,owner_user_id,workspace_id,parent_conversation_id,source_turn_id,conversation_id,turn_id,target,start_key,request_digest,work_item_id,execution_generation,requirements_revision,state,revision,terminal_status,raw_usage,accepted_at,last_stage,last_error,failure_count,next_observe_at,created_at`
 
 func scanThreadExecution(row pgx.Row) (ThreadExecution, error) {
 	var value ThreadExecution
 	var target []byte
-	err := row.Scan(&value.ID, &value.RootID, &value.OwnerUserID, &value.WorkspaceID, &value.ParentConversationID, &value.SourceTurnID, &value.ConversationID, &value.TurnID, &target, &value.StartKey, &value.RequestDigest, &value.State, &value.Revision, &value.TerminalStatus, &value.RawUsage)
+	var execGen, reqRev int64
+	err := row.Scan(&value.ID, &value.RootID, &value.OwnerUserID, &value.WorkspaceID, &value.ParentConversationID, &value.SourceTurnID, &value.ConversationID, &value.TurnID, &target, &value.StartKey, &value.RequestDigest, &value.WorkItemID, &execGen, &reqRev, &value.State, &value.Revision, &value.TerminalStatus, &value.RawUsage, &value.AcceptedAt, &value.LastStage, &value.LastError, &value.FailureCount, &value.NextObserveAt, &value.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return value, ErrNotFound
 	}
 	if err != nil {
 		return value, err
 	}
+	if execGen < 0 || reqRev < 0 {
+		return value, ErrExecutionUnverifiable
+	}
+	value.ExecutionGeneration = uint64(execGen)
+	value.RequirementsRevision = uint64(reqRev)
 	err = json.Unmarshal(target, &value.Target)
 	return value, err
 }
@@ -82,11 +104,23 @@ func (r *PostgresRepository) PendingThreadExecutions(ctx context.Context, after 
 	return values, rows.Err()
 }
 
+func validThreadWorkBinding(workItemID string, executionGeneration, requirementsRevision uint64) bool {
+	if workItemID == "" {
+		return executionGeneration == 0 && requirementsRevision == 0
+	}
+	return len(workItemID) <= 200 && strings.TrimSpace(workItemID) == workItemID && !strings.ContainsAny(workItemID, "\x00\r\n") &&
+		executionGeneration > 0 && executionGeneration <= math.MaxInt64 &&
+		requirementsRevision > 0 && requirementsRevision <= math.MaxInt64
+}
+
 func validThreadExecution(in ThreadExecution) bool {
 	for _, value := range []string{in.ID, in.RootID, in.OwnerUserID, in.WorkspaceID, in.ParentConversationID, in.SourceTurnID, in.ConversationID, in.TurnID, in.StartKey} {
 		if !validID(value) {
 			return false
 		}
+	}
+	if !validThreadWorkBinding(in.WorkItemID, in.ExecutionGeneration, in.RequirementsRevision) {
+		return false
 	}
 	return in.ConversationID != in.ParentConversationID && sha256Pattern.MatchString(in.RequestDigest) && validID(in.Target.ID) && in.Target.Generation > 0 && (in.Target.Kind == TargetDevelopmentEnvironment || in.Target.Kind == TargetPersonalMachine)
 }
@@ -142,7 +176,7 @@ func threadExecutionRoot(root Root, in ThreadExecution) error {
 }
 
 func sameThreadExecution(a, b ThreadExecution) bool {
-	return a.RootID == b.RootID && a.SourceTurnID == b.SourceTurnID && a.ConversationID == b.ConversationID && a.TurnID == b.TurnID && a.Target == b.Target && a.StartKey == b.StartKey && a.RequestDigest == b.RequestDigest
+	return a.RootID == b.RootID && a.SourceTurnID == b.SourceTurnID && a.ConversationID == b.ConversationID && a.TurnID == b.TurnID && a.Target == b.Target && a.StartKey == b.StartKey && a.RequestDigest == b.RequestDigest && a.WorkItemID == b.WorkItemID && a.ExecutionGeneration == b.ExecutionGeneration && a.RequirementsRevision == b.RequirementsRevision
 }
 
 func (r *PostgresRepository) admitThreadExecution(ctx context.Context, tx pgx.Tx, root Root, in ThreadExecution) error {
@@ -172,10 +206,111 @@ func (r *PostgresRepository) admitThreadExecution(ctx context.Context, tx pgx.Tx
 		return ErrTargetMismatch
 	}
 	raw, _ := json.Marshal(in.Target)
-	_, err = tx.Exec(ctx, `INSERT INTO collaboration_thread_executions(id,root_id,owner_user_id,workspace_id,parent_conversation_id,source_turn_id,conversation_id,turn_id,target,start_key,request_digest,state) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'dispatch_intent')`, in.ID, in.RootID, in.OwnerUserID, in.WorkspaceID, in.ParentConversationID, in.SourceTurnID, in.ConversationID, in.TurnID, raw, in.StartKey, in.RequestDigest)
+	_, err = tx.Exec(ctx, `INSERT INTO collaboration_thread_executions(id,root_id,owner_user_id,workspace_id,parent_conversation_id,source_turn_id,conversation_id,turn_id,target,start_key,request_digest,work_item_id,execution_generation,requirements_revision,state) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'dispatch_intent')`, in.ID, in.RootID, in.OwnerUserID, in.WorkspaceID, in.ParentConversationID, in.SourceTurnID, in.ConversationID, in.TurnID, raw, in.StartKey, in.RequestDigest, in.WorkItemID, in.ExecutionGeneration, in.RequirementsRevision)
 	if err != nil {
 		return err
 	}
 	_, err = tx.Exec(ctx, `UPDATE collaboration_roots SET active_count=active_count+1,thread_execution_count=thread_execution_count+1,revision=revision+1,updated_at=$2 WHERE id=$1`, root.ID, now)
 	return err
+}
+
+type ThreadMemberWaitState string
+
+const (
+	MemberWaitWaiting   ThreadMemberWaitState = "waiting"
+	MemberWaitResuming  ThreadMemberWaitState = "resuming"
+	MemberWaitResumed   ThreadMemberWaitState = "resumed"
+	MemberWaitExpired   ThreadMemberWaitState = "expired"
+	MemberWaitCancelled ThreadMemberWaitState = "cancelled"
+
+	DefaultMemberWaitTTL    = 2 * time.Hour
+	MaxMemberWaitNoProgress = 6
+)
+
+type ThreadMemberWait struct {
+	WaitID               string
+	ParentRootID         string
+	ThreadExecutionID    string
+	MemberRootID         string
+	ActivationID         string
+	OwnerUserID          string
+	WorkspaceID          string
+	ParentConversationID string
+	ConversationID       string
+	SourceTurnID         string
+	TurnID               string
+	WorkItemID           string
+	ExecutionGeneration  uint64
+	RequirementsRevision uint64
+	WaitRound            int
+	NoProgressWakes      int
+	WakeRevision         int
+	InvocationIDs        []string
+	ContinuationID       string
+	ResumeTurnID         string
+	ResumeExecutionID    string
+	State                ThreadMemberWaitState
+	LastError            string
+	DeadlineAt           time.Time
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+}
+
+type SettleYieldedThreadInput struct {
+	ParentRootIDVal      string
+	ThreadExecutionID    string
+	ExpectedRevision     int64
+	Usage                json.RawMessage
+	WaitID               string
+	MemberRootID         string
+	ActivationID         string
+	OwnerUserID          string
+	WorkspaceID          string
+	ParentConversationID string
+	ConversationID       string
+	SourceTurnID         string
+	TurnID               string
+	WorkItemID           string
+	ExecutionGeneration  uint64
+	RequirementsRevision uint64
+	InvocationIDs        []string
+	DeadlineAt           time.Time
+}
+
+type ThreadWaitConsumption struct {
+	DelegationID string
+	ResultSeq    string
+}
+
+type PrepareThreadWaitWakeInput struct {
+	WaitID         string
+	ContinuationID string
+	Consumptions   []ThreadWaitConsumption
+	HasProgress    bool
+}
+
+const threadMemberWaitColumns = `wait_id,parent_root_id,thread_execution_id,member_root_id,activation_id,owner_user_id,workspace_id,parent_conversation_id,conversation_id,source_turn_id,turn_id,work_item_id,execution_generation,requirements_revision,wait_round,no_progress_wakes,wake_revision,invocation_ids,continuation_id,resume_turn_id,resume_execution_id,state,last_error,deadline_at,created_at,updated_at`
+
+func scanThreadMemberWait(row pgx.Row) (ThreadMemberWait, error) {
+	var w ThreadMemberWait
+	var invRaw []byte
+	var execGen, reqRev int64
+	err := row.Scan(&w.WaitID, &w.ParentRootID, &w.ThreadExecutionID, &w.MemberRootID, &w.ActivationID, &w.OwnerUserID, &w.WorkspaceID, &w.ParentConversationID, &w.ConversationID, &w.SourceTurnID, &w.TurnID, &w.WorkItemID, &execGen, &reqRev, &w.WaitRound, &w.NoProgressWakes, &w.WakeRevision, &invRaw, &w.ContinuationID, &w.ResumeTurnID, &w.ResumeExecutionID, &w.State, &w.LastError, &w.DeadlineAt, &w.CreatedAt, &w.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return w, ErrNotFound
+	}
+	if err != nil {
+		return w, err
+	}
+	if execGen < 0 || reqRev < 0 {
+		return w, ErrExecutionUnverifiable
+	}
+	w.ExecutionGeneration = uint64(execGen)
+	w.RequirementsRevision = uint64(reqRev)
+	if len(invRaw) > 0 {
+		if err = json.Unmarshal(invRaw, &w.InvocationIDs); err != nil {
+			return w, err
+		}
+	}
+	return w, nil
 }

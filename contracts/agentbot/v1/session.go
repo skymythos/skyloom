@@ -207,24 +207,25 @@ func (credential GitCredential) RedactionValues() []string {
 
 type RunRequest struct {
 	// LocalCLI 仅供个人机器成员执行使用，平台 ACP 会话拒绝此分支。
-	LocalCLI          *executionmanifest.LocalCLISelection `json:"localCli,omitempty"`
-	MemberID          string                               `json:"memberId,omitempty"`
-	RuntimeGeneration uint64                               `json:"runtimeGeneration"`
-	WorkspaceID       string                               `json:"workspaceId"`
-	ConversationID    string                               `json:"conversationId"`
-	TurnID            string                               `json:"turnId"`
+	LocalCLI           *executionmanifest.LocalCLISelection `json:"localCli,omitempty"`
+	MemberID           string                               `json:"memberId,omitempty"`
+	RuntimeGeneration  uint64                               `json:"runtimeGeneration"`
+	WorkspaceID        string                               `json:"workspaceId"`
+	ConversationID     string                               `json:"conversationId"`
+	TurnID             string                               `json:"turnId"`
 	RuntimeID          string                               `json:"runtimeId"`
 	Model              Model                                `json:"model"`
 	SmartApprovalModel *Model                               `json:"smartApprovalModel,omitempty"`
 	Prompt             string                               `json:"prompt"`
-	Context           string                               `json:"context,omitempty"`
+	Context            string                               `json:"context,omitempty"`
 	// ProjectCoordinator 由 Runner 在准入时从项目主会话绑定重新计算；
 	// true 收紧本机执行/写工具，任务通过持久 Thread 派发，不能由客户端声明角色。
 	ProjectCoordinator bool `json:"projectCoordinator,omitempty"`
 	// ThreadExecution 由 Runner 从持久 Conversation.ThreadID 与原始 Thread.kind 重算；
 	// 控制面直连仅透传 Runner 只读能力，不接受客户端自报角色。仅执行 Thread 的原生请求
 	// 可在同一 Turn 内有界自检，不授予额外权限或跨进程恢复能力。
-	ThreadExecution bool `json:"threadExecution,omitempty"`
+	ThreadExecution   bool `json:"threadExecution,omitempty"`
+	MemberWaitEnabled bool `json:"memberWaitEnabled,omitempty"`
 	// InitialContext contains bounded historical reference data for the first
 	// native session only. It must never trigger replay of previous turns.
 	InitialContext string `json:"initialContext,omitempty"`

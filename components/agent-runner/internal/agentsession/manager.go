@@ -95,6 +95,7 @@ type Config struct {
 	QwenSubscriptionCommand []string
 	Questions               QuestionStore
 	QuestionTimeout         time.Duration
+	PrepareThreadMemberWait func(context.Context, string, string, string, string, int) (projectapi.ThreadMemberWait, bool, error)
 
 	NativeCommands        map[string]string
 	CodexModelCatalogPath string

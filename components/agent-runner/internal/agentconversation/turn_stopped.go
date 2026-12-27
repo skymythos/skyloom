@@ -42,7 +42,7 @@ func (s *Server) terminalTurn(ctx context.Context, request api.Request) (api.Tur
 		return api.Turn{}, err
 	}
 	switch turn.Status {
-	case "succeeded", "failed", "canceled":
+	case "succeeded", "failed", "canceled", "yielded":
 		return turn, tx.Commit()
 	default:
 		return api.Turn{}, ErrConflict

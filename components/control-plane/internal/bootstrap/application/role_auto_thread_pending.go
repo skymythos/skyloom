@@ -15,6 +15,10 @@ func (a *roleAutoRuntime) pendingNativeThreadWork(ctx context.Context, p identit
 	if parent.ProjectID == "" || parent.ThreadID != "" {
 		return false, nil
 	}
+	waiting, err := a.repo.HasOpenThreadMemberWaits(ctx, root.ID)
+	if err != nil || waiting {
+		return waiting, err
+	}
 	chat, ok := a.conversations.(threadMainConversations)
 	if !ok || a.ack == nil {
 		return false, collaborationrun.ErrAuthorityDependency

@@ -290,6 +290,12 @@ func (r *LocalConversationRepository) GetThreadTurnExecution(ctx context.Context
 	return execution, err
 }
 
+func (r *LocalConversationRepository) FindThreadTurnExecutionAcceptance(ctx context.Context, user, workspace, key string) (api.Acceptance, error) {
+	var acceptance api.Acceptance
+	err := r.call(ctx, user, api.Request{Operation: "find", WorkspaceID: workspace, IdempotencyKey: key}, &acceptance)
+	return acceptance, err
+}
+
 // dispatchDependenciesReady 只在提交副作用前核验当前上游；已受理的下游由原幂等键对账，不自动重放。
 func (a *Application) dispatchDependenciesReady(ctx context.Context, p iam.Principal, record *dispatchRecord) (bool, error) {
 	o := &record.Operation

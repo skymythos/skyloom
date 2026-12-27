@@ -9,7 +9,29 @@ const (
 	OperationThreadPassResumeClaim = "thread.pass.resume.claim"
 	// OperationThreadPassResumeStart 携带新鲜短租约执行凭据恢复运行指定 Thread Pass。
 	OperationThreadPassResumeStart = "thread.pass.resume.start"
+	OperationThreadWaitGet         = "thread.wait.get"
 )
+
+type ThreadMemberWait struct {
+	WaitID               string    `json:"waitId"`
+	TurnID               string    `json:"turnId"`
+	ConversationID       string    `json:"conversationId"`
+	WorkspaceID          string    `json:"workspaceId"`
+	ThreadSourceTurnID   string    `json:"threadSourceTurnId,omitempty"`
+	WorkItemID           string    `json:"workItemId,omitempty"`
+	ExecutionGeneration  uint64    `json:"executionGeneration,omitempty"`
+	RequirementsRevision uint64    `json:"requirementsRevision,omitempty"`
+	InvocationIDs        []string  `json:"invocationIds"`
+	SatisfiedIDs         []string  `json:"satisfiedIds,omitempty"`
+	Policy               string    `json:"policy"`
+	CheckpointPass       int       `json:"checkpointPass"`
+	NativeSessionID      string    `json:"nativeSessionId,omitempty"`
+	ResumeTurnID         string    `json:"resumeTurnId,omitempty"`
+	State                string    `json:"state"`
+	Ready                bool      `json:"ready"`
+	CreatedAt            time.Time `json:"createdAt"`
+	UpdatedAt            time.Time `json:"updatedAt"`
+}
 
 // ThreadPassState 记录 Project Execution Thread 单轮内多 Pass 自检的持久检查点。
 type ThreadPassState struct {

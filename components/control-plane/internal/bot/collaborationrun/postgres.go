@@ -602,7 +602,7 @@ func addEvent(ctx context.Context, q queryer, rootID, delegationID, key, eventTy
 func finalizeIfDrained(ctx context.Context, tx pgx.Tx, rootID string, now time.Time) error {
 	var state string
 	err := tx.QueryRow(ctx, `UPDATE collaboration_roots SET state = CASE stop_kind WHEN 'expire' THEN 'expired' ELSE 'cancelled' END,
-        terminal_at = $2, revision = revision + 1, updated_at = $2 WHERE id = $1 AND state = 'cancelling' AND active_count = 0 AND NOT EXISTS (SELECT 1 FROM collaboration_coordinator_activations a WHERE a.root_id=$1 AND a.state <> 'terminal') RETURNING state`, rootID, now).Scan(&state)
+        terminal_at = $2, revision = revision + 1, updated_at = $2 WHERE id = $1 AND state = 'cancelling' AND active_count = 0 AND NOT EXISTS (SELECT 1 FROM collaboration_coordinator_activations a WHERE a.root_id=$1 AND a.state <> 'terminal') AND NOT EXISTS (SELECT 1 FROM collaboration_thread_member_waits w WHERE (w.parent_root_id=$1 OR w.member_root_id=$1) AND w.state IN ('waiting','resuming')) RETURNING state`, rootID, now).Scan(&state)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -615,11 +615,6 @@ func finalizeIfDrained(ctx context.Context, tx pgx.Tx, rootID string, now time.T
 	return addEvent(ctx, tx, rootID, "", "root.terminal", "root.terminal", rootStateEvent{State: state}, now)
 }
 
-// RequestStop stops a root. It is idempotent, abandons every never-dispatched
-// row immediately, marks running rows for cancellation and suppresses pending
-// continuations. The root only becomes terminal once every slot is really
-// freed by real terminal evidence. An expire request is honored only if the
-// trusted clock, read after the lock, has reached the frozen deadline.
 func (r *PostgresRepository) RequestStop(ctx context.Context, rootID string, kind StopKind, reason string) (Root, bool, error) {
 	var out Root
 	var changed bool
@@ -649,7 +644,7 @@ func (r *PostgresRepository) RequestStop(ctx context.Context, rootID string, kin
             terminal_at = $2, lease_owner = '', last_error = 'root_stopped', updated_at = $2 WHERE root_id = $1 AND state = 'admitted'`, rootID, now); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE collaboration_delegations SET cancel_requested_at = $2, lease_until = $2, updated_at = $2
+		if _, err := tx.Exec(ctx, `UPDATE collaboration_delegations SET cancel_requested_at = $2, lease_until = $2, next_observe_at = $2, updated_at = $2
             WHERE root_id = $1 AND slot_held AND cancel_requested_at IS NULL`, rootID, now); err != nil {
 			return err
 		}
@@ -670,6 +665,9 @@ func (r *PostgresRepository) RequestStop(ctx context.Context, rootID string, kin
 			return err
 		}
 		if err := requestThreadExecutionStops(ctx, tx, rootID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE collaboration_thread_member_waits SET state='cancelled',last_error='root_stopped',updated_at=$2 WHERE (parent_root_id=$1 OR member_root_id=$1) AND state='waiting'`, rootID, now); err != nil {
 			return err
 		}
 		if err := addEvent(ctx, tx, rootID, "", "root.stopping", "root.stopping", rootStoppingEvent{Kind: string(kind), Reason: reason}, now); err != nil {
@@ -746,7 +744,8 @@ func (r *PostgresRepository) FinishRoot(ctx context.Context, rootID string, outc
 		if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM collaboration_continuations WHERE root_id = $1 AND state = 'submitting')
             + (SELECT count(*) FROM collaboration_coordinator_activations WHERE root_id=$1 AND state <> 'terminal')
             + (SELECT count(*) FROM collaboration_enrollment_intents WHERE root_id=$1 AND (state IN ('preparing','prepared') OR (state='joined' AND dispatch_state='pending')))
-            + (SELECT count(*) FROM collaboration_work_notices WHERE root_id=$1 AND state='pending')`, rootID).Scan(&pending); err != nil {
+            + (SELECT count(*) FROM collaboration_work_notices WHERE root_id=$1 AND state='pending')
+            + (SELECT count(*) FROM collaboration_thread_member_waits WHERE (parent_root_id=$1 OR member_root_id=$1) AND state IN ('waiting','resuming'))`, rootID).Scan(&pending); err != nil {
 			return err
 		}
 		if pending > 0 {

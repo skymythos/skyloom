@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bootstrap/chatbridge"
 	"strings"
@@ -83,6 +84,15 @@ func (a *roleAutoRuntime) handleNativeBatch(ctx context.Context, p identity.Prin
 	if root.ContractVersion != collaborationrun.ContractFusionBot {
 		return false, nil
 	}
+	if a.reconciler != nil && len(batch.Receipts) > 0 {
+		ids := make([]string, 0, len(batch.Receipts))
+		for _, receipt := range batch.Receipts {
+			if receipt.InvocationID != "" {
+				ids = append(ids, receipt.InvocationID)
+			}
+		}
+		a.reconciler.ObserveDelegations(ctx, root.ID, ids)
+	}
 	if err := a.advanceNativeMain(ctx, root); err != nil {
 		return true, err
 	}
@@ -92,6 +102,10 @@ func (a *roleAutoRuntime) handleNativeBatch(ctx context.Context, p identity.Prin
 	}
 	if parent.State != "terminal" && parent.ContinuationID != batch.ID {
 		return true, nil
+	}
+	handled, err := a.gateMemberWaitBatch(ctx, p, root, batch)
+	if handled || err != nil {
+		return true, err
 	}
 	ids := make([]string, 0, len(batch.Receipts))
 	for _, receipt := range batch.Receipts {
@@ -128,7 +142,7 @@ func (a *roleAutoRuntime) startNativeContinuation(ctx context.Context, _ identit
 	if accepted.Turn.ID != turnID || accepted.Conversation.ID != root.ConversationID || accepted.Conversation.UserID != root.OwnerUserID {
 		return collaborationrun.ErrExecutionUnverifiable
 	}
-	return nil
+	return a.repo.MarkWaitResumeAccepted(ctx, parent, accepted.Turn.ID)
 }
 
 func (a *roleAutoRuntime) reconcileNativeRoots(ctx context.Context) error {
@@ -176,10 +190,10 @@ func (a *roleAutoRuntime) advanceNativeMain(ctx context.Context, root collaborat
 		return nil
 	}
 	if root.State == collaborationrun.RootCancelling {
-		// root关闭后不能留下可继续准入的派发意图；清理错误也不能阻止真实运行中的Main收到取消。
+		childErr := a.repo.StopChildMemberRoots(ctx, root.ID, "parent_root_stopped")
 		stopErr := a.cancelStoppedRootProjectDispatches(ctx, root)
-		if stopErr != nil {
-			return errors.Join(stopErr, a.stopNativeCoordinatorWithoutFinalizing(ctx, root, parent))
+		if stopErr != nil || childErr != nil {
+			return errors.Join(childErr, stopErr, a.stopNativeCoordinatorWithoutFinalizing(ctx, root, parent))
 		}
 		return a.reclaimNativeCoordinator(ctx, root, parent)
 	}
@@ -215,9 +229,12 @@ func (a *roleAutoRuntime) advanceNativeMain(ctx context.Context, root collaborat
 	if err = a.confirmObservedNativeContinuation(ctx, p, root, parent, chat); err != nil {
 		return err
 	}
-	terminal := turn.Status == workspaceagent.TurnSucceeded || turn.Status == workspaceagent.TurnCanceled || turn.Status == workspaceagent.TurnFailed
+	terminal := turn.Status == workspaceagent.TurnSucceeded || turn.Status == workspaceagent.TurnCanceled || turn.Status == workspaceagent.TurnFailed || turn.Status == workspaceagent.TurnYielded
 	if !terminal {
 		return nil
+	}
+	if turn.Status == workspaceagent.TurnYielded {
+		return a.completeYieldedNativeCoordinator(ctx, root, parent, *turn)
 	}
 	if parent.State != "terminal" {
 		if err = a.waitNativeMainStopped(ctx, root, parent, *turn); err != nil {
@@ -280,4 +297,141 @@ func (a *roleAutoRuntime) advanceNativeMain(ctx context.Context, root collaborat
 		return nil
 	}
 	return err
+}
+
+func (a *roleAutoRuntime) completeYieldedNativeCoordinator(ctx context.Context, root collaborationrun.Root, parent collaborationrun.CoordinatorActivation, turn workspaceagent.Turn) error {
+	if parent.State == "terminal" {
+		return nil
+	}
+	if err := a.waitNativeMainStopped(ctx, root, parent, turn); err != nil {
+		return err
+	}
+	inspector, ok := a.ack.(interface {
+		GetThreadMemberWait(context.Context, string, string, string, string) (api.ThreadMemberWait, error)
+	})
+	if !ok {
+		return collaborationrun.ErrAuthorityDependency
+	}
+	wait, err := inspector.GetThreadMemberWait(ctx, root.OwnerUserID, root.WorkspaceID, root.ConversationID, turn.ID)
+	if err != nil {
+		return err
+	}
+	err = a.repo.EnsureMemberRootYieldWait(ctx, collaborationrun.SettleYieldedThreadInput{
+		WaitID: wait.WaitID, MemberRootID: root.ID, ActivationID: parent.ID,
+		OwnerUserID: root.OwnerUserID, WorkspaceID: root.WorkspaceID,
+		ConversationID: root.ConversationID, SourceTurnID: wait.ThreadSourceTurnID, TurnID: turn.ID,
+		WorkItemID: wait.WorkItemID, ExecutionGeneration: wait.ExecutionGeneration,
+		RequirementsRevision: wait.RequirementsRevision, InvocationIDs: wait.InvocationIDs,
+	})
+	if err != nil {
+		return err
+	}
+	return a.repo.CompleteCoordinator(ctx, parent.ID)
+}
+
+func (a *roleAutoRuntime) gateMemberWaitBatch(ctx context.Context, p identity.Principal, root collaborationrun.Root, batch api.CollaborationBatch) (bool, error) {
+	wait, err := a.repo.OpenMemberRootWait(ctx, root.ID)
+	if errors.Is(err, collaborationrun.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return true, err
+	}
+	if stop, gateErr := a.preflightMemberWaitWake(ctx, p, root, wait, batch); stop || gateErr != nil {
+		return true, gateErr
+	}
+	refs := make([]collaborationrun.WaitReceiptRef, 0, len(batch.Receipts))
+	for _, r := range batch.Receipts {
+		refs = append(refs, collaborationrun.WaitReceiptRef{InvocationID: r.InvocationID, Status: r.Status})
+	}
+	return a.repo.GateMemberWaitWake(ctx, root.ID, wait, batch.ID, refs)
+}
+
+func (a *roleAutoRuntime) preflightMemberWaitWake(ctx context.Context, p identity.Principal, root collaborationrun.Root, wait collaborationrun.ThreadMemberWait, batch api.CollaborationBatch) (bool, error) {
+	if err := a.settleWaitExecutionIfPending(ctx, wait.ThreadExecutionID); err != nil {
+		return true, err
+	}
+	if wait.ParentRootID != "" {
+		if stop, err := a.checkWaitParentRoot(ctx, root, wait); stop || err != nil {
+			return true, err
+		}
+	}
+	if wait.WorkItemID != "" {
+		return a.checkWaitWorkVersion(ctx, p, root, wait, batch)
+	}
+	return false, nil
+}
+
+func (a *roleAutoRuntime) settleWaitExecutionIfPending(ctx context.Context, execID string) error {
+	if execID == "" {
+		return nil
+	}
+	exec, err := a.repo.ThreadExecution(ctx, execID)
+	if errors.Is(err, collaborationrun.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if exec.State == collaborationrun.ThreadTerminal {
+		return nil
+	}
+	return a.advanceThreadExecution(ctx, exec)
+}
+
+func (a *roleAutoRuntime) checkWaitParentRoot(ctx context.Context, memberRoot collaborationrun.Root, wait collaborationrun.ThreadMemberWait) (bool, error) {
+	parentRoot, err := a.repo.GetRoot(ctx, wait.ParentRootID)
+	if err != nil {
+		return true, err
+	}
+	if parentRoot.State != collaborationrun.RootActive {
+		_, _, stopErr := a.repo.RequestStop(ctx, memberRoot.ID, collaborationrun.StopCancel, "parent_root_stopped")
+		return true, stopErr
+	}
+	verdict, err := a.authority.CheckAuthority(ctx, parentRoot)
+	if err != nil {
+		return true, err
+	}
+	if !verdict.Valid {
+		_, _, stopErr := a.repo.RequestStop(ctx, memberRoot.ID, collaborationrun.StopRevoke, "parent_authority_revoked")
+		return true, stopErr
+	}
+	return false, nil
+}
+
+func (a *roleAutoRuntime) checkWaitWorkVersion(ctx context.Context, p identity.Principal, root collaborationrun.Root, wait collaborationrun.ThreadMemberWait, batch api.CollaborationBatch) (bool, error) {
+	chat, ok := a.conversations.(threadMainConversations)
+	if !ok {
+		return false, nil
+	}
+	detail, err := chat.GetConversation(ctx, p, root.WorkspaceID, root.ConversationID)
+	if err != nil {
+		return true, err
+	}
+	if detail.Conversation.ProjectID == "" {
+		return false, nil
+	}
+	raw, err := chat.ProjectOperation(ctx, p, api.Request{Operation: "project.thread.get", WorkspaceID: root.WorkspaceID, ProjectID: detail.Conversation.ProjectID, ConversationID: root.ConversationID})
+	if err != nil {
+		return true, err
+	}
+	var thread api.Thread
+	if json.Unmarshal(raw, &thread) != nil {
+		return true, collaborationrun.ErrExecutionUnverifiable
+	}
+	if thread.WorkItemID == wait.WorkItemID && thread.ExecutionGeneration == wait.ExecutionGeneration && thread.RequirementsRevision == wait.RequirementsRevision {
+		return false, nil
+	}
+	return true, a.acknowledgeSupersededWait(ctx, p, wait, batch)
+}
+
+func (a *roleAutoRuntime) acknowledgeSupersededWait(ctx context.Context, p identity.Principal, wait collaborationrun.ThreadMemberWait, batch api.CollaborationBatch) error {
+	if err := a.repo.CancelThreadWaitByID(ctx, wait.WaitID, "work_version_superseded"); err != nil {
+		return err
+	}
+	ids := make([]string, 0, len(batch.Receipts))
+	for _, r := range batch.Receipts {
+		ids = append(ids, r.ID)
+	}
+	return a.ack.AcknowledgeCollaboration(ctx, p.SubjectID, batch.WorkspaceID, batch.ConversationID, api.CollaborationAcknowledgement{BatchID: batch.ID, ReceiverID: "wait-superseded-" + wait.WaitID, ReceiptIDs: ids})
 }

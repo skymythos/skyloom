@@ -13,6 +13,11 @@ import (
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
 )
 
+const (
+	TurnYielded      TurnStatus = "yielded"
+	EventTurnYielded EventType  = "turn.yielded"
+)
+
 func (r *LocalConversationRepository) listPGConversations(ctx context.Context, user, ws string) ([]Conversation, error) {
 	records, err := r.pgAuthority.ListConversations(ctx, user, ws)
 	if err != nil {
@@ -164,6 +169,8 @@ func normalizePGListTurnStatus(status string) string {
 		return string(TurnCanceled)
 	case "cancel_requested":
 		return "cancel_requested"
+	case "yielded":
+		return string(TurnYielded)
 	case "running":
 		return string(TurnRunning)
 	case "queued":

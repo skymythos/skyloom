@@ -40,6 +40,9 @@ func (c *threadMainCatalog) GetConversation(_ context.Context, p identity.Princi
 	}
 	return workspaceagent.ConversationDetail{}, workspaceagent.ErrNotFound
 }
+func (c *threadMainCatalog) GetConversationEvidence(ctx context.Context, p identity.Principal, ws, id string) (workspaceagent.ConversationDetail, error) {
+	return c.GetConversation(ctx, p, ws, id)
+}
 func (c *threadMainCatalog) ListConversations(context.Context, identity.Principal, string, workspaceagent.ConversationType) ([]workspaceagent.Conversation, error) {
 	return nil, nil
 }

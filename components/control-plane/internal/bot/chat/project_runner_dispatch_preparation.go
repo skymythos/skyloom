@@ -225,7 +225,7 @@ func (a *Application) submitRunnerDispatch(ctx context.Context, p iam.Principal,
 	if len(child.Turns) > 0 {
 		submission.ModelRef = nil
 	}
-	ctx = context.WithValue(ctx, dispatchTurnBindingKey{}, dispatchTurnBinding{request.WorkItemID, request.OperationRevision})
+	ctx = context.WithValue(ctx, dispatchTurnBindingKey{}, dispatchTurnBinding{request.WorkItemID, request.OperationRevision, thread.ExecutionGeneration, thread.RequirementsRevision})
 	ctx = context.WithValue(ctx, runnerDispatchClaimKey{}, preparation.Claim)
 	ctx = withThreadSourceMessage(ctx, r.SourceMessageID)
 	_, err = a.SubmitTurn(ctx, p, submission)

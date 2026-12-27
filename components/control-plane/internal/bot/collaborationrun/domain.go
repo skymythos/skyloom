@@ -389,6 +389,8 @@ type Delegation struct {
 	Fence               int64
 	LeaseOwner          string
 	LeaseUntil          time.Time
+	NextObserveAt       *time.Time
+	ObservePolls        int
 	ExecutionID         string
 	CompletionID        string
 	WaitSeq             int

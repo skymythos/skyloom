@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/agentconversation/threadpolicy"
+	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/agentconversation/threadwait"
 	native "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
 )
@@ -169,6 +170,16 @@ func threadRequiredSettled(ctx context.Context, q queryer, th api.Thread) error 
 	queued, running, failed, cancelled := threadTurnCounts(turns)
 	if len(turns) == 0 || queued+running+failed+cancelled+unknownThreadTurns(turns) > 0 {
 		return ErrConflict
+	}
+	if turns[len(turns)-1].Status == "yielded" {
+		return ErrActive
+	}
+	openWait, err := threadwait.HasOpenForGenerationTx(ctx, q, th.ID, th.ExecutionGeneration)
+	if err != nil {
+		return err
+	}
+	if openWait {
+		return ErrActive
 	}
 	o := &api.ThreadOverview{}
 	if err = applyThreadWait(ctx, q, th, o); err != nil {

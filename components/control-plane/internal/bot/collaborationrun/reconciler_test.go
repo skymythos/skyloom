@@ -1,10 +1,13 @@
 package collaborationrun
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"testing"
 	"time"
+
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 )
 
 const testPoll = 10 * time.Second
@@ -392,5 +395,76 @@ func TestDelegationClaimsAreDisjointUnderConcurrency(t *testing.T) {
 	}
 	if len(seen) != 6 {
 		t.Fatalf("claimed %d of 6", len(seen))
+	}
+}
+
+func TestDispatchHandsOffToShortObservationWhileProtectingInFlightStart(t *testing.T) {
+	h := newHarness(t)
+	root := h.openRoot("conv-observe", "turn-1")
+	control := &fakeControl{caps: ExecutionCapabilities{CanLookup: true}, observe: observation(PhaseRunning, nil)}
+	r, err := NewReconciler(ReconcilerConfig{
+		Repository: h.repo, Control: control, Submitter: &fakeSubmitter{}, Checker: h.checker,
+		Owner: "recon-obs", LeaseTTL: testLease, PollInterval: time.Second, MaxPollInterval: 5 * time.Second,
+		AuthorityInterval: time.Minute, BatchSize: 50,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var startChecks int
+	req := DispatchRequest{RootID: root.ID, DelegationID: "inv-obs", CoordinatorID: root.CoordinatorID, TargetSessionID: "sess-a", Instruction: "run task"}
+	d, err := h.svc.Dispatch(h.ctx, h.principal, req, starterFunc(func(ctx context.Context, _ identity.Principal, _ DispatchExecution) (ExecutionObservation, error) {
+		inFlight := r.ObserveDelegations(ctx, root.ID, []string{"inv-obs"})
+		startChecks = inFlight.ClaimedDelegations
+		if rep := h.run(r); rep.ClaimedDelegations != 0 {
+			t.Errorf("in-flight Start must stay fenced by dispatch lease: %+v", rep)
+		}
+		return ExecutionObservation{Phase: PhaseRunning, ExecutionID: "exec-inv-obs"}, nil
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if startChecks != 0 {
+		t.Fatalf("ObserveDelegations preempted in-flight Start: %d", startChecks)
+	}
+	if d.State != DelegationAccepted || d.NextObserveAt == nil {
+		t.Fatalf("accepted delegation missing next_observe_at: %+v", d)
+	}
+	if rep := h.run(r); rep.ClaimedDelegations != 0 {
+		t.Fatalf("first observation ran before InitialObserveDelay: %+v", rep)
+	}
+	h.clock.Advance(InitialObserveDelay + 100*time.Millisecond)
+	if rep := h.run(r); rep.ClaimedDelegations != 1 {
+		t.Fatalf("expected observation after 1s without waiting for 2m lease: %+v", rep)
+	}
+	if got := h.delegation(d.ID); got.ObservePolls != 1 {
+		t.Fatalf("expected observe_polls=1, got %+v", got)
+	}
+	h.clock.Advance(1500 * time.Millisecond)
+	if rep := h.run(r); rep.ClaimedDelegations != 0 {
+		t.Fatalf("expected 2s backoff after first poll: %+v", rep)
+	}
+	h.clock.Advance(600 * time.Millisecond)
+	if rep := h.run(r); rep.ClaimedDelegations != 1 {
+		t.Fatalf("expected second observation at 2s backoff: %+v", rep)
+	}
+	if got := h.delegation(d.ID); got.ObservePolls != 2 {
+		t.Fatalf("expected observe_polls=2, got %+v", got)
+	}
+	h.clock.Advance(4 * time.Second)
+	if rep := h.run(r); rep.ClaimedDelegations != 0 {
+		t.Fatalf("expected 5s backoff after second poll: %+v", rep)
+	}
+	control.observe = func(ExecutionRef) (ExecutionObservation, error) {
+		return ExecutionObservation{
+			Phase: PhaseTerminal, ExecutionID: "exec-inv-obs",
+			Terminal: &TerminalEvidence{CompletionID: "c-obs", State: DelegationSucceeded, Usage: knownUsage(5, 5)},
+		}, nil
+	}
+	obsReport := r.ObserveDelegations(h.ctx, root.ID, []string{"inv-obs"})
+	if obsReport.ClaimedDelegations != 1 || obsReport.Completed != 1 {
+		t.Fatalf("expected immediate settlement on receipt poke: %+v", obsReport)
+	}
+	if got := h.delegation(d.ID); got.State != DelegationSucceeded || got.SlotHeld {
+		t.Fatalf("expected terminal succeeded without waiting for lease/backoff: %+v", got)
 	}
 }

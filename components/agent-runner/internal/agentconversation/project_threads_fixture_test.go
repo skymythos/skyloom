@@ -32,6 +32,10 @@ func (e projectThreadFixtureExecutor) Run(ctx context.Context, request native.Ru
 			return err
 		}
 	}
+	if strings.Contains(request.Prompt, "[thread-work:fail]") {
+		cost := 0.02
+		return emit(native.Event{Sequence: 1, Kind: "failed", ErrorCode: "thread_blocked", Text: "fixture execution failed: " + request.TurnID, InputTokens: 9, OutputTokens: 3, ReportedCostUSD: &cost})
+	}
 	cost := 0.04
 	return emit(native.Event{Sequence: 1, Kind: "completed", Text: "fixture execution completed: " + request.TurnID, InputTokens: 13, OutputTokens: 5, ReportedCostUSD: &cost})
 }

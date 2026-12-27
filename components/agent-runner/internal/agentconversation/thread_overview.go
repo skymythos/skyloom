@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/agentconversation/threadwait"
 	native "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
 )
@@ -34,10 +35,21 @@ func (s *Store) projectThreadOverview(ctx context.Context, q queryer, th *api.Th
 	if o.BoardColumn == "blocked" {
 		o.Blocker = &api.ThreadBlocker{Code: o.ExecutionState, Reason: "执行结果需要核对", Owner: "main_agent", NextAction: "检查执行证据并安排后续处理"}
 	}
-	if err = applyThreadDelivery(ctx, q, *th, o, running+queued+failed+cancelled+unknown); err != nil {
+	waitingMembers, err := threadwait.HasOpenForGenerationTx(ctx, q, th.ID, th.ExecutionGeneration)
+	if err != nil {
+		return err
+	}
+	unsettled := running + queued + failed + cancelled + unknown
+	if waitingMembers || (len(turns) > 0 && turns[len(turns)-1].Status == "yielded") {
+		unsettled++
+	}
+	if err = applyThreadDelivery(ctx, q, *th, o, unsettled); err != nil {
 		return err
 	}
 	if err = applyThreadWait(ctx, q, *th, o); err != nil {
+		return err
+	}
+	if _, err = threadwait.ApplyOverviewWaitTx(ctx, q, *th, turns, o); err != nil {
 		return err
 	}
 	if th.State == api.ThreadFailed {
@@ -231,7 +243,7 @@ func unknownThreadTurns(turns []api.Turn) int {
 	count := 0
 	for _, turn := range turns {
 		switch turn.Status {
-		case "queued", "running", "succeeded", "failed", "canceled":
+		case "queued", "running", "succeeded", "failed", "canceled", "yielded":
 		default:
 			count++
 		}

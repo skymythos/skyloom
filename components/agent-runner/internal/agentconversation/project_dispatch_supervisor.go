@@ -8,6 +8,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/agentconversation/threadwait"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/execution/projectdispatch"
 )
@@ -267,12 +268,15 @@ func buildUpstreamDelivery(dep api.WorkItemDependency, upThread api.Thread) api.
 }
 
 func (s *Server) settleLocalDispatch(ctx context.Context, v *api.ProjectDispatchRecord) error {
-	turn, err := s.dispatchTurn(ctx, *v)
+	turn, openWait, err := s.dispatchEffectiveTurn(ctx, *v)
 	if err != nil {
 		return err
 	}
 	switch turn.Status {
 	case "succeeded", "failed":
+		if openWait {
+			break
+		}
 		if turn.ExecutionStopped {
 			v.Operation.Phase = "settled"
 		} else {
@@ -280,7 +284,7 @@ func (s *Server) settleLocalDispatch(ctx context.Context, v *api.ProjectDispatch
 			v.Operation.FailureMessage = "等待确认执行已停止"
 		}
 	case "canceled":
-		if turn.ExecutionStopped {
+		if turn.ExecutionStopped && !openWait {
 			v.Operation.Phase = "cancelled"
 		}
 	}
@@ -292,7 +296,10 @@ func (s *Server) stopLocalDispatch(ctx context.Context, v *api.ProjectDispatchRe
 		v.Operation.Phase = "cancelled"
 		return nil
 	}
-	turn, err := s.dispatchTurn(ctx, *v)
+	if err := s.cancelDispatchWaits(ctx, *v); err != nil {
+		return err
+	}
+	turn, _, err := s.dispatchEffectiveTurn(ctx, *v)
 	if err != nil {
 		return err
 	}
@@ -305,24 +312,49 @@ func (s *Server) stopLocalDispatch(ctx context.Context, v *api.ProjectDispatchRe
 			v.Operation.FailureMessage = "等待确认执行已停止"
 		}
 		return nil
+	case "yielded":
+		if turn.ExecutionStopped {
+			v.Operation.Phase = "cancelled"
+		}
+		v.AvailableAt = time.Now().UTC().Add(time.Second)
+		return nil
 	case "canceled":
 		if turn.ExecutionStopped {
 			v.Operation.Phase = "cancelled"
 		}
 		return nil
 	}
-	_, _, err = s.store.Cancel(ctx, v.Authority.WorkspaceID, v.Operation.ThreadID, v.Operation.TurnID, turn.Revision)
+	_, _, err = s.store.Cancel(ctx, v.Authority.WorkspaceID, v.Operation.ThreadID, turn.ID, turn.Revision)
 	if err != nil {
 		return err
 	}
 	s.mu.Lock()
-	stop := s.running[v.Operation.TurnID]
+	stop := s.running[turn.ID]
 	s.mu.Unlock()
 	if stop != nil {
 		stop()
 	}
 	v.AvailableAt = time.Now().UTC().Add(time.Second)
 	return nil
+}
+
+func (s *Server) cancelDispatchWaits(ctx context.Context, v api.ProjectDispatchRecord) error {
+	tx, err := s.store.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err = threadwait.CancelOpenForConversationTx(ctx, tx, v.Operation.ThreadID); err != nil {
+		return err
+	}
+	var ordinal int64
+	if err = tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(ordinal),0) FROM turns WHERE conversation=?`, v.Operation.ThreadID).Scan(&ordinal); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO collaboration_stops(conversation,ordinal) VALUES(?,?) ON CONFLICT(conversation) DO UPDATE SET ordinal=MAX(ordinal,excluded.ordinal)`, v.Operation.ThreadID, ordinal); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Server) dispatchTurn(ctx context.Context, v api.ProjectDispatchRecord) (api.Turn, error) {
@@ -336,6 +368,30 @@ func (s *Server) dispatchTurn(ctx context.Context, v api.ProjectDispatchRecord) 
 		return turn, err
 	}
 	return turn, tx.Commit()
+}
+
+func (s *Server) dispatchEffectiveTurn(ctx context.Context, v api.ProjectDispatchRecord) (api.Turn, bool, error) {
+	tx, err := s.store.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return api.Turn{}, false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	initial, err := s.store.turn(ctx, tx, v.Authority.WorkspaceID, v.Operation.ThreadID, v.Operation.TurnID)
+	if err != nil {
+		return api.Turn{}, false, err
+	}
+	openWait, err := threadwait.HasOpenForGenerationTx(ctx, tx, v.Operation.ThreadID, initial.ExecutionGeneration)
+	if err != nil {
+		return api.Turn{}, false, err
+	}
+	latest, found, err := threadwait.LatestTurnTx(ctx, tx, v.Operation.ThreadID, initial.ExecutionGeneration)
+	if err != nil {
+		return api.Turn{}, false, err
+	}
+	if found && (initial.Status == "yielded" || openWait || latest.ThreadSourceTurnID == initial.ThreadSourceTurnID) {
+		return latest, openWait, tx.Commit()
+	}
+	return initial, openWait, tx.Commit()
 }
 
 func (s *Server) checkLocalDispatchLease(ctx context.Context, expected api.ProjectDispatchRecord) error {

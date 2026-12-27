@@ -49,7 +49,7 @@ func (s *Server) turnExecution(ctx context.Context, request api.Request) (api.Tu
 	if err != nil {
 		return api.TurnExecution{}, err
 	}
-	value := api.TurnExecution{WorkItemID: turn.WorkItemID, ExecutionGeneration: turn.ExecutionGeneration, RequirementsRevision: turn.RequirementsRevision, UserID: turn.UserID, WorkspaceID: turn.WorkspaceID, ConversationID: turn.ConversationID, TurnID: turn.ID, ThreadID: conversation.ThreadID, ParentConversationID: conversation.ParentConversationID, ThreadSourceTurnID: turn.ThreadSourceTurnID, Status: turn.Status, Revision: turn.Revision, RuntimeGeneration: s.generation, Usage: usage}
+	value := api.TurnExecution{WorkItemID: turn.WorkItemID, ExecutionGeneration: turn.ExecutionGeneration, RequirementsRevision: turn.RequirementsRevision, UserID: turn.UserID, WorkspaceID: turn.WorkspaceID, ConversationID: turn.ConversationID, TurnID: turn.ID, ThreadID: conversation.ThreadID, ParentConversationID: conversation.ParentConversationID, ThreadSourceTurnID: turn.ThreadSourceTurnID, Status: turn.Status, Revision: turn.Revision, RuntimeGeneration: s.generation, StoppedAt: turn.StoppedAt, Usage: usage}
 	return value, tx.Commit()
 }
 
@@ -76,4 +76,35 @@ func readTurnExecutionUsage(ctx context.Context, tx *sql.Tx, conversation, turn 
 
 func projectTurnExecutionUsage(event native.Event) api.TurnUsage {
 	return api.TurnUsage{Sequence: event.Sequence, Kind: event.Kind, Scope: event.UsageScope, InputTokens: event.InputTokens, OutputTokens: event.OutputTokens, ReasoningTokens: event.ReasoningTokens, CacheReadTokens: event.CacheReadTokens, CacheWriteTokens: event.CacheWriteTokens, ReportedCostUSD: event.ReportedCostUSD, ReasoningIncludedInOutput: event.ReasoningIncludedInOutput}
+}
+
+func (s *Server) getThreadMemberWait(ctx context.Context, request api.Request) (api.ThreadMemberWait, error) {
+	if !validTurnExecutionRequest(request) {
+		return api.ThreadMemberWait{}, ErrInvalid
+	}
+	tx, err := s.store.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return api.ThreadMemberWait{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, _, err = s.scopedExecutionTurn(ctx, tx, request); err != nil {
+		return api.ThreadMemberWait{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return api.ThreadMemberWait{}, err
+	}
+	return s.store.GetThreadMemberWait(ctx, request.WorkspaceID, request.ConversationID, request.TurnID)
+}
+
+func (s *Server) claimStep(request native.RunRequest, capacityAware, admit bool) func(context.Context, string, string, string) error {
+	if request.ThreadPassResume != nil {
+		expected := *request.ThreadPassResume
+		return func(ctx context.Context, ws, conv, id string) error {
+			return s.store.VerifyRunningThreadPassResume(ctx, ws, conv, id, expected)
+		}
+	}
+	if capacityAware && !admit {
+		return s.store.ReadyToStart
+	}
+	return s.store.Start
 }

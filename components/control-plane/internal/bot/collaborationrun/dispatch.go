@@ -29,6 +29,26 @@ type DispatchRequest struct {
 	Instruction                                                    string
 }
 
+const InitialObserveDelay = time.Second
+
+type delegationObservationScheduler interface {
+	ScheduleObservation(ctx context.Context, id string, fence int64, delay time.Duration, resetPolls bool, note string) error
+}
+
+func (s *Service) handoffToObserver(ctx context.Context, d Delegation) Delegation {
+	scheduler, ok := s.repo.(delegationObservationScheduler)
+	if !ok || !d.SlotHeld {
+		return d
+	}
+	if err := scheduler.ScheduleObservation(ctx, d.ID, d.Fence, InitialObserveDelay, true, ""); err != nil {
+		return d
+	}
+	if refreshed, err := s.repo.GetDelegation(ctx, d.ID); err == nil {
+		return refreshed
+	}
+	return d
+}
+
 // Dispatch 是自动委派唯一的 Start 边界。先持久接纳，再取得一次性派发权；重放只读取账本。
 // 网络错误、调用超时和失败回执不构成未执行证明，保留槽位交给原目标对账。
 func (s *Service) Dispatch(ctx context.Context, principal identity.Principal, request DispatchRequest, starter ExecutionStarter) (Delegation, error) {
@@ -61,13 +81,21 @@ func (s *Service) Dispatch(ctx context.Context, principal identity.Principal, re
 		if markErr != nil {
 			return d, errors.Join(startErr, markErr)
 		}
-		return unknown, startErr
+		return s.handoffToObserver(writeCtx, unknown), startErr
 	}
 	switch observed.Phase {
 	case PhaseRunning:
-		return s.MarkAccepted(writeCtx, d.ID, d.Fence, observed.ExecutionID)
+		accepted, acceptErr := s.MarkAccepted(writeCtx, d.ID, d.Fence, observed.ExecutionID)
+		if acceptErr != nil {
+			return accepted, acceptErr
+		}
+		return s.handoffToObserver(writeCtx, accepted), nil
 	case PhaseWaitingInput:
-		return s.SetWaitingInput(writeCtx, d.ID, d.Fence, observed.ExecutionID)
+		waiting, waitErr := s.SetWaitingInput(writeCtx, d.ID, d.Fence, observed.ExecutionID)
+		if waitErr != nil {
+			return waiting, waitErr
+		}
+		return s.handoffToObserver(writeCtx, waiting), nil
 	case PhaseTerminal:
 		if observed.Terminal != nil && observed.Terminal.validate() == nil && observed.Terminal.ExecutionID != "" && observed.Terminal.ExecutionID == observed.ExecutionID {
 			if _, err := s.Complete(writeCtx, d.ID, d.Fence, *observed.Terminal); err != nil {
@@ -77,5 +105,8 @@ func (s *Service) Dispatch(ctx context.Context, principal identity.Principal, re
 		}
 	}
 	unknown, err := s.repo.MarkUnknown(writeCtx, d.ID, d.Fence, "start_receipt_unverifiable")
-	return unknown, errors.Join(ErrExecutionUnverifiable, err)
+	if err != nil {
+		return unknown, errors.Join(ErrExecutionUnverifiable, err)
+	}
+	return s.handoffToObserver(writeCtx, unknown), ErrExecutionUnverifiable
 }

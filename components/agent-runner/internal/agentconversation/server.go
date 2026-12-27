@@ -452,6 +452,8 @@ func (s *Server) Call(ctx context.Context, q *api.Request) (*api.Response, error
 		data, err = s.turnExecution(ctx, *q)
 	case api.OperationTurnWaitStopped:
 		data, err = s.waitStoppedTurn(ctx, *q)
+	case api.OperationThreadWaitGet:
+		data, err = s.getThreadMemberWait(ctx, *q)
 	case api.OperationThreadPassStateGet:
 		data, err = s.store.ThreadPassState(ctx, q.WorkspaceID, q.ConversationID, q.TurnID)
 	case api.OperationThreadPassResumeClaim:
@@ -701,18 +703,6 @@ func (s *Server) interruptRequest(ctx context.Context, request native.RunRequest
 	if err := s.store.FailInterrupted(withoutCancel, request.WorkspaceID, request.ConversationID, request.TurnID); err != nil {
 		return
 	}
-}
-func (s *Server) claimStep(request native.RunRequest, capacityAware, admit bool) func(context.Context, string, string, string) error {
-	if request.ThreadPassResume != nil {
-		expected := *request.ThreadPassResume
-		return func(ctx context.Context, ws, conv, id string) error {
-			return s.store.VerifyRunningThreadPassResume(ctx, ws, conv, id, expected)
-		}
-	}
-	if capacityAware && !admit {
-		return s.store.ReadyToStart
-	}
-	return s.store.Start
 }
 
 func (s *Server) prepareClaimedRequest(ctx context.Context, request native.RunRequest) (native.RunRequest, error) {

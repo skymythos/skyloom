@@ -241,6 +241,9 @@ type MessageAgent struct {
 type Turn struct {
 	MainInputStop                bool                          `json:"mainInputStop,omitempty"`
 	SuppressMemoryCapture        bool                          `json:"suppressMemoryCapture,omitempty"`
+	WorkItemID                   string                        `json:"workItemId,omitempty"`
+	ExecutionGeneration          uint64                        `json:"executionGeneration,omitempty"`
+	RequirementsRevision         uint64                        `json:"requirementsRevision,omitempty"`
 	ThreadSourceMessageID        string                        `json:"threadSourceMessageId,omitempty"`
 	ThreadSourceTurnID           string                        `json:"threadSourceTurnId,omitempty"`
 	MCPSelection                 *artifactruntime.Selection    `json:"mcpSelection,omitempty"`

@@ -536,6 +536,8 @@ func normalizePGTurnStatus(status string) TurnStatus {
 		return TurnFailed
 	case "canceled", "cancelled":
 		return TurnCanceled
+	case "yielded":
+		return TurnYielded
 	case "running":
 		return TurnRunning
 	default:
@@ -557,13 +559,7 @@ func decodePGEvent(rec conversationpg.Event) Event {
 		}
 		return ev
 	}
-	return Event{
-		Cursor:     uint64(max(rec.Seq, 0)),
-		TurnID:     rec.TurnID,
-		Type:       EventType(rec.Kind),
-		Data:       rec.Payload,
-		OccurredAt: rec.CreatedAt,
-	}
+	return Event{Cursor: uint64(max(rec.Seq, 0)), TurnID: rec.TurnID, Type: EventType(rec.Kind), Data: rec.Payload, OccurredAt: rec.CreatedAt}
 }
 
 func (r *LocalConversationRepository) createPGProposal(ctx context.Context, p ActionProposal) (ActionProposal, error) {

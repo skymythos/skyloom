@@ -19,6 +19,16 @@ const threadLoopInstructions = `Thread 自检合同：交付前对照当前目�
 continue
 （或 complete、blocked；不要输出本行说明）。缺失或畸形的控制段不会触发自动继续。本次执行最多 3 个 pass，共用当前 Turn 的原有超时、模型、审批与权限，即使环境重启从检查点恢复也不会重置或超出 3 个 pass 预算。`
 
+const threadLoopInstructionsWithWait = threadLoopInstructions + `
+若已委派成员且只需等待异步回执完成，在末尾输出：
+## Task status
+wait_members
+（无待等成员时禁止输出 wait_members；系统会在成员回执就绪后自动续跑当前 Thread）。`
+
+func threadWaitEnabled(input native.RunRequest, cfg Config) bool {
+	return input.MemberWaitEnabled && cfg.PrepareThreadMemberWait != nil
+}
+
 func threadPassesEnabled(input native.RunRequest) bool {
 	return input.ThreadExecution && input.MemberID == "" && !input.ProjectCoordinator && input.WorkMode != "plan"
 }
@@ -43,7 +53,11 @@ func (m *Manager) completeThreadPrompt(ctx context.Context, state *nativeRunStat
 		}
 		prompt = threadPassResumePrompt(startPass, maxThreadPasses, prompt)
 	} else {
-		prompt += "\n\n" + threadLoopInstructions
+		instructions := threadLoopInstructions
+		if threadWaitEnabled(state.input, m.cfg) {
+			instructions = threadLoopInstructionsWithWait
+		}
+		prompt += "\n\n" + instructions
 	}
 	for pass := startPass; pass <= maxThreadPasses; pass++ {
 		if ctx.Err() != nil {
@@ -55,7 +69,7 @@ func (m *Manager) completeThreadPrompt(ctx context.Context, state *nativeRunStat
 			m.failNativePrompt(ctx, state, err, emit)
 			return
 		}
-		taskStatus := resolvedThreadTaskStatus(ctx, at, result)
+		taskStatus := resolvedThreadTaskStatus(ctx, at, result, threadWaitEnabled(state.input, m.cfg))
 		// 边界先冲刷展示正文；控制状态独立解析当前 pass 原文，避免脱敏改写语义。
 		if err := emit(threadPassEvent(pass, state.runtime.sessionID, taskStatus, result)); err != nil {
 			return
@@ -84,11 +98,11 @@ func threadPassResumePrompt(pass, maxPasses int, originalPrompt string) string {
 	)
 }
 
-func resolvedThreadTaskStatus(ctx context.Context, at *activeTurn, result port.Result) string {
+func resolvedThreadTaskStatus(ctx context.Context, at *activeTurn, result port.Result, allowWait bool) string {
 	if _, stopped := threadPassFailure(ctx, result); stopped {
 		return ""
 	}
-	status, waiting := threadPassSnapshot(at)
+	status, waiting := threadPassSnapshot(at, allowWait)
 	if waiting || result.Planning {
 		return "blocked"
 	}
@@ -115,25 +129,57 @@ func (m *Manager) continueThreadPass(ctx context.Context, state *nativeRunState,
 		m.finish(ctx, state.turn, "failed", emit, failure)
 		return false
 	}
-	status, waiting := threadPassSnapshot(at)
+	allowWait := threadWaitEnabled(state.input, m.cfg)
+	status, waiting := threadPassSnapshot(at, allowWait)
 	if waiting || result.Planning {
 		m.finishThreadIncomplete(ctx, state, emit, "thread_blocked", "Thread 仍有未完成工具、待审批或处于计划模式，未自动继续。")
 		return false
 	}
+	return m.dispatchThreadPassStatus(ctx, state, result, status, pass, allowWait, emit)
+}
+
+func (m *Manager) dispatchThreadPassStatus(ctx context.Context, state *nativeRunState, result port.Result, status string, pass int, allowWait bool, emit func(native.Event) error) bool {
 	switch status {
 	case "complete":
 		m.finish(ctx, state.turn, "completed", emit, native.Event{Kind: "completed", Status: string(result.Status)})
-	case "continue":
-		if pass < maxThreadPasses {
-			return true
+	case "wait_members":
+		if allowWait && m.yieldForMembers(ctx, state, result, pass, emit) {
+			return false
 		}
-		m.finishThreadIncomplete(ctx, state, emit, "thread_pass_limit", "Thread 自检推进已达到 3 个 pass，任务仍未完成，需要关注。")
+		return m.continueOrLimitPass(ctx, state, pass, emit, "未找到可等待的成员委派；请直接完成工作或说明阻塞。")
+	case "continue":
+		if allowWait && m.yieldForMembers(ctx, state, result, pass, emit) {
+			return false
+		}
+		return m.continueOrLimitPass(ctx, state, pass, emit, "Thread 自检推进已达到 3 个 pass，任务仍未完成，需要关注。")
 	case "blocked":
 		m.finishThreadIncomplete(ctx, state, emit, "thread_blocked", "Thread 自检发现阻塞或需要输入，尚未完成；请查看当前 Thread 的 Summary 与执行证据。")
 	default:
 		m.finishThreadIncomplete(ctx, state, emit, "thread_status_invalid", "Thread 未提供有效的最终 Task status，无法确认完成，未自动继续。")
 	}
 	return false
+}
+
+func (m *Manager) continueOrLimitPass(ctx context.Context, state *nativeRunState, pass int, emit func(native.Event) error, limitMsg string) bool {
+	if pass < maxThreadPasses {
+		return true
+	}
+	m.finishThreadIncomplete(ctx, state, emit, "thread_pass_limit", limitMsg)
+	return false
+}
+
+func (m *Manager) yieldForMembers(ctx context.Context, state *nativeRunState, result port.Result, pass int, emit func(native.Event) error) bool {
+	wait, ok, err := m.cfg.PrepareThreadMemberWait(ctx, state.input.WorkspaceID, state.input.ConversationID, state.input.TurnID, state.runtime.sessionID, pass)
+	if err != nil {
+		m.finishThreadIncomplete(ctx, state, emit, "member_wait_failed", "持久化成员等待状态失败，未继续空转。")
+		return true
+	}
+	if !ok {
+		return false
+	}
+	data, _ := json.Marshal(wait)
+	m.finish(ctx, state.turn, "yielded", emit, native.Event{Kind: "yielded", Status: string(result.Status), Data: data})
+	return true
 }
 
 func threadPassFailure(ctx context.Context, result port.Result) (native.Event, bool) {
@@ -149,7 +195,7 @@ func threadPassFailure(ctx context.Context, result port.Result) (native.Event, b
 	return native.Event{}, false
 }
 
-func threadPassSnapshot(at *activeTurn) (string, bool) {
+func threadPassSnapshot(at *activeTurn, allowWait bool) (string, bool) {
 	at.mu.Lock()
 	defer at.mu.Unlock()
 	waiting := len(at.permissions) != 0
@@ -161,6 +207,9 @@ func threadPassSnapshot(at *activeTurn) (string, bool) {
 	if at.threadControlText == nil {
 		return "", waiting
 	}
+	if allowWait {
+		return threadTaskStatusWithWait(at.threadControlText.String()), waiting
+	}
 	return threadTaskStatus(at.threadControlText.String()), waiting
 }
 
@@ -171,6 +220,14 @@ func (m *Manager) finishThreadIncomplete(ctx context.Context, state *nativeRunSt
 // threadTaskStatus 仅接受当前正文末尾的唯一独立控制段，代码样例不构成控制。
 // “## Task status\ncontinue” → continue；缺失、重复、未闭合代码块或附加正文 → 空。
 func threadTaskStatus(text string) string {
+	return parseThreadTaskStatus(text, false)
+}
+
+func threadTaskStatusWithWait(text string) string {
+	return parseThreadTaskStatus(text, true)
+}
+
+func parseThreadTaskStatus(text string, allowWait bool) string {
 	lines := strings.Split(strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n")), "\n")
 	heading, closed := threadControlHeading(lines)
 	if !closed || heading < 0 || heading != len(lines)-2 {
@@ -179,6 +236,11 @@ func threadTaskStatus(text string) string {
 	switch lines[heading+1] {
 	case "continue", "complete", "blocked":
 		return lines[heading+1]
+	case "wait_members":
+		if allowWait {
+			return "wait_members"
+		}
+		return ""
 	default:
 		return ""
 	}

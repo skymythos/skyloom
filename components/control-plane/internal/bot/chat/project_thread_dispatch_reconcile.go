@@ -245,6 +245,7 @@ func (a *Application) prepareDispatchSubmission(ctx context.Context, p iam.Princ
 		return ErrAgentServerUnavailable
 	}
 	o.ExecutionGeneration = thread.ExecutionGeneration
+	r.RequirementsRevision = thread.RequirementsRevision
 	child, err := a.turns.GetConversation(ctx, p.SubjectID, q.WorkspaceID, o.ThreadID)
 	if err != nil {
 		return err
@@ -283,7 +284,7 @@ func (a *Application) submitProjectDispatch(ctx context.Context, p iam.Principal
 		return err
 	}
 	// querying 明确不存在之后才重发；同稳定 SubmitKey 由 Runner 持久幂等保护并发及迟到调用。
-	ctx = context.WithValue(ctx, dispatchTurnBindingKey{}, dispatchTurnBinding{o.WorkItemID, o.OperationRevision})
+	ctx = context.WithValue(ctx, dispatchTurnBindingKey{}, dispatchTurnBinding{o.WorkItemID, o.OperationRevision, o.ExecutionGeneration, r.RequirementsRevision})
 	r.Submission.ThreadSourceTurnID = r.SourceTurn
 	ctx = withThreadSourceMessage(ctx, r.SourceMessageID)
 	accepted, err = a.SubmitTurn(ctx, p, *r.Submission)
@@ -308,18 +309,17 @@ func (a *Application) settleProjectDispatch(ctx context.Context, p iam.Principal
 	if err != nil {
 		return err
 	}
-	for _, turn := range detail.Turns {
-		if turn.ID == r.Operation.TurnID {
-			if turn.Status == TurnCanceled {
-				return a.confirmDispatchStopped(ctx, p, r)
-			}
-			if turn.Status == TurnSucceeded || turn.Status == TurnFailed {
-				r.Operation.Phase = "settled"
-			}
-			return nil
-		}
+	turn, ok := effectiveDispatchTurn(detail.Turns, r.Operation.TurnID, r.Operation.ExecutionGeneration, r.SourceTurn)
+	if !ok {
+		return ErrNotFound
 	}
-	return ErrNotFound
+	if turn.Status == TurnCanceled {
+		return a.confirmDispatchTurnStopped(ctx, p, r, turn.ID)
+	}
+	if turn.Status == TurnSucceeded || turn.Status == TurnFailed {
+		r.Operation.Phase = "settled"
+	}
+	return nil
 }
 func (a *Application) cancelProjectDispatchExecution(ctx context.Context, p iam.Principal, r *dispatchRecord) error {
 	o := &r.Operation
@@ -356,38 +356,38 @@ func (a *Application) cancelAcceptedDispatch(ctx context.Context, p iam.Principa
 	if err != nil {
 		return err
 	}
-	for _, turn := range detail.Turns {
-		if turn.ID != o.TurnID {
-			continue
-		}
-		if turn.Status == TurnSucceeded || turn.Status == TurnFailed {
-			o.Phase = "settled"
-			return nil
-		}
-		if turn.Status == TurnCanceled {
-			return a.confirmDispatchStopped(ctx, p, r)
-		}
-		_, _, err = a.CancelTurn(ctx, p, CancelTurnRequest{WorkspaceID: o.WorkspaceID, ConversationID: o.ThreadID, TurnID: turn.ID, ExpectedRevision: turn.Revision})
-		o.Phase = "cancel_requested"
-		return err
+	turn, ok := effectiveDispatchTurn(detail.Turns, o.TurnID, o.ExecutionGeneration, r.SourceTurn)
+	if !ok {
+		return ErrNotFound
 	}
-	return ErrNotFound
+	if turn.Status == TurnSucceeded || turn.Status == TurnFailed {
+		o.Phase = "settled"
+		return nil
+	}
+	if turn.Status == TurnCanceled || turn.Status == TurnYielded {
+		return a.confirmDispatchTurnStopped(ctx, p, r, turn.ID)
+	}
+	_, _, err = a.CancelTurn(ctx, p, CancelTurnRequest{WorkspaceID: o.WorkspaceID, ConversationID: o.ThreadID, TurnID: turn.ID, ExpectedRevision: turn.Revision})
+	o.Phase = "cancel_requested"
+	return err
 }
 
 type dispatchTurnBindingKey struct{}
 type dispatchTurnBinding struct {
-	workItemID string
-	revision   uint64
+	workItemID           string
+	revision             uint64
+	executionGeneration  uint64
+	requirementsRevision uint64
 }
 
-func (a *Application) confirmDispatchStopped(ctx context.Context, p iam.Principal, r *dispatchRecord) error {
+func (a *Application) confirmDispatchTurnStopped(ctx context.Context, p iam.Principal, r *dispatchRecord, turnID string) error {
 	waiter, ok := a.turns.repository.(interface {
 		WaitThreadTurnStopped(context.Context, string, string, string, string) (api.TurnStopped, error)
 	})
 	if !ok {
 		return ErrCapabilityUnavailable
 	}
-	stopped, err := waiter.WaitThreadTurnStopped(ctx, p.SubjectID, r.Operation.WorkspaceID, r.Operation.ThreadID, r.Operation.TurnID)
+	stopped, err := waiter.WaitThreadTurnStopped(ctx, p.SubjectID, r.Operation.WorkspaceID, r.Operation.ThreadID, turnID)
 	if err != nil {
 		return err
 	}

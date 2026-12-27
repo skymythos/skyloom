@@ -82,7 +82,7 @@ func configureRoleAutoRuntime(pool *pgxpool.Pool, roles *collaboration.Service, 
 	}
 	a := &roleAutoRuntime{repo: repo, service: service, authority: authority, roles: roles, bridge: bridge, ack: ack}
 	a.control = roleAutoExecution{repo: repo, principals: authority.principals, roles: roles, executions: targets, connectors: &capabilityConnectors{}, conversations: authority.chat, owner: authority.owner}
-	a.reconciler, err = collaborationrun.NewReconciler(collaborationrun.ReconcilerConfig{Repository: repo, Control: a.control, Submitter: a, Checker: authority, Publisher: a, Advancer: a, Owner: "role-auto-reconcile-" + owner, LeaseTTL: time.Minute, PollInterval: time.Second, AuthorityInterval: 15 * time.Second, BatchSize: 100})
+	a.reconciler, err = collaborationrun.NewReconciler(collaborationrun.ReconcilerConfig{Repository: repo, Control: a.control, Submitter: a, Checker: authority, Publisher: a, Advancer: a, Owner: "role-auto-reconcile-" + owner, LeaseTTL: time.Minute, PollInterval: time.Second, MaxPollInterval: 5 * time.Second, AuthorityInterval: 15 * time.Second, BatchSize: 100})
 	return a, err
 }
 
@@ -134,9 +134,11 @@ func (a *roleAutoRuntime) Run(ctx context.Context) {
 			if ctx.Err() == nil && (err != nil || len(report.Errors) > 0) {
 				slog.Warn("role automatic collaboration reconciliation incomplete", "failures", len(report.Errors))
 			}
-			nativeErr := errors.Join(a.reconcileNativeRoots(ctx), a.reconcileThreadExecutions(ctx))
-			if nativeErr != nil && ctx.Err() == nil {
-				slog.Debug("native Main remains pending")
+			if nativeErr := a.reconcileNativeRoots(ctx); nativeErr != nil && ctx.Err() == nil {
+				slog.WarnContext(ctx, "native Main reconciliation incomplete", "error", nativeErr.Error())
+			}
+			if settleErr := a.reconcileThreadExecutions(ctx); settleErr != nil && ctx.Err() == nil {
+				slog.WarnContext(ctx, "thread execution reconciliation incomplete", "error", settleErr.Error())
 			}
 			pass++
 			if pass%10 == 0 && a.reports != nil {

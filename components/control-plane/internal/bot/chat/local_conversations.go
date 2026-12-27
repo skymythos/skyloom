@@ -584,12 +584,12 @@ func (r *LocalConversationRepository) Accept(ctx context.Context, q AcceptReques
 	if err != nil {
 		return a, err
 	}
+	r.applyThreadRequestCapabilities(q.Conversation, &prepared)
 	var request api.Accept
 	if err = convertLocal(q, &request); err != nil {
 		return a, err
 	}
-	request.ThreadSourceTurnID = threadSourceTurnID(ctx)
-	request.ThreadSourceMessageID = threadSourceMessageID(ctx)
+	request.ThreadSourceTurnID, request.ThreadSourceMessageID = threadSourceTurnID(ctx), threadSourceMessageID(ctx)
 	if binding, ok := ctx.Value(dispatchTurnBindingKey{}).(dispatchTurnBinding); ok {
 		request.ThreadWorkItemID = binding.workItemID
 		request.ThreadOperationRevision = binding.revision

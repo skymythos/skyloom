@@ -100,7 +100,7 @@ func (p *LocalRequestPreparer) Prepare(ctx context.Context, q AcceptRequest) (na
 	}
 	mode := EffectiveActionMode(q.Conversation.ActionMode, settings.WorkspaceMaximum.Mode)
 	// SkyBot 长任务由用户停止；主会话通过进展监督提醒检查，不按整轮耗时终止。
-	out = native.RunRequest{Thinking: q.Turn.Thinking, WorkspaceID: q.Conversation.WorkspaceID, ConversationID: q.Conversation.ID, TurnID: q.Turn.ID, RuntimeID: q.Conversation.RuntimeID, Model: nativeModel, Prompt: messageRuntimeText(q.Message), Context: instructionPrompt(q.Turn.Instructions) + summary + "\n你在用户开发机的当前会话目录工作。" + sessionWorkspaceDirectoryRules + "根据本轮实际职责与可用工具处理任务；项目主会话通过独立 Thread 派发耗时执行。", ActionMode: string(mode), WorkMode: string(q.Turn.WorkMode)}
+	out = native.RunRequest{Thinking: q.Turn.Thinking, WorkspaceID: q.Conversation.WorkspaceID, ConversationID: q.Conversation.ID, TurnID: q.Turn.ID, RuntimeID: q.Conversation.RuntimeID, Model: nativeModel, Prompt: messageRuntimeText(q.Message), Context: instructionPrompt(q.Turn.Instructions) + summary + "\n你在用户开发机的当前会话目录工作。" + sessionWorkspaceDirectoryRules + "根据本轮实际职责与可用工具处理任务；项目主会话通过独立 Thread 派发耗时执行。", ActionMode: string(mode), WorkMode: string(q.Turn.WorkMode), MemberWaitEnabled: q.Conversation.ThreadID != ""}
 	if mode == ActionModeSmartApproval && p.smartApprovalModels != nil {
 		if smartModel, smartErr := p.smartApprovalModels.EffectiveSmartApprovalModel(ctx); smartErr == nil && smartModel != nil {
 			out.SmartApprovalModel = smartModel

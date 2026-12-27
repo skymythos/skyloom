@@ -163,6 +163,7 @@ func (h *groupHost) actorSessionConfig(user, root string, store *agentconversati
 	cfg := h.cfg.sessions
 	cfg.Root, cfg.OwnerID, cfg.Generation = root, user, h.cfg.generation
 	cfg.Questions, cfg.Activity = store, h.activity
+	cfg.PrepareThreadMemberWait = store.PrepareThreadMemberWait
 	// 群环境永远不读取个人常驻 profile，也不接受 LocalCLI 身份旁路。
 	cfg.LocalCLIEnvironment = nil
 	cfg.AuthorizeConversation = func(ctx context.Context, workspace, conversation string) error {

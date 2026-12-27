@@ -299,6 +299,7 @@ func Run(parent context.Context) error {
 		NativeEventHistory:         conversationStore.NativeTurnEvents,
 		ResolveDiagnosticDirectory: diagnosticDirectory,
 		Questions:                  conversationStore,
+		PrepareThreadMemberWait:    conversationStore.PrepareThreadMemberWait,
 		CodexModelCatalogPath:      "/etc/fusion/codex-models.json",
 		Root:                       "/workspace", OwnerID: userID, Generation: runtimeGeneration, Activity: activity,
 		AuthorizeConversation: func(ctx context.Context, workspace, conversation string) error {

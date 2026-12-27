@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/agentconversation/threadwait"
 	native "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
 )
@@ -234,4 +235,51 @@ func (s *Store) markThreadPassResumePending(ctx context.Context, ws, conv, turnI
 		return false, err
 	}
 	return true, nil
+}
+
+func (s *Store) PrepareThreadMemberWait(ctx context.Context, ws, conv, turnID, nativeSessionID string, pass int) (api.ThreadMemberWait, bool, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return api.ThreadMemberWait{}, false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	allowed, err := s.canMarkThreadPassResumableTx(ctx, tx, ws, conv, turnID)
+	if err != nil || !allowed {
+		return api.ThreadMemberWait{}, false, err
+	}
+	var pendingPerms int
+	if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM permission_requests WHERE conversation=? AND turn=? AND state='pending'`, conv, turnID).Scan(&pendingPerms); err != nil {
+		return api.ThreadMemberWait{}, false, err
+	}
+	if pendingPerms > 0 {
+		return api.ThreadMemberWait{}, false, nil
+	}
+	t, err := s.turn(ctx, tx, ws, conv, turnID)
+	if err != nil {
+		return api.ThreadMemberWait{}, false, err
+	}
+	wait, ok, err := threadwait.PrepareTx(ctx, tx, t, nativeSessionID, pass)
+	if err != nil || !ok {
+		return wait, ok, err
+	}
+	if err = tx.Commit(); err != nil {
+		return api.ThreadMemberWait{}, false, err
+	}
+	return wait, true, nil
+}
+
+func (s *Store) GetThreadMemberWait(ctx context.Context, ws, conv, turnID string) (api.ThreadMemberWait, error) {
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return api.ThreadMemberWait{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	wait, err := threadwait.GetByTurnTx(ctx, tx, ws, conv, turnID)
+	if errors.Is(err, threadwait.ErrNotFound) {
+		return api.ThreadMemberWait{}, ErrNotFound
+	}
+	if err != nil {
+		return api.ThreadMemberWait{}, err
+	}
+	return wait, tx.Commit()
 }

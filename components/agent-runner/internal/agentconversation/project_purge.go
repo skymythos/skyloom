@@ -46,7 +46,7 @@ func (s *Store) initPurgeGuards(ctx context.Context) error {
 	for _, table := range []string{"thread_admission_closures", "project_thread_deliveries", "project_thread_reviews"} {
 		guards[table] = "(SELECT project FROM project_threads WHERE id=NEW.thread)"
 	}
-	for _, table := range []string{"messages", "turns", "events", "requests", "collaboration", "collaboration_receipts", "collaboration_batches", "collaboration_stops", "user_questions", "queue_controls", "main_inputs", "thread_pass_states", "member_invocations"} {
+	for _, table := range []string{"messages", "turns", "events", "requests", "collaboration", "collaboration_receipts", "collaboration_batches", "collaboration_stops", "user_questions", "queue_controls", "main_inputs", "thread_pass_states", "thread_member_waits", "member_invocations"} {
 		guards[table] = "(SELECT json_extract(document,'$.projectId') FROM conversations WHERE id=NEW.conversation)"
 	}
 	for table, expression := range guards {
@@ -285,7 +285,7 @@ func erasePurgeConversation(ctx context.Context, tx *sql.Tx, id string) error {
 		`DELETE FROM user_questions WHERE conversation=?`, `DELETE FROM learning_outbox WHERE turn IN (SELECT id FROM turns WHERE conversation=?)`, `DELETE FROM observability_outbox WHERE turn IN (SELECT id FROM turns WHERE conversation=?)`,
 		`DELETE FROM project_thread_deliveries WHERE thread=?`, `DELETE FROM project_thread_reviews WHERE thread=?`, `DELETE FROM thread_admission_closures WHERE thread=?`,
 		`DELETE FROM requests WHERE conversation=?`, `DELETE FROM events WHERE conversation=?`, `DELETE FROM messages WHERE conversation=?`, `DELETE FROM queue_controls WHERE conversation=?`,
-		`DELETE FROM collaboration_receipts WHERE conversation=?`, `DELETE FROM collaboration_batches WHERE conversation=?`, `DELETE FROM collaboration_stops WHERE conversation=?`, `DELETE FROM member_invocations WHERE conversation=?`, `DELETE FROM collaboration WHERE conversation=?`,
+		`DELETE FROM collaboration_receipts WHERE conversation=?`, `DELETE FROM collaboration_batches WHERE conversation=?`, `DELETE FROM collaboration_stops WHERE conversation=?`, `DELETE FROM thread_member_waits WHERE conversation=?`, `DELETE FROM member_invocations WHERE conversation=?`, `DELETE FROM collaboration WHERE conversation=?`,
 		`DELETE FROM turns WHERE conversation=?`,
 		`DELETE FROM commands WHERE json_valid(response) AND json_extract(response,'$.id')=?`,
 		`DELETE FROM commands WHERE json_valid(response) AND json_extract(response,'$.acceptance.turn.conversationId')=?`,

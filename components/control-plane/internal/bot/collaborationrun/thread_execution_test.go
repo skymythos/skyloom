@@ -198,6 +198,80 @@ func TestThreadExecutionAdmissionFencesRootSourceTargetAndHardBudget(t *testing.
 	}
 }
 
+func TestThreadExecutionWorkBindingAcceptedAtAndDiagnostics(t *testing.T) {
+	h, root, in := threadExecutionFixture(t, false)
+	in.WorkItemID = "work-1"
+	in.ExecutionGeneration = 2
+	in.RequirementsRevision = 3
+	value, err := h.repo.RegisterThreadExecution(h.ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value.WorkItemID != "work-1" || value.ExecutionGeneration != 2 || value.RequirementsRevision != 3 || value.Accepted() {
+		t.Fatalf("unexpected registered work binding: %+v", value)
+	}
+	mismatch := in
+	mismatch.ExecutionGeneration = 3
+	if _, err = h.repo.RegisterThreadExecution(h.ctx, mismatch); !errors.Is(err, ErrIdempotencyConflict) {
+		t.Fatalf("mismatched generation error = %v, want ErrIdempotencyConflict", err)
+	}
+	invalid := in
+	invalid.ID, invalid.StartKey, invalid.TurnID = "invalid-binding", "invalid-start", "invalid-turn"
+	invalid.RequirementsRevision = 0
+	if _, err = h.repo.RegisterThreadExecution(h.ctx, invalid); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("partial work binding error = %v, want ErrInvalid", err)
+	}
+	accepted, err := h.repo.MarkThreadExecution(h.ctx, value.ID, value.Revision, ThreadAccepted)
+	if err != nil || !accepted.Accepted() || accepted.AcceptedAt == nil {
+		t.Fatalf("MarkThreadExecution(accepted) = %+v, %v", accepted, err)
+	}
+	if _, _, err = h.repo.RequestStop(h.ctx, root.ID, StopCancel, "owner stop"); err != nil {
+		t.Fatal(err)
+	}
+	cancelling, err := h.repo.ThreadExecution(h.ctx, value.ID)
+	if err != nil || cancelling.State != ThreadCancelRequested || !cancelling.Accepted() {
+		t.Fatalf("Accepted() lost after stop: %+v, %v", cancelling, err)
+	}
+	if err = h.repo.RecordThreadExecutionDiagnostic(h.ctx, value.ID, "wait_stopped", "stage_timeout", 2*time.Second); err != nil {
+		t.Fatal(err)
+	}
+	diagnosed, err := h.repo.ThreadExecution(h.ctx, value.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diagnosed.Revision != cancelling.Revision || diagnosed.LastStage != "wait_stopped" || diagnosed.LastError != "stage_timeout" || diagnosed.FailureCount != 1 || diagnosed.NextObserveAt == nil {
+		t.Fatalf("diagnostic corrupted revision or fields: before=%+v after=%+v", cancelling, diagnosed)
+	}
+	if err = h.repo.CompleteThreadExecution(h.ctx, diagnosed.ID, diagnosed.Revision, "canceled", json.RawMessage(`[]`)); err != nil {
+		t.Fatal(err)
+	}
+	terminal, err := h.repo.ThreadExecution(h.ctx, value.ID)
+	if err != nil || terminal.LastStage != "" || terminal.LastError != "" || terminal.FailureCount != 0 || terminal.NextObserveAt != nil {
+		t.Fatalf("terminal did not clear diagnostics: %+v, %v", terminal, err)
+	}
+}
+
+func TestThreadExecutionBackfillWorkBindingIsIdempotentAndConflictSafe(t *testing.T) {
+	h, _, in := threadExecutionFixture(t, false)
+	value, err := h.repo.RegisterThreadExecution(h.ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = h.repo.RecordThreadExecutionWorkBinding(h.ctx, value.ID, "work-legacy", 1, 2); err != nil {
+		t.Fatal(err)
+	}
+	after, err := h.repo.ThreadExecution(h.ctx, value.ID)
+	if err != nil || after.Revision != value.Revision || after.WorkItemID != "work-legacy" || after.ExecutionGeneration != 1 || after.RequirementsRevision != 2 {
+		t.Fatalf("backfill unexpected: before=%+v after=%+v err=%v", value, after, err)
+	}
+	if err = h.repo.RecordThreadExecutionWorkBinding(h.ctx, value.ID, "work-legacy", 1, 2); err != nil {
+		t.Fatal("idempotent backfill failed", err)
+	}
+	if err = h.repo.RecordThreadExecutionWorkBinding(h.ctx, value.ID, "work-other", 1, 2); !errors.Is(err, ErrIdempotencyConflict) {
+		t.Fatalf("conflicting backfill error = %v, want ErrIdempotencyConflict", err)
+	}
+}
+
 func TestThreadExecutionMigrationPreservesPopulated018RootsAndDelegations(t *testing.T) {
 	h, root, in := threadExecutionFixture(t, false)
 	legacy := h.openRoot("legacy-main", "legacy-source")

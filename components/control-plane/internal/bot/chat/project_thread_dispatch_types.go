@@ -81,6 +81,7 @@ type dispatchRecord struct {
 	InputSHA256           string                         `json:"inputSha256"`
 	EnvironmentGeneration uint64                         `json:"environmentGeneration"`
 	Operation             ProjectThreadDispatchOperation `json:"operation"`
+	RequirementsRevision  uint64                         `json:"requirementsRevision,omitempty"`
 	SourceTurn            string                         `json:"sourceTurn"`
 	SourceMessageID       string                         `json:"sourceMessageId,omitempty"`
 	Target                environment.RuntimeConstraint  `json:"target"`

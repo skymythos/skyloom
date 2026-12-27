@@ -42,6 +42,7 @@ type TurnExecution struct {
 	Status               string      `json:"status"`
 	Revision             uint64      `json:"revision"`
 	RuntimeGeneration    uint64      `json:"runtimeGeneration"`
+	StoppedAt            *time.Time  `json:"stoppedAt,omitempty"`
 	Usage                []TurnUsage `json:"usage"`
 }
 

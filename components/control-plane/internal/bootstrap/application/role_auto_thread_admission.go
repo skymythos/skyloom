@@ -33,11 +33,17 @@ func (a *roleAutoRuntime) AdmitThreadWork(ctx context.Context, q workspaceagent.
 	if err != nil {
 		return ctx, ticket, err
 	}
-	value, err := a.repo.RegisterThreadExecution(ctx, collaborationrun.ThreadExecution{
+	exec := collaborationrun.ThreadExecution{
 		ID: "thread-exec-" + roleAutoDigest([]string{q.Conversation.UserID, q.Conversation.WorkspaceID, key})[:40], RootID: root.ID,
 		OwnerUserID: q.Conversation.UserID, WorkspaceID: q.Conversation.WorkspaceID, ParentConversationID: q.Conversation.ParentConversationID, SourceTurnID: source,
 		ConversationID: q.Conversation.ID, TurnID: q.Turn.ID, StartKey: key, Target: target, RequestDigest: roleAutoDigest([]any{q.Turn.RequestSHA256, q.Turn.Model, q.Conversation.RuntimeID, source}),
-	})
+	}
+	if binding, ok := workspaceagent.ThreadWorkBindingFromContext(ctx); ok && binding.ExecutionGeneration > 0 && binding.RequirementsRevision > 0 {
+		exec.WorkItemID = binding.WorkItemID
+		exec.ExecutionGeneration = binding.ExecutionGeneration
+		exec.RequirementsRevision = binding.RequirementsRevision
+	}
+	value, err := a.repo.RegisterThreadExecution(ctx, exec)
 	if err != nil {
 		return ctx, ticket, err
 	}

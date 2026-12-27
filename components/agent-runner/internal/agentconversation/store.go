@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/agentconversation/convtitle"
+	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/agentconversation/threadwait"
 	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/sessionjournal"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/harness/agentruntime"
 
@@ -293,7 +294,7 @@ func (s *Store) initSchema(ctx context.Context) error {
 	}
 	for _, initialize := range []func(context.Context) error{
 		s.initProjectClones, s.initThreads, s.initProjectDispatch, s.initMainInputs, s.initStateChanges, s.initStateWakes,
-		s.initLearningPollColumn, s.initProjectionOwner, s.initObservability,
+		s.initLearningPollColumn, s.initProjectionOwner, s.initObservability, func(ctx context.Context) error { return execStatementsTx(ctx, s.db, threadwait.SchemaSQL) },
 	} {
 		if err := initialize(ctx); err != nil {
 			return err
@@ -841,6 +842,13 @@ func (s *Store) acceptCollaborationBatch(ctx context.Context, tx *sql.Tx, c api.
 		}
 	}
 	m.Text = batch.MessageText()
+	if c.ThreadID != "" {
+		if th, ok, terr := threadwait.CloseBatchTx(ctx, tx, c.ID, t.ID, batch.Receipts); terr != nil {
+			return terr
+		} else if ok {
+			m.Text += threadwait.FormatResumeContext(th)
+		}
+	}
 	internal, err := s.projectThreadCoordination(ctx, tx, c, batch)
 	if err != nil {
 		return err
@@ -849,54 +857,6 @@ func (s *Store) acceptCollaborationBatch(ctx context.Context, tx *sql.Tx, c api.
 		m.Action = projectThreadCoordinationAction
 	}
 	return nil
-}
-
-func (s *Store) batchSourceTurns(ctx context.Context, tx *sql.Tx, c api.Conversation, batch api.CollaborationBatch) ([]api.Turn, error) {
-	sources := make([]api.Turn, 0, len(batch.Receipts))
-	for _, receipt := range batch.Receipts {
-		source, err := s.turn(ctx, tx, c.WorkspaceID, c.ID, receipt.SourceTurnID)
-		if err != nil {
-			return nil, err
-		}
-		sources = append(sources, source)
-	}
-	return sources, nil
-}
-
-// 合并回执只有属于同一人类根时才能继承委派权。混合根仍可汇总，但不能借它开新根。
-func collaborationBatchRoot(sources []api.Turn) string {
-	var root string
-	for index, source := range sources {
-		candidate := source.CollaborationRootTurnID
-		if candidate == "" {
-			candidate = source.ID
-		}
-		if index == 0 {
-			root = candidate
-			continue
-		}
-		if root != candidate {
-			return ""
-		}
-	}
-	return root
-}
-
-// 子 Thread 同代次同源协作续轮继承父派发来源，保证后续回执继续返回项目主会话。
-func collaborationThreadSource(generation uint64, sources []api.Turn) (string, string, bool) {
-	if len(sources) == 0 {
-		return "", "", false
-	}
-	first := sources[0]
-	if first.ThreadSourceTurnID == "" || first.ExecutionGeneration != generation {
-		return "", "", false
-	}
-	for _, source := range sources[1:] {
-		if source.ExecutionGeneration != generation || source.ThreadSourceTurnID != first.ThreadSourceTurnID || source.ThreadSourceMessageID != first.ThreadSourceMessageID {
-			return "", "", false
-		}
-	}
-	return first.ThreadSourceTurnID, first.ThreadSourceMessageID, true
 }
 
 func sameRetrySkills(a, b json.RawMessage) bool {

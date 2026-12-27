@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/agentconversation/threadwait"
 	native "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
 )
@@ -188,6 +189,12 @@ func (s *Store) applyNativeFrame(ctx context.Context, tx *sql.Tx, conv string, t
 	if event.Kind == "completed" && strings.TrimSpace(receiptText) == "" {
 		receiptText = projection.snapshot().text
 	}
+	if event.Kind == "yielded" {
+		if err := s.appendNativeYielded(ctx, tx, conv, t, event, now, projection.snapshot()); err != nil {
+			return err
+		}
+		return nil
+	}
 	if event.Kind == "completed" || event.Kind == "failed" {
 		if err := s.appendNativeTerminal(ctx, tx, conv, t, event, now, projection.snapshot()); err != nil {
 			return err
@@ -241,6 +248,31 @@ func (s *Store) appendNativeTerminal(ctx context.Context, tx *sql.Tx, conv strin
 		return s.finalizeThreadCoordinationTurn(ctx, tx, conv, t, now)
 	}
 	return nil
+}
+
+func (s *Store) appendNativeYielded(ctx context.Context, tx *sql.Tx, conv string, t *api.Turn, event native.Event, now time.Time, segment mainInputSegment) error {
+	if err := threadwait.EnsureWaitForYieldedTx(ctx, tx, *t, event.Data); err != nil {
+		return ErrConflict
+	}
+	t.Status = "yielded"
+	t.CompletedAt = &now
+	if err := s.clearThreadPassResumeTx(ctx, tx, t.ID, now); err != nil {
+		return err
+	}
+	if strings.TrimSpace(segment.text) != "" || len(segment.content) > 0 {
+		segment.sequence = event.Sequence
+		if err := writeNativeSegment(ctx, tx, conv, t, segment, now); err != nil {
+			return err
+		}
+	}
+	data, err := terminalUsageData(ctx, tx, *t, event)
+	if err != nil {
+		return err
+	}
+	e := api.Event{TurnID: t.ID, Sequence: t.NextEventSequence, Type: "turn.yielded", Data: data, OccurredAt: now}
+	t.NextEventSequence++
+	_, err = appendEvent(ctx, tx, conv, e)
+	return err
 }
 
 func appendNativeReply(ctx context.Context, tx *sql.Tx, conv string, t *api.Turn, event native.Event, now time.Time, segment mainInputSegment) error {

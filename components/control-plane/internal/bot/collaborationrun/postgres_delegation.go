@@ -11,7 +11,7 @@ import (
 )
 
 const delegationColumns = `id, root_id, task_id, kind, COALESCE(rework_of, ''), depth, coordinator_id, target_session_id, target_agent_id,
-    request_digest, input_sha256, state, slot_held, fence, lease_owner, lease_until, execution_id, COALESCE(completion_id, ''), wait_seq,
+    request_digest, input_sha256, state, slot_held, fence, lease_owner, lease_until, next_observe_at, observe_polls, execution_id, COALESCE(completion_id, ''), wait_seq,
     exec_kind, exec_id, exec_generation, reserved_tokens, reserved_cost_micros, settled_tokens, settled_cost_micros, overage_tokens,
     overage_cost_micros, usage_known, reported_tokens, reported_cost_micros, reported_currency, usage_anomaly, cancel_requested_at,
     attempts, last_error, created_at, updated_at, terminal_at, enforcement,source_turn_id,requirement_revision,binding_revision`
@@ -21,7 +21,7 @@ func scanDelegation(row pgx.Row) (Delegation, error) {
 	var kind, state, execKind string
 	var proof []byte
 	err := row.Scan(&d.ID, &d.RootID, &d.TaskID, &kind, &d.ReworkOf, &d.Depth, &d.CoordinatorID, &d.TargetSessionID, &d.TargetAgentID,
-		&d.RequestDigest, &d.InputSHA256, &state, &d.SlotHeld, &d.Fence, &d.LeaseOwner, &d.LeaseUntil, &d.ExecutionID, &d.CompletionID,
+		&d.RequestDigest, &d.InputSHA256, &state, &d.SlotHeld, &d.Fence, &d.LeaseOwner, &d.LeaseUntil, &d.NextObserveAt, &d.ObservePolls, &d.ExecutionID, &d.CompletionID,
 		&d.WaitSeq, &execKind, &d.Execution.ID, &d.Execution.Generation, &d.ReservedTokens, &d.ReservedCostMicros, &d.SettledTokens,
 		&d.SettledCostMicros, &d.OverageTokens, &d.OverageCostMicros, &d.UsageKnown, &d.ReportedTokens, &d.ReportedCostMicros,
 		&d.ReportedCurrency, &d.UsageAnomaly, &d.CancelRequestedAt, &d.Attempts, &d.LastError, &d.CreatedAt, &d.UpdatedAt, &d.TerminalAt, &proof, &d.SourceTurnID, &d.RequirementRevision, &d.BindingRevision)
@@ -40,6 +40,10 @@ func scanDelegation(row pgx.Row) (Delegation, error) {
 	}
 	d.Execution.Kind = ExecutionTargetKind(execKind)
 	d.LeaseUntil = d.LeaseUntil.UTC()
+	if d.NextObserveAt != nil {
+		t := d.NextObserveAt.UTC()
+		d.NextObserveAt = &t
+	}
 	d.CreatedAt = d.CreatedAt.UTC()
 	d.UpdatedAt = d.UpdatedAt.UTC()
 	if d.CancelRequestedAt != nil {
@@ -722,34 +726,4 @@ func (r *PostgresRepository) Complete(ctx context.Context, id string, fence int6
 		return err
 	})
 	return result, err
-}
-
-// ClaimDelegations leases live delegations whose lease expired at the trusted
-// time. The claim bumps the fence, so a stale caller can no longer mutate the
-// row. SKIP LOCKED lets several processes reconcile without blocking.
-func (r *PostgresRepository) ClaimDelegations(ctx context.Context, owner string, ttl time.Duration, limit int) ([]Delegation, error) {
-	var out []Delegation
-	err := r.withTx(ctx, func(tx pgx.Tx) error {
-		out = nil
-		now, err := r.txNow(ctx, tx)
-		if err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx, `UPDATE collaboration_delegations SET lease_owner = $3, lease_until = $4, fence = fence + 1, attempts = attempts + 1, updated_at = $1
-            WHERE id IN (SELECT id FROM collaboration_delegations WHERE slot_held AND lease_until <= $1 ORDER BY lease_until, id LIMIT $2 FOR UPDATE SKIP LOCKED)
-            RETURNING `+delegationColumns, now, limit, owner, now.Add(ttl))
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			d, err := scanDelegation(rows)
-			if err != nil {
-				return err
-			}
-			out = append(out, d)
-		}
-		return rows.Err()
-	})
-	return out, err
 }

@@ -33,6 +33,9 @@ func (a *roleAutoRuntime) prepareNativeContinuation(ctx context.Context, root co
 			return ctx, p, "", err
 		}
 	}
+	if err = a.repo.ReserveWaitResumeSlot(ctx, root, parent, turnID); err != nil {
+		return ctx, p, "", err
+	}
 	return ctx, p, turnID, nil
 }
 
@@ -79,6 +82,9 @@ func (a *roleAutoRuntime) suppressObsoleteNativeBatch(ctx context.Context, p ide
 	}
 	if err = a.repo.SuppressUnacceptedNativeContinuation(ctx, parent, fence); err != nil {
 		return accepted, err
+	}
+	if cancelErr := a.repo.CancelWaitForContinuation(ctx, parent.ContinuationID, "continuation_suppressed"); cancelErr != nil {
+		return accepted, cancelErr
 	}
 	return accepted, collaborationrun.ErrExecutionUnverifiable
 }
@@ -175,7 +181,10 @@ func (a *roleAutoRuntime) cancelUnacceptedNativeCoordinator(ctx context.Context,
 		}
 		return err
 	}
-	return a.repo.CancelUnacceptedNativeContinuation(ctx, parent)
+	if err = a.repo.CancelUnacceptedNativeContinuation(ctx, parent); err != nil {
+		return err
+	}
+	return a.repo.CancelWaitForContinuation(ctx, parent.ContinuationID, "root_stopped")
 }
 
 // confirmObservedNativeContinuation 以原幂等身份找回已受理但丢响应的续轮，不再次提交模型执行。
@@ -204,6 +213,9 @@ func (a *roleAutoRuntime) confirmObservedNativeContinuation(ctx context.Context,
 	}
 	if !nativeContinuationAcceptanceMatches(accepted, root, parent) {
 		return collaborationrun.ErrExecutionUnverifiable
+	}
+	if err = a.repo.MarkWaitResumeAccepted(ctx, parent, accepted.Turn.ID); err != nil {
+		return err
 	}
 	return a.service.ConfirmContinuation(ctx, continuation.ID, permit.Fence, parent.InvocationID)
 }

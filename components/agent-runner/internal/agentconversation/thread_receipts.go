@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/agentconversation/threadwait"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
 )
 
@@ -171,6 +172,20 @@ func (s *Store) acceptUserThreadContinuation(ctx context.Context, tx *sql.Tx, c 
 		return err
 	}
 	if active != 0 || terminal == 0 {
+		return ErrConflict
+	}
+	openWait, err := threadwait.HasOpenForGenerationTx(ctx, tx, th.ID, th.ExecutionGeneration)
+	if err != nil {
+		return err
+	}
+	if openWait {
+		return ErrConflict
+	}
+	latest, found, err := threadwait.LatestTurnTx(ctx, tx, th.ID, th.ExecutionGeneration)
+	if err != nil {
+		return err
+	}
+	if found && latest.Status == "yielded" {
 		return ErrConflict
 	}
 	return nil

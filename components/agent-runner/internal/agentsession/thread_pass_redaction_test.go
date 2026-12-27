@@ -105,7 +105,7 @@ func TestThreadControlSurvivesChunkAndEventBoundaries(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if status, waiting := threadPassSnapshot(at); status != "complete" || waiting {
+		if status, waiting := threadPassSnapshot(at, false); status != "complete" || waiting {
 			t.Fatalf("split=%d status=%q waiting=%t", split, status, waiting)
 		}
 		if strings.Contains(displayed.String(), secret) || displayed.String() != at.message.String() {
@@ -133,7 +133,7 @@ func TestThreadControlDoesNotFallBackToDisplayText(t *testing.T) {
 	t.Parallel()
 	at := &activeTurn{}
 	at.message.WriteString(passOutput("display only", "complete"))
-	if status, _ := threadPassSnapshot(at); status != "" {
+	if status, _ := threadPassSnapshot(at, false); status != "" {
 		t.Fatal("display text became the authority without original control text")
 	}
 }

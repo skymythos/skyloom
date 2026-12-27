@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/agentconversation/threadwait"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
 )
 
@@ -63,7 +64,56 @@ func (s *Store) recordCollaborationReceipt(ctx context.Context, tx *sql.Tx, old,
 	id := "receipt-" + digest([]string{after.ID, after.LastInvocationID})
 	r := api.CollaborationReceipt{ID: id, WorkspaceID: after.WorkspaceID, ConversationID: after.ConversationID, SessionID: after.ID, InvocationID: after.LastInvocationID, SourceTurnID: source, DisplayName: after.Agent.DisplayName, Status: after.Status, Text: receiptText(after.LastOutput), FailureCode: after.LastFailureCode, CreatedAt: time.Now().UTC()}
 	_, err := tx.ExecContext(ctx, `INSERT INTO collaboration_receipts(id,conversation,document) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING`, id, after.ConversationID, encode(r))
-	return err
+	if err != nil {
+		return err
+	}
+	return threadwait.OnReceiptRecordedTx(ctx, tx, r)
+}
+
+func (s *Store) batchSourceTurns(ctx context.Context, tx *sql.Tx, c api.Conversation, batch api.CollaborationBatch) ([]api.Turn, error) {
+	sources := make([]api.Turn, 0, len(batch.Receipts))
+	for _, receipt := range batch.Receipts {
+		source, err := s.turn(ctx, tx, c.WorkspaceID, c.ID, receipt.SourceTurnID)
+		if err != nil {
+			return nil, err
+		}
+		sources = append(sources, source)
+	}
+	return sources, nil
+}
+
+func collaborationBatchRoot(sources []api.Turn) string {
+	var root string
+	for index, source := range sources {
+		candidate := source.CollaborationRootTurnID
+		if candidate == "" {
+			candidate = source.ID
+		}
+		if index == 0 {
+			root = candidate
+			continue
+		}
+		if root != candidate {
+			return ""
+		}
+	}
+	return root
+}
+
+func collaborationThreadSource(generation uint64, sources []api.Turn) (string, string, bool) {
+	if len(sources) == 0 {
+		return "", "", false
+	}
+	first := sources[0]
+	if first.ThreadSourceTurnID == "" || first.ExecutionGeneration != generation {
+		return "", "", false
+	}
+	for _, source := range sources[1:] {
+		if source.ExecutionGeneration != generation || source.ThreadSourceTurnID != first.ThreadSourceTurnID || source.ThreadSourceMessageID != first.ThreadSourceMessageID {
+			return "", "", false
+		}
+	}
+	return first.ThreadSourceTurnID, first.ThreadSourceMessageID, true
 }
 
 // collaborationIdle 在投递前与接纳事务内共用，关闭轮询与用户操作之间的竞态。
@@ -208,6 +258,9 @@ func (s *Store) PendingCollaboration(ctx context.Context) ([]api.CollaborationBa
 			}
 		}
 		if e = regroupSuppressedCollaboration(ctx, tx, c.ID); e != nil {
+			return nil, e
+		}
+		if receipts, e = threadwait.FilterReadyReceiptsTx(ctx, tx, c.ID, receipts); e != nil {
 			return nil, e
 		}
 		var saved []byte

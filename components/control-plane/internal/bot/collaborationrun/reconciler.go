@@ -20,8 +20,31 @@ type ReconcilerConfig struct {
 	Owner             string
 	LeaseTTL          time.Duration
 	PollInterval      time.Duration
+	MaxPollInterval   time.Duration
 	AuthorityInterval time.Duration
 	BatchSize         int
+}
+
+type delegationTargetedObserver interface {
+	NotifyDelegationObservation(ctx context.Context, rootID, id string) error
+	ClaimDelegationsByID(ctx context.Context, owner string, ttl time.Duration, rootID string, ids []string) ([]Delegation, error)
+}
+
+func nextObserveDelay(polls int, base, maxDelay time.Duration) time.Duration {
+	if maxDelay < base {
+		maxDelay = base
+	}
+	delay := base
+	switch {
+	case polls >= 2:
+		delay = base * 5
+	case polls == 1:
+		delay = base * 2
+	}
+	if delay > maxDelay {
+		return maxDelay
+	}
+	return delay
 }
 
 // EnrollmentAdvancer 继续原准备键上的 prepare 和 join。缺失时协调只刷新租约。
@@ -40,6 +63,9 @@ func NewReconciler(cfg ReconcilerConfig) (*Reconciler, error) {
 	}
 	if !validID(cfg.Owner) || cfg.LeaseTTL <= 0 || cfg.PollInterval <= 0 || cfg.AuthorityInterval <= 0 || cfg.BatchSize < 1 || cfg.BatchSize > 1000 {
 		return nil, fmt.Errorf("%w: reconciler owner, leaseTTL, pollInterval, authorityInterval and batchSize are required", ErrInvalid)
+	}
+	if cfg.MaxPollInterval < cfg.PollInterval {
+		cfg.MaxPollInterval = cfg.PollInterval
 	}
 	return &Reconciler{cfg: cfg}, nil
 }
@@ -103,6 +129,45 @@ func (r *Reconciler) RunOnce(ctx context.Context) (Report, error) {
 	return report, nil
 }
 
+func (r *Reconciler) ObserveDelegations(ctx context.Context, rootID string, ids []string) Report {
+	var report Report
+	if len(ids) == 0 {
+		return report
+	}
+	observer, ok := r.cfg.Repository.(delegationTargetedObserver)
+	if !ok {
+		return report
+	}
+	unique := make([]string, 0, len(ids))
+	seen := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		if !validID(id) {
+			continue
+		}
+		if _, exists := seen[id]; exists {
+			continue
+		}
+		seen[id] = struct{}{}
+		unique = append(unique, id)
+		if err := observer.NotifyDelegationObservation(ctx, rootID, id); err != nil {
+			report.fail(err)
+		}
+	}
+	if len(unique) == 0 {
+		return report
+	}
+	claimed, err := observer.ClaimDelegationsByID(ctx, r.cfg.Owner, r.cfg.LeaseTTL, rootID, unique)
+	if err != nil {
+		report.fail(err)
+		return report
+	}
+	for _, d := range claimed {
+		report.ClaimedDelegations++
+		r.reconcileDelegation(ctx, d, &report)
+	}
+	return report
+}
+
 // sweepAuthority ends a root only on a positive revocation verdict with
 // evidence. A checker error leaves the root untouched and is retried.
 func (r *Reconciler) sweepAuthority(ctx context.Context, report *Report) {
@@ -147,6 +212,11 @@ func (r *Reconciler) reconcileDelegation(ctx context.Context, d Delegation, repo
 		return false
 	}
 	poll := func(note string) {
+		if scheduler, ok := repo.(delegationObservationScheduler); ok {
+			delay := nextObserveDelay(d.ObservePolls+1, r.cfg.PollInterval, r.cfg.MaxPollInterval)
+			handle(scheduler.ScheduleObservation(ctx, d.ID, fence, delay, false, note))
+			return
+		}
 		handle(repo.Lease(ctx, d.ID, fence, r.cfg.PollInterval, note))
 	}
 	markUnknown := func(note string) {

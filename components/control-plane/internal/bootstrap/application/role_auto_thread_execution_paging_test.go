@@ -33,6 +33,10 @@ func (c *threadWorkPagedConversations) GetConversation(ctx context.Context, p id
 	return workspaceagent.ConversationDetail{}, workspaceagent.ErrAgentServerUnavailable
 }
 
+func (c *threadWorkPagedConversations) GetConversationEvidence(ctx context.Context, p identity.Principal, ws, id string) (workspaceagent.ConversationDetail, error) {
+	return c.GetConversation(ctx, p, ws, id)
+}
+
 func seedThreadWorkPages(t *testing.T, a *roleAutoRuntime, chat *threadMainCatalog, p identity.Principal, original collaborationrun.Root) {
 	t.Helper()
 	parent := chat.parent
