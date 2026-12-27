@@ -13,7 +13,7 @@ function renderMethods(provider: EnterpriseProviderStatus | null = null) {
   return { ...view, setProvider: (value: EnterpriseProviderStatus | null) => view.rerender(ui(value)) };
 }
 
-it.each(["lark", "feishu", "slack"] as const)("accepts active %s login and rejects content-only or inactive configuration", (id) => {
+it.each(["lark", "feishu", "slack", "wecom", "dingtalk"] as const)("accepts active %s login and rejects content-only or inactive configuration", (id) => {
   const provider = { id, name: id, enabled: true, active: true };
   expect(isEnterpriseLoginProvider(provider)).toBe(true);
   expect(isEnterpriseLoginProvider({ ...provider, active: false })).toBe(false);

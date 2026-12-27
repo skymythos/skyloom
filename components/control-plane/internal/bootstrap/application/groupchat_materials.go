@@ -2,15 +2,12 @@ package application
 
 import (
 	"context"
-	"errors"
 
+	appcowork "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bootstrap/cowork"
 	groups "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/channel/groupchat"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/channel/groupmaterials"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	gc "github.com/SkyMythos-ai/fusion-harness/contracts/groupcontext"
-	"github.com/SkyMythos-ai/fusion-harness/libraries/im/imgateway"
-	larkplugin "github.com/SkyMythos-ai/fusion-harness/libraries/im/plugins/lark"
-	slackplugin "github.com/SkyMythos-ai/fusion-harness/libraries/im/plugins/slack"
 )
 
 type materialFetcherKey struct{}
@@ -28,23 +25,7 @@ func (b *groupChatIM) materialFetcher(c larkChannelBootstrap, j groups.Invocatio
 		if domain == "" {
 			domain = config.Issuer
 		}
-		var body []byte
-		var err error
-		if config.Provider == "slack" {
-			body, err = slackplugin.DownloadMessageResource(ctx, config.BotToken, j.Source.ExternalGroupID, a)
-		} else if imgateway.IsLarkProvider(config.Provider) {
-			body, err = larkplugin.DownloadMessageResource(ctx, larkplugin.SDKConfig{AppID: config.AppID, AppSecret: config.AppSecret, Domain: domain}, a)
-		} else {
-			return nil, groupmaterials.ErrSourceUnavailable
-		}
-		err = slackMaterialError(err)
-		if errors.Is(err, larkplugin.ErrResourceLimit) {
-			err = groupmaterials.ErrLimit
-		}
-		if errors.Is(err, larkplugin.ErrResourceAccess) {
-			err = groupmaterials.ErrSourceUnavailable
-		}
-		return body, err
+		return appcowork.DownloadGroupMaterial(ctx, config.Provider, config.AppID, config.AppSecret, config.BotToken, config.RobotCode, domain, j.Source.ExternalGroupID, a)
 	}
 }
 

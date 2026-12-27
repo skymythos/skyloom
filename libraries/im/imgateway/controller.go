@@ -34,6 +34,14 @@ type ChannelConfig struct {
 	Domain         string
 	Revision       uint64
 	Enabled        bool
+	// 平台 Bot 专属凭据（保持纯 string 以支持 == 比较）：Slack 使用 BotToken/AppToken/SigningSecret，
+	// 企微智能机器人使用 BotID/BotSecret，钉钉可选使用 RobotCode。
+	BotToken      string
+	SigningSecret string
+	AppToken      string
+	BotID         string
+	BotSecret     string
+	RobotCode     string
 	// RoleIngress 是角色 Bot 连接的冻结身份，零值表示组织平台 Bot。它只含字符串
 	// 和整数，保证 ChannelConfig 仍可用 == 比较；任一字段变化（例如代次）都会替换
 	// 会话。部分字段缺失时 Reconcile 拒绝启动。

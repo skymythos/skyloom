@@ -144,7 +144,7 @@ func (s *SyncService) enterpriseSources(ctx context.Context, p iam.Principal, ws
 		return nil, err
 	}
 	result := []knowledgeSyncSource{}
-	for _, kind := range []string{"feishu", "lark"} {
+	for _, kind := range []string{"feishu", "lark", "slack", "dingtalk", "wecom"} {
 		value := knowledgeSyncEnterpriseSource(p.SubjectID, kind, statuses, connections)
 		if s.providerRevision != nil {
 			revision, revisionErr := s.providerRevision(ctx, org, kind)
@@ -179,10 +179,7 @@ func (s *SyncService) enterpriseSourceInputs(ctx context.Context, p iam.Principa
 }
 
 func knowledgeSyncEnterpriseSource(user, kind string, statuses []enterpriseconnector.ProviderStatus, connections []enterpriseconnector.ContentConnection) knowledgeSyncSource {
-	name := "飞书"
-	if kind == "lark" {
-		name = "Lark"
-	}
+	name := knowledgeSyncEnterpriseName(kind)
 	source := knowledgeSyncSource{SourceType: kind, ConnectorID: "enterprise-" + kind, Name: name, Authorization: knowledgeSyncEnterpriseAuthorization(user, kind, name, connections)}
 	for _, status := range statuses {
 		if status.ID == kind {
@@ -190,6 +187,21 @@ func knowledgeSyncEnterpriseSource(user, kind string, statuses []enterpriseconne
 		}
 	}
 	return source
+}
+
+func knowledgeSyncEnterpriseName(kind string) string {
+	switch kind {
+	case "lark":
+		return "Lark"
+	case "slack":
+		return "Slack"
+	case "dingtalk":
+		return "钉钉"
+	case "wecom":
+		return "企业微信"
+	default:
+		return "飞书"
+	}
 }
 
 func knowledgeSyncEnterpriseAuthorization(user, kind, name string, connections []enterpriseconnector.ContentConnection) *knowledgeSyncAuthorization {

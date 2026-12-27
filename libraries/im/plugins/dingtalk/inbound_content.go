@@ -7,21 +7,65 @@ import (
 	"github.com/SkyMythos-ai/fusion-harness/libraries/im/imgateway"
 )
 
-func (m botMessage) messageText(chatType imgateway.ChatType) (rawText, text string, unsupported bool) {
+type pendingMediaRef struct {
+	kind         string
+	name         string
+	downloadCode string
+}
+
+func (m botMessage) messageContent(chatType imgateway.ChatType) (rawText, text string, media []pendingMediaRef, unsupported bool) {
 	switch m.MessageType {
 	case "text":
-		return m.Text.Content, strings.TrimSpace(m.Text.Content), false
+		return m.Text.Content, strings.TrimSpace(m.Text.Content), nil, false
 	case "audio":
-		return audioText(m.Content, chatType)
+		raw, txt, unsup := audioText(m.Content, chatType)
+		return raw, txt, nil, unsup
+	case "picture":
+		return "", "", extractPictureMedia(m.Content), true
+	case "file":
+		return "", "", extractFileMedia(m.Content), true
 	case "richText":
-		rawText, complete := richTextBody(m.Content)
-		if !complete {
-			return rawText, "", true
-		}
-		return rawText, strings.TrimSpace(rawText), false
+		return parseRichTextContent(m.Content)
 	default:
-		return "", "", true
+		return "", "", nil, true
 	}
+}
+
+func extractPictureMedia(content json.RawMessage) []pendingMediaRef {
+	var pic struct {
+		DownloadCode        string `json:"downloadCode"`
+		PictureDownloadCode string `json:"pictureDownloadCode"`
+	}
+	if json.Unmarshal(content, &pic) != nil {
+		return nil
+	}
+	code := strings.TrimSpace(pic.DownloadCode)
+	if code == "" {
+		code = strings.TrimSpace(pic.PictureDownloadCode)
+	}
+	if code == "" {
+		return nil
+	}
+	return []pendingMediaRef{{kind: "image", name: "image", downloadCode: code}}
+}
+
+func extractFileMedia(content json.RawMessage) []pendingMediaRef {
+	var f struct {
+		DownloadCode string `json:"downloadCode"`
+		FileName     string `json:"fileName"`
+	}
+	if json.Unmarshal(content, &f) != nil {
+		return nil
+	}
+	code := strings.TrimSpace(f.DownloadCode)
+	if code == "" {
+		return nil
+	}
+	name := strings.TrimSpace(f.FileName)
+	if name == "" {
+		name = "attachment"
+	}
+	return []pendingMediaRef{{kind: "file", name: name, downloadCode: code}}
 }
 
 // 钉钉只在人与机器人的单聊中给出语音识别结果。标记识别正文，避免识别出的
@@ -40,27 +84,62 @@ func audioText(content json.RawMessage, chatType imgateway.ChatType) (string, st
 	return audio.Recognition, "[语音转写] " + text, false
 }
 
-// richTextBody 按回调顺序拼接可读项。图片、下载码或未知项让正文保持不完整，
-// 例如 ["看", 图片, "这里"] 返回原文片段“看这里”和不完整状态，无法发起执行。
-func richTextBody(content json.RawMessage) (string, bool) {
+// parseRichTextContent 按顺序提取文本与 picture 项；存在未知项或混合保留命令时，
+// 保持正文不可执行且不返回命令文本，避免图片+文本绕过命令边界。
+func parseRichTextContent(content json.RawMessage) (rawText, text string, media []pendingMediaRef, unsupported bool) {
 	var rich struct {
 		Items []json.RawMessage `json:"richText"`
 	}
 	if json.Unmarshal(content, &rich) != nil {
-		return "", false
+		return "", "", nil, true
 	}
 	var body strings.Builder
-	complete := true
+	hasUnknown := false
 	for _, item := range rich.Items {
-		text, ok := richTextPart(item)
-		if !ok {
-			complete = false
+		if part, ok := richTextPart(item); ok {
+			body.WriteString(part)
 			continue
 		}
-		body.WriteString(text)
+		if ref, ok := richTextPicture(item); ok {
+			media = append(media, ref)
+			continue
+		}
+		hasUnknown = true
 	}
-	text := body.String()
-	return text, complete && strings.TrimSpace(text) != ""
+	raw := body.String()
+	trimmed := strings.TrimSpace(raw)
+	if hasUnknown {
+		return raw, "", nil, true
+	}
+	if len(media) > 0 && looksLikeReservedCommand(trimmed) {
+		return raw, "", media, true
+	}
+	if trimmed == "" && len(media) == 0 {
+		return raw, "", nil, true
+	}
+	return raw, trimmed, media, trimmed == ""
+}
+
+func looksLikeReservedCommand(text string) bool {
+	if strings.HasPrefix(text, "/sky-") {
+		return true
+	}
+	return strings.HasPrefix(text, "@") && strings.Contains(text, "/sky-")
+}
+
+func richTextPicture(item json.RawMessage) (pendingMediaRef, bool) {
+	var pic struct {
+		Type         string `json:"type"`
+		DownloadCode string `json:"downloadCode"`
+	}
+	if json.Unmarshal(item, &pic) != nil || pic.Type != "picture" {
+		return pendingMediaRef{}, false
+	}
+	code := strings.TrimSpace(pic.DownloadCode)
+	if code == "" {
+		return pendingMediaRef{}, false
+	}
+	return pendingMediaRef{kind: "image", name: "image", downloadCode: code}, true
 }
 
 func richTextPart(item json.RawMessage) (string, bool) {

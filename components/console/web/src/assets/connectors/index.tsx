@@ -7,8 +7,6 @@ import jira from "./jira.svg";
 import notion from "./notion.svg";
 import notionDark from "./notion-dark.svg";
 import context7 from "./context7.png";
-import wecom from "./wecom.png";
-import dingtalk from "./dingtalk.png";
 import { BrandIconFromMap, loginBrands, type ConnectorBrandAsset } from "./login-brands";
 
 const brands: Record<string, ConnectorBrandAsset> = {
@@ -19,8 +17,6 @@ const brands: Record<string, ConnectorBrandAsset> = {
   jira: { light: jira },
   notion: { light: notion, dark: notionDark },
   context7: { light: context7 },
-  wecom: { light: wecom },
-  dingtalk: { light: dingtalk },
 };
 
 /** 只按服务提供方标识匹配品牌，未知或自定义服务保留调用方的通用图标。 */

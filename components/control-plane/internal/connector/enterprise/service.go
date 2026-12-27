@@ -392,6 +392,18 @@ func validPurpose(purpose Purpose) bool {
 	return isIdentityAuthPurpose(purpose) || purpose == PurposeContentGrant
 }
 
+func (s *service) ProviderLoginScope(_ context.Context, organizationID, id string) (string, bool) {
+	organizationID = normalizeOrganizationID(organizationID)
+	id = normalizeProvider(id)
+	s.providerMu.RLock()
+	defer s.providerMu.RUnlock()
+	runtime, ok := s.providers[providerConfigKey(organizationID, id)]
+	if !ok {
+		return "", false
+	}
+	return strings.TrimSpace(runtime.externalTenantID), runtime.loginEnabled
+}
+
 func providerWithRedirect(provider Provider, redirect string) Provider {
 	switch value := provider.(type) {
 	case *LarkAdapter:
@@ -399,6 +411,14 @@ func providerWithRedirect(provider Provider, redirect string) Provider {
 		copy.config.RedirectURL = redirect
 		return &copy
 	case *SlackAdapter:
+		copy := *value
+		copy.config.RedirectURL = redirect
+		return &copy
+	case *DingTalkAdapter:
+		copy := *value
+		copy.config.RedirectURL = redirect
+		return &copy
+	case *WeComAdapter:
 		copy := *value
 		copy.config.RedirectURL = redirect
 		return &copy

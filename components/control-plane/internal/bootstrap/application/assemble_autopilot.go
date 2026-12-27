@@ -132,7 +132,7 @@ func wireAutopilotRoutes(life *lifecycle, mux *http.ServeMux, f foundation, s se
 		return nil, err
 	}
 	keySvc := attachAutopilotToOpenApiKeyCatalog(f, svc)
-	sup, err := startAutopilotIMSupervisor(life, f, s, svc, hostname, turnTimeouts)
+	sup, err := startAutopilotIMSupervisor(life, f, s, x, svc, hostname, turnTimeouts)
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +184,7 @@ func attachAutopilotToOpenApiKeyCatalog(f foundation, svc *autopilotservice.Serv
 	return keySvc
 }
 
-func startAutopilotIMSupervisor(life *lifecycle, f foundation, s services, svc *autopilotservice.Service, hostname string, turnTimeouts autopilotim.TurnTimeoutProvider) (*autopilotim.Supervisor, error) {
+func startAutopilotIMSupervisor(life *lifecycle, f foundation, s services, x *execution, svc *autopilotservice.Service, hostname string, turnTimeouts autopilotim.TurnTimeoutProvider) (*autopilotim.Supervisor, error) {
 	registry, err := implugins.NewRegistry()
 	if err != nil {
 		return nil, failStartup(2, "configure Autopilot IM plugin registry", err)
@@ -193,6 +193,7 @@ func startAutopilotIMSupervisor(life *lifecycle, f foundation, s services, svc *
 		svc, registry, f.identity.service, s.connectors.enterprise,
 		autopilotPublicBaseURLResolver(f), larkAPIDomain,
 		"autopilot-im-"+strings.TrimSpace(hostname), turnTimeouts,
+		autopilotSessionFileReader(x),
 	))
 	if err != nil {
 		return nil, failStartup(2, "configure Autopilot IM supervisor", err)
@@ -208,6 +209,13 @@ func startAutopilotIMSupervisor(life *lifecycle, f foundation, s services, svc *
 		})
 	}
 	return sup, nil
+}
+
+func autopilotSessionFileReader(x *execution) autopilotim.SessionFileReader {
+	if x == nil || x.managedE2B == nil {
+		return nil
+	}
+	return appcowork.NewAutopilotSessionFileReader(x.managedE2B.orch, x.managedE2B.pool)
 }
 
 func buildAutopilotSessionModelResolver(registry *llmgateway.Registry) autopilotservice.SessionModelResolver {

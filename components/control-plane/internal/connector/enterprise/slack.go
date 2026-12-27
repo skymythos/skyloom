@@ -9,9 +9,11 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
+	documentsync "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/knowledge/sync"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/platform/safehttp"
 	"github.com/coreos/go-oidc/v3/oidc"
 )
@@ -188,52 +190,204 @@ func (a *SlackAdapter) FetchDocument(ctx context.Context, credential grantedCred
 	if err != nil {
 		return fetchedDocument{}, err
 	}
-	endpoint := a.config.APIBaseURL + "/files.info?" + url.Values{"file": {fileID}}.Encode()
-	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
-	request.Header.Set("Authorization", "Bearer "+credential.AccessToken)
-	var info struct {
-		OK    bool   `json:"ok"`
-		Error string `json:"error"`
-		File  struct {
-			ID                 string `json:"id"`
-			Name               string `json:"name"`
-			Title              string `json:"title"`
-			Mimetype           string `json:"mimetype"`
-			URLPrivateDownload string `json:"url_private_download"`
-			Permalink          string `json:"permalink"`
-			Timestamp          int64  `json:"timestamp"`
-		} `json:"file"`
-	}
-	if err = a.requestJSON(request, &info); err != nil || !info.OK || info.File.ID != fileID || info.File.URLPrivateDownload == "" {
-		if err != nil {
-			return fetchedDocument{}, err
-		}
-		return fetchedDocument{}, fmt.Errorf("%w: slack file: %s", ErrAuthorization, info.Error)
-	}
-	download, _ := http.NewRequestWithContext(ctx, http.MethodGet, info.File.URLPrivateDownload, nil)
-	download.Header.Set("Authorization", "Bearer "+credential.AccessToken)
-	response, err := a.client.Do(download)
+	return a.fetchSlackFileByID(ctx, credential, fileID, rawURL)
+}
+
+func (a *SlackAdapter) fetchSlackFileByID(ctx context.Context, credential grantedCredential, fileID, fallbackURL string) (fetchedDocument, error) {
+	info, err := a.fetchSlackFileInfo(ctx, credential.AccessToken, fileID)
 	if err != nil {
 		return fetchedDocument{}, err
 	}
-	defer response.Body.Close()
+	body, err := a.downloadSlackFile(ctx, credential.AccessToken, info.URLPrivateDownload)
+	if err != nil {
+		return fetchedDocument{}, err
+	}
+	title := firstNonEmptyString(info.Title, info.Name)
+	canonical := firstNonEmptyString(info.Permalink, fallbackURL)
+	return fetchedDocument{Ref: ExternalDocumentRef{Provider: a.ID(), ExternalDocumentID: fileID, CanonicalURL: canonical, ExternalRevision: fmt.Sprint(info.Timestamp)}, Title: title, Markdown: string(body)}, nil
+}
+
+type slackFileInfoData struct {
+	ID                 string `json:"id"`
+	Name               string `json:"name"`
+	Title              string `json:"title"`
+	Mimetype           string `json:"mimetype"`
+	Filetype           string `json:"filetype"`
+	URLPrivateDownload string `json:"url_private_download"`
+	Permalink          string `json:"permalink"`
+	Timestamp          int64  `json:"timestamp"`
+}
+
+func (a *SlackAdapter) fetchSlackFileInfo(ctx context.Context, accessToken, fileID string) (slackFileInfoData, error) {
+	endpoint := a.config.APIBaseURL + "/files.info?" + url.Values{"file": {fileID}}.Encode()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return slackFileInfoData{}, err
+	}
+	request.Header.Set("Authorization", "Bearer "+accessToken)
+	var info struct {
+		OK    bool              `json:"ok"`
+		Error string            `json:"error"`
+		File  slackFileInfoData `json:"file"`
+	}
+	if err = a.requestJSON(request, &info); err != nil {
+		return slackFileInfoData{}, err
+	}
+	if !info.OK || info.File.ID != fileID || info.File.URLPrivateDownload == "" {
+		return slackFileInfoData{}, fmt.Errorf("%w: slack file: %s", ErrAuthorization, info.Error)
+	}
+	return info.File, nil
+}
+
+func (a *SlackAdapter) downloadSlackFile(ctx context.Context, accessToken, downloadURL string) ([]byte, error) {
+	download, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	download.Header.Set("Authorization", "Bearer "+accessToken)
+	response, err := a.client.Do(download)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
-		return fetchedDocument{}, ErrAuthorization
+		return nil, ErrAuthorization
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxSlackDocumentBytes+1))
 	if err != nil || len(body) == 0 || len(body) > maxSlackDocumentBytes || bytes.IndexByte(body, 0) >= 0 {
-		return fetchedDocument{}, ErrInvalid
+		return nil, ErrInvalid
 	}
-	title := strings.TrimSpace(info.File.Title)
-	if title == "" {
-		title = info.File.Name
-	}
-	canonical := info.File.Permalink
-	if canonical == "" {
-		canonical = rawURL
-	}
-	return fetchedDocument{Ref: ExternalDocumentRef{Provider: a.ID(), ExternalDocumentID: fileID, CanonicalURL: canonical, ExternalRevision: fmt.Sprint(info.File.Timestamp)}, Title: title, Markdown: string(body)}, nil
+	return body, nil
 }
+
+func (a *SlackAdapter) BrowseTree(ctx context.Context, credential grantedCredential, parentID, cursor string) (DocumentSourcePage, error) {
+	if strings.TrimSpace(parentID) != "" {
+		return DocumentSourcePage{}, ErrInvalid
+	}
+	pageNum := 1
+	if strings.TrimSpace(cursor) != "" {
+		n, err := strconv.Atoi(strings.TrimSpace(cursor))
+		if err != nil || n < 1 {
+			return DocumentSourcePage{}, ErrInvalid
+		}
+		pageNum = n
+	}
+	query := url.Values{"count": {"50"}, "page": {strconv.Itoa(pageNum)}}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, a.config.APIBaseURL+"/files.list?"+query.Encode(), nil)
+	if err != nil {
+		return DocumentSourcePage{}, err
+	}
+	request.Header.Set("Authorization", "Bearer "+credential.AccessToken)
+	var resp struct {
+		OK     bool                `json:"ok"`
+		Error  string              `json:"error"`
+		Files  []slackFileInfoData `json:"files"`
+		Paging struct {
+			Page  int `json:"page"`
+			Pages int `json:"pages"`
+		} `json:"paging"`
+	}
+	if err = a.requestJSON(request, &resp); err != nil {
+		return DocumentSourcePage{}, err
+	}
+	if !resp.OK {
+		return DocumentSourcePage{}, fmt.Errorf("%w: slack files.list: %s", ErrAuthorization, resp.Error)
+	}
+	return buildSlackSourcePage(resp.Files, resp.Paging.Page, resp.Paging.Pages), nil
+}
+
+func buildSlackSourcePage(files []slackFileInfoData, page, pages int) DocumentSourcePage {
+	nodes := make([]DocumentSourceNode, 0, len(files))
+	for _, f := range files {
+		if strings.TrimSpace(f.ID) == "" {
+			continue
+		}
+		title := firstNonEmptyString(f.Title, f.Name, f.ID)
+		selectable := isSlackSyncableFile(f.Mimetype, f.Filetype)
+		node := DocumentSourceNode{ID: "file:" + f.ID, Name: title, Path: safeLarkPathName(title, f.ID), URL: f.Permalink, Kind: "document", Selectable: selectable}
+		if !selectable {
+			node.UnsupportedReason = "暂不支持二进制文件类型；请选择文本、Markdown 或 Canvas 文档。"
+		}
+		nodes = append(nodes, node)
+	}
+	next := ""
+	if pages > page && page > 0 {
+		next = strconv.Itoa(page + 1)
+	}
+	return DocumentSourcePage{Nodes: nodes, NextCursor: next}
+}
+
+func isSlackSyncableFile(mimetype, filetype string) bool {
+	mime := strings.ToLower(strings.TrimSpace(mimetype))
+	ext := strings.ToLower(strings.TrimSpace(filetype))
+	if strings.HasPrefix(mime, "text/") || mime == "application/json" || mime == "application/vnd.slack-docs" {
+		return true
+	}
+	switch ext {
+	case "text", "markdown", "md", "csv", "json", "yaml", "yml", "quip", "canvas":
+		return true
+	default:
+		return false
+	}
+}
+
+func (a *SlackAdapter) ResolveTreeLink(ctx context.Context, credential grantedCredential, rawURL string) (DocumentSourceNode, error) {
+	fileID, err := slackFileID(rawURL)
+	if err != nil {
+		return DocumentSourceNode{}, err
+	}
+	info, err := a.fetchSlackFileInfo(ctx, credential.AccessToken, fileID)
+	if err != nil {
+		return DocumentSourceNode{}, err
+	}
+	title := firstNonEmptyString(info.Title, info.Name, fileID)
+	selectable := isSlackSyncableFile(info.Mimetype, info.Filetype)
+	node := DocumentSourceNode{ID: "file:" + fileID, Name: title, Path: safeLarkPathName(title, fileID), URL: firstNonEmptyString(info.Permalink, rawURL), Kind: "document", Selectable: selectable}
+	if !selectable {
+		node.UnsupportedReason = "暂不支持二进制文件类型；请选择文本、Markdown 或 Canvas 文档。"
+	}
+	return node, nil
+}
+
+func (a *SlackAdapter) ListTree(ctx context.Context, credential grantedCredential, rawRoot string) ([]documentsync.ProviderDocument, string, error) {
+	fileID, err := slackTreeFileID(rawRoot)
+	if err != nil {
+		return nil, "", err
+	}
+	info, err := a.fetchSlackFileInfo(ctx, credential.AccessToken, fileID)
+	if err != nil {
+		return nil, "", err
+	}
+	title := firstNonEmptyString(info.Title, info.Name, fileID)
+	doc := documentsync.ProviderDocument{ExternalID: fileID, Name: title, Path: safeLarkPathName(title, fileID), CanonicalURL: info.Permalink, Revision: fmt.Sprint(info.Timestamp)}
+	return []documentsync.ProviderDocument{doc}, "", nil
+}
+
+func (a *SlackAdapter) FetchTreeDocument(ctx context.Context, credential grantedCredential, document documentsync.ProviderDocument) (documentsync.ProviderContent, error) {
+	fileID := strings.TrimPrefix(strings.TrimSpace(document.ExternalID), "file:")
+	if fileID == "" {
+		return documentsync.ProviderContent{}, ErrInvalid
+	}
+	fetched, err := a.fetchSlackFileByID(ctx, credential, fileID, document.CanonicalURL)
+	if err != nil {
+		return documentsync.ProviderContent{}, err
+	}
+	return documentsync.ProviderContent{Body: []byte(fetched.Markdown), MediaType: "text/markdown"}, nil
+}
+
+func slackTreeFileID(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if id, ok := strings.CutPrefix(trimmed, "file:"); ok {
+		if len(id) >= 9 && strings.HasPrefix(id, "F") {
+			return id, nil
+		}
+		return "", ErrInvalid
+	}
+	return slackFileID(trimmed)
+}
+
+var _ larkTreeBrowser = (*SlackAdapter)(nil)
+var _ larkTreeProvider = (*SlackAdapter)(nil)
 
 func slackFileID(raw string) (string, error) {
 	parsed, err := url.Parse(strings.TrimSpace(raw))

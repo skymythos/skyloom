@@ -10,17 +10,20 @@ import (
 )
 
 type botMessage struct {
-	ConversationType string          `json:"conversationType"`
-	ConversationID   string          `json:"conversationId"`
-	MessageID        string          `json:"msgId"`
-	SenderStaffID    string          `json:"senderStaffId"`
-	SenderID         string          `json:"senderId"`
-	ChatbotUserID    string          `json:"chatbotUserId"`
-	RobotCode        string          `json:"robotCode"`
-	IsInAtList       bool            `json:"isInAtList"`
-	MessageType      string          `json:"msgtype"`
-	Content          json.RawMessage `json:"content,omitempty"`
-	Text             struct {
+	ConversationType  string          `json:"conversationType"`
+	ConversationID    string          `json:"conversationId"`
+	ConversationTitle string          `json:"conversationTitle"`
+	MessageID         string          `json:"msgId"`
+	SenderStaffID     string          `json:"senderStaffId"`
+	SenderID          string          `json:"senderId"`
+	SenderCorpID      string          `json:"senderCorpId"`
+	ChatbotCorpID     string          `json:"chatbotCorpId"`
+	ChatbotUserID     string          `json:"chatbotUserId"`
+	RobotCode         string          `json:"robotCode"`
+	IsInAtList        bool            `json:"isInAtList"`
+	MessageType       string          `json:"msgtype"`
+	Content           json.RawMessage `json:"content,omitempty"`
+	Text              struct {
 		Content string `json:"content"`
 	} `json:"text"`
 }
@@ -56,6 +59,9 @@ func (a *Adapter) normalize(m botMessage) (imgateway.InboundEvent, error) {
 	if m.MessageID == "" || m.SenderStaffID == "" || m.SenderID == "" || m.ChatbotUserID == "" || m.SenderID == m.ChatbotUserID {
 		return imgateway.InboundEvent{}, imgateway.ErrForbidden
 	}
+	if a.cfg.RoleIngress.IsZero() && !matchesDingTalkCorp(a.cfg.TenantID, m.SenderCorpID, m.ChatbotCorpID) {
+		return imgateway.InboundEvent{}, imgateway.ErrForbidden
+	}
 	chatType, chatID := imgateway.ChatTypeDirect, m.SenderStaffID
 	switch m.ConversationType {
 	case "1":
@@ -64,13 +70,14 @@ func (a *Adapter) normalize(m botMessage) (imgateway.InboundEvent, error) {
 	default:
 		return imgateway.InboundEvent{}, imgateway.ErrInvalid
 	}
-	rawText, text, unsupported := m.messageText(chatType)
+	rawText, text, mediaRefs, unsupported := m.messageContent(chatType)
+	attachments := a.registerInboundMedia(m.MessageID, mediaRefs)
 	// Content 可能包含临时媒体下载凭据。只保留归一化后的文本作为入站证据。
 	m.Content = nil
 	m.Text.Content = rawText
 	payload, _ := json.Marshal(m)
 	role := a.cfg.RoleIngress
-	event := imgateway.InboundEvent{Provider: "dingtalk", TenantID: a.cfg.TenantID, ExternalChatID: chatID, EventID: m.MessageID, ExternalMessageID: m.MessageID, ExternalThreadID: m.MessageID, SenderExternalID: m.SenderStaffID, SenderUserID: m.SenderStaffID, SenderKind: imgateway.SenderKindUser, ChatType: chatType, GroupCoverage: imgateway.CoverageMentionsOnly, Text: text, RawText: rawText, MentionedBot: m.IsInAtList, UnsupportedContent: unsupported, Payload: payload, OccurredAt: time.Now().UTC(), ConnectionID: role.ConnectionID, ManagedAgentID: role.ManagedAgentID, ExternalScope: role.ExternalScope, ReceiverExternalBotID: role.ExternalBotID, BindingGeneration: role.BindingGeneration}
+	event := imgateway.InboundEvent{Provider: "dingtalk", TenantID: a.cfg.TenantID, ExternalChatID: chatID, ExternalChatName: strings.TrimSpace(m.ConversationTitle), EventID: m.MessageID, ExternalMessageID: m.MessageID, ExternalThreadID: m.MessageID, SenderExternalID: m.SenderStaffID, SenderUserID: m.SenderStaffID, SenderTenantKey: strings.TrimSpace(m.SenderCorpID), ReceiverTenantKey: strings.TrimSpace(m.ChatbotCorpID), SenderKind: imgateway.SenderKindUser, ChatType: chatType, GroupCoverage: imgateway.CoverageMentionsOnly, Text: text, RawText: rawText, MentionedBot: m.IsInAtList, Attachments: attachments, UnsupportedContent: unsupported, Payload: payload, OccurredAt: time.Now().UTC(), ConnectionID: role.ConnectionID, ManagedAgentID: role.ManagedAgentID, ExternalScope: role.ExternalScope, ReceiverExternalBotID: role.ExternalBotID, BindingGeneration: role.BindingGeneration}
 	if !event.Valid() {
 		return imgateway.InboundEvent{}, imgateway.ErrInvalid
 	}
@@ -110,6 +117,9 @@ func sameInboundRoute(original, event imgateway.InboundEvent) bool {
 }
 
 func setupCommand(event imgateway.InboundEvent) (imgateway.RoleSetupAction, bool) {
+	if len(event.Attachments) > 0 {
+		return imgateway.RoleSetupAction{}, false
+	}
 	if event.ChatType == imgateway.ChatTypeGroup && event.MentionedBot {
 		text := strings.TrimSpace(event.Text)
 		if pos := strings.Index(text, "/sky-setup"); pos > 0 && strings.HasPrefix(text, "@") && !strings.ContainsAny(text[:pos], "\r\n") {

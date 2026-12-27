@@ -98,6 +98,8 @@ export function KnowledgeDocumentsTab({
             { value: "feishu", label: t("knowledgeSync.source.feishu") },
             { value: "lark", label: "Lark" },
             { value: "slack", label: "Slack" },
+            { value: "dingtalk", label: t("knowledgeSync.source.dingtalk") },
+            { value: "wecom", label: t("knowledgeSync.source.wecom") },
             { value: "github_wiki", label: t("knowledgeSync.source.github_wiki") },
             { value: "api", label: t("knowledgeSync.source.api") },
             { value: "unknown", label: t("knowledge.knowledgeBasePage.sourceNotRecorded") },

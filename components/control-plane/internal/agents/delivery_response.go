@@ -25,11 +25,53 @@ func responseResult(protocol string, response *http.Response) deliveryResult {
 		result = slackDeliveryResult(raw)
 	case "lark":
 		result = larkDeliveryResult(raw)
+	case "dingtalk":
+		result = dingTalkDeliveryResult(raw)
+	case "wecom":
+		result = weComDeliveryResult(raw)
 	default:
 		result = deliveryResult{status: "pending", reason: "invalid_response"}
 	}
 	result.code = response.StatusCode
 	return result
+}
+
+func dingTalkDeliveryResult(raw []byte) deliveryResult {
+	var envelope struct {
+		ErrCode *int `json:"errcode"`
+	}
+	if json.Unmarshal(raw, &envelope) != nil || envelope.ErrCode == nil {
+		return deliveryResult{status: "pending", reason: "invalid_response"}
+	}
+	switch *envelope.ErrCode {
+	case 0:
+		return deliveryResult{status: "delivered"}
+	case 130101, 88:
+		return deliveryResult{status: "pending", reason: "rate_limited"}
+	case 310000:
+		return deliveryResult{status: "dead", reason: "authentication_failed"}
+	default:
+		return deliveryResult{status: "dead", reason: "destination_rejected"}
+	}
+}
+
+func weComDeliveryResult(raw []byte) deliveryResult {
+	var envelope struct {
+		ErrCode *int `json:"errcode"`
+	}
+	if json.Unmarshal(raw, &envelope) != nil || envelope.ErrCode == nil {
+		return deliveryResult{status: "pending", reason: "invalid_response"}
+	}
+	switch *envelope.ErrCode {
+	case 0:
+		return deliveryResult{status: "delivered"}
+	case 45009:
+		return deliveryResult{status: "pending", reason: "rate_limited"}
+	case 93000, 40001:
+		return deliveryResult{status: "dead", reason: "authentication_failed"}
+	default:
+		return deliveryResult{status: "dead", reason: "destination_rejected"}
+	}
 }
 
 func slackDeliveryResult(raw []byte) deliveryResult {

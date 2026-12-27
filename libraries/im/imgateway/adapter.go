@@ -9,6 +9,8 @@ type AdapterConfig struct {
 	// Role 模式的 TenantID 沿用字段名，值为冻结的 ExternalScope，不是供应商企业身份。
 	Provider, TenantID, AppID, AppSecret, Domain string
 	BotToken, SigningSecret                      string
+	// AppToken 用于 Slack Socket Mode（xapp-...）；非空时启用出向 WebSocket 长连接，无需公网 HTTP 回调。
+	AppToken string
 	// BotID/BotSecret 用于企业微信智能机器人；RobotCode 冻结钉钉机器人标识，适配器仍须核验可信回调。
 	BotID, BotSecret, RobotCode string
 	OnState                     func(string, error)
@@ -36,6 +38,11 @@ type Adapter interface {
 	Stop(context.Context) error
 	SendOutbox(context.Context, Outbox) error
 	SendBotReply(context.Context, Reply) error
+}
+
+// OneShotVerifier 允许无常驻长连接的临时适配器实例在主动发送前执行一次供应商身份校验。
+type OneShotVerifier interface {
+	VerifyReady(context.Context) error
 }
 
 // IsLarkProvider 判断提供方是否共用飞书/Lark 协议；仅用于能力分支，不能合并配置或身份命名空间。

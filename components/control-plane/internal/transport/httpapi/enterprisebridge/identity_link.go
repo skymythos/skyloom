@@ -223,6 +223,10 @@ func (h Handler) providerDisplayName(ctx context.Context, organizationID, provid
 		return "Lark"
 	case "slack":
 		return "Slack"
+	case "dingtalk":
+		return "钉钉"
+	case "wecom":
+		return "企业微信"
 	default:
 		return providerID
 	}

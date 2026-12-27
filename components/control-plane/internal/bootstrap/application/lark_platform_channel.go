@@ -28,6 +28,7 @@ type larkPlatformChannel struct {
 	onGroupManagedInbound func(context.Context, larkChannelBootstrap, imgateway.ReplySender, conversation.InboundEvent) (bool, error)
 	autopilotReplies      imgateway.ReplyDeliveryStore
 	activeSender          atomic.Pointer[imgateway.ReplySender]
+	slackWebhook          *chatbridge.SlackPlatformWebhookBridge
 	agentRuns             *larkAgentRunBridge
 }
 

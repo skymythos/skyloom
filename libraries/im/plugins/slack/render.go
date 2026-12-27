@@ -8,6 +8,9 @@ import (
 
 // renderReply 只展示已授权的投影；通用动作未接回调，明确引导到 Console。
 func renderReply(reply imgateway.Reply) (string, error) {
+	if reply.ScheduleProposal != nil {
+		return renderScheduleProposalText(reply)
+	}
 	if reply.Interaction != nil && reply.View != nil {
 		return "", imgateway.ErrInvalid
 	}
@@ -19,6 +22,9 @@ func renderReply(reply imgateway.Reply) (string, error) {
 		}
 	}
 	if v := reply.View; v != nil {
+		if v.Assistant != nil {
+			return renderAssistantNotification(reply.Text, v.Assistant), nil
+		}
 		parts = append(parts, conversationSummary(v)...)
 	}
 	if reply.AnswerActions {
@@ -31,6 +37,25 @@ func renderReply(reply imgateway.Reply) (string, error) {
 		}
 	}
 	return strings.Join(out, "\n"), nil
+}
+
+func renderAssistantNotification(text string, a *imgateway.AssistantTurnView) string {
+	parts := []string{strings.TrimSpace(text)}
+	if strings.TrimSpace(a.State) != "" {
+		parts = append(parts, "助手状态："+a.State)
+	}
+	if a.State == "confirmation_required" && a.Confirmation != nil {
+		if s := strings.TrimSpace(a.Confirmation.Summary); s != "" {
+			parts = append(parts, "需要确认："+s)
+		}
+	}
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, "\n")
 }
 
 func conversationSummary(v *imgateway.ConversationView) []string {

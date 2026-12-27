@@ -19,34 +19,44 @@ type frame struct {
 	Body      json.RawMessage `json:"body,omitempty"`
 	ErrorCode *int            `json:"errcode,omitempty"`
 }
-type response struct{ code *int }
+type response struct {
+	code *int
+	body json.RawMessage
+}
 
 // request 等待供应商明确回传 errcode=0；超时的发送结果未知，不能在此重发。
 func (a *Adapter) request(ctx context.Context, command string, body any) error {
-	_, err := a.requestWithReceipt(ctx, command, body)
+	_, _, err := a.requestRaw(ctx, command, "", body)
 	return err
 }
 
 func (a *Adapter) requestWithReceipt(ctx context.Context, command string, body any) (string, error) {
-	var id [16]byte
-	if _, err := rand.Read(id[:]); err != nil {
-		return "", imgateway.ErrUnavailable
+	id, _, err := a.requestRaw(ctx, command, "", body)
+	return id, err
+}
+
+func (a *Adapter) requestRaw(ctx context.Context, command, requestID string, body any) (string, json.RawMessage, error) {
+	if requestID == "" {
+		var id [16]byte
+		if _, err := rand.Read(id[:]); err != nil {
+			return "", nil, imgateway.ErrUnavailable
+		}
+		requestID = hex.EncodeToString(id[:])
 	}
-	requestID := hex.EncodeToString(id[:])
 	f := frame{Command: command}
 	f.Headers.RequestID = requestID
 	if body != nil {
 		var err error
 		f.Body, err = json.Marshal(body)
 		if err != nil {
-			return "", imgateway.ErrInvalid
+			return "", nil, imgateway.ErrInvalid
 		}
 	}
 	ch := make(chan response, 1)
 	a.mu.Lock()
 	if a.closed || a.conn == nil {
 		a.mu.Unlock()
-		return "", imgateway.ErrUnavailable
+		return "", nil, imgateway.ErrUnavailable
 	}
 	a.pending[requestID] = ch
 	conn := a.conn
@@ -57,29 +67,30 @@ func (a *Adapter) requestWithReceipt(ctx context.Context, command string, body a
 	err := conn.WriteJSON(f)
 	a.writeMu.Unlock()
 	if err != nil {
-		return "", imgateway.ErrUnavailable
+		return "", nil, imgateway.ErrUnavailable
 	}
-	if err := a.awaitResponse(ctx, ch); err != nil {
-		return "", err
+	respBody, err := a.awaitResponse(ctx, ch)
+	if err != nil {
+		return "", nil, err
 	}
-	return requestID, nil
+	return requestID, respBody, nil
 }
 
-func (a *Adapter) awaitResponse(ctx context.Context, ch <-chan response) error {
+func (a *Adapter) awaitResponse(ctx context.Context, ch <-chan response) (json.RawMessage, error) {
 	timer := time.NewTimer(a.ackTimeout)
 	defer timer.Stop()
 	select {
 	case result := <-ch:
 		if result.code == nil || *result.code != 0 {
-			return imgateway.ErrUnavailable
+			return nil, imgateway.ErrUnavailable
 		}
-		return nil
+		return result.body, nil
 	case <-timer.C:
-		return imgateway.ErrUnavailable
+		return nil, imgateway.ErrUnavailable
 	case <-a.disconnected:
-		return imgateway.ErrUnavailable
+		return nil, imgateway.ErrUnavailable
 	case <-ctx.Done():
-		return imgateway.ErrUnavailable
+		return nil, imgateway.ErrUnavailable
 	}
 }
 
@@ -89,7 +100,7 @@ func (a *Adapter) readLoop(ctx context.Context, conn *websocket.Conn, events cha
 		if err := conn.ReadJSON(&f); err != nil {
 			return imgateway.ErrUnavailable
 		}
-		if f.Command == "aibot_msg_callback" || f.Command == "aibot_event_callback" && a.cfg.RoleSetup != nil {
+		if f.Command == "aibot_msg_callback" || (f.Command == "aibot_event_callback" && (a.cfg.RoleSetup != nil || a.cfg.RoleActions != nil || a.cfg.Actions != nil)) {
 			select {
 			case events <- f:
 			case <-ctx.Done():
@@ -107,7 +118,7 @@ func (a *Adapter) readLoop(ctx context.Context, conn *websocket.Conn, events cha
 		a.mu.Unlock()
 		if ch != nil {
 			select {
-			case ch <- response{code: f.ErrorCode}:
+			case ch <- response{code: f.ErrorCode, body: f.Body}:
 			default:
 			}
 		}

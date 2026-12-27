@@ -65,6 +65,33 @@ it("reuses personal OAuth authorization and sends a native Slack template withou
   expect(body.connection).not.toHaveProperty("connectionId");
 });
 
+it("configures a native DingTalk webhook with signing and a WeCom webhook", async () => {
+  network("workspace-admin"); page(true);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "编辑 Webhook" }));
+  await user.click(screen.getByRole("combobox", { name: "消息格式" }));
+  await user.click(screen.getByRole("option", { name: "钉钉机器人 Webhook" }));
+  await user.type(screen.getByLabelText("Webhook URL"), "https://oapi.dingtalk.com/robot/send?access_token=tok");
+  await user.click(screen.getByRole("combobox", { name: "鉴权方式" }));
+  await user.click(screen.getByRole("option", { name: "钉钉机器人加签" }));
+  await user.type(screen.getByLabelText("签名密钥"), "SEC-dingtalk");
+  await user.click(screen.getByRole("button", { name: "保存设置" }));
+  await waitFor(() => expect(calls.some(call => call.path.endsWith("/notification-connections/save"))).toBe(true));
+  expect(calls.find(call => call.path.endsWith("/save"))!.body).toMatchObject({ secret: "SEC-dingtalk", connection: { messageFormat: "dingtalk_webhook", authType: "dingtalk_signature", responseType: "dingtalk" } });
+});
+
+it("configures a native WeCom webhook", async () => {
+  network("workspace-admin"); page(true);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "编辑 Webhook" }));
+  await user.click(screen.getByRole("combobox", { name: "消息格式" }));
+  await user.click(screen.getByRole("option", { name: "企业微信机器人 Webhook" }));
+  await user.type(screen.getByLabelText("Webhook URL"), "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc");
+  await user.click(screen.getByRole("button", { name: "保存设置" }));
+  await waitFor(() => expect(calls.some(call => call.path.endsWith("/notification-connections/save"))).toBe(true));
+  expect(calls.find(call => call.path.endsWith("/save"))!.body).toMatchObject({ connection: { messageFormat: "wecom_webhook", authType: "none", responseType: "wecom" } });
+});
+
 it("configures a native Lark webhook with its own signing protocol", async () => {
   network("workspace-admin"); page(true);
   const user = userEvent.setup();

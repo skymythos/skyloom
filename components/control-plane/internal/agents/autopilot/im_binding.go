@@ -241,6 +241,9 @@ func normalizeIMBindInput(input BindIMChannelInput) (string, imCredentialRule, m
 	if !ok {
 		return "", imCredentialRule{}, nil, fmt.Errorf("%w: unsupported IM provider %q", ErrInvalid, input.Provider)
 	}
+	if provider == "slack" {
+		return normalizeSlackIMBindInput(input.Credentials, rule)
+	}
 	cleaned := make(map[string]string, len(rule.required))
 	for _, field := range rule.required {
 		val := strings.TrimSpace(input.Credentials[field])
@@ -253,6 +256,33 @@ func normalizeIMBindInput(input BindIMChannelInput) (string, imCredentialRule, m
 		cleaned[field] = val
 	}
 	return provider, rule, cleaned, nil
+}
+
+func normalizeSlackIMBindInput(raw map[string]string, rule imCredentialRule) (string, imCredentialRule, map[string]string, error) {
+	appID := strings.TrimSpace(raw["appId"])
+	botToken := strings.TrimSpace(raw["botToken"])
+	signingSecret := strings.TrimSpace(raw["signingSecret"])
+	appToken := strings.TrimSpace(raw["appToken"])
+	if appID == "" {
+		return "", imCredentialRule{}, nil, fmt.Errorf("%w: missing IM credential appId", ErrInvalid)
+	}
+	if botToken == "" || !strings.HasPrefix(botToken, "xoxb-") {
+		return "", imCredentialRule{}, nil, fmt.Errorf("%w: IM credential botToken must start with xoxb-", ErrInvalid)
+	}
+	if appToken != "" && !strings.HasPrefix(appToken, "xapp-") {
+		return "", imCredentialRule{}, nil, fmt.Errorf("%w: IM credential appToken must start with xapp-", ErrInvalid)
+	}
+	if signingSecret == "" && appToken == "" {
+		return "", imCredentialRule{}, nil, fmt.Errorf("%w: missing IM credential signingSecret or appToken", ErrInvalid)
+	}
+	cleaned := map[string]string{"appId": appID, "botToken": botToken}
+	if signingSecret != "" {
+		cleaned["signingSecret"] = signingSecret
+	}
+	if appToken != "" {
+		cleaned["appToken"] = appToken
+	}
+	return "slack", rule, cleaned, nil
 }
 
 func resolveIMBotName(requested, verified, agentName string) string {

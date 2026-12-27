@@ -12,12 +12,18 @@ func TestKnowledgeSyncApplicationCatalogFiltersConnectorKindsAndPermission(t *te
 	t.Parallel()
 	f := newKnowledgeSyncApplicationFixture(t)
 	catalog, err := f.service.Catalog(t.Context(), f.owner, knowledgeSyncApplicationWorkspace)
-	if err != nil || !catalog.CanManage || catalog.CanManageCapabilities || len(catalog.Sources) != 4 {
+	if err != nil || !catalog.CanManage || catalog.CanManageCapabilities || len(catalog.Sources) != 7 {
 		t.Fatalf("catalog=%+v err=%v", catalog, err)
 	}
 	for _, source := range catalog.Sources {
-		if source.SourceType == "gitlab" || !source.Available {
+		if source.SourceType == "gitlab" {
 			t.Fatalf("unexpected source=%+v", source)
+		}
+		if (source.SourceType == "feishu" || source.SourceType == "lark" || source.SourceType == "github_wiki" || source.SourceType == "api") && !source.Available {
+			t.Fatalf("expected available source=%+v", source)
+		}
+		if (source.SourceType == "slack" || source.SourceType == "dingtalk" || source.SourceType == "wecom") && source.Available {
+			t.Fatalf("expected unconfigured source unavailable=%+v", source)
 		}
 	}
 	if _, err = f.service.SetCapability(t.Context(), f.owner, knowledgeSyncCapabilityRequest{WorkspaceID: knowledgeSyncApplicationWorkspace, ConnectorID: "enterprise-feishu", ExpectedRevision: 1}); !errors.Is(err, documentsync.ErrAuthorization) {

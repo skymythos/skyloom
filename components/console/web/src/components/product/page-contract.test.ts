@@ -167,6 +167,7 @@ const FULL_BLEED_OR_SHELL_EXEMPT_PAGES: Record<string, string> = {
   "pages/employee-definition-avatar.tsx": "Avatar picker subcomponent inside AgentCreatePage/EmployeeDetail",
   "pages/enterprise-bot-permissions.tsx": "Embedded enterprise bot permission fields inside EnterpriseConnectorSettingsPage",
   "pages/enterprise-connector-settings-page.tsx": "Embedded enterprise IM settings panel inside SettingsPage and PlatformSettingsSectionPage",
+  "pages/enterprise-connectors/platform-bot-credentials.tsx": "Embedded platform bot credential fields inside EnterpriseMessageChannelSettings",
   "pages/enterprise-message-channel-settings.tsx": "Embedded message channel fields inside EnterpriseConnectorSettingsPage",
   "pages/fusion-agents/authoring/flow-conversion-controls.tsx": "FlowEditorPage 内的流程转换和恢复操作",
   "pages/fusion-agents/authoring/flow-editor-dialogs.tsx": "FlowEditorPage 内的操作确认弹窗",

@@ -46,6 +46,7 @@ func (b *Bridge) spawnLarkCardWatcher(
 		ThreadKey:           resolveEffectiveThreadKey(ev, autopilot.IMRoute{}, false),
 		ReplyToMessageID:    ev.ExternalMessageID,
 		Threaded:            ev.ReplyInThread,
+		CallbackRequestID:   strings.TrimSpace(ev.CallbackRequestID),
 		PromptText:          promptText,
 		OriginOpenID:        strings.TrimSpace(ev.SenderExternalID),
 		OriginUnionID:       strings.TrimSpace(ev.SenderUnionID),
@@ -306,6 +307,7 @@ func (b *Bridge) deliverOutcomeCard(
 		if sentMsgID := rec.externalMessageID(); sentMsgID != "" {
 			b.recordSentGroupReply(ctx, conn, ev.ChatType, ev.ExternalChatID, rec.SessionID, sentMsgID, finalText)
 		}
+		deliverTurnOutboundMedia(ctx, b.sessionFileReader, sender, conn, rec, finalText, b.logger)
 		rec.markInactive(now)
 	case runOutcomeCanceled, runOutcomeFailed:
 		state := "failed"

@@ -61,6 +61,9 @@ func (r *unlockedMemoryRepository) FindActiveExternalIdentityLink(ctx context.Co
 func (r *unlockedMemoryRepository) FindActiveExternalIdentityLinkByUnionID(ctx context.Context, organizationID, provider, externalTenantID, unionID string) (identity.IdentityLink, error) {
 	return findActiveExternalIdentityLinkByUnionID(ctx, r.identityLinks, organizationID, provider, externalTenantID, unionID)
 }
+func (r *unlockedMemoryRepository) FindActiveExternalIdentityLinkBySubject(ctx context.Context, organizationID, provider, externalTenantID, subject string) (identity.IdentityLink, error) {
+	return findActiveExternalIdentityLinkBySubject(ctx, r.identityLinks, organizationID, provider, externalTenantID, subject)
+}
 func (r *unlockedMemoryRepository) UpdateIdentityLinkUnionID(ctx context.Context, organizationID, connectionID, provider, externalTenantID, issuer, subject, unionID string) error {
 	return updateIdentityLinkUnionID(ctx, &r.identityLinks, organizationID, connectionID, provider, externalTenantID, issuer, subject, unionID)
 }

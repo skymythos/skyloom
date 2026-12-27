@@ -9,17 +9,22 @@ import (
 )
 
 type delivery struct {
-	ReplyID     string             `json:"replyId"`
-	ChatID      string             `json:"chatId"`
-	ChatType    imgateway.ChatType `json:"chatType"`
-	Revision    int64              `json:"revision"`
-	ReceiptID   string             `json:"receiptId,omitempty"`
-	SetupTaskID string             `json:"setupTaskId,omitempty"`
-	Pending     bool               `json:"pending"`
+	ReplyID          string             `json:"replyId"`
+	ChatID           string             `json:"chatId"`
+	ChatType         imgateway.ChatType `json:"chatType"`
+	Revision         int64              `json:"revision"`
+	ReceiptID        string             `json:"receiptId,omitempty"`
+	SetupTaskID      string             `json:"setupTaskId,omitempty"`
+	StreamID         string             `json:"streamId,omitempty"`
+	StreamFinished   bool               `json:"streamFinished,omitempty"`
+	FallbackActive   bool               `json:"fallbackActive,omitempty"`
+	AssistantVersion uint64             `json:"assistantVersion,omitempty"`
+	AssistantState   string             `json:"assistantState,omitempty"`
+	Pending          bool               `json:"pending"`
 }
 
 // SendBotReply 发送前持久化 pending；只有明确 ACK 才记录受理回执。
-// 中断后 pending 表示结果未知，拒绝盲目重发；新修订作为独立消息发送。
+// 助手流式/交互卡片回合走原生流式回复与模板卡片；普通消息保持原有单次投递 semantics。
 func (a *Adapter) SendBotReply(ctx context.Context, reply imgateway.Reply) error {
 	a.mu.Lock()
 	if !a.ready || a.closed {
@@ -33,6 +38,12 @@ func (a *Adapter) SendBotReply(ctx context.Context, reply imgateway.Reply) error
 	defer a.deliveryMu.Unlock()
 	if !a.isReplyOwner(reply) {
 		return imgateway.ErrForbidden
+	}
+	if a.cfg.RoleIngress.IsZero() {
+		return a.sendPlatformReply(ctx, reply)
+	}
+	if (reply.View != nil && reply.View.Assistant != nil) || reply.Interaction != nil || reply.ScheduleProposal != nil {
+		return a.sendAssistantOrInteractionReply(ctx, reply)
 	}
 	text, err := replyText(reply)
 	if err != nil {

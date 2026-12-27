@@ -329,6 +329,8 @@ const (
 	DocumentSourceLark       DocumentSourceKind = "lark"
 	DocumentSourceSlack      DocumentSourceKind = "slack"
 	DocumentSourceFeishu     DocumentSourceKind = "feishu"
+	DocumentSourceDingTalk   DocumentSourceKind = "dingtalk"
+	DocumentSourceWeCom      DocumentSourceKind = "wecom"
 	DocumentSourceGitHubWiki DocumentSourceKind = "github_wiki"
 	DocumentSourceAPI        DocumentSourceKind = "api"
 )

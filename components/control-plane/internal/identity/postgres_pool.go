@@ -156,8 +156,7 @@ func (r *PostgresRepository) FindActiveExternalIdentityLink(ctx context.Context,
 }
 
 func (r *PostgresRepository) FindActiveExternalIdentityLinkByUnionID(ctx context.Context, organizationID, provider, externalTenantID, unionID string) (IdentityLink, error) {
-	var link IdentityLink
-	err := r.query.QueryRow(ctx, `
+	return r.findActiveExternalIdentityLink(ctx, `
 SELECT organization_id::text,connection_id,provider,external_tenant_id,issuer,subject,external_union_id,user_id::text,status,created_at,deactivated_at
 FROM identity_links
 WHERE organization_id=$1
@@ -166,7 +165,25 @@ WHERE organization_id=$1
   AND external_union_id=$4
   AND status='active' AND deactivated_at IS NULL
 ORDER BY created_at ASC
-LIMIT 1`, organizationID, provider, externalTenantID, strings.TrimSpace(unionID)).Scan(&link.OrganizationID, &link.ConnectionID, &link.Provider, &link.ExternalTenantID, &link.Issuer, &link.Subject, &link.ExternalUnionID, &link.UserID, &link.Status, &link.CreatedAt, &link.DeactivatedAt)
+LIMIT 1`, organizationID, provider, externalTenantID, strings.TrimSpace(unionID))
+}
+
+func (r *PostgresRepository) FindActiveExternalIdentityLinkBySubject(ctx context.Context, organizationID, provider, externalTenantID, subject string) (IdentityLink, error) {
+	return r.findActiveExternalIdentityLink(ctx, `
+SELECT organization_id::text,connection_id,provider,external_tenant_id,issuer,subject,external_union_id,user_id::text,status,created_at,deactivated_at
+FROM identity_links
+WHERE organization_id=$1
+  AND lower(provider)=lower($2)
+  AND external_tenant_id=$3
+  AND subject=$4
+  AND status='active' AND deactivated_at IS NULL
+ORDER BY created_at ASC
+LIMIT 1`, organizationID, provider, externalTenantID, strings.TrimSpace(subject))
+}
+
+func (r *PostgresRepository) findActiveExternalIdentityLink(ctx context.Context, query string, args ...any) (IdentityLink, error) {
+	var link IdentityLink
+	err := r.query.QueryRow(ctx, query, args...).Scan(&link.OrganizationID, &link.ConnectionID, &link.Provider, &link.ExternalTenantID, &link.Issuer, &link.Subject, &link.ExternalUnionID, &link.UserID, &link.Status, &link.CreatedAt, &link.DeactivatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrNotFound
 	}

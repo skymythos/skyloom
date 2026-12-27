@@ -24,7 +24,7 @@ type LoginMethodsProps = {
 
 /** 只有已实现的企业提供方才能进入企业 OAuth/扫码链路。 */
 export function isEnterpriseLoginProvider(provider: EnterpriseProviderStatus) {
-  return ["lark", "feishu", "slack"].includes(provider.id)
+  return ["lark", "feishu", "slack", "wecom", "dingtalk"].includes(provider.id)
     && provider.active === true && (provider.loginEnabled ?? provider.enabled);
 }
 

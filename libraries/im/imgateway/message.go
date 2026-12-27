@@ -109,6 +109,8 @@ type InboundEvent struct {
 	SenderUserID      string
 	SenderTenantKey   string
 	ReceiverTenantKey string
+	// CallbackRequestID 记录供应商当前入站帧的请求 ID（如企微智能机器人 headers.req_id），供被动流式回复关联。
+	CallbackRequestID string
 }
 
 // RoleIngress 返回事件上携带的角色连接身份，供消费者与自己冻结的连接记录比对。

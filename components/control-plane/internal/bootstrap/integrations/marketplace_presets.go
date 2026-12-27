@@ -44,6 +44,27 @@ func OfficialMCPs() []assetlibrary.BuiltinMCPDefinition {
 			Version: "1.0.0", Description: "通过平台内置 Lark/Feishu MCP 按需访问当前工作区已授权的企业 Lark/Feishu 个人连接、云文档、表格、多维表格、日历、任务与消息工具。",
 			Source: &api.Source{Type: "remote_mcp", URL: "https://open.larksuite.com/mcp", Transport: "streamable-http", Auth: api.Authentication{Type: api.AuthTypeEnterpriseConnector}},
 		}},
+	}, {
+		ID: OfficialMCPID("slack"), Name: "slack", DisplayName: "Slack",
+		Releases: []assetlibrary.BuiltinMCPRelease{{
+			Version: "1.0.0", Description: "通过平台内置 Slack MCP 按需列出和读取已授权的 Slack 文件/Canvas 文档，并通过企业机器人发送单次私聊消息。",
+			AllowedTools: []string{api.ToolSlackListFiles, api.ToolSlackReadDocument, api.ToolSlackSendDirectMessage},
+			Source:       &api.Source{Type: "remote_mcp", URL: api.BuiltinEnterpriseIMURL("slack"), Transport: "streamable-http", Auth: api.Authentication{Type: api.AuthTypeBuiltinEnterpriseIM}},
+		}},
+	}, {
+		ID: OfficialMCPID("dingtalk"), Name: "dingtalk", DisplayName: "DingTalk",
+		Releases: []assetlibrary.BuiltinMCPRelease{{
+			Version: "1.0.0", Description: "通过平台内置钉钉 MCP 按需列出和读取已授权的钉钉知识库文档，并通过企业机器人发送单次私聊消息。",
+			AllowedTools: []string{api.ToolDingTalkListWorkspaces, api.ToolDingTalkReadDocument, api.ToolDingTalkSendDirectMsg},
+			Source:       &api.Source{Type: "remote_mcp", URL: api.BuiltinEnterpriseIMURL("dingtalk"), Transport: "streamable-http", Auth: api.Authentication{Type: api.AuthTypeBuiltinEnterpriseIM}},
+		}},
+	}, {
+		ID: OfficialMCPID("wecom"), Name: "wecom", DisplayName: "WeCom",
+		Releases: []assetlibrary.BuiltinMCPRelease{{
+			Version: "1.0.0", Description: "通过平台内置企业微信 MCP 按需列出和读取已授权的微盘/微文档，并通过企业自建应用发送单次私聊消息。",
+			AllowedTools: []string{api.ToolWeComListSpaces, api.ToolWeComReadDocument, api.ToolWeComSendDirectMessage},
+			Source:       &api.Source{Type: "remote_mcp", URL: api.BuiltinEnterpriseIMURL("wecom"), Transport: "streamable-http", Auth: api.Authentication{Type: api.AuthTypeBuiltinEnterpriseIM}},
+		}},
 	}}
 }
 

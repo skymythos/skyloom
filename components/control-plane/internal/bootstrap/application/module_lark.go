@@ -33,8 +33,7 @@ import (
 	"github.com/SkyMythos-ai/fusion-harness/libraries/mcp/mcpendpoint"
 )
 
-// larkDependencies 列出 Lark 长连接装配读取的前序服务。字段保持 Run 中的具体类型：
-// 指针在这里转换成接口时，与原来直接传参一样得到同样的（可能是 typed nil 的）接口值。
+// larkDependencies 列出 Lark 长连接装配读取的前序服务。
 type larkDependencies struct {
 	Pool            *pgxpool.Pool
 	ConsoleBase     func(context.Context) (string, error)
@@ -102,6 +101,7 @@ func buildLark(deps larkDependencies) (larkModule, error) {
 	platformAssistant.selectedMCP, platformAssistant.mcpPolicy, platformAssistant.consoleBase = deps.WorkspaceAgent, deps.MCPPolicy, deps.ConsoleBase
 	botNames := newLarkBotNameResolver()
 	platformChannel := newLarkPlatformChannelFor(deps, botStore, platformAssistant, module.AgentRuns, botNames)
+	platformChannel.slackWebhook = &chatbridge.SlackPlatformWebhookBridge{}
 	module.PlatformChannel = platformChannel
 	module.PlatformAssistant = platformAssistant
 	larkSource := larkChannelSource{service: deps.Connectors, organizationID: identity.DefaultOrganizationID}

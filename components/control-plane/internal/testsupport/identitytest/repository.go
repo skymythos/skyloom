@@ -172,6 +172,11 @@ func (r *MemoryRepository) FindActiveExternalIdentityLinkByUnionID(ctx context.C
 	defer r.mu.RUnlock()
 	return findActiveExternalIdentityLinkByUnionID(ctx, r.identityLinks, organizationID, provider, externalTenantID, unionID)
 }
+func (r *MemoryRepository) FindActiveExternalIdentityLinkBySubject(ctx context.Context, organizationID, provider, externalTenantID, subject string) (identity.IdentityLink, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return findActiveExternalIdentityLinkBySubject(ctx, r.identityLinks, organizationID, provider, externalTenantID, subject)
+}
 func (r *MemoryRepository) UpdateIdentityLinkUnionID(ctx context.Context, organizationID, connectionID, provider, externalTenantID, issuer, subject, unionID string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()

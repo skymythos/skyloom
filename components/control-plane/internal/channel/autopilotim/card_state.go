@@ -33,7 +33,8 @@ type cardRecord struct {
 	ThreadKey        string
 	ReplyToMessageID string
 	Threaded         bool
-	PromptText       string
+	CallbackRequestID string
+	PromptText        string
 
 	OriginOpenID    string
 	OriginUnionID   string
@@ -180,6 +181,7 @@ func (r *cardRecord) buildReply(text string, streaming bool, state string, answe
 		ExternalScope:     r.ExternalScope,
 		ExternalBotID:     r.ExternalBotID,
 		BindingGeneration: 1,
+		InboundRequestID:  r.CallbackRequestID,
 	}
 }
 

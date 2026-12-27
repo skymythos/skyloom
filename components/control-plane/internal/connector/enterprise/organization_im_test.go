@@ -47,6 +47,67 @@ func mustSnapshotIM(t *testing.T, repository enterpriseconnector.Repository) ent
 	return snap
 }
 
+func TestNonLarkPlatformBotSecretBundleAndResolve(t *testing.T) {
+	t.Parallel()
+	t.Run("slack socket mode bundle", func(t *testing.T) {
+		repo := enterpriseconnectortest.NewMemoryRepository()
+		svc := newIMTestService(t, repo, nil)
+		botTok, appTok := "xoxb-bot-secret", "xapp-app-secret"
+		saved, err := svc.SaveProviderConfig(t.Context(), imTestAdmin, enterpriseconnector.SaveProviderConfigRequest{
+			Config:   enterpriseconnector.ProviderConfig{ID: "slack", Name: "Slack", Region: enterpriseconnector.ProviderRegionGlobal, BotID: "A123", ExternalTenantID: "T123", MessageEnabled: true},
+			BotToken: &botTok,
+			AppToken: &appTok,
+		})
+		if err != nil || !saved.MessageEnabled || !saved.BotTokenConfigured || !saved.AppTokenConfigured || saved.SigningSecretConfigured {
+			t.Fatalf("saved=%+v err=%v", saved, err)
+		}
+		ch, err := svc.ResolveMessageChannel(t.Context(), "")
+		if err != nil || ch.ID != "slack" || ch.BotToken != botTok || ch.AppToken != appTok || ch.BotID != "A123" {
+			t.Fatalf("channel=%+v err=%v", ch, err)
+		}
+		// 仅修改名称时自动保留原 BotToken / AppToken
+		saved2, err := svc.SaveProviderConfig(t.Context(), imTestAdmin, enterpriseconnector.SaveProviderConfigRequest{
+			Config:           enterpriseconnector.ProviderConfig{ID: "slack", Name: "Slack HQ", Region: enterpriseconnector.ProviderRegionGlobal, BotID: "A123", ExternalTenantID: "T123", MessageEnabled: true},
+			ExpectedRevision: saved.Revision,
+		})
+		if err != nil || !saved2.BotTokenConfigured || !saved2.AppTokenConfigured {
+			t.Fatalf("rotated=%+v err=%v", saved2, err)
+		}
+	})
+	t.Run("wecom bot bundle without oauth", func(t *testing.T) {
+		repo := enterpriseconnectortest.NewMemoryRepository()
+		svc := newIMTestService(t, repo, nil)
+		botSec := "wecom-bot-secret"
+		saved, err := svc.SaveProviderConfig(t.Context(), imTestAdmin, enterpriseconnector.SaveProviderConfigRequest{
+			Config:    enterpriseconnector.ProviderConfig{ID: "wecom", Name: "企业微信", Region: enterpriseconnector.ProviderRegionChina, BotID: "wb_1", ExternalTenantID: "ww_1", MessageEnabled: true},
+			BotSecret: &botSec,
+		})
+		if err != nil || !saved.MessageEnabled || !saved.BotSecretConfigured {
+			t.Fatalf("saved=%+v err=%v", saved, err)
+		}
+		ch, err := svc.ResolveMessageChannel(t.Context(), "")
+		if err != nil || ch.ID != "wecom" || ch.BotID != "wb_1" || ch.BotSecret != botSec {
+			t.Fatalf("channel=%+v err=%v", ch, err)
+		}
+	})
+	t.Run("dingtalk bot resolves robotCode", func(t *testing.T) {
+		repo := enterpriseconnectortest.NewMemoryRepository()
+		svc := newIMTestService(t, repo, nil)
+		appSec := "dt-secret"
+		saved, err := svc.SaveProviderConfig(t.Context(), imTestAdmin, enterpriseconnector.SaveProviderConfigRequest{
+			Config:    enterpriseconnector.ProviderConfig{ID: "dingtalk", Name: "钉钉", Region: enterpriseconnector.ProviderRegionChina, AppID: "dingkey", BotID: "robot-code-1", ExternalTenantID: "dingcorp", PublicBaseURL: "https://fusion.example", MessageEnabled: true},
+			AppSecret: &appSec,
+		})
+		if err != nil || !saved.MessageEnabled || !saved.SecretConfigured {
+			t.Fatalf("saved=%+v err=%v", saved, err)
+		}
+		ch, err := svc.ResolveMessageChannel(t.Context(), "")
+		if err != nil || ch.ID != "dingtalk" || ch.RobotCode != "robot-code-1" || ch.AppSecret != appSec {
+			t.Fatalf("channel=%+v err=%v", ch, err)
+		}
+	})
+}
+
 func TestIMOnlyProvidersConfigureWithoutOAuth(t *testing.T) {
 	for _, id := range []string{"wecom", "dingtalk"} {
 		t.Run(id, func(t *testing.T) {
@@ -57,7 +118,7 @@ func TestIMOnlyProvidersConfigureWithoutOAuth(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if saved.SecretConfigured || !saved.Capabilities.OrganizationIM || saved.Capabilities.AccountLogin || saved.Capabilities.Documents || saved.LoginCallbackURL != "" {
+			if saved.SecretConfigured || !saved.Capabilities.OrganizationIM || !saved.Capabilities.AccountLogin || !saved.Capabilities.AutoProvision || !saved.Capabilities.IMChatBot || !saved.Capabilities.Documents || saved.LoginCallbackURL != "" {
 				t.Fatalf("capabilities: %+v", saved)
 			}
 			if _, err = service.ActivateProvider(t.Context(), imTestAdmin, enterpriseconnector.ActivateProviderRequest{Provider: id}); err != nil {
@@ -74,7 +135,14 @@ func TestIMOnlyProvidersConfigureWithoutOAuth(t *testing.T) {
 			}
 			config.LoginEnabled = true
 			if _, err := service.SaveProviderConfig(t.Context(), imTestAdmin, enterpriseconnector.SaveProviderConfigRequest{Config: config, ExpectedRevision: saved.Revision}); !errors.Is(err, enterpriseconnector.ErrInvalid) {
-				t.Fatalf("login accepted: %v", err)
+				t.Fatalf("login without credentials accepted: %v", err)
+			}
+			config.AppID = "app-1"
+			config.ExternalTenantID = "corp-1"
+			config.PublicBaseURL = "https://fusion.example"
+			withLogin, err := service.SaveProviderConfig(t.Context(), imTestAdmin, enterpriseconnector.SaveProviderConfigRequest{Config: config, AppSecret: new("secret-1"), ExpectedRevision: saved.Revision})
+			if err != nil || !withLogin.SecretConfigured || !withLogin.LoginEnabled || withLogin.LoginCallbackURL != "https://fusion.example/auth/enterprise/"+id+"/callback" {
+				t.Fatalf("save %s with login failed: %+v err=%v", id, withLogin, err)
 			}
 		})
 	}

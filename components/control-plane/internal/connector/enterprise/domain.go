@@ -1,5 +1,4 @@
-// Package enterpriseconnector owns enterprise sign-in and granted external-document imports.
-// It deliberately exposes user intents rather than OAuth codes, tokens, provider URLs, or Knowledge CAS revisions.
+// Package enterpriseconnector owns enterprise sign-in and external document imports.
 package enterpriseconnector
 
 import (
@@ -53,9 +52,7 @@ const (
 	SyncFailed    SyncStatus = "failed"
 )
 
-// Principal is intentionally smaller than identity.Principal.  The control
-// plane adapts identity at the module seam, keeping this package independent
-// of local-session implementation details.
+// Principal is a narrow view of identity.Principal for this module.
 type Principal struct {
 	SubjectID              string
 	WorkspaceIDs           []string
@@ -259,42 +256,45 @@ const (
 	ProviderRegionChina  ProviderRegion = "china"
 )
 
-// ProviderConfig is safe to return to administrators. App secrets never cross
-// this interface; SecretConfigured only reports whether a usable secret exists.
-// ExternalTenantID is discovered from the provider with the application
-// credentials (see TenantVerifier); a client-supplied value is never authority
-// for Lark and Feishu. MessageEnabled asks the composition root to hold the
-// provider's long connection for bot messages with the same credentials.
+// ProviderConfig is safe to return to administrators; secrets never serialize.
+// ExternalTenantID is discovered for Lark/Feishu; others use admin input.
 type ProviderConfig struct {
-	OrganizationID   string               `json:"organizationId"`
-	ID               string               `json:"id"`
-	Name             string               `json:"name"`
-	Region           ProviderRegion       `json:"region"`
-	AppID            string               `json:"appId"`
-	ExternalTenantID string               `json:"externalTenantId"`
-	PublicBaseURL    string               `json:"publicBaseUrl"`
-	Capabilities     ProviderCapabilities `json:"capabilities"`
-	LoginEnabled     bool                 `json:"loginEnabled"`
-	ContentEnabled   bool                 `json:"contentEnabled"`
-
-	LarkCLIEnabled   bool      `json:"larkCLIEnabled"`
-	MessageEnabled   bool      `json:"messageEnabled"`
-	AutoProvision    bool      `json:"autoProvision"`
-	SecretConfigured bool      `json:"secretConfigured"`
-	LoginCallbackURL string    `json:"loginCallbackUrl"`
-	Revision         uint64    `json:"revision"`
-	UpdatedBy        string    `json:"updatedBy"`
-	UpdatedAt        time.Time `json:"updatedAt"`
-	Active           bool      `json:"active"`
-	PolicyRevision   uint64    `json:"policyRevision"`
+	OrganizationID          string               `json:"organizationId"`
+	ID                      string               `json:"id"`
+	Name                    string               `json:"name"`
+	Region                  ProviderRegion       `json:"region"`
+	AppID                   string               `json:"appId"`
+	BotID                   string               `json:"botId,omitempty"`
+	ExternalTenantID        string               `json:"externalTenantId"`
+	PublicBaseURL           string               `json:"publicBaseUrl"`
+	Capabilities            ProviderCapabilities `json:"capabilities"`
+	LoginEnabled            bool                 `json:"loginEnabled"`
+	ContentEnabled          bool                 `json:"contentEnabled"`
+	LarkCLIEnabled          bool                 `json:"larkCLIEnabled"`
+	MessageEnabled          bool                 `json:"messageEnabled"`
+	AutoProvision           bool                 `json:"autoProvision"`
+	SecretConfigured        bool                 `json:"secretConfigured"`
+	BotTokenConfigured      bool                 `json:"botTokenConfigured,omitempty"`
+	AppTokenConfigured      bool                 `json:"appTokenConfigured,omitempty"`
+	SigningSecretConfigured bool                 `json:"signingSecretConfigured,omitempty"`
+	BotSecretConfigured     bool                 `json:"botSecretConfigured,omitempty"`
+	LoginCallbackURL        string               `json:"loginCallbackUrl"`
+	Revision                uint64               `json:"revision"`
+	UpdatedBy               string               `json:"updatedBy"`
+	UpdatedAt               time.Time            `json:"updatedAt"`
+	Active                  bool                 `json:"active"`
+	PolicyRevision          uint64               `json:"policyRevision"`
 }
 
-// AppSecret nil preserves the current secret; a non-nil value atomically sets
-// or rotates it together with the metadata CAS revision.
+// SaveProviderConfigRequest rotates non-nil secret fields atomically with Revision.
 type SaveProviderConfigRequest struct {
 	LarkCLIUnchanged bool           `json:"-"`
 	Config           ProviderConfig `json:"config"`
 	AppSecret        *string        `json:"appSecret,omitempty"`
+	BotToken         *string        `json:"botToken,omitempty"`
+	AppToken         *string        `json:"appToken,omitempty"`
+	SigningSecret    *string        `json:"signingSecret,omitempty"`
+	BotSecret        *string        `json:"botSecret,omitempty"`
 	ExpectedRevision uint64         `json:"expectedRevision"`
 }
 
@@ -307,9 +307,7 @@ type ActivateProviderRequest struct {
 type OrganizationIMPolicy struct {
 	OrganizationID string `json:"organizationId"`
 	ActiveProvider string `json:"activeProvider"`
-	// Disabled 是组织企业 IM 的显式停用开关，独立于 ActiveProvider：停用保留
-	// 提供方与接入代次，恢复后同一代次的绑定可重新检查，不会退化成“未配置”。
-	// 它不同于 ProviderConfig.MessageEnabled（仅控制共享平台 Bot 长连接）。
+	// Disabled 是组织企业 IM 的显式停用开关（独立于 ActiveProvider 与 MessageEnabled）。
 	Disabled  bool      `json:"disabled"`
 	Revision  uint64    `json:"revision"`
 	UpdatedBy string    `json:"updatedBy"`

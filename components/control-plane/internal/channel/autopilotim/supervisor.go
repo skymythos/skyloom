@@ -32,6 +32,12 @@ type ExternalIdentityResolver interface {
 	ResolvePrincipalByUnionID(ctx context.Context, provider, externalTenantID, unionID string) (iam.Principal, error)
 }
 
+// SubjectIdentityResolver 是可选扩展接口，供 Slack/钉钉/企业微信按外部用户主体 ID 解析平台真实用户 Principal。
+type SubjectIdentityResolver interface {
+	ResolvePrincipalBySubject(ctx context.Context, provider, externalTenantID, subject string) (iam.Principal, error)
+	ResolveOrganizationProviderTenant(ctx context.Context, provider string) (externalTenantID string, loginEnabled bool, err error)
+}
+
 // AuthLinkNotifier 通过平台全局 IM Bot 按 union_id 私聊推送授权/绑定链接。
 type AuthLinkNotifier interface {
 	SendAuthLinkByUnionID(ctx context.Context, provider, expectedTenantID, unionID, text, dedupKey string) error
@@ -45,6 +51,7 @@ type Config struct {
 	IdentityResolver     ExternalIdentityResolver
 	AuthNotifier         AuthLinkNotifier
 	AttachmentDownloader AttachmentDownloader
+	SessionFileReader    SessionFileReader
 	Owner                string
 	PollInterval         time.Duration
 	LeaseTTL             time.Duration
@@ -109,6 +116,7 @@ func NewSupervisor(cfg Config) (*Supervisor, error) {
 	}
 	b := newBridge(cfg.Service, cfg.IdentityResolver, cfg.AuthNotifier, cfg.TurnTimeout, cfg.TurnTimeoutProvider, cfg.ReplyPollInterval, logger, nowFn)
 	b.attachmentDownloader = cfg.AttachmentDownloader
+	b.sessionFileReader = cfg.SessionFileReader
 	b.setHooks(cfg.CollaborationHooks)
 	return &Supervisor{
 		service:      cfg.Service,
@@ -238,7 +246,7 @@ func (s *Supervisor) ensureWorker(ctx context.Context, conn autopilot.IMConnecti
 		s.renewExistingWorker(ctx, existing)
 		return
 	}
-	usesLease := requiresExclusiveLease(conn.Provider)
+	usesLease := s.connectionRequiresLease(ctx, conn)
 	token := ""
 	if usesLease {
 		token = newRuntimeToken("lease")
@@ -315,12 +323,9 @@ func (s *Supervisor) newWorkerAdapterConfig(stateBase context.Context, conn auto
 		}
 		return nil
 	}
-	var roleActions imgateway.RoleCardActionHandler
-	if isLarkFamily(conn.Provider) {
-		roleActions = roleCardActionFunc(func(ctx context.Context, ev imgateway.RoleCardActionEvent) error {
-			return s.bridge.HandleRoleCardAction(ctx, conn, resolveSender(), ev)
-		})
-	}
+	roleActions := roleCardActionFunc(func(ctx context.Context, ev imgateway.RoleCardActionEvent) error {
+		return s.bridge.HandleRoleCardAction(ctx, conn, resolveSender(), ev)
+	})
 	return buildAdapterConfig(
 		conn,
 		creds,
@@ -436,8 +441,16 @@ func mapAdapterHealth(state string, stateErr error) (string, string) {
 	}
 }
 
-func requiresExclusiveLease(provider string) bool {
-	return strings.ToLower(strings.TrimSpace(provider)) != "slack"
+func (s *Supervisor) connectionRequiresLease(ctx context.Context, conn autopilot.IMConnection) bool {
+	if !strings.EqualFold(strings.TrimSpace(conn.Provider), "slack") {
+		return true
+	}
+	// Slack Socket Mode（配置了 appToken）需单活租约防止多副本重复建连；纯 HTTP Webhook 须每副本注册 handler。
+	creds, err := s.service.DecryptIMCredentials(ctx, conn)
+	if err != nil {
+		return false
+	}
+	return strings.TrimSpace(creds["appToken"]) != ""
 }
 
 type roleCardActionFunc func(context.Context, imgateway.RoleCardActionEvent) error

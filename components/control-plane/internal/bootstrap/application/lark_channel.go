@@ -18,7 +18,7 @@ import (
 )
 
 type larkChannelBootstrap struct {
-	BotToken                                                                                           string
+	BotToken, RobotCode                                                                                string
 	Provider, TenantID, AppID, AppSecret, Domain, OrganizationID, ConnectionID, Issuer, BotDisplayName string
 }
 

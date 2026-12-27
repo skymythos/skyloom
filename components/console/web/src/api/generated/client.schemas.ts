@@ -8366,6 +8366,8 @@ export const RequirementSourceId = {
   lark: 'lark',
   feishu: 'feishu',
   slack: 'slack',
+  dingtalk: 'dingtalk',
+  wecom: 'wecom',
   linear: 'linear',
   jira: 'jira',
 } as const;
@@ -10132,6 +10134,9 @@ export type KnowledgeSyncSourceType = typeof KnowledgeSyncSourceType[keyof typeo
 export const KnowledgeSyncSourceType = {
   feishu: 'feishu',
   lark: 'lark',
+  slack: 'slack',
+  dingtalk: 'dingtalk',
+  wecom: 'wecom',
   github_wiki: 'github_wiki',
   api: 'api',
 } as const;
@@ -10706,6 +10711,8 @@ export const DocumentSummarySourceKind = {
   lark: 'lark',
   slack: 'slack',
   feishu: 'feishu',
+  dingtalk: 'dingtalk',
+  wecom: 'wecom',
   github_wiki: 'github_wiki',
   api: 'api',
 } as const;
@@ -16721,16 +16728,26 @@ export interface EnterpriseConnectorSaveRequest {
   region: EnterpriseConnectorSaveRequestRegion;
   /** Enterprise application ID. */
   appId: string;
+  /** Platform Bot ID (Slack App ID, WeCom AI Bot ID, or optional DingTalk RobotCode). */
+  botId?: string;
   /** For lark and feishu this value is informational only: the server discovers the tenant key from the application credentials and stores that. Slack keeps the administrator-entered Workspace ID. */
   externalTenantId: string;
   appSecret?: string;
+  /** Slack Bot User OAuth Token (xoxb-...). */
+  botToken?: string;
+  /** Slack Socket Mode App-Level Token (xapp-...). */
+  appToken?: string;
+  /** Slack Events API Signing Secret. */
+  signingSecret?: string;
+  /** WeCom AI Bot Secret. */
+  botSecret?: string;
   /** HTTP origin for OAuth providers; may be empty for IM-only providers. */
   publicBaseUrl: string;
   loginEnabled: boolean;
   contentEnabled: boolean;
   /** Enable the official CLI with the current user's delegated content grant. No per-command business allowlist. */
   larkCLIEnabled?: boolean;
-  /** Hold the bot long connection with these credentials (lark and feishu only; one provider per organization). */
+  /** Hold the platform Bot connection with these credentials (one provider per organization). */
   messageEnabled?: boolean;
   autoProvision: boolean;
   /** @minimum 0 */
@@ -17378,6 +17395,7 @@ export const NotificationConnectionAuthType = {
   none: 'none',
   oauth2: 'oauth2',
   lark_signature: 'lark_signature',
+  dingtalk_signature: 'dingtalk_signature',
 } as const;
 
 /**
@@ -17390,6 +17408,8 @@ export const NotificationConnectionResponseType = {
   http: 'http',
   slack: 'slack',
   lark: 'lark',
+  dingtalk: 'dingtalk',
+  wecom: 'wecom',
 } as const;
 
 export type NotificationConnectionMessageFormat = typeof NotificationConnectionMessageFormat[keyof typeof NotificationConnectionMessageFormat];
@@ -17401,6 +17421,8 @@ export const NotificationConnectionMessageFormat = {
   slack_api: 'slack_api',
   lark_webhook: 'lark_webhook',
   lark_api: 'lark_api',
+  dingtalk_webhook: 'dingtalk_webhook',
+  wecom_webhook: 'wecom_webhook',
 } as const;
 
 export interface NotificationConnection {

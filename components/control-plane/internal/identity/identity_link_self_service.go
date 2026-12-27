@@ -296,14 +296,27 @@ func (s *Service) ResolveLinkedPrincipal(ctx context.Context, reference External
 
 // ResolveLinkedPrincipalByUnionID 按企业 IM 跨应用统一的 union_id 解析已绑定的活跃平台用户 Principal。
 func (s *Service) ResolveLinkedPrincipalByUnionID(ctx context.Context, organizationID, provider, externalTenantID, unionID string) (Principal, error) {
-	organizationID, provider, externalTenantID, unionID, ok := normalizeUnionLookupInput(organizationID, provider, externalTenantID, unionID)
+	return s.resolveLinkedPrincipal(ctx, organizationID, provider, externalTenantID, unionID, s.repository.FindActiveExternalIdentityLinkByUnionID)
+}
+
+// ResolveLinkedPrincipalBySubject 按 (organizationID, provider, externalTenantID, subject) 解析已绑定的活跃平台用户 Principal。
+func (s *Service) ResolveLinkedPrincipalBySubject(ctx context.Context, organizationID, provider, externalTenantID, subject string) (Principal, error) {
+	return s.resolveLinkedPrincipal(ctx, organizationID, provider, externalTenantID, subject, s.repository.FindActiveExternalIdentityLinkBySubject)
+}
+
+func (s *Service) resolveLinkedPrincipal(
+	ctx context.Context,
+	organizationID, provider, externalTenantID, identifier string,
+	find func(ctx context.Context, organizationID, provider, externalTenantID, identifier string) (IdentityLink, error),
+) (Principal, error) {
+	organizationID, provider, externalTenantID, identifier, ok := normalizeUnionLookupInput(organizationID, provider, externalTenantID, identifier)
 	if !ok {
 		return Principal{}, ErrAuthenticationFailed
 	}
 	if organization, err := s.repository.FindOrganization(ctx, organizationID); err != nil || activeOrganization(organization) != nil {
 		return Principal{}, ErrAuthenticationFailed
 	}
-	link, err := s.repository.FindActiveExternalIdentityLinkByUnionID(ctx, organizationID, provider, externalTenantID, unionID)
+	link, err := find(ctx, organizationID, provider, externalTenantID, identifier)
 	if errors.Is(err, ErrNotFound) {
 		return Principal{}, ErrExternalIdentityNotBound
 	}

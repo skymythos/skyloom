@@ -105,6 +105,8 @@ export function KnowledgeSource({ value }: { value?: string }) {
     feishu: t("knowledgeSync.source.feishu"),
     lark: "Lark",
     slack: "Slack",
+    dingtalk: t("knowledgeSync.source.dingtalk"),
+    wecom: t("knowledgeSync.source.wecom"),
     github_wiki: t("knowledgeSync.source.github_wiki"),
     api: t("knowledgeSync.source.api"),
   };

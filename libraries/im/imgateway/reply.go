@@ -30,6 +30,8 @@ type Reply struct {
 	ExternalMessageID string
 	// DeliveryReceiptID 是供应商确认受理的回执，不能用来更新或定位外部消息。
 	DeliveryReceiptID string
+	// InboundRequestID 为触发本轮回复的入站回调请求 ID（如企微 headers.req_id），供被动流式回复关联。
+	InboundRequestID string
 	// AnswerActions 仅在业务确认这是可继续的助手回答时开启。
 	AnswerActions bool
 	Setup         *RoleSetupCard
@@ -61,6 +63,18 @@ type AcknowledgementSender interface {
 // ReplySender 只接收已完成平台授权的通用回复，不能取得平台身份或会话状态。
 type ReplySender interface {
 	SendBotReply(context.Context, Reply) error
+}
+
+// OutboundMedia 描述待向 IM 会话主动发送的图片或文件附件。
+type OutboundMedia struct {
+	Name     string
+	MimeType string
+	Data     []byte
+}
+
+// MediaSender 为支持出站图片/文件附件上传与发送的可选适配器接口。
+type MediaSender interface {
+	SendBotMedia(context.Context, Reply, OutboundMedia) error
 }
 
 // ReplyDeliveryStore 在回复当前投递租约有效时保存渠道检查点。

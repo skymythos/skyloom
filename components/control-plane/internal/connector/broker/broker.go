@@ -215,7 +215,7 @@ func (b *Broker) verify(token string) (claims, error) {
 func canonicalSource(source Source) (Source, error) {
 	source.Provider = strings.ToLower(strings.TrimSpace(source.Provider))
 	source.URL = strings.TrimSpace(source.URL)
-	if source.Provider != "lark" && source.Provider != "feishu" && source.Provider != "slack" {
+	if source.Provider != "lark" && source.Provider != "feishu" && source.Provider != "slack" && source.Provider != "dingtalk" && source.Provider != "wecom" {
 		return Source{}, ErrInvalid
 	}
 	parsed, err := url.Parse(source.URL)

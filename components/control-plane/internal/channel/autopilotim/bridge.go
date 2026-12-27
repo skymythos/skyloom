@@ -13,6 +13,7 @@ import (
 
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/agents/autopilot"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
+	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/im/imgateway"
 )
 
@@ -33,6 +34,7 @@ type Bridge struct {
 	identityResolver     ExternalIdentityResolver
 	authNotifier         AuthLinkNotifier
 	attachmentDownloader AttachmentDownloader
+	sessionFileReader    SessionFileReader
 	cards                *cardStore
 	turnTimeout          time.Duration
 	turnTimeoutProvider  TurnTimeoutProvider
@@ -227,11 +229,7 @@ func (b *Bridge) appendExistingTurn(ctx context.Context, conn autopilot.IMConnec
 	baseCursorSeq, baseUsage, baseActiveMs := b.currentRunCursorAndUsage(ctx, conn.WorkspaceID, sess.ManagedRunID)
 	updated, err := b.service.PostSessionEvent(ctx, conn.WorkspaceID, sess.ID, actor, autopilot.PostEventInput{Type: "user.message", Text: text, Attachments: attachments})
 	if err == nil {
-		if isLarkFamily(conn.Provider) {
-			b.spawnLarkCardWatcher(ctx, conn, sender, ev, agent, updated, text, baseTurn, baseRev, baseCursorSeq, baseUsage, baseActiveMs)
-		} else {
-			b.spawnReplyWatcher(ctx, conn, sender, ev, updated, baseTurn, baseRev, baseUsage)
-		}
+		b.spawnLarkCardWatcher(ctx, conn, sender, ev, agent, updated, text, baseTurn, baseRev, baseCursorSeq, baseUsage, baseActiveMs)
 		return true, nil
 	}
 	if errors.Is(err, autopilot.ErrConflict) {
@@ -270,15 +268,11 @@ func (b *Bridge) handleApprovalReply(ctx context.Context, conn autopilot.IMConne
 	if err != nil {
 		return b.sendTextReply(ctx, conn, sender, ev, "审批状态已变更，请稍后重试。")
 	}
-	if isLarkFamily(conn.Provider) {
-		if existingCard != nil {
-			b.resumeLarkCardWatcher(ctx, conn, sender, ev, existingCard, updated, baseTurn, baseRev, baseCursorSeq)
-		} else {
-			b.spawnLarkCardWatcher(ctx, conn, sender, ev, agent, updated, "", baseTurn, baseRev, baseCursorSeq, baseUsage, baseActiveMs)
-		}
-		return nil
+	if existingCard != nil {
+		b.resumeLarkCardWatcher(ctx, conn, sender, ev, existingCard, updated, baseTurn, baseRev, baseCursorSeq)
+	} else {
+		b.spawnLarkCardWatcher(ctx, conn, sender, ev, agent, updated, "", baseTurn, baseRev, baseCursorSeq, baseUsage, baseActiveMs)
 	}
-	b.spawnReplyWatcher(ctx, conn, sender, ev, updated, baseTurn, baseRev, baseUsage)
 	return nil
 }
 
@@ -317,91 +311,8 @@ func (b *Bridge) startNewSession(ctx context.Context, conn autopilot.IMConnectio
 			UpdatedAt:    b.now(),
 		})
 	}
-	if isLarkFamily(conn.Provider) {
-		b.spawnLarkCardWatcher(ctx, conn, sender, ev, agent, sess, text, 0, 0, 0, managed.ModelUsage{}, 0)
-	} else {
-		b.spawnReplyWatcher(ctx, conn, sender, ev, sess, 0, 0, managed.ModelUsage{})
-	}
+	b.spawnLarkCardWatcher(ctx, conn, sender, ev, agent, sess, text, 0, 0, 0, managed.ModelUsage{}, 0)
 	return nil
-}
-
-func (b *Bridge) spawnReplyWatcher(ctx context.Context, conn autopilot.IMConnection, sender imgateway.ReplySender, ev imgateway.InboundEvent, sess autopilot.Session, baseTurn int, baseRev uint64, baseUsage managed.ModelUsage) {
-	watchBase := context.WithoutCancel(ctx)
-	timeout := b.effectiveTurnTimeout(watchBase)
-	groupID, attribution := b.extractGroupMeta(ctx, GroupInboundPolicyDecision{})
-	actorID := firstNonEmpty(sess.CreatedBy, ev.SenderExternalID)
-	b.wg.Go(func() {
-		watchCtx, cancel := context.WithTimeout(watchBase, timeout)
-		defer cancel()
-		replyText, ok := b.waitForTurnOutcome(watchCtx, sess, baseTurn, baseRev)
-		if !ok {
-			return
-		}
-		_, curUsage, _ := b.currentRunCursorAndUsage(watchCtx, conn.WorkspaceID, sess.ManagedRunID)
-		b.settleGroupTurnIfNeeded(watchCtx, conn, ev.ChatType, groupID, sess.ID, sess.ManagedRunID, baseTurn+1, actorID, curUsage, baseUsage, attribution)
-		if err := b.sendTextReply(watchCtx, conn, sender, ev, replyText); err != nil {
-			b.logger.Warn("autopilot IM send reply failed", "connection_id", conn.ID, "session_id", sess.ID, "error", err)
-		}
-	})
-}
-
-func (b *Bridge) waitForTurnOutcome(ctx context.Context, sess autopilot.Session, baseTurn int, baseRev uint64) (string, bool) {
-	liveEvents, cancelSub := b.subscribeLiveEvents(ctx, sess)
-	defer cancelSub()
-	ticker := time.NewTicker(b.pollInterval)
-	defer ticker.Stop()
-	for {
-		if text, done := b.checkRunOutcome(ctx, sess, baseTurn, baseRev); done {
-			return text, true
-		}
-		select {
-		case <-b.done:
-			return "", false
-		case <-ctx.Done():
-			return "", false
-		case _, open := <-liveEvents:
-			if !open {
-				liveEvents = nil
-			}
-		case <-ticker.C:
-		}
-	}
-}
-
-func (b *Bridge) subscribeLiveEvents(ctx context.Context, sess autopilot.Session) (<-chan managed.LiveEvent, func()) {
-	sub, err := b.service.SubscribeSession(ctx, sess.WorkspaceID, sess.ID, 0)
-	if err != nil {
-		return nil, func() {}
-	}
-	return sub.Events, sub.Cancel
-}
-
-func (b *Bridge) checkRunOutcome(ctx context.Context, sess autopilot.Session, baseTurn int, baseRev uint64) (string, bool) {
-	if b.service == nil || b.service.Orch == nil {
-		return "", false
-	}
-	rec, err := b.service.Orch.GetRun(ctx, sess.WorkspaceID, sess.ManagedRunID)
-	if err != nil {
-		return "", false
-	}
-	if rec.State == managed.StateWaiting {
-		return evalWaitingRun(rec, baseTurn, baseRev)
-	}
-	if rec.State.Terminal() {
-		return evalTerminalRun(rec), true
-	}
-	return "", false
-}
-
-func evalWaitingRun(rec managed.RunRecord, baseTurn int, baseRev uint64) (string, bool) {
-	if rec.WaitKind == managed.WaitKindApproval && rec.PendingApproval != nil && rec.WaitRevision > baseRev {
-		return formatApprovalPrompt(rec.PendingApproval), true
-	}
-	isIdle := rec.WaitKind == managed.WaitKindIdleWarm || rec.WaitKind == managed.WaitKindIdleCold
-	if isIdle && (rec.Result.TurnCount > baseTurn || rec.WaitRevision > baseRev) {
-		return extractAgentOutput(rec), true
-	}
-	return "", false
 }
 
 func evalTerminalRun(rec managed.RunRecord) string {
@@ -437,7 +348,10 @@ func formatApprovalPrompt(req *managed.ToolApprovalRequest) string {
 func (b *Bridge) sendForbiddenReply(ctx context.Context, conn autopilot.IMConnection, sender imgateway.ReplySender, ev imgateway.InboundEvent) error {
 	msg := "当前账号暂无权使用该托管 Agent 或其绑定的能力/工具，请联系工作区管理员确认权限后再试。"
 	if !isLarkFamily(conn.Provider) {
-		msg = "当前 IM 渠道暂未绑定平台用户身份，无法调用需要个人或工作区身份授权的托管 Agent 或工具；请改用飞书/Lark 渠道或前往 SkyMythos 控制台使用。"
+		if _, hasPrincipal := iam.PrincipalFromContext(ctx); !hasPrincipal {
+			label := providerDisplayLabel(conn.Provider)
+			msg = fmt.Sprintf("当前 %s 账号尚未绑定平台身份，无法调用需要个人或工作区身份授权的托管 Agent 或工具；请管理员在「设置 → 企业连接」开启%s企业登录，并在「个人设置 → 登录方式」完成账号绑定后重试。", label, label)
+		}
 	}
 	return b.sendTextReply(ctx, conn, sender, ev, msg)
 }

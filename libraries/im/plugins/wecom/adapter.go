@@ -29,25 +29,57 @@ type Adapter struct {
 	done                   chan struct{}
 	disconnected           chan struct{}
 	pending                map[string]chan response
+	actionCards            map[string]wecomActionCard
+	actionOrder            []string
 	sends                  sync.WaitGroup
 }
 
-// Provider 返回支持角色 Bot 文本消息和工作选择卡片的企微插件工厂。
+// Provider 返回支持流式回复、模板卡片交互与加密附件收发的企微智能机器人插件工厂。
 func Provider() imgateway.Provider {
-	return imgateway.Provider{ID: "wecom", Capabilities: imgateway.Capabilities{Actions: true, GroupMessages: imgateway.CoverageMentionsOnly}, Open: func(c imgateway.AdapterConfig) (imgateway.Adapter, error) { return New(c) }}
+	return imgateway.Provider{
+		ID: "wecom",
+		Capabilities: imgateway.Capabilities{
+			Streaming:      true,
+			Actions:        true,
+			Files:          true,
+			MessageUpdates: true,
+			GroupMessages:  imgateway.CoverageMentionsOnly,
+		},
+		Open: func(c imgateway.AdapterConfig) (imgateway.Adapter, error) { return New(c) },
+	}
 }
 
-// New 校验冻结身份与凭据，不建立连接；不完整或不匹配的角色身份返回 ErrInvalid。
+// New 校验角色身份或组织平台 Bot 凭据，不建立连接；不完整配置返回 ErrInvalid。
 func New(c imgateway.AdapterConfig) (*Adapter, error) {
 	active, err := c.RoleIngress.Mode()
-	if err != nil || !active || !validConfig(c) {
+	if err != nil || !validConfig(c, active) {
 		return nil, imgateway.ErrInvalid
 	}
-	return &Adapter{cfg: c, url: endpoint, dialer: websocket.DefaultDialer, heartbeat: 30 * time.Second, ackTimeout: 10 * time.Second, done: make(chan struct{}), disconnected: make(chan struct{}), pending: make(map[string]chan response)}, nil
+	return &Adapter{
+		cfg:          c,
+		url:          endpoint,
+		dialer:       websocket.DefaultDialer,
+		heartbeat:    30 * time.Second,
+		ackTimeout:   10 * time.Second,
+		done:         make(chan struct{}),
+		disconnected: make(chan struct{}),
+		pending:      make(map[string]chan response),
+		actionCards:  make(map[string]wecomActionCard),
+	}, nil
 }
 
-func validConfig(c imgateway.AdapterConfig) bool {
-	return c.Provider == "wecom" && c.TenantID == c.RoleIngress.ExternalScope && c.BotID != "" && c.BotSecret != "" && c.BotID == c.RoleIngress.ExternalBotID && c.HandleInbound != nil && c.BotReplies != nil && c.Actions == nil
+func validConfig(c imgateway.AdapterConfig, roleMode bool) bool {
+	if !validWeComBaseConfig(c) {
+		return false
+	}
+	if roleMode {
+		return c.TenantID == c.RoleIngress.ExternalScope && c.BotID == c.RoleIngress.ExternalBotID && c.Actions == nil
+	}
+	return c.TenantID != "" && c.AuthorizeDelivery != nil && c.RoleSetup == nil && c.RoleActions == nil
+}
+
+func validWeComBaseConfig(c imgateway.AdapterConfig) bool {
+	return c.Provider == "wecom" && c.BotID != "" && c.BotSecret != "" && c.HandleInbound != nil && c.BotReplies != nil
 }
 
 // Start 订阅成功才开放发送；连接中断返回错误，由宿主监督重启。
@@ -180,5 +212,10 @@ func (a *Adapter) Stop(ctx context.Context) error {
 	}
 }
 
-// SendOutbox 禁止角色连接使用旧的组织平台投递路径。
-func (a *Adapter) SendOutbox(context.Context, imgateway.Outbox) error { return imgateway.ErrForbidden }
+// SendOutbox 禁止角色连接使用旧的组织平台投递路径；平台连接按已授权载荷投递。
+func (a *Adapter) SendOutbox(ctx context.Context, outbox imgateway.Outbox) error {
+	if !a.cfg.RoleIngress.IsZero() {
+		return imgateway.ErrForbidden
+	}
+	return a.sendPlatformOutbox(ctx, outbox)
+}

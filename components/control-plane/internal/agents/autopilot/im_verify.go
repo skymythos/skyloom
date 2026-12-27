@@ -62,12 +62,14 @@ type HTTPIMVerifierConfig struct {
 	Logger    *slog.Logger
 }
 
-// HTTPIMVerifier 通过官方固定域名执行只读探测（飞书/Lark、Slack 远程验真；企微/钉钉格式验真）。
+// HTTPIMVerifier 通过官方固定域名执行只读探测（飞书/Lark、Slack、钉钉远程验真；企微格式验真）。
 type HTTPIMVerifier struct {
 	client  *http.Client
 	timeout time.Duration
 	logger  *slog.Logger
 }
+
+const dingtalkOpenOrigin = "https://api.dingtalk.com"
 
 // NewHTTPIMVerifier 构造 SSRF 安全的官方 IM 供应商校验器（禁用重定向、限超时与响应体积）。
 func NewHTTPIMVerifier(cfg HTTPIMVerifierConfig) *HTTPIMVerifier {
@@ -108,7 +110,7 @@ func (v *HTTPIMVerifier) Verify(ctx context.Context, req IMVerifyRequest) (IMVer
 	case "wecom":
 		return verifyWeComFormat(req.Credentials)
 	case "dingtalk":
-		return verifyDingTalkFormat(req.Credentials)
+		return v.verifyDingTalk(ctx, req.Credentials)
 	default:
 		return IMVerifiedBot{}, ErrProviderUnavailable
 	}
@@ -217,12 +219,38 @@ func (v *HTTPIMVerifier) verifySlack(ctx context.Context, creds map[string]strin
 		logVerifyFailure(v.logger, "slack", "app_identity", http.StatusOK, "identity_mismatch")
 		return IMVerifiedBot{}, ErrCredentialInvalid
 	}
+	if appToken := strings.TrimSpace(creds["appToken"]); appToken != "" {
+		if err := v.slackSocketOpenTest(ctx, appToken); err != nil {
+			return IMVerifiedBot{}, err
+		}
+	}
 	return IMVerifiedBot{
 		AppID:         appID,
 		ExternalScope: teamID,
 		ExternalBotID: userID,
 		DisplayName:   botName,
 	}, nil
+}
+
+func (v *HTTPIMVerifier) slackSocketOpenTest(ctx context.Context, appToken string) error {
+	var resp struct {
+		OK    bool   `json:"ok"`
+		URL   string `json:"url"`
+		Error string `json:"error"`
+	}
+	header := http.Header{
+		"Authorization": {"Bearer " + appToken},
+		"Content-Type":  {"application/x-www-form-urlencoded"},
+	}
+	status, err := v.doJSON(ctx, http.MethodPost, slackOpenOrigin+"/api/apps.connections.open", header, nil, &resp)
+	if err := evalSlackStatus(v.logger, "socket_open", status, err, resp.OK, resp.Error); err != nil {
+		return err
+	}
+	if strings.TrimSpace(resp.URL) == "" {
+		logVerifyFailure(v.logger, "slack", "socket_open", status, "socket_url_missing")
+		return ErrProviderUnavailable
+	}
+	return nil
 }
 
 func (v *HTTPIMVerifier) slackAuthTest(ctx context.Context, token string) (string, string, string, error) {
@@ -311,6 +339,59 @@ func verifyWeComFormat(creds map[string]string) (IMVerifiedBot, error) {
 		return IMVerifiedBot{}, ErrInvalid
 	}
 	return IMVerifiedBot{AppID: botID, ExternalScope: botID, ExternalBotID: botID}, nil
+}
+
+func (v *HTTPIMVerifier) verifyDingTalk(ctx context.Context, creds map[string]string) (IMVerifiedBot, error) {
+	verified, err := verifyDingTalkFormat(creds)
+	if err != nil {
+		return IMVerifiedBot{}, err
+	}
+	secret := strings.TrimSpace(creds["appSecret"])
+	if secret == "" {
+		return verified, nil
+	}
+	body, err := json.Marshal(map[string]string{"appKey": verified.AppID, "appSecret": secret})
+	if err != nil {
+		return IMVerifiedBot{}, ErrProviderUnavailable
+	}
+	var resp struct {
+		AccessToken string `json:"accessToken"`
+		Code        string `json:"code"`
+	}
+	status, err := v.doJSON(ctx, http.MethodPost, dingtalkOpenOrigin+"/v1.0/oauth2/accessToken",
+		http.Header{"Content-Type": {"application/json; charset=utf-8"}}, body, &resp)
+	if err := evalDingTalkTokenResp(v.logger, status, err, resp.AccessToken, resp.Code); err != nil {
+		return IMVerifiedBot{}, err
+	}
+	return verified, nil
+}
+
+func evalDingTalkTokenResp(logger *slog.Logger, status int, err error, token, code string) error {
+	if err != nil {
+		logVerifyFailure(logger, "dingtalk", "access_token", status, "transport")
+		return ErrProviderUnavailable
+	}
+	if status == http.StatusUnauthorized || status == http.StatusForbidden || (status == http.StatusBadRequest && strings.TrimSpace(code) != "") {
+		logVerifyFailure(logger, "dingtalk", "access_token", status, cleanVerifyCode(code))
+		return ErrCredentialInvalid
+	}
+	if status < http.StatusOK || status >= http.StatusMultipleChoices {
+		logVerifyFailure(logger, "dingtalk", "access_token", status, cleanVerifyCode(code))
+		return ErrProviderUnavailable
+	}
+	if strings.TrimSpace(token) == "" {
+		logVerifyFailure(logger, "dingtalk", "access_token", status, "token_missing")
+		return ErrCredentialInvalid
+	}
+	return nil
+}
+
+func cleanVerifyCode(code string) string {
+	trimmed := strings.TrimSpace(code)
+	if trimmed == "" {
+		return "none"
+	}
+	return "dingtalk_rejected"
 }
 
 func verifyDingTalkFormat(creds map[string]string) (IMVerifiedBot, error) {

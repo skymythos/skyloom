@@ -12,6 +12,7 @@ import (
 
 	workspaceagent "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/chat"
 	enterpriseconnector "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/connector/enterprise"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/im/imgateway"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/platform/resilience"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/platform/safehttp"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/platform/safeio"
@@ -53,7 +54,7 @@ func (r *larkBotNameResolver) Resolve(ctx context.Context, config larkChannelBoo
 	if direct, ok := r.resolveDirect(ctx, config); ok {
 		return direct
 	}
-	if r == nil {
+	if r == nil || (strings.TrimSpace(config.Provider) != "" && !imgateway.IsLarkProvider(config.Provider)) {
 		return ""
 	}
 	origin, ok := r.originFor(config)

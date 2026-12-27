@@ -5,7 +5,7 @@ import { useI18n } from "../components/use-i18n";
 import { useSettingsDraftNavigation } from "../components/settings-draft-navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, Check, ChevronRight, CircleAlert, CircleHelp, Copy, ExternalLink, FileText, Globe2, Hash, KeyRound, MessageCircle, ShieldAlert } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, ChevronRight, CircleAlert, CircleHelp, Copy, ExternalLink, FileText, KeyRound, ShieldAlert } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { PageFormField, PageFormGrid, PageHeader, PageSection, PageState } from "../components/product/page";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../components/ui/alert";
@@ -20,11 +20,30 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../com
 import { activateEnterpriseProvider, getEnterpriseProviderConfiguration, HTTPClientError, saveEnterpriseProviderConfiguration, verifyEnterpriseProviderCredentials } from "../lib/http-api";
 import { useCurrentIdentity } from "../lib/auth-api";
 import { getKnowledgeSyncCatalog, knowledgeSyncKeys, saveKnowledgeSyncCapability, type KnowledgeSyncCatalog, type KnowledgeSyncCapability } from "../lib/knowledge-sync-api";
-import type { EnterpriseProvider, EnterpriseProviderCapabilities, EnterpriseProviderConfiguration, Organization } from "../lib/types";
+import type { EnterpriseProviderConfiguration, Organization } from "../lib/types";
 import { EnterpriseMessageChannelSettings } from "./enterprise-message-channel-settings";
 import { ConnectorBrandIcon } from "../assets/connectors";
+import {
+	appIdFieldLabel,
+	appSecretFieldLabel,
+	blankConfiguration,
+	capabilitiesForProvider,
+	imOnly,
+	isSupportedEnterpriseProvider,
+	providerDescription,
+	providerGuide,
+	providerIcon,
+	providerName,
+	providers,
+	supportsEnterpriseTenantField,
+	supportsLarkCLI,
+	supportsPlatformBot,
+	tenantFieldLabel,
+	type SupportedProvider,
+} from "./enterprise-connectors/provider-helpers";
+import { buildBotSecretPayload, emptyBotSecretDraft, hasBotSecretChanges, isEnterpriseDraftComplete, PlatformBotCredentialsFields, type PlatformBotSecretDraft } from "./enterprise-connectors/platform-bot-credentials";
 
-type SupportedProvider = EnterpriseProvider;
+export { isSupportedEnterpriseProvider };
 
 class AutoActivationError extends Error {
 	override readonly cause: unknown;
@@ -32,56 +51,6 @@ class AutoActivationError extends Error {
 		super("enterprise-provider-auto-activation-failed");
 		this.cause = cause;
 	}
-}
-
-const providers: SupportedProvider[] = ["lark", "feishu", "slack", "wecom", "dingtalk"];
-
-export function isSupportedEnterpriseProvider(value: string): value is SupportedProvider {
-	return providers.includes(value as SupportedProvider);
-}
-const imOnly = (provider: SupportedProvider) => provider === "wecom" || provider === "dingtalk";
-const providerName = (t: Translator, provider: SupportedProvider) => provider === "lark" ? "Lark" : provider === "feishu" ? t("settings.enterpriseConnectorSettingsPage.lark") : provider === "wecom" ? t("settings.enterpriseConnectorSettingsPage.wecom") : provider === "dingtalk" ? t("settings.enterpriseConnectorSettingsPage.dingtalk") : "Slack";
-const supportsPlatformBot = (provider: SupportedProvider): provider is "lark" | "feishu" => provider === "lark" || provider === "feishu";
-const providerRegion = (provider: SupportedProvider): EnterpriseProviderConfiguration["region"] => provider === "lark" ? "lark" : provider === "feishu" ? "feishu" : imOnly(provider) ? "china" : "global";
-const providerDescription = (t: Translator, provider: SupportedProvider) => imOnly(provider) ? t("settings.enterpriseConnectorSettingsPage.imOnlyDescription") : supportsPlatformBot(provider) ? t("settings.enterpriseConnectorSettingsPage.platformBotDocumentAuthorizationAndEnterpriseLogin") : t("settings.enterpriseConnectorSettingsPage.enterpriseLoginAndPersonalAuthorization");
-const providerIcon = (provider: SupportedProvider) => provider === "lark" ? Globe2 : provider === "feishu" ? MessageCircle : Hash;
-const providerGuide = (provider: SupportedProvider) => provider === "lark" ? {
-	consoleURL: "https://open.larksuite.com/app",
-	credentialURL: "https://open.larksuite.com/document/server-docs/authentication-management/access-token/tenant_access_token_internal",
-	redirectURL: "https://open.larksuite.com/document/common-capabilities/sso/web-application-sso/web-app-overview",
-} : provider === "feishu" ? {
-	consoleURL: "https://open.feishu.cn/app",
-	credentialURL: "https://open.feishu.cn/document/server-docs/authentication-management/access-token/tenant_access_token_internal",
-	redirectURL: "https://www.feishu.cn/content/7317091221654224898",
-} : {
-	consoleURL: "https://api.slack.com/apps",
-	credentialURL: "https://api.slack.com/authentication/oauth-v2",
-	redirectURL: "https://api.slack.com/authentication/oauth-v2#asking",
-};
-
-const blankConfiguration = (t: Translator, organizationId: string, provider: SupportedProvider): EnterpriseProviderConfiguration => ({
-	organizationId,
-	id: provider,
-	name: providerName(t, provider),
-	region: providerRegion(provider),
-	appId: "",
-  capabilities: capabilitiesForProvider(provider),
-	externalTenantId: "",
-	secretConfigured: false,
-	publicBaseUrl: "",
-	loginEnabled: false,
-	contentEnabled: false,
-	...(supportsPlatformBot(provider) ? { larkCLIEnabled: false } : {}),
-	messageEnabled: false,
-	autoProvision: false,
-	revision: 0,
-	active: false,
-	policyRevision: 0,
-});
-
-function capabilitiesForProvider(provider: SupportedProvider): EnterpriseProviderCapabilities {
-  if (imOnly(provider)) return { accountLogin: false, documents: false, imChatBot: false, organizationIM: true, autoProvision: false };
-  return { accountLogin: true, documents: true, imChatBot: supportsPlatformBot(provider), organizationIM: true, autoProvision: true };
 }
 
 function ProviderFormField({ htmlFor, label, help, children }: { htmlFor: string; label: string; help: string; children: ReactNode }) {
@@ -111,6 +80,7 @@ export function EnterpriseConnectorSettingsPage({ organization, onChangeOrganiza
 	const [persisted, setPersisted] = useState<EnterpriseProviderConfiguration | null>(null);
 	const loadedSession = useRef("");
 	const [appSecret, setAppSecret] = useState("");
+	const [botSecrets, setBotSecrets] = useState<PlatformBotSecretDraft>(emptyBotSecretDraft);
 	const [copied, setCopied] = useState("");
 	const [notice, setNotice] = useState<unknown>("");
 	const [confirmClose, setConfirmClose] = useState(false);
@@ -136,6 +106,7 @@ export function EnterpriseConnectorSettingsPage({ organization, onChangeOrganiza
 		setDraft(blankConfiguration(t, organizationId, routeProvider));
 		setPersisted(null);
 		setAppSecret("");
+		setBotSecrets(emptyBotSecretDraft);
 		setSyncDraft(null);
 		setCopied("");
 		setNotice("");
@@ -160,13 +131,13 @@ export function EnterpriseConnectorSettingsPage({ organization, onChangeOrganiza
 	}, [acceptConfiguration, configuration.data, configuration.isError, configuration.isLoading, provider, routeProvider, sessionKey]);
 
 	const capabilities = draft.capabilities ?? capabilitiesForProvider(provider);
-	const credentialsDirty = Boolean(appSecret) || !persisted || draft.appId !== persisted.appId || provider === "slack" && draft.externalTenantId !== persisted.externalTenantId;
-	const capabilitiesDirty = !persisted || draft.loginEnabled !== persisted.loginEnabled || draft.contentEnabled !== persisted.contentEnabled || supportsPlatformBot(provider) && Boolean(draft.larkCLIEnabled) !== Boolean(persisted.larkCLIEnabled) || Boolean(draft.messageEnabled) !== Boolean(persisted.messageEnabled) || draft.autoProvision !== persisted.autoProvision;
+	const credentialsDirty = Boolean(appSecret) || hasBotSecretChanges(botSecrets) || !persisted || draft.appId !== persisted.appId || (draft.botId ?? "") !== (persisted.botId ?? "") || supportsEnterpriseTenantField(provider) && draft.externalTenantId !== persisted.externalTenantId;
+	const capabilitiesDirty = !persisted || draft.loginEnabled !== persisted.loginEnabled || draft.contentEnabled !== persisted.contentEnabled || supportsLarkCLI(provider) && Boolean(draft.larkCLIEnabled) !== Boolean(persisted.larkCLIEnabled) || Boolean(draft.messageEnabled) !== Boolean(persisted.messageEnabled) || draft.autoProvision !== persisted.autoProvision;
 	const syncEffective = syncDraft ?? Boolean(syncCapability?.documentSyncEnabled);
 	const syncDirty = syncProvider && syncDraft !== null && Boolean(syncCapability) && syncDraft !== Boolean(syncCapability?.documentSyncEnabled);
 	const dirty = credentialsDirty || capabilitiesDirty || syncDirty;
 	const canSave = dirty || imOnly(provider) && draft.revision === 0;
-	const credentialsComplete = imOnly(provider) ? !draft.publicBaseUrl || validPublicBaseURL(draft.publicBaseUrl) : Boolean(draft.appId.trim() && (draft.secretConfigured || appSecret.trim()) && validPublicBaseURL(draft.publicBaseUrl) && (provider !== "slack" || draft.externalTenantId.trim()));
+	const credentialsComplete = isEnterpriseDraftComplete(provider, draft, appSecret, botSecrets, validPublicBaseURL);
 	const callbackUrl = draft.loginCallbackUrl ?? "";
 	const conflictingMessageProvider = organization.enterpriseProviders?.find((item) => item.id !== provider && item.messageEnabled);
 	const guide = providerGuide(provider);
@@ -175,9 +146,9 @@ export function EnterpriseConnectorSettingsPage({ organization, onChangeOrganiza
 	const policyRevision = persisted?.policyRevision ?? draft.policyRevision ?? 0;
 	const hasOtherActiveProvider = Boolean(otherActiveProvider) || (!draft.active && policyRevision > 0);
 	const hasNoActiveProvider = !draft.active && !hasOtherActiveProvider;
-	const autoActivateOnSave = !imOnly(provider) && capabilities.organizationIM && hasNoActiveProvider && draft.loginEnabled;
-	const showActivationBanner = !imOnly(provider) && capabilities.organizationIM && !draft.active && draft.loginEnabled && !(autoActivateOnSave && dirty);
-	const showHeaderActivateButton = !imOnly(provider) && capabilities.organizationIM && !draft.active && !draft.loginEnabled && draft.contentEnabled;
+	const autoActivateOnSave = capabilities.organizationIM && hasNoActiveProvider && draft.loginEnabled;
+	const showActivationBanner = capabilities.organizationIM && !draft.active && draft.loginEnabled && !(autoActivateOnSave && dirty);
+	const showHeaderActivateButton = capabilities.organizationIM && !draft.active && !draft.loginEnabled && (draft.contentEnabled || imOnly(provider) && draft.revision > 0);
 	const activationBlockedByDraft = dirty || draft.revision === 0;
 
 	const save = useSettingsMutation({
@@ -197,29 +168,30 @@ export function EnterpriseConnectorSettingsPage({ organization, onChangeOrganiza
 			const baseline = persisted ?? blankConfiguration(t, organizationId, provider);
 			const submittedDraft = { ...draft };
 			const submittedSecret = appSecret;
+			const submittedBotSecrets = { ...botSecrets };
 			const needsProviderSave = credentialsDirty || capabilitiesDirty || (imOnly(provider) && baseline.revision === 0);
-			const shouldAutoActivate = !imOnly(provider) && capabilities.organizationIM && hasNoActiveProvider && submittedDraft.loginEnabled;
+			const shouldAutoActivate = capabilities.organizationIM && hasNoActiveProvider && submittedDraft.loginEnabled;
 			let savedProvider: EnterpriseProviderConfiguration | null = null;
 			if (needsProviderSave) {
 				const value = await saveEnterpriseProviderConfiguration({
-					organizationId,
-					provider,
-					region: submittedDraft.region,
+					organizationId, provider, region: submittedDraft.region,
 					appId: submittedDraft.appId.trim(),
+					...(submittedDraft.botId?.trim() ? { botId: submittedDraft.botId.trim() } : {}),
 					externalTenantId: submittedDraft.externalTenantId.trim(),
 					...(submittedSecret.trim() ? { appSecret: submittedSecret.trim() } : {}),
+					...buildBotSecretPayload(submittedBotSecrets),
 					publicBaseUrl: submittedDraft.publicBaseUrl.trim(),
-					loginEnabled: imOnly(provider) ? false : submittedDraft.loginEnabled,
+					loginEnabled: submittedDraft.loginEnabled,
 					contentEnabled: !imOnly(provider) && (submittedDraft.capabilities ?? capabilitiesForProvider(provider)).documents && submittedDraft.contentEnabled,
-					...(supportsPlatformBot(provider) ? { larkCLIEnabled: Boolean(submittedDraft.larkCLIEnabled) } : {}),
-					...(imOnly(provider) ? { messageEnabled: false } : supportsPlatformBot(provider) ? { messageEnabled: Boolean(submittedDraft.messageEnabled) } : {}),
-					autoProvision: !imOnly(provider) && (submittedDraft.capabilities ?? capabilitiesForProvider(provider)).autoProvision && submittedDraft.autoProvision,
+					...(supportsLarkCLI(provider) ? { larkCLIEnabled: Boolean(submittedDraft.larkCLIEnabled) } : {}),
+					...(supportsPlatformBot(provider) ? { messageEnabled: Boolean(submittedDraft.messageEnabled) } : {}),
+					autoProvision: (submittedDraft.capabilities ?? capabilitiesForProvider(provider)).autoProvision && submittedDraft.autoProvision,
 					expectedRevision: baseline.revision,
 				});
-				// 凭据/能力保存成功后立即推进本地基线与缓存，防止后续知识同步保存失败时重试沿用旧 revision 触发 409。
 				savedProvider = { ...value, active: baseline.active, policyRevision: baseline.policyRevision };
 				setPersisted(savedProvider);
 				setAppSecret((current) => current === submittedSecret ? "" : current);
+				setBotSecrets(emptyBotSecretDraft);
 				setDraft((current) => reconcileSavedDraft(current, savedProvider!, submittedDraft));
 				queryClient.setQueryData(["admin", "enterprise-connector", organizationId, provider], savedProvider);
 				void queryClient.invalidateQueries({ queryKey: ["enterprise-connectors"] });
@@ -300,7 +272,7 @@ export function EnterpriseConnectorSettingsPage({ organization, onChangeOrganiza
 		}),
 	});
 	const editorBusy = save.isPending || activate.isPending || verify.isPending;
-	const canVerifyCredentials = supportsPlatformBot(provider) && Boolean(draft.appId.trim() && (appSecret.trim() || (draft.secretConfigured && draft.appId.trim() === (persisted?.appId ?? ""))));
+	const canVerifyCredentials = supportsLarkCLI(provider) && Boolean(draft.appId.trim() && (appSecret.trim() || (draft.secretConfigured && draft.appId.trim() === (persisted?.appId ?? ""))));
 	const mutationSession = useRef(sessionKey);
 	useEffect(() => {
 		if (mutationSession.current === sessionKey || editorBusy) return;
@@ -325,11 +297,7 @@ export function EnterpriseConnectorSettingsPage({ organization, onChangeOrganiza
 
 	const openEditor = (value: SupportedProvider) => navigate(`/w/${encodeURIComponent(workspaceId)}/settings/enterprise-im/${value}`);
 	const closeEditor = useCallback(() => {
-		setAppSecret("");
-		setSyncDraft(null);
-		setCopied("");
-		setNotice("");
-		setConfirmClose(false);
+		setAppSecret(""); setBotSecrets(emptyBotSecretDraft); setSyncDraft(null); setCopied(""); setNotice(""); setConfirmClose(false);
 		allowNavigation(() => navigate(`/w/${encodeURIComponent(workspaceId)}/settings?section=platform-im`, { state: { focusEnterpriseProvider: provider } }));
 	}, [allowNavigation, navigate, provider, workspaceId]);
 	const requestClose = () => {
@@ -442,21 +410,17 @@ export function EnterpriseConnectorSettingsPage({ organization, onChangeOrganiza
 							</AlertAction>
 						</Alert>
 					)}
-					{imOnly(provider) ? <form id="enterprise-provider-configuration" onSubmit={(event) => { event.preventDefault(); if (canSave && credentialsComplete && !editorBusy) save.mutate(); }}>
-						<PageSection variant="separated">
-							<p className="mb-4 text-xs leading-5 text-muted-foreground">{t("settings.enterpriseConnectorSettingsPage.imOnlyIntro")}</p>
-							<Button type="button" disabled={dirty || draft.active || draft.revision === 0 || activate.isPending} onClick={() => setConfirmActivation(true)}>{draft.active ? t("settings.enterpriseConnectorSettingsPage.activeIm") : t("settings.enterpriseConnectorSettingsPage.activateIm")}</Button>
-						</PageSection>
-					</form> : <>
-						<form id="enterprise-provider-configuration" aria-label={t("settings.enterpriseConnectorSettingsPage.applicationCredentials", { value0: providerName(t, provider) })} onSubmit={(event) => { event.preventDefault(); if (dirty && credentialsComplete && !editorBusy) save.mutate(); }}>
-							<PageSection variant="separated" title={t("settings.enterpriseConnectorSettingsPage.connectACustomEnterpriseApplication")} description={t("settings.enterpriseConnectorSettingsPage.oneApplicationProvidesThisChannelSCapabilitiesTheServer")} actions={guide.consoleURL && <OfficialLink nowrap href={guide.consoleURL}>{t("settings.enterpriseConnectorSettingsPage.openDeveloperConsole")}</OfficialLink>}>
+					<>
+						<form id="enterprise-provider-configuration" aria-label={t("settings.enterpriseConnectorSettingsPage.applicationCredentials", { value0: providerName(t, provider) })} onSubmit={(event) => { event.preventDefault(); if (canSave && credentialsComplete && !editorBusy) save.mutate(); }}>
+							<PageSection variant="separated" title={t("settings.enterpriseConnectorSettingsPage.connectACustomEnterpriseApplication")} description={imOnly(provider) ? t("settings.enterpriseConnectorSettingsPage.imOnlyIntro") : t("settings.enterpriseConnectorSettingsPage.oneApplicationProvidesThisChannelSCapabilitiesTheServer")} actions={guide.consoleURL && <OfficialLink nowrap href={guide.consoleURL}>{t("settings.enterpriseConnectorSettingsPage.openDeveloperConsole")}</OfficialLink>}>
 								<PageFormGrid columns={2}>
-									<div className="grid gap-1.5" data-slot="app-id-field"><ProviderFormField htmlFor="enterprise-app-id" label={provider === "slack" ? t("catalog.final.clientId") : t("catalog.final.appId")} help={t("settings.enterpriseConnectorSettingsPage.copyFromTheCredentialsPageOfTheCustomApplication", { value0: providerName(t, provider) })}><Input id="enterprise-app-id" aria-label={`${providerName(t, provider)} ${"App ID"}`} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} value={draft.appId} onChange={(event) => updateDraft({ appId: event.target.value })} placeholder={provider === "slack" ? "123456.789012" : "cli_xxx"} /></ProviderFormField></div>
-									<div className="grid gap-1.5" data-slot="secret-field"><ProviderFormField htmlFor="enterprise-app-secret" label={provider === "slack" ? t("catalog.final.clientSecret") : t("catalog.final.appSecret")} help={t("settings.enterpriseConnectorSettingsPage.secretsAreWriteOnlyAfterSavingOnlyConfigurationStatus")}><Input id="enterprise-app-secret" aria-label={`${providerName(t, provider)} ${"App Secret"}`} type="password" autoComplete="new-password" value={appSecret} onChange={(event) => { setAppSecret(event.target.value); verify.reset(); setNotice(""); }} placeholder={draft.secretConfigured ? t("settings.enterpriseConnectorSettingsPage.configuredEnterANewSecretToRotate") : t("settings.enterpriseConnectorSettingsPage.enterAppSecret")} /></ProviderFormField></div>
-									{provider === "slack" ? <div className="grid gap-1.5" data-slot="tenant-field"><ProviderFormField htmlFor="enterprise-tenant-id" label={t("catalog.final.slackWorkspaceId")} help={t("settings.enterpriseConnectorSettingsPage.mustExactlyMatchTheWorkspaceIdReturnedByOauth")}><Input id="enterprise-tenant-id" aria-label={t("catalog.final.imTenantId")} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} value={draft.externalTenantId} onChange={(event) => updateDraft({ externalTenantId: event.target.value })} placeholder="T01234567" /></ProviderFormField></div> : <div className="grid gap-1.5" data-slot="tenant-field"><PageFormField htmlFor="enterprise-tenant-id" label={t("settings.enterpriseConnectorSettingsPage.enterpriseTenant")}><output id="enterprise-tenant-id" aria-label={t("catalog.final.imTenantId")} className="flex min-h-9 w-full items-center truncate rounded-md bg-surface-subtle px-3 py-2 font-mono text-xs text-foreground" title={draft.externalTenantId || undefined}>{draft.externalTenantId || t("settings.enterpriseConnectorSettingsPage.identifiedAutomaticallyAfterSavingAndVerification")}</output></PageFormField></div>}
+									<div className="grid gap-1.5" data-slot="app-id-field"><ProviderFormField htmlFor="enterprise-app-id" label={appIdFieldLabel(t, provider)} help={t("settings.enterpriseConnectorSettingsPage.copyFromTheCredentialsPageOfTheCustomApplication", { value0: providerName(t, provider) })}><Input id="enterprise-app-id" aria-label={`${providerName(t, provider)} ${"App ID"}`} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} value={draft.appId} onChange={(event) => updateDraft({ appId: event.target.value })} placeholder={provider === "slack" ? "123456.789012" : provider === "dingtalk" ? t("settings.enterpriseConnectorSettingsPage.dingtalkAppKeyPlaceholder") : provider === "wecom" ? "1000002" : "cli_xxx"} /></ProviderFormField></div>
+									<div className="grid gap-1.5" data-slot="secret-field"><ProviderFormField htmlFor="enterprise-app-secret" label={appSecretFieldLabel(t, provider)} help={t("settings.enterpriseConnectorSettingsPage.secretsAreWriteOnlyAfterSavingOnlyConfigurationStatus")}><Input id="enterprise-app-secret" aria-label={`${providerName(t, provider)} ${"App Secret"}`} type="password" autoComplete="new-password" value={appSecret} onChange={(event) => { setAppSecret(event.target.value); verify.reset(); setNotice(""); }} placeholder={draft.secretConfigured ? t("settings.enterpriseConnectorSettingsPage.configuredEnterANewSecretToRotate") : t("settings.enterpriseConnectorSettingsPage.enterAppSecret")} /></ProviderFormField></div>
+									{supportsEnterpriseTenantField(provider) ? <div className="grid gap-1.5" data-slot="tenant-field"><ProviderFormField htmlFor="enterprise-tenant-id" label={tenantFieldLabel(t, provider)} help={provider === "slack" ? t("settings.enterpriseConnectorSettingsPage.mustExactlyMatchTheWorkspaceIdReturnedByOauth") : t("settings.enterpriseConnectorSettingsPage.corpIdHelp")}><Input id="enterprise-tenant-id" aria-label={t("catalog.final.imTenantId")} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} value={draft.externalTenantId} onChange={(event) => updateDraft({ externalTenantId: event.target.value })} placeholder={provider === "slack" ? "T01234567" : provider === "wecom" ? t("settings.enterpriseConnectorSettingsPage.wecomCorpIdPlaceholder") : t("settings.enterpriseConnectorSettingsPage.dingtalkCorpIdPlaceholder")} /></ProviderFormField></div> : <div className="grid gap-1.5" data-slot="tenant-field"><PageFormField htmlFor="enterprise-tenant-id" label={t("settings.enterpriseConnectorSettingsPage.enterpriseTenant")}><output id="enterprise-tenant-id" aria-label={t("catalog.final.imTenantId")} className="flex min-h-9 w-full items-center truncate rounded-md bg-surface-subtle px-3 py-2 font-mono text-xs text-foreground" title={draft.externalTenantId || undefined}>{draft.externalTenantId || t("settings.enterpriseConnectorSettingsPage.identifiedAutomaticallyAfterSavingAndVerification")}</output></PageFormField></div>}
 									<div className="grid gap-1.5" data-slot="public-url-field"><PageFormField htmlFor="enterprise-public-url" label={t("connectors.webhook.consolePublicBase")} hint={t("connectors.webhook.consoleManagedHint")}><Input id="enterprise-public-url" className="bg-surface-subtle font-mono text-xs" value={draft.publicBaseUrl} readOnly /></PageFormField></div>
 								</PageFormGrid>
-								{supportsPlatformBot(provider) && <div className="mt-4 space-y-3" data-slot="enterprise-credential-verification">
+								{imOnly(provider) && <div className="mt-4"><Button type="button" variant="outline" size="sm" disabled={dirty || draft.active || draft.revision === 0 || activate.isPending} onClick={() => setConfirmActivation(true)}>{draft.active ? t("settings.enterpriseConnectorSettingsPage.activeIm") : t("settings.enterpriseConnectorSettingsPage.activateIm")}</Button></div>}
+								{supportsLarkCLI(provider) && <div className="mt-4 space-y-3" data-slot="enterprise-credential-verification">
 									<div className="flex flex-wrap items-center justify-between gap-3">
 										<p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground">{t("catalog.enterpriseTenantVerification.enterAppIdAndAppSecretToVerifyThe")} {providerName(t, provider)} {t("catalog.enterpriseTenantVerification.andIdentifiesTheOrganizationAutomaticallyWithoutAManualTenant")}</p>
 										<Button type="button" variant="outline" size="sm" disabled={!canVerifyCredentials || editorBusy} onClick={() => verify.mutate()}>
@@ -473,12 +437,12 @@ export function EnterpriseConnectorSettingsPage({ organization, onChangeOrganiza
 							</PageSection>
 						</form>
 						<PageSection variant="separated" title={t("settings.enterpriseConnectorSettingsPage.registerOauthRedirectUrls")} actions={guide.redirectURL && <OfficialLink nowrap href={guide.redirectURL}>{t("settings.enterpriseConnectorSettingsPage.viewOauthConfigurationHelp")}</OfficialLink>}>
-							<p className="mb-3 text-xs leading-5 text-muted-foreground">{supportsPlatformBot(provider) ? t("settings.enterpriseConnectorSettingsPage.sharedLarkRedirectHelp") : t("settings.enterpriseConnectorSettingsPage.sharedRedirectHelp")}</p>
+							<p className="mb-3 text-xs leading-5 text-muted-foreground">{supportsLarkCLI(provider) ? t("settings.enterpriseConnectorSettingsPage.sharedLarkRedirectHelp") : t("settings.enterpriseConnectorSettingsPage.sharedRedirectHelp")}</p>
 							<CallbackRow compact label={t("settings.enterpriseConnectorSettingsPage.oauthRedirectUrl")} value={callbackUrl} copied={copied} onCopy={copy} />
 						</PageSection>
 						<PageSection variant="separated" title={t("settings.enterpriseConnectorSettingsPage.capabilities")}>
 							<div className="divide-y divide-border" data-slot="enterprise-capabilities">
-								{capabilities.imChatBot && supportsPlatformBot(provider) && <EnterpriseMessageChannelSettings organizationId={organizationId} provider={provider} providerLabel={providerName(t, provider)} enabled={Boolean(draft.messageEnabled)} savedEnabled={Boolean(persisted?.messageEnabled)} revision={draft.revision} disabled={editorBusy || Boolean(conflictingMessageProvider && !draft.messageEnabled)} onChange={(value) => updateDraft({ messageEnabled: value })} conflict={conflictingMessageProvider?.name} />}
+								{capabilities.imChatBot && supportsPlatformBot(provider) && <EnterpriseMessageChannelSettings organizationId={organizationId} provider={provider} providerLabel={providerName(t, provider)} enabled={Boolean(draft.messageEnabled)} savedEnabled={Boolean(persisted?.messageEnabled)} revision={draft.revision} disabled={editorBusy || Boolean(conflictingMessageProvider && !draft.messageEnabled)} onChange={(value) => updateDraft({ messageEnabled: value })} conflict={conflictingMessageProvider?.name}><PlatformBotCredentialsFields provider={provider} draft={draft} secrets={botSecrets} disabled={editorBusy} onChangeDraft={updateDraft} onChangeSecrets={(patch) => { setBotSecrets((c) => ({ ...c, ...patch })); setNotice(""); }} /></EnterpriseMessageChannelSettings>}
 								<div>
 									<CapabilityRow icon={KeyRound} id="enterprise-login-enabled" title={t("settings.enterpriseConnectorSettingsPage.enterpriseLogin")} description={t("settings.enterpriseConnectorSettingsPage.signInToFusionWithAnEnterpriseIdentity")} checked={draft.loginEnabled} disabled={editorBusy} onChange={(value) => updateDraft({ loginEnabled: value })} />
 									{capabilities.autoProvision && draft.loginEnabled && <div className="pb-4"><div className="ml-2 grid gap-1.5 border-l border-border pl-5"><span className="text-xs font-medium text-muted-foreground">{t("settings.enterpriseConnectorSettingsPage.firstLoginPolicy")}</span><SelectControl ariaLabel={t("settings.enterpriseConnectorSettingsPage.firstLoginPolicy")} value={draft.autoProvision ? "auto" : "bound"} placeholder={t("settings.enterpriseConnectorSettingsPage.selectPolicy")} triggerClassName="w-80 max-w-full" options={[{ value: "bound", label: t("settings.enterpriseConnectorSettingsPage.allowBoundIdentitiesOnlyDefault") }, { value: "auto", label: t("settings.enterpriseConnectorSettingsPage.createOrganizationMemberOnFirstLogin") }]} onChange={(value) => updateDraft({ autoProvision: value === "auto" })} /><p className="text-xs leading-5 text-muted-foreground">{t(draft.autoProvision ? "settings.enterpriseConnectorSettingsPage.firstLoginPolicyAutoHint" : "settings.enterpriseConnectorSettingsPage.firstLoginPolicyBoundHint", { value0: providerName(t, provider) })}</p>{!dirty && persisted?.loginEnabled && persisted?.active ? <Link className="inline-flex w-fit items-center gap-1 text-xs font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground" to="/account/profile#login-methods">{t("settings.enterpriseConnectorSettingsPage.openPersonalLoginBinding")}<ExternalLink size={12} aria-hidden="true" /></Link> : <p className="text-xs leading-5 text-muted-foreground">{t("settings.enterpriseConnectorSettingsPage.saveAndActivateBeforeLoginBinding")}</p>}</div></div>}
@@ -500,15 +464,15 @@ export function EnterpriseConnectorSettingsPage({ organization, onChangeOrganiza
 										disabled={editorBusy}
 										onChange={(value) => updateDraft({ contentEnabled: value })}
 									/>
-									{(syncProvider || supportsPlatformBot(provider)) && <div className="pb-4"><div className="ml-2 space-y-3 border-l border-border pl-5" data-slot="content-sub-capabilities">
+									{(syncProvider || supportsLarkCLI(provider)) && <div className="pb-4"><div className="ml-2 space-y-3 border-l border-border pl-5" data-slot="content-sub-capabilities">
 										{!draft.contentEnabled && <p id="enterprise-content-prerequisite" className="text-xs leading-5 text-muted-foreground">{t("knowledgeSync.capabilityUnavailable")}</p>}
 										{syncProvider && <div className="flex items-start gap-3"><div className="min-w-0 flex-1"><label className="cursor-pointer text-sm font-medium text-foreground" htmlFor="enterprise-document-sync-enabled">{t("knowledgeSync.capability")}</label><p id="enterprise-document-sync-help" className="mt-1 text-xs leading-5 text-muted-foreground">{t("knowledgeSync.capabilityHelp")}</p></div><Switch id="enterprise-document-sync-enabled" aria-label={t("knowledgeSync.capability")} aria-describedby={!draft.contentEnabled ? "enterprise-content-prerequisite enterprise-document-sync-help" : "enterprise-document-sync-help"} checked={syncEffective} disabled={editorBusy || !draft.contentEnabled || !syncCapability || !syncCatalog.data?.canManageCapabilities} onCheckedChange={(value) => { setSyncDraft(value); setNotice(""); }} /></div>}
-										{supportsPlatformBot(provider) && <div className="flex items-start gap-3"><div className="min-w-0 flex-1"><label className="cursor-pointer text-sm font-medium text-foreground" htmlFor="enterprise-lark-cli-enabled">{t("settings.enterpriseConnectorSettingsPage.cliEnabled")}</label><p id="enterprise-lark-cli-help" className="mt-1 text-xs leading-5 text-muted-foreground">{t("settings.enterpriseConnectorSettingsPage.cliEnabledDescription")}</p></div><Switch id="enterprise-lark-cli-enabled" aria-label={t("settings.enterpriseConnectorSettingsPage.cliEnabled")} aria-describedby={!draft.contentEnabled ? "enterprise-content-prerequisite enterprise-lark-cli-help" : "enterprise-lark-cli-help"} checked={Boolean(draft.larkCLIEnabled)} disabled={editorBusy || !draft.contentEnabled} onCheckedChange={(value) => updateDraft({ larkCLIEnabled: value })} /></div>}
+										{supportsLarkCLI(provider) && <div className="flex items-start gap-3"><div className="min-w-0 flex-1"><label className="cursor-pointer text-sm font-medium text-foreground" htmlFor="enterprise-lark-cli-enabled">{t("settings.enterpriseConnectorSettingsPage.cliEnabled")}</label><p id="enterprise-lark-cli-help" className="mt-1 text-xs leading-5 text-muted-foreground">{t("settings.enterpriseConnectorSettingsPage.cliEnabledDescription")}</p></div><Switch id="enterprise-lark-cli-enabled" aria-label={t("settings.enterpriseConnectorSettingsPage.cliEnabled")} aria-describedby={!draft.contentEnabled ? "enterprise-content-prerequisite enterprise-lark-cli-help" : "enterprise-lark-cli-help"} checked={Boolean(draft.larkCLIEnabled)} disabled={editorBusy || !draft.contentEnabled} onCheckedChange={(value) => updateDraft({ larkCLIEnabled: value })} /></div>}
 									</div></div>}
 								</div>}
 							</div>
 						</PageSection>
-					</>}
+					</>
 					{Boolean(notice) && <p role="status" className="rounded-lg bg-surface-subtle p-3 text-xs leading-5 text-muted-foreground">{formatError(notice)}</p>}
 					<footer data-slot="enterprise-provider-footer" className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
 						{!editorBusy && Boolean(actionError) && <Alert variant="destructive" className="w-full"><CircleAlert aria-hidden="true" /><AlertDescription className="text-destructive">{autoActivationFailed ? <>{t("settings.enterpriseConnectorSettingsPage.savedButActivationFailed")} {actionError}</> : <>{t(save.isError ? "settings.enterpriseConnectorSettingsPage.saveFailed" : "settings.enterpriseConnectorSettingsPage.operationDidNotComplete")} {actionError} {t("settings.enterpriseConnectorSettingsPage.unsavedInputOnThisPageIsPreserved")}</>}</AlertDescription></Alert>}
@@ -534,7 +498,7 @@ function CallbackRow({ label, value, copied, onCopy, compact = false }: { label:
 
 function reconcileSavedDraft(current: EnterpriseProviderConfiguration, saved: EnterpriseProviderConfiguration, submitted: EnterpriseProviderConfiguration) {
 	// 服务器返回验证后的字段；仅覆盖提交之后仍未再次编辑的草稿字段。
-	const fields = ["region", "appId", "externalTenantId", "loginEnabled", "contentEnabled", "larkCLIEnabled", "messageEnabled", "autoProvision"] as const;
+	const fields = ["region", "appId", "botId", "externalTenantId", "loginEnabled", "contentEnabled", "larkCLIEnabled", "messageEnabled", "autoProvision"] as const;
 	const changes = Object.fromEntries(fields.filter((field) => current[field] !== submitted[field]).map((field) => [field, current[field]]));
 	return { ...saved, ...changes };
 }

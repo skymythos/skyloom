@@ -48,6 +48,9 @@ func RegisterControlPlaneLarkGatewayRoutes(mux *http.ServeMux, deps LarkGatewayR
 		larkEnabled = authority.LarkMCPEnabled
 	}
 	RegisterBuiltinMCPPolicyWithLark(mux, deps.Assets, token, deps.Approvals, larkEnabled)
+	if ent, ok := deps.Enterprise.(enterpriseconnector.Service); ok && deps.ResolveUser != nil && len(token) >= 32 {
+		RegisterBuiltinMCPIM(mux, BuiltinMCPIMConfig{Assets: deps.Assets, Enterprise: ent, ResolveUser: deps.ResolveUser, Approvals: deps.Approvals, Token: token})
+	}
 	if (authority == nil || deps.ResolveUser == nil) && deps.AgentBot == nil || len(token) < 32 {
 		return
 	}

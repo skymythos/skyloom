@@ -38,6 +38,7 @@ type Repository interface {
 	FindActiveUserIdentityLink(context.Context, string, string) (IdentityLink, error)
 	FindActiveExternalIdentityLink(context.Context, string, string, string, string, string) (IdentityLink, error)
 	FindActiveExternalIdentityLinkByUnionID(context.Context, string, string, string, string) (IdentityLink, error)
+	FindActiveExternalIdentityLinkBySubject(context.Context, string, string, string, string) (IdentityLink, error)
 	UpdateIdentityLinkUnionID(context.Context, string, string, string, string, string, string, string) error
 	DeactivateUserIdentityLinks(context.Context, string, string, time.Time) (int, error)
 	CountActiveIdentityLinks(context.Context, string, string) (int, error)

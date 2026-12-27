@@ -13,26 +13,26 @@ func validateMCPSourceWithOptions(source api.Source, policy mcpendpoint.Policy, 
 	if source.Type == "local_mcp" {
 		return validateLocalMCPSource(source)
 	}
-	if err := validateRemoteMCPSourceFields(source, policy); err != nil {
+	if err := validateRemoteMCPSourceFieldsWithOptions(source, policy, allowEnterpriseConnector); err != nil {
 		return err
 	}
 	if err := validateMCPAuthenticationWithOptions(source.Auth, policy, allowEnterpriseConnector); err != nil {
 		return err
 	}
-	if source.Auth.Type == api.AuthTypeEnterpriseConnector && source.Type != "" && source.Type != "remote_mcp" {
+	if (source.Auth.Type == api.AuthTypeEnterpriseConnector || source.Auth.Type == api.AuthTypeBuiltinEnterpriseIM) && source.Type != "" && source.Type != "remote_mcp" {
 		return ErrInvalid
 	}
 	return validateMCPToolScope(source.AllowedTools)
 }
 
-func validateRemoteMCPSourceFields(source api.Source, policy mcpendpoint.Policy) error {
+func validateRemoteMCPSourceFieldsWithOptions(source api.Source, policy mcpendpoint.Policy, allowEnterpriseConnector bool) error {
 	if source.Command != "" || len(source.Args) != 0 || len(source.Env) != 0 {
 		return ErrInvalid
 	}
 	if err := validateMCPTransport(source); err != nil {
 		return err
 	}
-	if err := validateMCPSourceLocation(source, policy); err != nil {
+	if err := validateMCPSourceLocationWithOptions(source, policy, allowEnterpriseConnector); err != nil {
 		return err
 	}
 	return validateMCPCredentialPlacement(source)
@@ -58,7 +58,7 @@ func validateMCPCredentialPlacement(source api.Source) error {
 		if len(source.Query) > 0 {
 			return ErrInvalid
 		}
-	case "none", "oauth", api.AuthTypeEnterpriseConnector:
+	case "none", "oauth", api.AuthTypeEnterpriseConnector, api.AuthTypeBuiltinEnterpriseIM:
 		if len(source.Headers) > 0 || len(source.Query) > 0 {
 			return ErrInvalid
 		}
@@ -84,9 +84,12 @@ func validateMCPToolScope(tools []string) error {
 	}
 	return nil
 }
-func validateMCPSourceLocation(source api.Source, policy mcpendpoint.Policy) error {
-	if err := validateOptionalMCPEndpoint(source.URL, policy); err != nil {
-		return err
+func validateMCPSourceLocationWithOptions(source api.Source, policy mcpendpoint.Policy, allowEnterpriseConnector bool) error {
+	_, builtinIM := api.BuiltinIMProviderFromURL(source.URL)
+	if !allowEnterpriseConnector || source.Auth.Type != api.AuthTypeBuiltinEnterpriseIM || !builtinIM {
+		if err := validateOptionalMCPEndpoint(source.URL, policy); err != nil {
+			return err
+		}
 	}
 	switch source.Type {
 	case "", "remote_mcp":
@@ -137,7 +140,7 @@ func validateMCPAuthenticationWithOptions(auth api.Authentication, policy mcpend
 			return nil
 		}
 		return validateOAuthConfiguration(*auth.OAuth, policy)
-	case api.AuthTypeEnterpriseConnector:
+	case api.AuthTypeEnterpriseConnector, api.AuthTypeBuiltinEnterpriseIM:
 		if !allowEnterpriseConnector || auth.OAuth != nil {
 			return ErrInvalid
 		}

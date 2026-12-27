@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Translator } from "../lib/i18n";
 import { useI18n } from "../components/use-i18n";
 import { useQuery } from "@tanstack/react-query";
@@ -8,6 +9,7 @@ import { getEnterpriseMessageChannelStatus } from "../lib/http-api";
 import { adaptivePollInterval } from "../lib/query-feedback";
 import type { EnterpriseMessageChannelState } from "../lib/types";
 import { EnterpriseBotPermissions } from "./enterprise-bot-permissions";
+import type { SupportedProvider } from "./enterprise-connectors/provider-helpers";
 
 const messageChannelStateCopy: (t: Translator) => Record<EnterpriseMessageChannelState, string> = (t: Translator) => ({
 	disabled: t("settings.enterpriseMessageChannelSettings.disabled"),
@@ -21,9 +23,9 @@ const messageChannelStateCopy: (t: Translator) => Record<EnterpriseMessageChanne
 
 const stateTone = (state: EnterpriseMessageChannelState | undefined) => state === "connected" ? "ok" : state === "connection_failed" || state === "configuration_unavailable" ? "error" : state === "disabled" || !state ? "idle" : "pending";
 
-export function EnterpriseMessageChannelSettings({ organizationId, provider, providerLabel, enabled, savedEnabled, revision, disabled, conflict, onChange }: {
+export function EnterpriseMessageChannelSettings({ organizationId, provider, providerLabel, enabled, savedEnabled, revision, disabled, conflict, onChange, children }: {
 	organizationId: string;
-	provider: "lark" | "feishu";
+	provider: SupportedProvider;
 	providerLabel: string;
 	enabled: boolean;
 	savedEnabled: boolean;
@@ -31,7 +33,9 @@ export function EnterpriseMessageChannelSettings({ organizationId, provider, pro
 	disabled?: boolean;
 	conflict?: string;
 	onChange: (value: boolean) => void;
+	children?: ReactNode;
 }) { const { t } = useI18n();
+	const isLark = provider === "lark" || provider === "feishu";
 	const status = useQuery({ queryKey: ["admin", "enterprise-connector", "message-status", organizationId, provider, revision], queryFn: () => getEnterpriseMessageChannelStatus(organizationId, provider), enabled: Boolean(organizationId) && revision > 0, refetchInterval: adaptivePollInterval({ baseMs: 5_000, maxMs: 30_000 }), retry: false });
 	const state = status.data?.state;
 	const tone = stateTone(state);
@@ -46,7 +50,8 @@ export function EnterpriseMessageChannelSettings({ organizationId, provider, pro
 			</div>
 			<Switch id="enterprise-message-enabled" aria-label={t("settings.enterpriseMessageChannelSettings.platformBot")} aria-describedby="enterprise-message-desc" checked={enabled} disabled={disabled} onCheckedChange={onChange} />
 		</div>
-		<EnterpriseBotPermissions key={provider} providerLabel={providerLabel} />
+		{isLark && <EnterpriseBotPermissions key={provider} providerLabel={providerLabel} />}
+		{children}
 		{(enabled || savedEnabled || status.isError || Boolean(status.data?.lastError)) && <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 pl-7">
 			<div role="status" aria-label={t("settings.enterpriseMessageChannelSettings.persistentConnectionStatus")} className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground" data-state={tone}>
 				<span className={`inline-block size-2 shrink-0 rounded-full ${tone === "ok" ? "bg-success" : tone === "error" ? "bg-destructive" : tone === "pending" ? "bg-warning" : "bg-muted-foreground"}`} aria-hidden="true" />

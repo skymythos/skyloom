@@ -67,7 +67,7 @@ function EnterpriseLoginPanel({
 }: EnterpriseLoginTabsProps) {
   const { t, formatError, formatDateTime } = useI18n();
   const href = `/auth/enterprise/${provider.id}?${new URLSearchParams({ organizationId, returnTo })}`;
-  const supportsQR = provider.id === "lark" || provider.id === "feishu";
+  const supportsQR = ["lark", "feishu", "dingtalk", "wecom"].includes(provider.id);
   const showQRPanel = supportsQR && Boolean(qrLogin);
 
   const qrHeadingRef = useRef<HTMLHeadingElement>(null);

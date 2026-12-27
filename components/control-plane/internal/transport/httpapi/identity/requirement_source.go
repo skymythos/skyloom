@@ -14,7 +14,7 @@ type RequirementSource struct {
 // 其余是环境变量白名单的协作平台和 tracker Connector 目录动态提供的 provider。
 // 过滤集中在这里，未知 provider 不会被回显给客户端。
 var supportedRequirementSources = map[string]bool{
-	"lark": true, "feishu": true, "slack": true, "linear": true, "jira": true,
+	"lark": true, "feishu": true, "slack": true, "dingtalk": true, "wecom": true, "linear": true, "jira": true,
 }
 
 // AvailableRequirementSources 返回内置来源加上可选来源，按输入顺序去重；id 会去掉首尾

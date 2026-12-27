@@ -20,19 +20,25 @@ type ProviderCapabilities struct {
 
 func CapabilitiesForProvider(provider string) ProviderCapabilities {
 	switch provider {
-	case "lark", "feishu":
+	case "lark", "feishu", "slack", "wecom", "dingtalk":
 		return ProviderCapabilities{AccountLogin: true, Documents: true, IMChatBot: true, OrganizationIM: true, AutoProvision: true}
-	case "slack":
-		return ProviderCapabilities{AccountLogin: true, Documents: true, OrganizationIM: true, AutoProvision: true}
-	case "wecom", "dingtalk":
-		return ProviderCapabilities{OrganizationIM: true}
 	default:
 		return ProviderCapabilities{}
 	}
 }
 
-// imOnlyProvider 仅声明角色 IM 能力，不依赖组织级 OAuth 应用或凭据。
-func imOnlyProvider(id string) bool { return id == "wecom" || id == "dingtalk" }
+// allowsCredentialFreeIMActivation 允许企微与钉钉在不配置 OAuth 登录凭据的情况下仅作为组织 IM 渠道激活。
+func allowsCredentialFreeIMActivation(id string) bool { return id == "wecom" || id == "dingtalk" }
+
+func providerCallbacks(value ProviderConfig) ProviderConfig {
+	base := strings.TrimRight(strings.TrimSpace(value.PublicBaseURL), "/")
+	if base == "" {
+		value.LoginCallbackURL = ""
+	} else {
+		value.LoginCallbackURL = base + "/auth/enterprise/" + value.ID + "/callback"
+	}
+	return value
+}
 
 func validateSupportedCapabilities(config ProviderConfig) error {
 	c := CapabilitiesForProvider(config.ID)

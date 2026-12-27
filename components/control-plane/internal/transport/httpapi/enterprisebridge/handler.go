@@ -221,7 +221,12 @@ func (h Handler) withLoginChallengeBrowser(w http.ResponseWriter, r *http.Reques
 }
 
 func callbackFromRequest(r *http.Request) enterpriseconnector.OAuthCallback {
-	return enterpriseconnector.OAuthCallback{Provider: r.PathValue("provider"), State: r.URL.Query().Get("state"), Code: r.URL.Query().Get("code"), Error: r.URL.Query().Get("error")}
+	code := r.URL.Query().Get("code")
+	if code == "" {
+		// 钉钉 OAuth2 浏览器重定向回调参数名为 authCode。
+		code = r.URL.Query().Get("authCode")
+	}
+	return enterpriseconnector.OAuthCallback{Provider: r.PathValue("provider"), State: r.URL.Query().Get("state"), Code: code, Error: r.URL.Query().Get("error")}
 }
 
 func writeConnectorHTTPError(w http.ResponseWriter, err error) {

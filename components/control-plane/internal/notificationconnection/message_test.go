@@ -9,6 +9,28 @@ import (
 	automation "github.com/SkyMythos-ai/fusion-harness/contracts/automation/v1"
 )
 
+func TestDingTalkAndWeComWebhookEncodingAndAuth(t *testing.T) {
+	t.Parallel()
+	ev := automation.Event{ID: "e1", Type: "cowork.run.succeeded", Source: "cowork", Data: map[string]any{"conclusion": "done"}}
+	for _, tc := range []struct {
+		format, auth, wantResp string
+	}{
+		{"dingtalk_webhook", "dingtalk_signature", "dingtalk"},
+		{"dingtalk_webhook", "none", "dingtalk"},
+		{"wecom_webhook", "none", "wecom"},
+	} {
+		c := Connection{MessageFormat: tc.format, AuthType: tc.auth, MessageTemplate: "完成：{{data.conclusion}}"}
+		normalize(&c)
+		if c.ResponseType != tc.wantResp || !validMessage(c) {
+			t.Fatalf("%s: response=%s valid=%v", tc.format, c.ResponseType, validMessage(c))
+		}
+		raw, err := EncodeMessage(c, ev, "d1")
+		if err != nil || !strings.Contains(string(raw), `"msgtype":"text"`) || !strings.Contains(string(raw), `"完成：done"`) {
+			t.Fatalf("%s: raw=%s err=%v", tc.format, raw, err)
+		}
+	}
+}
+
 func TestNativeMessageTemplates(t *testing.T) {
 	event := automation.Event{ID: "evt", Type: "cowork.run.succeeded", Data: map[string]any{"result": "a quote: \"\n正文"}}
 	for _, format := range []string{"slack_webhook", "slack_api", "lark_webhook", "lark_api"} {

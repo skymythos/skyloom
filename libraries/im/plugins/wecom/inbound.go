@@ -9,6 +9,13 @@ import (
 	"github.com/SkyMythos-ai/fusion-harness/libraries/im/imgateway"
 )
 
+type wecomMediaItem struct {
+	URL      string `json:"url"`
+	AESKey   string `json:"aeskey"`
+	Filename string `json:"filename"`
+	Name     string `json:"name"`
+}
+
 type message struct {
 	ID       string `json:"msgid"`
 	BotID    string `json:"aibotid"`
@@ -24,6 +31,17 @@ type message struct {
 	Voice struct {
 		Content string `json:"content"`
 	} `json:"voice"`
+	Image *wecomMediaItem `json:"image,omitempty"`
+	File  *wecomMediaItem `json:"file,omitempty"`
+	Mixed *struct {
+		MsgItem []struct {
+			MsgType string `json:"msgtype"`
+			Text    struct {
+				Content string `json:"content"`
+			} `json:"text"`
+			Image *wecomMediaItem `json:"image,omitempty"`
+		} `json:"msg_item"`
+	} `json:"mixed,omitempty"`
 	Compat json.RawMessage `json:"compat_info"`
 }
 
@@ -53,6 +71,9 @@ func (a *Adapter) disconnect() {
 
 func (a *Adapter) handleCallback(ctx context.Context, f frame) error {
 	if f.Command == "aibot_event_callback" {
+		if isRoleActionCardFrame(f) {
+			return a.handleRoleActionEvent(ctx, f)
+		}
 		return a.handleSetupEvent(ctx, f)
 	}
 	return a.handleMessage(ctx, f)
@@ -81,8 +102,10 @@ func (a *Adapter) handleMessage(ctx context.Context, f frame) error {
 		return nil
 	}
 	role := a.cfg.RoleIngress
-	text, raw, supported := inboundText(m)
-	in := imgateway.InboundEvent{Provider: "wecom", TenantID: a.cfg.TenantID, ExternalChatID: chat, EventID: m.ID, ExternalMessageID: m.ID, ExternalThreadID: m.ID, SenderExternalID: m.From.UserID, SenderUserID: m.From.UserID, SenderKind: imgateway.SenderKindUser, ChatType: kind, GroupCoverage: imgateway.CoverageMentionsOnly, Text: text, RawText: raw, MentionedBot: kind == imgateway.ChatTypeGroup, UnsupportedContent: !supported, Payload: f.Body, OccurredAt: time.Now().UTC(), ConnectionID: role.ConnectionID, ManagedAgentID: role.ManagedAgentID, ExternalScope: role.ExternalScope, ReceiverExternalBotID: role.ExternalBotID, BindingGeneration: role.BindingGeneration}
+	text, raw, mediaRefs, supported := inboundContent(m)
+	attachments := registerWeComMedia(a.cfg.BotID, m.ID, mediaRefs)
+	sanitizedPayload := sanitizeInboundPayload(f.Body, m, raw)
+	in := imgateway.InboundEvent{Provider: "wecom", TenantID: a.cfg.TenantID, ExternalChatID: chat, EventID: m.ID, ExternalMessageID: m.ID, ExternalThreadID: m.ID, SenderExternalID: m.From.UserID, SenderUserID: m.From.UserID, SenderKind: imgateway.SenderKindUser, ChatType: kind, GroupCoverage: imgateway.CoverageMentionsOnly, Text: text, RawText: raw, MentionedBot: kind == imgateway.ChatTypeGroup, Attachments: attachments, UnsupportedContent: !supported, Payload: sanitizedPayload, OccurredAt: time.Now().UTC(), ConnectionID: role.ConnectionID, ManagedAgentID: role.ManagedAgentID, ExternalScope: role.ExternalScope, ReceiverExternalBotID: role.ExternalBotID, BindingGeneration: role.BindingGeneration, CallbackRequestID: strings.TrimSpace(f.Headers.RequestID)}
 	if !in.Valid() {
 		return nil
 	}
@@ -98,17 +121,25 @@ func (a *Adapter) roleReady() bool {
 	return a.ready && !a.closed
 }
 
-func inboundText(m message) (text, raw string, supported bool) {
-	if m.Type == "text" {
-		return strings.TrimSpace(m.Text.Content), m.Text.Content, true
-	}
-	if m.Type == "voice" {
-		if text = strings.TrimSpace(m.Voice.Content); text != "" {
+func inboundContent(m message) (text, raw string, media []wecomPendingMedia, supported bool) {
+	switch m.Type {
+	case "text":
+		return strings.TrimSpace(m.Text.Content), m.Text.Content, nil, true
+	case "voice":
+		if t := strings.TrimSpace(m.Voice.Content); t != "" {
 			// 角色入口也按前缀识别工作选择和绑定命令。保留转写原文，正文标注来源。
-			return "语音转写：\n" + text, m.Voice.Content, true
+			return "语音转写：\n" + t, m.Voice.Content, nil, true
 		}
+		return "", "", nil, false
+	case "image":
+		return "", "", extractWeComImage(m.Image), false
+	case "file":
+		return "", "", extractWeComFile(m.File), false
+	case "mixed":
+		return parseWeComMixed(m.Mixed)
+	default:
+		return "", "", nil, false
 	}
-	return "", "", false
 }
 
 func (a *Adapter) routeInbound(ctx context.Context, in imgateway.InboundEvent) error {
@@ -118,12 +149,29 @@ func (a *Adapter) routeInbound(ctx context.Context, in imgateway.InboundEvent) e
 		}
 		return a.cfg.RoleSetup.HandleRoleSetup(ctx, action)
 	}
+	if a.cfg.InboundHook != nil {
+		original := in
+		updated, handled, err := a.cfg.InboundHook(ctx, in)
+		if err != nil {
+			return err
+		}
+		if handled {
+			return nil
+		}
+		if !sameWeComInboundRoute(original, updated) {
+			return imgateway.ErrForbidden
+		}
+		in = updated
+	}
 	return a.cfg.HandleInbound(ctx, in)
 }
 
 // 企业微信的群消息正文包含 @机器人名称，协议没有结构化 mention 坐标。
 // 只对 @ 开头且同一行包含命令的群回调裁掉前缀；原事件身份不从文本生成。
 func setupCommand(in imgateway.InboundEvent) (imgateway.RoleSetupAction, bool) {
+	if len(in.Attachments) > 0 {
+		return imgateway.RoleSetupAction{}, false
+	}
 	if in.ChatType == imgateway.ChatTypeGroup {
 		text := strings.TrimSpace(in.Text)
 		pos := strings.Index(text, "/sky-setup")

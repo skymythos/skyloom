@@ -326,6 +326,28 @@ func findActiveExternalIdentityLinkByUnionID(ctx context.Context, links []identi
 	}
 	return identity.IdentityLink{}, identity.ErrNotFound
 }
+func findActiveExternalIdentityLinkBySubject(ctx context.Context, links []identity.IdentityLink, organizationID, provider, externalTenantID, subject string) (identity.IdentityLink, error) {
+	if err := ctx.Err(); err != nil {
+		return identity.IdentityLink{}, err
+	}
+	trimmedSubject := strings.TrimSpace(subject)
+	if trimmedSubject == "" {
+		return identity.IdentityLink{}, identity.ErrNotFound
+	}
+	wantProvider := strings.ToLower(strings.TrimSpace(provider))
+	for _, link := range links {
+		if link.Status != "active" || link.DeactivatedAt != nil {
+			continue
+		}
+		if link.OrganizationID == organizationID &&
+			strings.ToLower(strings.TrimSpace(link.Provider)) == wantProvider &&
+			link.ExternalTenantID == externalTenantID &&
+			link.Subject == trimmedSubject {
+			return link, nil
+		}
+	}
+	return identity.IdentityLink{}, identity.ErrNotFound
+}
 func findActiveIdentityLinkIndex(links []identity.IdentityLink, want identityLinkTuple) int {
 	for i, link := range links {
 		if link.Status == "active" && link.DeactivatedAt == nil && linkTuple(link) == want {

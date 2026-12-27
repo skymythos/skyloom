@@ -318,12 +318,17 @@ func (reply Reply) GatewayReply() imgateway.Reply {
 	if replyTo == "" {
 		replyTo = reply.Event.MessageID
 	}
+	chatType := imgateway.ChatTypeDirect
+	if reply.Event.Group {
+		chatType = imgateway.ChatTypeGroup
+	}
 	return imgateway.Reply{
 		PlainText:         reply.PlainText,
 		ID:                reply.ID,
 		Provider:          reply.Event.Provider,
 		TenantID:          reply.Event.TenantID,
 		ChatID:            reply.Event.ChatID,
+		ChatType:          chatType,
 		ReplyTo:           replyTo,
 		Threaded:          reply.Threaded,
 		Text:              reply.Text,

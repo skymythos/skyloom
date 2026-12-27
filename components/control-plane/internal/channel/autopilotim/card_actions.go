@@ -46,7 +46,7 @@ func (b *Bridge) HandleRoleCardAction(ctx context.Context, conn autopilot.IMConn
 	if err != nil {
 		return err
 	}
-	authCtx, actor, err := b.resolveCardActionPrincipal(ctx, conn, event.SenderExternalID, snap.originUnionID, snap.originTenantKey)
+	authCtx, actor, err := b.resolveCardActionPrincipal(ctx, conn, event, snap.originUnionID, snap.originTenantKey)
 	if err != nil {
 		return err
 	}
@@ -55,7 +55,18 @@ func (b *Bridge) HandleRoleCardAction(ctx context.Context, conn autopilot.IMConn
 }
 
 func (b *Bridge) admitRoleCardAction(conn autopilot.IMConnection, event imgateway.RoleCardActionEvent) bool {
-	return event.Valid() && event.Role == expectedRoleIngress(conn) && isLarkFamily(conn.Provider)
+	if !event.Valid() || event.Role != expectedRoleIngress(conn) {
+		return false
+	}
+	if isLarkFamily(conn.Provider) {
+		return true
+	}
+	switch strings.ToLower(strings.TrimSpace(conn.Provider)) {
+	case "slack", "dingtalk", "wecom":
+		return true
+	default:
+		return false
+	}
 }
 
 func isProposalCardAction(action string) bool {
@@ -162,9 +173,14 @@ func (b *Bridge) dispatchCardAction(
 	}
 }
 
-func (b *Bridge) resolveCardActionPrincipal(ctx context.Context, conn autopilot.IMConnection, openID, unionID, tenantKey string) (context.Context, string, error) {
+func (b *Bridge) resolveCardActionPrincipal(ctx context.Context, conn autopilot.IMConnection, event imgateway.RoleCardActionEvent, originUnionID, originTenantKey string) (context.Context, string, error) {
+	openID := event.SenderExternalID
+	unionID, tenantKey := originUnionID, originTenantKey
 	if b.identityResolver == nil {
 		return ctx, imActorID(conn.Provider, openID), nil
+	}
+	if !isLarkFamily(conn.Provider) {
+		return b.resolveNonLarkCardActionPrincipal(ctx, conn, event)
 	}
 	if strings.TrimSpace(unionID) == "" || strings.TrimSpace(tenantKey) == "" {
 		return ctx, "", &imgateway.ActionRejection{Message: "无法验证你的平台账号身份，请重新发送消息提问。"}
@@ -175,6 +191,40 @@ func (b *Bridge) resolveCardActionPrincipal(ctx context.Context, conn autopilot.
 			return ctx, "", &imgateway.ActionRejection{Message: "你尚未完成 SkyMythos 平台账号绑定，请先绑定账号后再试。"}
 		}
 		b.logger.Warn("autopilot IM card action resolve union_id failed", "connection_id", conn.ID, "error", err)
+		return ctx, "", err
+	}
+	if !p.CanAccessWorkspace(conn.WorkspaceID) {
+		return ctx, "", &imgateway.ActionRejection{Message: "你尚未加入该托管 Agent 所属的工作区，请联系工作区管理员处理。"}
+	}
+	return iam.WithPrincipal(ctx, p), p.SubjectID, nil
+}
+
+func (b *Bridge) resolveNonLarkCardActionPrincipal(ctx context.Context, conn autopilot.IMConnection, event imgateway.RoleCardActionEvent) (context.Context, string, error) {
+	subjectResolver, ok := b.identityResolver.(SubjectIdentityResolver)
+	if !ok {
+		return ctx, imActorID(conn.Provider, event.SenderExternalID), nil
+	}
+	orgTenant, loginEnabled, err := subjectResolver.ResolveOrganizationProviderTenant(ctx, conn.Provider)
+	if err != nil {
+		return ctx, "", err
+	}
+	if !loginEnabled {
+		return ctx, imActorID(conn.Provider, event.SenderExternalID), nil
+	}
+	ev := imgateway.InboundEvent{Provider: conn.Provider, TenantID: event.TenantID, SenderTenantKey: event.SenderTenantKey}
+	tenantID, mismatch := resolveNonLarkTenant(conn.Provider, orgTenant, ev)
+	if mismatch {
+		return ctx, "", &imgateway.ActionRejection{Message: "当前企业身份与组织配置不匹配，无法执行此操作。"}
+	}
+	if tenantID == "" {
+		return ctx, imActorID(conn.Provider, event.SenderExternalID), nil
+	}
+	p, err := subjectResolver.ResolvePrincipalBySubject(ctx, conn.Provider, tenantID, event.SenderExternalID)
+	if err != nil {
+		if errors.Is(err, iam.ErrExternalIdentityNotBound) || errors.Is(err, iam.ErrAuthenticationFailed) {
+			return ctx, "", &imgateway.ActionRejection{Message: "你尚未完成 SkyMythos 平台账号绑定，请先绑定账号后再试。"}
+		}
+		b.logger.Warn("autopilot IM card action resolve subject failed", "connection_id", conn.ID, "provider", conn.Provider, "error", err)
 		return ctx, "", err
 	}
 	if !p.CanAccessWorkspace(conn.WorkspaceID) {

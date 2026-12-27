@@ -3,6 +3,8 @@ import { useConsolePreferences } from "../../components/console-preferences";
 import { cn } from "../../lib/utils";
 import lark from "./lark.png";
 import slack from "./slack.svg";
+import wecom from "./wecom.png";
+import dingtalk from "./dingtalk.png";
 
 export type ConnectorBrandAsset = { light: string; dark?: string };
 
@@ -10,6 +12,8 @@ export const loginBrands: Record<string, ConnectorBrandAsset> = {
   lark: { light: lark },
   feishu: { light: lark },
   slack: { light: slack },
+  wecom: { light: wecom },
+  dingtalk: { light: dingtalk },
 };
 
 /** 只按服务提供方映射渲染品牌图标，供登录页轻量入口与全量连接器映射复用。 */

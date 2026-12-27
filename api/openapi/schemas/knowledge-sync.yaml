@@ -1,6 +1,6 @@
 KnowledgeSyncSourceType:
   type: string
-  enum: [feishu, lark, github_wiki, api]
+  enum: [feishu, lark, slack, dingtalk, wecom, github_wiki, api]
 KnowledgeSyncFrequency:
   type: string
   enum: ['15', '60', '1440', manual, push]

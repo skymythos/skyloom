@@ -1,6 +1,6 @@
 import { requestHTTP } from "./http-api";
 
-export type KnowledgeSyncSource = "feishu" | "lark" | "github_wiki" | "api";
+export type KnowledgeSyncSource = "feishu" | "lark" | "slack" | "dingtalk" | "wecom" | "github_wiki" | "api";
 export type KnowledgeSyncPhase = "ready" | "partial" | "failed" | "expired" | "paused" | "running" | "waiting" | "blocked";
 export type KnowledgeSyncSelection = { include: string[]; exclude: string[]; rules?: { id: string; include: boolean }[]; labels?: Record<string, string> };
 export interface KnowledgeSyncCapability {

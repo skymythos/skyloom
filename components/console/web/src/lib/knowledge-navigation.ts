@@ -103,6 +103,8 @@ export function knowledgeSourceLabel(document: KnowledgeDocumentSummary, t: Tran
     feishu: t("knowledgeSync.source.feishu"),
     lark: "Lark",
     slack: "Slack",
+    dingtalk: t("knowledgeSync.source.dingtalk"),
+    wecom: t("knowledgeSync.source.wecom"),
     github_wiki: t("knowledgeSync.source.github_wiki"),
     api: t("knowledgeSync.source.api"),
     unknown: t("knowledge.knowledgeNavigation.sourceNotRecorded"),

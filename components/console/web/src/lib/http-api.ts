@@ -603,13 +603,13 @@ export async function savePlatformKnowledgeModel(input: { id?: string; gatewayId
 }
 export async function getEnterpriseProviderConfiguration(provider: EnterpriseProvider = "lark", organizationId = ""): Promise<EnterpriseProviderConfiguration> { return (await enterpriseConnectorGet({ provider, organizationId })).data as unknown as EnterpriseProviderConfiguration; }
 export async function saveEnterpriseProviderConfiguration(input: {
-  provider: EnterpriseProvider; organizationId: string; region: "feishu" | "lark" | "global" | "china"; appId: string; externalTenantId: string;
-  appSecret?: string; publicBaseUrl: string; loginEnabled: boolean; contentEnabled: boolean; larkCLIEnabled?: boolean; messageEnabled?: boolean;
+  provider: EnterpriseProvider; organizationId: string; region: "feishu" | "lark" | "global" | "china"; appId: string; botId?: string; externalTenantId: string;
+  appSecret?: string; botToken?: string; appToken?: string; signingSecret?: string; botSecret?: string; publicBaseUrl: string; loginEnabled: boolean; contentEnabled: boolean; larkCLIEnabled?: boolean; messageEnabled?: boolean;
   autoProvision: boolean; expectedRevision: number;
 }): Promise<EnterpriseProviderConfiguration> {
   return (await enterpriseConnectorSave(input)).data as unknown as EnterpriseProviderConfiguration;
 }
-export async function getEnterpriseMessageChannelStatus(organizationId: string, provider: "lark" | "feishu" | "slack"): Promise<EnterpriseMessageChannelStatus> { return (await enterpriseConnectorMessageStatus({ organizationId, provider })).data as unknown as EnterpriseMessageChannelStatus; }
+export async function getEnterpriseMessageChannelStatus(organizationId: string, provider: EnterpriseProvider): Promise<EnterpriseMessageChannelStatus> { return (await enterpriseConnectorMessageStatus({ organizationId, provider })).data as unknown as EnterpriseMessageChannelStatus; }
 export async function activateEnterpriseProvider(organizationId: string, provider: EnterpriseProvider, expectedRevision: number): Promise<{ organizationId: string; activeProvider: string; revision: number }> {
   return (await enterpriseConnectorActivate({ organizationId, provider, expectedRevision })).data as unknown as { organizationId: string; activeProvider: string; revision: number };
 }

@@ -32,10 +32,10 @@ import { PageFrame, PageHeader, PageSection, PageFormField, PageFormGrid } from 
 import { useTaskMCPConfiguration } from "./task-mcp-configuration";
 import { mergeTaskArtifactAllowedTools, TaskMCPAllowedToolsField } from "../components/mcp-governance/mcp-allowed-tools-editor";
 import { classifyTrackerIssueError, listAvailableTrackerConnectors, listTrackerCredentialStatuses, readTrackerIssue, readyTrackerConnectors, trackerConnectorForIssue, trackerFailureNeedsCredential, type TrackerIssueFailure } from "../lib/tracker-issue";
-export type RequirementSourceID = "markdown" | "git-issue" | "lark" | "feishu" | "slack" | "linear" | "jira";
+export type RequirementSourceID = "markdown" | "git-issue" | "lark" | "feishu" | "slack" | "dingtalk" | "wecom" | "linear" | "jira";
 type TrackerSourceID = "linear" | "jira";
 /** identity 的 requirement-source-list 是动态数组：这里只定义前端认识的全部来源与顺序。 */
-const requirementSourceIDs: readonly RequirementSourceID[] = ["markdown", "git-issue", "lark", "feishu", "slack", "linear", "jira"];
+const requirementSourceIDs: readonly RequirementSourceID[] = ["markdown", "git-issue", "lark", "feishu", "slack", "dingtalk", "wecom", "linear", "jira"];
 const isTrackerSource = (source: RequirementSourceID): source is TrackerSourceID => source === "linear" || source === "jira";
 const isWorkItemSource = (source: RequirementSourceID) => source === "git-issue" || isTrackerSource(source);
 /** WorkItem.provider 使用的第三方产品名称。 */
@@ -74,8 +74,8 @@ const requirementSourceDraft = (type: RequirementSourceID, clientKey = `task-sou
     const provider = trackerProviderName(type);
     return { clientKey, type, workItem: workItemDraft({ provider, key: "issue", title: provider, uri: "", status: "Open" }) };
   }
-  if (type === "lark" || type === "feishu" || type === "slack") {
-    const source = type === "lark" ? "Lark" : type === "feishu" ? "Feishu" : "Slack";
+  if (type === "lark" || type === "feishu" || type === "slack" || type === "dingtalk" || type === "wecom") {
+    const source = ({ lark: "Lark", feishu: "Feishu", slack: "Slack", dingtalk: "DingTalk", wecom: "WeCom" } as const)[type];
     return { clientKey, type, document: documentDraft({ kind: "prd", title: `${source} requirement document`, source, uri: "", version: "latest" }) };
   }
   return { clientKey, type };
@@ -722,14 +722,14 @@ function readFlowInputDefinitions(inputs?: Record<string, { type?: string; requi
   return Object.entries(inputs ?? {}).map(([name, input]) => ({ name, type: input.type ?? "string", required: input.required !== false }));
 }
 function humanizeFlowInput(name: string, en = false, t: Translator = (key, values) => translate("zh-CN", key, values)) { return ({ request: t("task.createTaskPage.taskRequirements"), repository: t("task.createTaskPage.repository") } as Record<string, string>)[name] ?? name.replaceAll("_", " "); }
-function requirementSourceLabel(source: RequirementSourceID, t: Translator = (key, values) => translate("zh-CN", key, values)) { return ({ markdown: "Markdown", "git-issue": "Git Issue", lark: t("task.createTaskPage.larkDocuments"), feishu: t("task.createTaskPage.feishuDocuments"), slack: "Slack", linear: "Linear", jira: "Jira" } as const)[source]; }
+function requirementSourceLabel(source: RequirementSourceID, t: Translator = (key, values) => translate("zh-CN", key, values)) { return ({ markdown: "Markdown", "git-issue": "Git Issue", lark: t("task.createTaskPage.larkDocuments"), feishu: t("task.createTaskPage.feishuDocuments"), slack: "Slack", dingtalk: t("knowledgeSync.source.dingtalk"), wecom: t("knowledgeSync.source.wecom"), linear: "Linear", jira: "Jira" } as const)[source]; }
 function requirementSourceIcon(source: RequirementSourceID) {
   if (isWorkItemSource(source)) return <Ticket size={15} />;
-  if (source === "lark" || source === "feishu") return <FileText size={15} />;
+  if (source === "lark" || source === "feishu" || source === "dingtalk" || source === "wecom") return <FileText size={15} />;
   if (source === "slack") return <MessageSquareText size={15} />;
   return <Upload size={15} />;
 }
-function requirementSourcePlaceholder(source: Exclude<RequirementSourceID, "markdown">) { return ({ "git-issue": "https://github.com/org/repo/issues/123", lark: "https://example.larksuite.com/docx/...", feishu: "https://example.feishu.cn/docx/...", slack: "https://workspace.slack.com/...", linear: "https://linear.app/acme/issue/ENG-123/title", jira: "https://acme.atlassian.net/browse/ENG-123" } as const)[source]; }
+function requirementSourcePlaceholder(source: Exclude<RequirementSourceID, "markdown">) { return ({ "git-issue": "https://github.com/org/repo/issues/123", lark: "https://example.larksuite.com/docx/...", feishu: "https://example.feishu.cn/docx/...", slack: "https://workspace.slack.com/...", dingtalk: "https://alidocs.dingtalk.com/i/nodes/...", wecom: "https://doc.weixin.qq.com/doc/...", linear: "https://linear.app/acme/issue/ENG-123/title", jira: "https://acme.atlassian.net/browse/ENG-123" } as const)[source]; }
 function requirementContextError(missing: boolean, sources: RequirementSourceDraft[], en: boolean, t: Translator = (key, values) => translate("zh-CN", key, values)) {
   const source = sources.find((item) => !validRequirementSource(item));
   if (!source && missing) return t("task.createTaskPage.describeTheTaskRequirementOrAddAt");
@@ -743,7 +743,7 @@ function restoreRequirementSources(draft: { requirementSources?: RequirementSour
   }
   const restored: RequirementSourceDraft[] = [];
   for (const document of Array.isArray(draft.documents) ? draft.documents : []) {
-    const type: RequirementSourceID = document.source === "Lark" ? "lark" : document.source === "Feishu" ? "feishu" : document.source === "Slack" ? "slack" : "markdown";
+    const type: RequirementSourceID = document.source === "Lark" ? "lark" : document.source === "Feishu" ? "feishu" : document.source === "Slack" ? "slack" : document.source === "DingTalk" ? "dingtalk" : document.source === "WeCom" ? "wecom" : "markdown";
     restored.push({ clientKey: `task-source-${++nextContextClientKey}`, type, document });
   }
   for (const workItem of Array.isArray(draft.workItems) ? draft.workItems : []) restored.push({ clientKey: `task-source-${++nextContextClientKey}`, type: workItemRequirementSource(workItem), workItem });

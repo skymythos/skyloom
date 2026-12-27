@@ -24,9 +24,7 @@ import (
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 )
 
-// larkChannelSource adapts the enterprise connector's message-enabled
-// provider configuration to the larkchannel controller's desired state. The
-// deployment has one Organization, so the default organization is resolved.
+// larkChannelSource adapts the enterprise connector's message-enabled config.
 type larkChannelSource struct {
 	service        enterpriseconnector.Service
 	organizationID string
@@ -40,23 +38,15 @@ func (source larkChannelSource) ResolveChannel(ctx context.Context) (imgateway.C
 	if !config.MessageEnabled {
 		return imgateway.ChannelConfig{}, nil
 	}
-	return imgateway.ChannelConfig{OrganizationID: config.OrganizationID, Provider: config.ID, TenantID: config.ExternalTenantID, AppID: config.AppID, AppSecret: config.AppSecret, Domain: larkAPIDomain(config.Region, config.ID), Revision: config.Revision, Enabled: true}, nil
+	appID := chatbridge.PlatformChannelAppID(config.ID, config.AppID, config.BotID)
+	return imgateway.ChannelConfig{OrganizationID: config.OrganizationID, Provider: config.ID, TenantID: config.ExternalTenantID, AppID: appID, AppSecret: config.AppSecret, Domain: larkAPIDomain(config.Region, config.ID), Revision: config.Revision, Enabled: true, BotToken: config.BotToken, SigningSecret: config.SigningSecret, AppToken: config.AppToken, BotID: config.BotID, BotSecret: config.BotSecret, RobotCode: config.RobotCode}, nil
 }
 
 func larkAPIDomain(region enterpriseconnector.ProviderRegion, provider string) string {
-	if override := enterpriseconnector.OpenBaseURLOverride(); override != "" {
-		return override
-	}
-	if region == enterpriseconnector.ProviderRegionLark || region == "" && provider == "lark" {
-		return "https://open.larksuite.com"
-	}
-	return "https://open.feishu.cn"
+	return chatbridge.ChannelDomain(string(region), provider, enterpriseconnector.OpenBaseURLOverride())
 }
 
-// larkConfigSignal turns the enterprise connector's save notifications into
-// controller kicks so a Console save restarts the long connection without
-// waiting for the poll interval. The channel is created before the service
-// exists, which is why it is a separate value.
+// larkConfigSignal turns config save notifications into controller kicks.
 type larkConfigSignal struct{ kicks chan struct{} }
 
 func newLarkConfigSignal() *larkConfigSignal { return &larkConfigSignal{kicks: make(chan struct{}, 1)} }
@@ -68,8 +58,7 @@ func (signal *larkConfigSignal) ProviderConfigSaved(enterpriseconnector.Provider
 	}
 }
 
-// managedLarkSession is one started long connection with its delivery worker
-// and reply relay. Close cancels the session context and waits for all three.
+// managedLarkSession owns one started connection and its workers.
 type managedLarkSession struct {
 	ctx     context.Context
 	cancel  context.CancelFunc
@@ -89,16 +78,10 @@ func (session *managedLarkSession) Close() {
 	session.wg.Wait()
 }
 
-// managedLarkFactory builds the SessionFactory used by the controller. Every
-// session gets its own Application bound to the provider and tenant of the
-// saved configuration, so a re-verified tenant never reuses an old binding.
-// progress is the P2 seam: progress cards and Cowork Run notifications. A nil
-// value keeps the session on P0/P1 behaviour (ack, reply, failure only).
-// runLinkBase is the Console origin used in a Run notification link.
-// allowlist 是每次接收与投递的权限门禁；缺失或读取失败时停止业务处理。
+// managedLarkFactory builds the controller SessionFactory bound to config.
 func managedLarkFactory(repository conversation.Repository, candidates conversation.ReplyCandidateSource, progress conversation.ProgressStore, identities *iam.Service, agent *workspaceagent.Application, allowlist conversation.ChatAllowlist, workerID, runLinkBase string, questions larkQuestionRuntime, platformChannels ...*larkPlatformChannel) imgateway.SessionFactory {
 	return func(ctx context.Context, config imgateway.ChannelConfig, report func(string, error)) (imgateway.ManagedSession, error) {
-		bootstrap := larkChannelBootstrap{Provider: config.Provider, TenantID: config.TenantID, AppID: config.AppID, AppSecret: config.AppSecret, Domain: config.Domain, OrganizationID: config.OrganizationID, ConnectionID: config.OrganizationID + ":" + config.Provider, Issuer: config.Domain}
+		bootstrap := larkChannelBootstrap{BotToken: config.BotToken, RobotCode: config.RobotCode, Provider: config.Provider, TenantID: config.TenantID, AppID: config.AppID, AppSecret: config.AppSecret, Domain: config.Domain, OrganizationID: config.OrganizationID, ConnectionID: config.OrganizationID + ":" + config.Provider, Issuer: config.Domain}
 		var resolveBotName func(context.Context) string
 		if len(platformChannels) > 0 && platformChannels[0] != nil && platformChannels[0].botNames != nil {
 			names := platformChannels[0].botNames
@@ -142,6 +125,7 @@ func managedLarkFactory(repository conversation.Repository, candidates conversat
 			actionHandler = cardActions
 		}
 		sdkConfig := imgateway.AdapterConfig{Provider: config.Provider, TenantID: config.TenantID, AppID: config.AppID, AppSecret: config.AppSecret, Domain: config.Domain, OnState: report, Cards: cards, Actions: actionHandler}
+		chatbridge.ApplyPlatformChannelCredentials(&sdkConfig, config)
 		var platform *larkPlatformChannel
 		var platformBackend botchannel.Backend
 		if len(platformChannels) > 0 {
@@ -253,8 +237,10 @@ func managedLarkFactory(repository conversation.Repository, candidates conversat
 		if platform != nil {
 			var senderRef imgateway.ReplySender = sdk
 			platform.activeSender.Store(&senderRef)
+			detachWebhook := platform.slackWebhook.Attach(sdk)
 			prevClose := session.onClose
 			session.onClose = func() {
+				detachWebhook()
 				platform.activeSender.CompareAndSwap(&senderRef, nil)
 				if prevClose != nil {
 					prevClose()

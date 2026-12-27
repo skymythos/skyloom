@@ -19,8 +19,8 @@ func TestRegistryExposesOnlyImplementedProviderCapabilities(t *testing.T) {
 				t.Fatal("provider missing from production registry or shared collection")
 			}
 			if provider == "wecom" || provider == "dingtalk" {
-				if capabilities.GroupMessages != imgateway.CoverageMentionsOnly || capabilities.Threads || capabilities.Actions != (provider == "wecom") || capabilities.Streaming || capabilities.Files {
-					t.Fatal("new provider advertised unsupported capability")
+				if capabilities.GroupMessages != imgateway.CoverageMentionsOnly || capabilities.Threads || !capabilities.Actions || !capabilities.Streaming || !capabilities.Files || !capabilities.MessageUpdates {
+					t.Fatal("wecom/dingtalk capability mismatch")
 				}
 			} else if capabilities.GroupMessages != imgateway.CoverageSubscribedMessages || !capabilities.Threads || !capabilities.MessageUpdates {
 				t.Fatal("native provider capability regressed")

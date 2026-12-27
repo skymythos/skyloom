@@ -13,7 +13,10 @@ import (
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/schedule"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/im/imgateway"
+	dingtalkplugin "github.com/SkyMythos-ai/fusion-harness/libraries/im/plugins/dingtalk"
 	larkplugin "github.com/SkyMythos-ai/fusion-harness/libraries/im/plugins/lark"
+	slackplugin "github.com/SkyMythos-ai/fusion-harness/libraries/im/plugins/slack"
+	wecomplugin "github.com/SkyMythos-ai/fusion-harness/libraries/im/plugins/wecom"
 )
 
 const (
@@ -125,6 +128,9 @@ func (n *larkScheduleRunNotifier) NotifyScheduleRun(ctx context.Context, notific
 		return err
 	}
 	schedulesURL, chatURL := n.buildLinks(ctx, notification.Schedule, notification.Run)
+	if !imgateway.IsLarkProvider(target.config.Provider) {
+		return sendNonLarkScheduleNotification(ctx, target, notification.Schedule, notification.Run, schedulesURL, chatURL)
+	}
 	cardJSON, err := renderScheduleRunNotificationCard(notification.Schedule, notification.Run, schedulesURL, chatURL)
 	if err != nil {
 		return err
@@ -155,7 +161,41 @@ func (n *larkScheduleRunNotifier) resolveDeliveryTarget(ctx context.Context, run
 }
 
 func channelCredentialsReady(c imgateway.ChannelConfig) bool {
-	return c.Enabled && strings.TrimSpace(c.AppID) != "" && strings.TrimSpace(c.AppSecret) != ""
+	if !c.Enabled {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(c.Provider)) {
+	case "slack":
+		return strings.TrimSpace(c.BotToken) != ""
+	case "wecom":
+		return strings.TrimSpace(c.AppID) != "" && strings.TrimSpace(c.AppSecret) != ""
+	default:
+		return strings.TrimSpace(c.AppID) != "" && strings.TrimSpace(c.AppSecret) != ""
+	}
+}
+
+func sendNonLarkScheduleNotification(ctx context.Context, target scheduleDeliveryTarget, sched workspaceagent.SkybotSchedule, run workspaceagent.SkybotScheduleRun, schedulesURL, chatURL string) error {
+	schedName := firstNonEmptyTrimmed(sched.Name, run.InboxTitle, "定时任务")
+	_, title, subtitle := scheduleCardHeaderMeta(schedName, run)
+	detail := scheduleCardDetailText(run, scheduleCardSummaryLimit)
+	lines := []string{"**" + title + "** (" + subtitle + ")", detail}
+	if schedulesURL != "" {
+		lines = append(lines, "查看定时任务: "+schedulesURL)
+	}
+	if chatURL != "" {
+		lines = append(lines, "查看执行会话: "+chatURL)
+	}
+	text := strings.Join(lines, "\n\n")
+	switch strings.ToLower(strings.TrimSpace(target.config.Provider)) {
+	case "slack":
+		return slackplugin.SendDirectTextByUserID(ctx, target.config.BotToken, target.openID, text)
+	case "dingtalk":
+		return dingtalkplugin.SendDirectMarkdownByUserID(ctx, target.config.AppID, target.config.AppSecret, target.config.RobotCode, target.openID, title, text)
+	case "wecom":
+		return wecomplugin.SendAppDirectMarkdownByUserID(ctx, target.config.TenantID, target.config.AppID, target.config.AppSecret, target.openID, text)
+	default:
+		return nil
+	}
 }
 
 func (n *larkScheduleRunNotifier) principalCanAccessWorkspace(ctx context.Context, userID, workspaceID string) bool {

@@ -19,7 +19,7 @@ func validMessage(c Connection) bool {
 	if len(c.MessageTemplate) > 4096 || len(c.ReceiverID) > 200 || strings.ContainsAny(c.ReceiverID, "\x00\r\n\t ") {
 		return false
 	}
-	if !slices.Contains([]string{"event", "slack_webhook", "slack_api", "lark_webhook", "lark_api"}, c.MessageFormat) {
+	if !slices.Contains([]string{"event", "slack_webhook", "slack_api", "lark_webhook", "lark_api", "dingtalk_webhook", "wecom_webhook"}, c.MessageFormat) {
 		return false
 	}
 	if c.MessageFormat == "event" {
@@ -141,6 +141,8 @@ func EncodeMessage(c Connection, event automation.Event, deliveryID string) ([]b
 			message["content"], message["receive_id"], message["uuid"] = content, c.ReceiverID, imgateway.MessageUUID(deliveryID)
 		}
 		body = message
+	case "dingtalk_webhook", "wecom_webhook":
+		body = plainWebhookTextMessage{MsgType: "text", Text: plainWebhookTextBody{Content: text}}
 	default:
 		return nil, ErrMessage
 	}
@@ -149,4 +151,13 @@ func EncodeMessage(c Connection, event automation.Event, deliveryID string) ([]b
 		return nil, ErrMessage
 	}
 	return raw, nil
+}
+
+type plainWebhookTextMessage struct {
+	MsgType string               `json:"msgtype"`
+	Text    plainWebhookTextBody `json:"text"`
+}
+
+type plainWebhookTextBody struct {
+	Content string `json:"content"`
 }

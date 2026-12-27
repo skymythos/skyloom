@@ -30,6 +30,10 @@ func normalize(c *Connection) {
 		c.ResponseType = "slack"
 	case "lark_webhook", "lark_api":
 		c.ResponseType = "lark"
+	case "dingtalk_webhook":
+		c.ResponseType = "dingtalk"
+	case "wecom_webhook":
+		c.ResponseType = "wecom"
 	}
 }
 
@@ -67,6 +71,8 @@ func validAuthentication(c Connection, secret string) bool {
 		return validOAuthAuthentication(c, secret)
 	case "lark_signature":
 		return validLarkSignature(c, secret)
+	case "dingtalk_signature":
+		return secret != "" && c.MessageFormat == "dingtalk_webhook"
 	case "hmac":
 		return len(secret) >= 32
 	case "bearer":
@@ -80,7 +86,7 @@ func validAuthentication(c Connection, secret string) bool {
 }
 
 func validAuthMetadata(c Connection, secret string) bool {
-	return len(secret) <= 16<<10 && !strings.ContainsAny(secret, "\x00\r\n") && slices.Contains([]string{"http", "slack", "lark"}, c.ResponseType) &&
+	return len(secret) <= 16<<10 && !strings.ContainsAny(secret, "\x00\r\n") && slices.Contains([]string{"http", "slack", "lark", "dingtalk", "wecom"}, c.ResponseType) &&
 		(c.AuthType == "header" || c.HeaderName == "") && (c.AuthType == "basic" || c.Username == "") &&
 		(c.AuthType == "oauth2" || c.OAuthConnectorID == "")
 }

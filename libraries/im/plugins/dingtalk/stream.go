@@ -14,40 +14,85 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-const callbackTopic = "/v1.0/im/bot/messages/get"
+const (
+	defaultAPIBase    = "https://api.dingtalk.com"
+	defaultOAPIBase   = "https://oapi.dingtalk.com"
+	callbackTopic     = "/v1.0/im/bot/messages/get"
+	cardCallbackTopic = "/v1.0/card/instances/callback"
+)
+
+func (a *Adapter) apiBaseURL() string {
+	if a.apiBase != "" {
+		return a.apiBase
+	}
+	return defaultAPIBase
+}
+
+func (a *Adapter) oapiBaseURL() string {
+	if a.oapiBase != "" {
+		return a.oapiBase
+	}
+	return defaultOAPIBase
+}
 
 // post 不输出供应商响应或凭据，也不重试结果未知的外部副作用。
 func (a *Adapter) post(ctx context.Context, path, token string, input, output any) error {
-	body, err := json.Marshal(input)
+	return a.requestJSON(ctx, http.MethodPost, a.apiBaseURL()+path, token, input, output)
+}
+
+func (a *Adapter) requestJSON(ctx context.Context, method, endpoint, token string, input, output any) error {
+	req, err := newJSONRequest(ctx, method, endpoint, token, input)
 	if err != nil {
-		return imgateway.ErrInvalid
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.dingtalk.com"+path, bytes.NewReader(body))
-	if err != nil {
-		return imgateway.ErrInvalid
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if token != "" {
-		req.Header.Set("x-acs-dingtalk-access-token", token)
+		return err
 	}
 	resp, err := a.client.Do(req)
 	if err != nil {
 		return imgateway.ErrUnavailable
 	}
 	defer func() { _ = resp.Body.Close() }()
+	return decodeJSONResponse(resp, output)
+}
+
+func newJSONRequest(ctx context.Context, method, endpoint, token string, input any) (*http.Request, error) {
+	var body []byte
+	if input != nil {
+		var err error
+		body, err = json.Marshal(input)
+		if err != nil {
+			return nil, imgateway.ErrInvalid
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, method, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return nil, imgateway.ErrInvalid
+	}
+	if input != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		req.Header.Set("x-acs-dingtalk-access-token", token)
+	}
+	return req, nil
+}
+
+func decodeJSONResponse(resp *http.Response, output any) error {
 	raw, err := safeio.ReadAllLimit(resp.Body, maxBody)
-	if err != nil || resp.StatusCode != http.StatusOK || json.Unmarshal(raw, output) != nil {
+	if err != nil || resp.StatusCode < 200 || resp.StatusCode >= 300 || (output != nil && json.Unmarshal(raw, output) != nil) {
 		return imgateway.ErrUnavailable
 	}
 	return nil
 }
 
 func (a *Adapter) open(ctx context.Context) (string, error) {
+	subs := []map[string]string{{"type": "CALLBACK", "topic": callbackTopic}}
+	if a.cfg.RoleActions != nil || a.cfg.Actions != nil {
+		subs = append(subs, map[string]string{"type": "CALLBACK", "topic": cardCallbackTopic})
+	}
 	request := struct {
 		ClientID      string              `json:"clientId"`
 		ClientSecret  string              `json:"clientSecret"`
 		Subscriptions []map[string]string `json:"subscriptions"`
-	}{a.cfg.AppID, a.cfg.AppSecret, []map[string]string{{"type": "CALLBACK", "topic": callbackTopic}}}
+	}{a.cfg.AppID, a.cfg.AppSecret, subs}
 	var response struct {
 		Endpoint string `json:"endpoint"`
 		Ticket   string `json:"ticket"`
@@ -127,6 +172,12 @@ func (a *Adapter) acknowledge(ctx context.Context, msg streamMessage) (streamAck
 	case msg.Type == "CALLBACK" && msg.Headers.Topic == callbackTopic:
 		if a.handleCallback(ctx, msg) != nil {
 			ack.Code, ack.Message = 500, "FAIL"
+		}
+	case msg.Type == "CALLBACK" && msg.Headers.Topic == cardCallbackTopic:
+		if data, err := a.handleCardCallback(ctx, msg); err != nil {
+			ack.Code, ack.Message = 500, "FAIL"
+		} else if data != "" {
+			ack.Data = data
 		}
 	default:
 		ack.Code, ack.Message = 500, "FAIL"

@@ -29,7 +29,8 @@ export const IM_PLATFORMS: readonly IMPlatform[] = [
     labelKey: "autopilot.im.provider.slack",
     fields: [
       { key: "appId", labelKey: "autopilot.im.field.appId" },
-      { key: "botToken", labelKey: "autopilot.im.field.botToken", secret: true },
+      { key: "botToken", labelKey: "autopilot.im.field.botToken", placeholder: "xoxb-...", secret: true },
+      { key: "appToken", labelKey: "autopilot.im.field.appToken", placeholder: "xapp-...", secret: true },
       { key: "signingSecret", labelKey: "autopilot.im.field.signingSecret", secret: true },
     ],
   },

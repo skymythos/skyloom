@@ -36,6 +36,12 @@ func TestDeliveryResponseProtocolsRejectBusinessFailures(t *testing.T) {
 		{"lark null result", "lark", `{"code":null}`, "pending", "invalid_response", 200},
 		{"malformed", "lark", `{"code":0}garbage`, "pending", "invalid_response", 200},
 		{"oversized", "slack", strings.Repeat(" ", 64<<10) + `{"ok":true}`, "pending", "invalid_response", 200},
+		{"dingtalk success", "dingtalk", `{"errcode":0}`, "delivered", "", 200},
+		{"dingtalk rate limit", "dingtalk", `{"errcode":130101}`, "pending", "rate_limited", 200},
+		{"dingtalk auth failed", "dingtalk", `{"errcode":310000}`, "dead", "authentication_failed", 200},
+		{"wecom success", "wecom", `{"errcode":0}`, "delivered", "", 200},
+		{"wecom rate limit", "wecom", `{"errcode":45009}`, "pending", "rate_limited", 200},
+		{"wecom auth failed", "wecom", `{"errcode":93000}`, "dead", "authentication_failed", 200},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			q := EventQueue{DeliveryClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {

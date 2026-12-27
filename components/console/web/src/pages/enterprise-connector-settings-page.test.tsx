@@ -33,6 +33,40 @@ const organization: Organization = {
 	],
 };
 
+it("Slack、企业微信与钉钉支持启用平台 Bot 并提交对应凭据", async () => {
+	const user = userEvent.setup();
+	vi.mocked(getEnterpriseProviderConfiguration).mockResolvedValueOnce(configuration("slack", { botId: "", secretConfigured: false, appId: "", externalTenantId: "T012345", loginEnabled: false, active: false }));
+	renderPage("/w/workspace-a/settings/enterprise-im/slack");
+	const sw = await screen.findByRole("switch", { name: "平台 Bot" });
+	await user.click(sw);
+	await user.type(screen.getByLabelText("Bot App ID"), "A012345");
+	await user.type(screen.getByLabelText("Bot User OAuth Token"), "xoxb-slack-bot");
+	await user.type(screen.getByLabelText("Socket Mode App Token（长连接）"), "xapp-slack-app");
+	await user.click(screen.getByRole("button", { name: "保存配置" }));
+	await waitFor(() => expect(saveEnterpriseProviderConfiguration).toHaveBeenCalledWith(expect.objectContaining({
+		provider: "slack", messageEnabled: true, botId: "A012345", botToken: "xoxb-slack-bot", appToken: "xapp-slack-app",
+	})));
+	cleanup();
+	vi.mocked(getEnterpriseProviderConfiguration).mockResolvedValueOnce(configuration("wecom", { region: "china", appId: "", botId: "", secretConfigured: false, externalTenantId: "ww123", loginEnabled: false, active: false }));
+	renderPage("/w/workspace-a/settings/enterprise-im/wecom");
+	await user.click(await screen.findByRole("switch", { name: "平台 Bot" }));
+	await user.type(screen.getByLabelText("智能机器人 Bot ID"), "wb_99");
+	await user.type(screen.getByLabelText("智能机器人 Secret"), "wecom-sec");
+	await user.click(screen.getByRole("button", { name: "保存配置" }));
+	await waitFor(() => expect(saveEnterpriseProviderConfiguration).toHaveBeenCalledWith(expect.objectContaining({
+		provider: "wecom", messageEnabled: true, botId: "wb_99", botSecret: "wecom-sec",
+	})));
+	cleanup();
+	vi.mocked(getEnterpriseProviderConfiguration).mockResolvedValueOnce(configuration("dingtalk", { region: "china", appId: "dingkey", botId: "", secretConfigured: true, externalTenantId: "dingcorp", loginEnabled: false, active: false }));
+	renderPage("/w/workspace-a/settings/enterprise-im/dingtalk");
+	await user.click(await screen.findByRole("switch", { name: "平台 Bot" }));
+	await user.type(screen.getByLabelText("机器人 RobotCode（选填）"), "robot-01");
+	await user.click(screen.getByRole("button", { name: "保存配置" }));
+	await waitFor(() => expect(saveEnterpriseProviderConfiguration).toHaveBeenCalledWith(expect.objectContaining({
+		provider: "dingtalk", messageEnabled: true, botId: "robot-01",
+	})));
+});
+
 it("企业配置目录复用各提供方品牌素材，保留配置操作", async () => {
 	renderPage();
 	for (const [name, source] of [["Lark", larkIcon], ["飞书", larkIcon], ["Slack", slackIcon], ["企业微信", wecomIcon], ["钉钉", dingtalkIcon]]) {
@@ -99,11 +133,11 @@ vi.mock("../lib/http-api", async () => ({
 	HTTPClientError: (await vi.importActual<typeof import("../lib/http-api")>("../lib/http-api")).HTTPClientError,
 	getCurrentIdentity: vi.fn().mockResolvedValue({ userId: "admin-user", displayName: "Admin", isAdmin: true, isSystemAdmin: true }),
 	listOrganizations: vi.fn().mockImplementation(async () => [organization]),
-	getEnterpriseProviderConfiguration: vi.fn().mockImplementation(async (provider: "lark" | "feishu" | "slack") => ({
-		organizationId: "org-1", id: provider, name: provider === "lark" ? "Lark" : provider === "feishu" ? "飞书" : "Slack", region: provider === "lark" ? "lark" : provider === "feishu" ? "feishu" : "global", appId: `${provider}-app`, externalTenantId: provider === "slack" ? "T012345" : `${provider}-tenant`, secretConfigured: true, publicBaseUrl: "https://fusion.example.com", loginCallbackUrl: `https://fusion.example.com/auth/enterprise/${provider}/callback`, loginEnabled: provider === "lark", contentEnabled: false, messageEnabled: false, autoProvision: false, revision: 3, active: provider === "lark", policyRevision: 5, updatedBy: "environment", updatedAt: "2026-09-20T08:00:00Z",
+	getEnterpriseProviderConfiguration: vi.fn().mockImplementation(async (provider: EnterpriseProviderConfiguration["id"]) => ({
+		organizationId: "org-1", id: provider, name: provider === "lark" ? "Lark" : provider === "feishu" ? "飞书" : provider === "wecom" ? "企业微信" : provider === "dingtalk" ? "钉钉" : "Slack", region: provider === "lark" ? "lark" : provider === "feishu" ? "feishu" : provider === "wecom" || provider === "dingtalk" ? "china" : "global", appId: `${provider}-app`, botId: "", externalTenantId: provider === "slack" ? "T012345" : `${provider}-tenant`, secretConfigured: true, publicBaseUrl: "https://fusion.example.com", loginCallbackUrl: `https://fusion.example.com/auth/enterprise/${provider}/callback`, loginEnabled: provider === "lark", contentEnabled: false, messageEnabled: false, autoProvision: false, revision: 3, active: provider === "lark", policyRevision: 5, updatedBy: "environment", updatedAt: "2026-09-20T08:00:00Z",
 	})),
-	saveEnterpriseProviderConfiguration: vi.fn().mockImplementation(async (input: { provider: "lark" | "feishu" | "slack"; appId: string; externalTenantId: string; publicBaseUrl: string; loginEnabled: boolean; contentEnabled: boolean; larkCLIEnabled?: boolean; messageEnabled?: boolean; autoProvision: boolean; expectedRevision: number }) => ({
-		organizationId: "org-1", id: input.provider, name: input.provider === "lark" ? "Lark" : input.provider === "feishu" ? "飞书" : "Slack", region: input.provider === "lark" ? "lark" : input.provider === "feishu" ? "feishu" : "global", appId: input.appId, externalTenantId: input.provider === "slack" ? input.externalTenantId : `${input.provider}-verified-tenant`, secretConfigured: true, publicBaseUrl: input.publicBaseUrl, loginCallbackUrl: `${input.publicBaseUrl}/auth/enterprise/${input.provider}/callback`, loginEnabled: input.loginEnabled, contentEnabled: input.contentEnabled, larkCLIEnabled: input.larkCLIEnabled, messageEnabled: input.messageEnabled, autoProvision: input.autoProvision, revision: input.expectedRevision + 1, active: input.provider === "lark", policyRevision: 5, updatedBy: "admin-user", updatedAt: "2026-09-20T09:00:00Z",
+	saveEnterpriseProviderConfiguration: vi.fn().mockImplementation(async (input: { provider: EnterpriseProviderConfiguration["id"]; appId: string; botId?: string; externalTenantId: string; publicBaseUrl: string; loginEnabled: boolean; contentEnabled: boolean; larkCLIEnabled?: boolean; messageEnabled?: boolean; autoProvision: boolean; expectedRevision: number }) => ({
+		organizationId: "org-1", id: input.provider, name: input.provider === "lark" ? "Lark" : input.provider === "feishu" ? "飞书" : input.provider === "wecom" ? "企业微信" : input.provider === "dingtalk" ? "钉钉" : "Slack", region: input.provider === "lark" ? "lark" : input.provider === "feishu" ? "feishu" : input.provider === "wecom" || input.provider === "dingtalk" ? "china" : "global", appId: input.appId, botId: input.botId, externalTenantId: input.provider === "lark" || input.provider === "feishu" ? `${input.provider}-verified-tenant` : input.externalTenantId, secretConfigured: true, publicBaseUrl: input.publicBaseUrl, loginCallbackUrl: `${input.publicBaseUrl}/auth/enterprise/${input.provider}/callback`, loginEnabled: input.loginEnabled, contentEnabled: input.contentEnabled, larkCLIEnabled: input.larkCLIEnabled, messageEnabled: input.messageEnabled, autoProvision: input.autoProvision, revision: input.expectedRevision + 1, active: input.provider === "lark", policyRevision: 5, updatedBy: "admin-user", updatedAt: "2026-09-20T09:00:00Z",
 	})),
 	activateEnterpriseProvider: vi.fn().mockResolvedValue({ organizationId: "org-1", activeProvider: "feishu", revision: 6 }),
 	verifyEnterpriseProviderCredentials: vi.fn().mockResolvedValue({ tenantKey: "tenant-verified-1", tenantName: "示例科技" }),
@@ -163,16 +197,16 @@ it("shows one application entry per provider and never exposes the legacy callba
 	expect(screen.queryByLabelText("Bot Verification Token")).toBeNull();
 });
 
-it.each([ ["wecom", "企业微信"], ["dingtalk", "钉钉"] ] as const)("%s 仅保存并激活组织 IM 渠道", async (provider, label) => {
+it.each([ ["wecom", "企业微信"], ["dingtalk", "钉钉"] ] as const)("%s 支持无凭据激活组织 IM 渠道及可选企业登录开关", async (provider, label) => {
   const user = userEvent.setup();
   const blank = configuration(provider, { name: label, region: "china", appId: "", externalTenantId: "", secretConfigured: false, publicBaseUrl: "", loginEnabled: false, contentEnabled: false, revision: 0, active: false });
   vi.mocked(getEnterpriseProviderConfiguration).mockResolvedValueOnce(blank);
   vi.mocked(saveEnterpriseProviderConfiguration).mockResolvedValueOnce({ ...blank, revision: 1 });
   renderPage(`/w/workspace-a/settings/enterprise-im/${provider}`);
-  await screen.findByText(/不验证企业归属或机器人身份/);
+  await screen.findByText(/仅激活组织 IM 渠道时可留空/);
   expect(screen.getByRole("heading", { level: 1 }).querySelector("img")?.getAttribute("src")).toBe(provider === "wecom" ? wecomIcon : dingtalkIcon);
-  expect(screen.queryByRole("switch")).toBeNull();
-  expect(screen.queryByLabelText(/Secret/)).toBeNull();
+  expect(screen.getByRole("switch", { name: "企业登录" })).toBeTruthy();
+  expect(screen.getByRole("switch", { name: "个人内容授权" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "保存配置" }));
   await waitFor(() => expect(saveEnterpriseProviderConfiguration).toHaveBeenCalledWith(expect.objectContaining({ provider, region: "china", appId: "", externalTenantId: "", loginEnabled: false, contentEnabled: false, messageEnabled: false, autoProvision: false, expectedRevision: 0 })));
   expect(vi.mocked(saveEnterpriseProviderConfiguration).mock.calls.at(-1)?.[0]).not.toHaveProperty("appSecret");

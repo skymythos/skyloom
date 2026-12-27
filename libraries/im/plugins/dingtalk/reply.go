@@ -13,16 +13,21 @@ import (
 const maxReplyRunes = 20000
 
 type delivery struct {
-	ReplyID    string             `json:"replyId"`
-	Chat       string             `json:"chat"`
-	ChatType   imgateway.ChatType `json:"chatType"`
-	ProcessKey string             `json:"processQueryKey"`
-	Revision   int64              `json:"revision"`
-	Pending    bool               `json:"pending,omitempty"`
+	ReplyID          string             `json:"replyId"`
+	Chat             string             `json:"chat"`
+	ChatType         imgateway.ChatType `json:"chatType"`
+	ProcessKey       string             `json:"processQueryKey,omitempty"`
+	OutTrackID       string             `json:"outTrackId,omitempty"`
+	CardCreated      bool               `json:"cardCreated,omitempty"`
+	FallbackMarkdown bool               `json:"fallbackMarkdown,omitempty"`
+	AssistantVersion uint64             `json:"assistantVersion,omitempty"`
+	AssistantState   string             `json:"assistantState,omitempty"`
+	Revision         int64              `json:"revision"`
+	Pending          bool               `json:"pending,omitempty"`
 }
 
-// SendBotReply 使用冻结目标主动投递，成功响应后保存供应商回执。
-// 不支持更新、线程和按钮，遇到这些请求返回错误，避免丢失交互语义。
+// SendBotReply 使用冻结目标主动投递；平台模式支持全部视图与卡片回执，
+// 角色模式保持原有 AI 互动卡片与单次投递语义。
 func (a *Adapter) SendBotReply(ctx context.Context, reply imgateway.Reply) error {
 	a.sendMu.Lock()
 	defer a.sendMu.Unlock()
@@ -31,6 +36,15 @@ func (a *Adapter) SendBotReply(ctx context.Context, reply imgateway.Reply) error
 	}
 	if !a.ownsReply(reply) {
 		return imgateway.ErrForbidden
+	}
+	if a.cfg.RoleIngress.IsZero() {
+		return a.sendPlatformReply(ctx, reply)
+	}
+	if reply.ScheduleProposal != nil && !reply.Threaded {
+		return a.sendScheduleProposalReply(ctx, reply)
+	}
+	if reply.View != nil && reply.View.Assistant != nil && !reply.Threaded {
+		return a.sendAssistantReply(ctx, reply)
 	}
 	text, err := validateReply(reply)
 	if err != nil {

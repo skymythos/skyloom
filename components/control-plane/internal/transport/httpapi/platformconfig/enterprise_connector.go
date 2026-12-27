@@ -63,8 +63,13 @@ func (h *Handler) enterpriseConnector(w http.ResponseWriter, r *http.Request, op
 			Provider         string                             `json:"provider"`
 			Region           enterpriseconnector.ProviderRegion `json:"region"`
 			AppID            string                             `json:"appId"`
+			BotID            string                             `json:"botId,omitempty"`
 			ExternalTenantID string                             `json:"externalTenantId"`
 			AppSecret        *string                            `json:"appSecret,omitempty"`
+			BotToken         *string                            `json:"botToken,omitempty"`
+			AppToken         *string                            `json:"appToken,omitempty"`
+			SigningSecret    *string                            `json:"signingSecret,omitempty"`
+			BotSecret        *string                            `json:"botSecret,omitempty"`
 			PublicBaseURL    string                             `json:"publicBaseUrl"`
 			LoginEnabled     bool                               `json:"loginEnabled"`
 			ContentEnabled   bool                               `json:"contentEnabled"`
@@ -80,7 +85,7 @@ func (h *Handler) enterpriseConnector(w http.ResponseWriter, r *http.Request, op
 			return
 		}
 		cliEnabled := input.LarkCLIEnabled != nil && *input.LarkCLIEnabled
-		item, err := h.config.Enterprise.SaveProviderConfig(r.Context(), domainPrincipal, enterpriseconnector.SaveProviderConfigRequest{Config: enterpriseconnector.ProviderConfig{OrganizationID: input.OrganizationID, ID: input.Provider, Name: enterpriseProviderName(input.Provider), Region: input.Region, AppID: input.AppID, ExternalTenantID: input.ExternalTenantID, PublicBaseURL: input.PublicBaseURL, LoginEnabled: input.LoginEnabled, ContentEnabled: input.ContentEnabled, LarkCLIEnabled: cliEnabled, MessageEnabled: input.MessageEnabled, AutoProvision: input.AutoProvision}, AppSecret: input.AppSecret, ExpectedRevision: input.ExpectedRevision, LarkCLIUnchanged: input.LarkCLIEnabled == nil})
+		item, err := h.config.Enterprise.SaveProviderConfig(r.Context(), domainPrincipal, enterpriseconnector.SaveProviderConfigRequest{Config: enterpriseconnector.ProviderConfig{OrganizationID: input.OrganizationID, ID: input.Provider, Name: enterpriseProviderName(input.Provider), Region: input.Region, AppID: input.AppID, BotID: input.BotID, ExternalTenantID: input.ExternalTenantID, PublicBaseURL: input.PublicBaseURL, LoginEnabled: input.LoginEnabled, ContentEnabled: input.ContentEnabled, LarkCLIEnabled: cliEnabled, MessageEnabled: input.MessageEnabled, AutoProvision: input.AutoProvision}, AppSecret: input.AppSecret, BotToken: input.BotToken, AppToken: input.AppToken, SigningSecret: input.SigningSecret, BotSecret: input.BotSecret, ExpectedRevision: input.ExpectedRevision, LarkCLIUnchanged: input.LarkCLIEnabled == nil})
 		if err != nil {
 			h.enterpriseFailure(w, r, err)
 			return

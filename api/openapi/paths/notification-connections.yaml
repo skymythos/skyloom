@@ -168,7 +168,7 @@ components:
           readOnly: true
         authType:
           type: string
-          enum: [hmac, bearer, header, basic, none, oauth2, lark_signature]
+          enum: [hmac, bearer, header, basic, none, oauth2, lark_signature, dingtalk_signature]
           default: hmac
         headerName:
           type: string
@@ -179,7 +179,7 @@ components:
         responseType:
           type: string
           description: http 按状态码判定；原生消息自动使用对应平台的响应校验。
-          enum: [http, slack, lark]
+          enum: [http, slack, lark, dingtalk, wecom]
           default: http
         oauthConnectorId:
           type: string
@@ -190,7 +190,7 @@ components:
           readOnly: true
         messageFormat:
           type: string
-          enum: [event, slack_webhook, slack_api, lark_webhook, lark_api]
+          enum: [event, slack_webhook, slack_api, lark_webhook, lark_api, dingtalk_webhook, wecom_webhook]
           default: event
         messageTemplate:
           type: string

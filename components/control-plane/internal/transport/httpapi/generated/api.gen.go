@@ -4105,6 +4105,7 @@ func (e DevelopmentResourceSizeDefTier) Valid() bool {
 // Defines values for DocumentDetailSourceKind.
 const (
 	DocumentDetailSourceKindApi        DocumentDetailSourceKind = "api"
+	DocumentDetailSourceKindDingtalk   DocumentDetailSourceKind = "dingtalk"
 	DocumentDetailSourceKindFeishu     DocumentDetailSourceKind = "feishu"
 	DocumentDetailSourceKindGithubWiki DocumentDetailSourceKind = "github_wiki"
 	DocumentDetailSourceKindLark       DocumentDetailSourceKind = "lark"
@@ -4112,12 +4113,15 @@ const (
 	DocumentDetailSourceKindSlack      DocumentDetailSourceKind = "slack"
 	DocumentDetailSourceKindUnknown    DocumentDetailSourceKind = "unknown"
 	DocumentDetailSourceKindUpload     DocumentDetailSourceKind = "upload"
+	DocumentDetailSourceKindWecom      DocumentDetailSourceKind = "wecom"
 )
 
 // Valid indicates whether the value is a known member of the DocumentDetailSourceKind enum.
 func (e DocumentDetailSourceKind) Valid() bool {
 	switch e {
 	case DocumentDetailSourceKindApi:
+		return true
+	case DocumentDetailSourceKindDingtalk:
 		return true
 	case DocumentDetailSourceKindFeishu:
 		return true
@@ -4132,6 +4136,8 @@ func (e DocumentDetailSourceKind) Valid() bool {
 	case DocumentDetailSourceKindUnknown:
 		return true
 	case DocumentDetailSourceKindUpload:
+		return true
+	case DocumentDetailSourceKindWecom:
 		return true
 	default:
 		return false
@@ -4168,6 +4174,7 @@ func (e DocumentIndexingStatus) Valid() bool {
 // Defines values for DocumentSummarySourceKind.
 const (
 	DocumentSummarySourceKindApi        DocumentSummarySourceKind = "api"
+	DocumentSummarySourceKindDingtalk   DocumentSummarySourceKind = "dingtalk"
 	DocumentSummarySourceKindFeishu     DocumentSummarySourceKind = "feishu"
 	DocumentSummarySourceKindGithubWiki DocumentSummarySourceKind = "github_wiki"
 	DocumentSummarySourceKindLark       DocumentSummarySourceKind = "lark"
@@ -4175,12 +4182,15 @@ const (
 	DocumentSummarySourceKindSlack      DocumentSummarySourceKind = "slack"
 	DocumentSummarySourceKindUnknown    DocumentSummarySourceKind = "unknown"
 	DocumentSummarySourceKindUpload     DocumentSummarySourceKind = "upload"
+	DocumentSummarySourceKindWecom      DocumentSummarySourceKind = "wecom"
 )
 
 // Valid indicates whether the value is a known member of the DocumentSummarySourceKind enum.
 func (e DocumentSummarySourceKind) Valid() bool {
 	switch e {
 	case DocumentSummarySourceKindApi:
+		return true
+	case DocumentSummarySourceKindDingtalk:
 		return true
 	case DocumentSummarySourceKindFeishu:
 		return true
@@ -4195,6 +4205,8 @@ func (e DocumentSummarySourceKind) Valid() bool {
 	case DocumentSummarySourceKindUnknown:
 		return true
 	case DocumentSummarySourceKindUpload:
+		return true
+	case DocumentSummarySourceKindWecom:
 		return true
 	default:
 		return false
@@ -7036,9 +7048,12 @@ func (e KnowledgeSyncSourcePageEnvelopeCode) Valid() bool {
 // Defines values for KnowledgeSyncSourceType.
 const (
 	KnowledgeSyncSourceTypeApi        KnowledgeSyncSourceType = "api"
+	KnowledgeSyncSourceTypeDingtalk   KnowledgeSyncSourceType = "dingtalk"
 	KnowledgeSyncSourceTypeFeishu     KnowledgeSyncSourceType = "feishu"
 	KnowledgeSyncSourceTypeGithubWiki KnowledgeSyncSourceType = "github_wiki"
 	KnowledgeSyncSourceTypeLark       KnowledgeSyncSourceType = "lark"
+	KnowledgeSyncSourceTypeSlack      KnowledgeSyncSourceType = "slack"
+	KnowledgeSyncSourceTypeWecom      KnowledgeSyncSourceType = "wecom"
 )
 
 // Valid indicates whether the value is a known member of the KnowledgeSyncSourceType enum.
@@ -7046,11 +7061,17 @@ func (e KnowledgeSyncSourceType) Valid() bool {
 	switch e {
 	case KnowledgeSyncSourceTypeApi:
 		return true
+	case KnowledgeSyncSourceTypeDingtalk:
+		return true
 	case KnowledgeSyncSourceTypeFeishu:
 		return true
 	case KnowledgeSyncSourceTypeGithubWiki:
 		return true
 	case KnowledgeSyncSourceTypeLark:
+		return true
+	case KnowledgeSyncSourceTypeSlack:
+		return true
+	case KnowledgeSyncSourceTypeWecom:
 		return true
 	default:
 		return false
@@ -8235,13 +8256,14 @@ func (e ModelIconBrand) Valid() bool {
 
 // Defines values for NotificationConnectionAuthType.
 const (
-	NotificationConnectionAuthTypeBasic         NotificationConnectionAuthType = "basic"
-	NotificationConnectionAuthTypeBearer        NotificationConnectionAuthType = "bearer"
-	NotificationConnectionAuthTypeHeader        NotificationConnectionAuthType = "header"
-	NotificationConnectionAuthTypeHmac          NotificationConnectionAuthType = "hmac"
-	NotificationConnectionAuthTypeLarkSignature NotificationConnectionAuthType = "lark_signature"
-	NotificationConnectionAuthTypeNone          NotificationConnectionAuthType = "none"
-	NotificationConnectionAuthTypeOauth2        NotificationConnectionAuthType = "oauth2"
+	NotificationConnectionAuthTypeBasic             NotificationConnectionAuthType = "basic"
+	NotificationConnectionAuthTypeBearer            NotificationConnectionAuthType = "bearer"
+	NotificationConnectionAuthTypeDingtalkSignature NotificationConnectionAuthType = "dingtalk_signature"
+	NotificationConnectionAuthTypeHeader            NotificationConnectionAuthType = "header"
+	NotificationConnectionAuthTypeHmac              NotificationConnectionAuthType = "hmac"
+	NotificationConnectionAuthTypeLarkSignature     NotificationConnectionAuthType = "lark_signature"
+	NotificationConnectionAuthTypeNone              NotificationConnectionAuthType = "none"
+	NotificationConnectionAuthTypeOauth2            NotificationConnectionAuthType = "oauth2"
 )
 
 // Valid indicates whether the value is a known member of the NotificationConnectionAuthType enum.
@@ -8250,6 +8272,8 @@ func (e NotificationConnectionAuthType) Valid() bool {
 	case NotificationConnectionAuthTypeBasic:
 		return true
 	case NotificationConnectionAuthTypeBearer:
+		return true
+	case NotificationConnectionAuthTypeDingtalkSignature:
 		return true
 	case NotificationConnectionAuthTypeHeader:
 		return true
@@ -8268,16 +8292,20 @@ func (e NotificationConnectionAuthType) Valid() bool {
 
 // Defines values for NotificationConnectionMessageFormat.
 const (
-	NotificationConnectionMessageFormatEvent        NotificationConnectionMessageFormat = "event"
-	NotificationConnectionMessageFormatLarkApi      NotificationConnectionMessageFormat = "lark_api"
-	NotificationConnectionMessageFormatLarkWebhook  NotificationConnectionMessageFormat = "lark_webhook"
-	NotificationConnectionMessageFormatSlackApi     NotificationConnectionMessageFormat = "slack_api"
-	NotificationConnectionMessageFormatSlackWebhook NotificationConnectionMessageFormat = "slack_webhook"
+	NotificationConnectionMessageFormatDingtalkWebhook NotificationConnectionMessageFormat = "dingtalk_webhook"
+	NotificationConnectionMessageFormatEvent           NotificationConnectionMessageFormat = "event"
+	NotificationConnectionMessageFormatLarkApi         NotificationConnectionMessageFormat = "lark_api"
+	NotificationConnectionMessageFormatLarkWebhook     NotificationConnectionMessageFormat = "lark_webhook"
+	NotificationConnectionMessageFormatSlackApi        NotificationConnectionMessageFormat = "slack_api"
+	NotificationConnectionMessageFormatSlackWebhook    NotificationConnectionMessageFormat = "slack_webhook"
+	NotificationConnectionMessageFormatWecomWebhook    NotificationConnectionMessageFormat = "wecom_webhook"
 )
 
 // Valid indicates whether the value is a known member of the NotificationConnectionMessageFormat enum.
 func (e NotificationConnectionMessageFormat) Valid() bool {
 	switch e {
+	case NotificationConnectionMessageFormatDingtalkWebhook:
+		return true
 	case NotificationConnectionMessageFormatEvent:
 		return true
 	case NotificationConnectionMessageFormatLarkApi:
@@ -8288,6 +8316,8 @@ func (e NotificationConnectionMessageFormat) Valid() bool {
 		return true
 	case NotificationConnectionMessageFormatSlackWebhook:
 		return true
+	case NotificationConnectionMessageFormatWecomWebhook:
+		return true
 	default:
 		return false
 	}
@@ -8295,19 +8325,25 @@ func (e NotificationConnectionMessageFormat) Valid() bool {
 
 // Defines values for NotificationConnectionResponseType.
 const (
-	NotificationConnectionResponseTypeHttp  NotificationConnectionResponseType = "http"
-	NotificationConnectionResponseTypeLark  NotificationConnectionResponseType = "lark"
-	NotificationConnectionResponseTypeSlack NotificationConnectionResponseType = "slack"
+	NotificationConnectionResponseTypeDingtalk NotificationConnectionResponseType = "dingtalk"
+	NotificationConnectionResponseTypeHttp     NotificationConnectionResponseType = "http"
+	NotificationConnectionResponseTypeLark     NotificationConnectionResponseType = "lark"
+	NotificationConnectionResponseTypeSlack    NotificationConnectionResponseType = "slack"
+	NotificationConnectionResponseTypeWecom    NotificationConnectionResponseType = "wecom"
 )
 
 // Valid indicates whether the value is a known member of the NotificationConnectionResponseType enum.
 func (e NotificationConnectionResponseType) Valid() bool {
 	switch e {
+	case NotificationConnectionResponseTypeDingtalk:
+		return true
 	case NotificationConnectionResponseTypeHttp:
 		return true
 	case NotificationConnectionResponseTypeLark:
 		return true
 	case NotificationConnectionResponseTypeSlack:
+		return true
+	case NotificationConnectionResponseTypeWecom:
 		return true
 	default:
 		return false
@@ -8982,6 +9018,7 @@ func (e RecallVerificationState) Valid() bool {
 
 // Defines values for RequirementSourceId.
 const (
+	RequirementSourceIdDingtalk RequirementSourceId = "dingtalk"
 	RequirementSourceIdFeishu   RequirementSourceId = "feishu"
 	RequirementSourceIdGitIssue RequirementSourceId = "git-issue"
 	RequirementSourceIdJira     RequirementSourceId = "jira"
@@ -8989,11 +9026,14 @@ const (
 	RequirementSourceIdLinear   RequirementSourceId = "linear"
 	RequirementSourceIdMarkdown RequirementSourceId = "markdown"
 	RequirementSourceIdSlack    RequirementSourceId = "slack"
+	RequirementSourceIdWecom    RequirementSourceId = "wecom"
 )
 
 // Valid indicates whether the value is a known member of the RequirementSourceId enum.
 func (e RequirementSourceId) Valid() bool {
 	switch e {
+	case RequirementSourceIdDingtalk:
+		return true
 	case RequirementSourceIdFeishu:
 		return true
 	case RequirementSourceIdGitIssue:
@@ -9007,6 +9047,8 @@ func (e RequirementSourceId) Valid() bool {
 	case RequirementSourceIdMarkdown:
 		return true
 	case RequirementSourceIdSlack:
+		return true
+	case RequirementSourceIdWecom:
 		return true
 	default:
 		return false
@@ -19737,9 +19779,21 @@ type EnterpriseActivateRequest struct {
 // EnterpriseConnectorSaveRequest defines model for EnterpriseConnectorSaveRequest.
 type EnterpriseConnectorSaveRequest struct {
 	// AppId Enterprise application ID.
-	AppId            string  `json:"appId"`
-	AppSecret        *string `json:"appSecret,omitempty"`
-	AutoProvision    bool    `json:"autoProvision"`
+	AppId     string  `json:"appId"`
+	AppSecret *string `json:"appSecret,omitempty"`
+
+	// AppToken Slack Socket Mode App-Level Token (xapp-...).
+	AppToken      *string `json:"appToken,omitempty"`
+	AutoProvision bool    `json:"autoProvision"`
+
+	// BotId Platform Bot ID (Slack App ID, WeCom AI Bot ID, or optional DingTalk RobotCode).
+	BotId *string `json:"botId,omitempty"`
+
+	// BotSecret WeCom AI Bot Secret.
+	BotSecret *string `json:"botSecret,omitempty"`
+
+	// BotToken Slack Bot User OAuth Token (xoxb-...).
+	BotToken         *string `json:"botToken,omitempty"`
 	ContentEnabled   bool    `json:"contentEnabled"`
 	ExpectedRevision int     `json:"expectedRevision"`
 
@@ -19750,7 +19804,7 @@ type EnterpriseConnectorSaveRequest struct {
 	LarkCLIEnabled *bool `json:"larkCLIEnabled,omitempty"`
 	LoginEnabled   bool  `json:"loginEnabled"`
 
-	// MessageEnabled Hold the bot long connection with these credentials (lark and feishu only; one provider per organization).
+	// MessageEnabled Hold the platform Bot connection with these credentials (one provider per organization).
 	MessageEnabled *bool                                  `json:"messageEnabled,omitempty"`
 	OrganizationId string                                 `json:"organizationId"`
 	Provider       EnterpriseConnectorSaveRequestProvider `json:"provider"`
@@ -19758,6 +19812,9 @@ type EnterpriseConnectorSaveRequest struct {
 	// PublicBaseUrl HTTP origin for OAuth providers; may be empty for IM-only providers.
 	PublicBaseUrl string                               `json:"publicBaseUrl"`
 	Region        EnterpriseConnectorSaveRequestRegion `json:"region"`
+
+	// SigningSecret Slack Events API Signing Secret.
+	SigningSecret *string `json:"signingSecret,omitempty"`
 }
 
 // EnterpriseConnectorSaveRequestProvider defines model for EnterpriseConnectorSaveRequest.Provider.

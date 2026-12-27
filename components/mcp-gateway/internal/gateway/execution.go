@@ -47,6 +47,9 @@ func (s *Service) connectionToolsScoped(ctx context.Context, id string, c connec
 	if isGroupCollabSource(c.Binding.Source) {
 		return discoverGroupCollabTools(s.config, c, scopedTools)
 	}
+	if isEnterpriseIMSource(c.Binding.Source) {
+		return discoverEnterpriseIMTools(ctx, s, c, scopedTools)
+	}
 	if isLarkEnterpriseSource(c.Binding.Source) {
 		return discoverLarkTools(ctx, s.config, c, scopedTools)
 	}
@@ -95,6 +98,9 @@ func (s *Service) callScoped(ctx context.Context, id, name string, args json.Raw
 	cPreview, _, loadErr := s.load(ctx, id)
 	if loadErr == nil && isGroupCollabSource(cPreview.Binding.Source) {
 		return callGroupCollabTool(ctx, s.config, cPreview, name, args, scopedTools)
+	}
+	if loadErr == nil && isEnterpriseIMSource(cPreview.Binding.Source) {
+		return callEnterpriseIMTool(ctx, s, cPreview, name, args, scopedTools)
 	}
 	if loadErr == nil && isLarkEnterpriseSource(cPreview.Binding.Source) {
 		return callLarkTool(ctx, s.config, cPreview, name, args, scopedTools)

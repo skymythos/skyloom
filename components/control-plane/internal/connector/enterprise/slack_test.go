@@ -81,3 +81,47 @@ func TestSlackContentGrantRequiresConfiguredWorkspaceAndFetchesTextFile(t *testi
 		t.Fatalf("lookalike Slack host error=%v", err)
 	}
 }
+
+func TestSlackAdapterBrowseResolveAndListTree(t *testing.T) {
+	var server *httptest.Server
+	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/files.list":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"ok": true,
+				"files": []map[string]any{
+					{"id": "F12345678", "name": "spec.md", "title": "Spec", "mimetype": "text/markdown", "filetype": "markdown", "permalink": "https://acme.slack.com/files/U1/F12345678"},
+					{"id": "F87654321", "name": "bin.zip", "title": "Archive", "mimetype": "application/zip", "filetype": "zip"},
+				},
+				"paging": map[string]int{"page": 1, "pages": 2},
+			})
+		case "/files.info":
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "file": map[string]any{"id": "F12345678", "name": "spec.md", "title": "Spec", "mimetype": "text/markdown", "filetype": "markdown", "url_private_download": server.URL + "/download", "permalink": "https://acme.slack.com/files/U1/F12345678", "timestamp": 9}})
+		case "/download":
+			_, _ = w.Write([]byte("# Slack Spec"))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+	adapter, err := enterpriseconnector.NewSlackAdapter(enterpriseconnector.SlackConfig{ClientID: "c", ClientSecret: "s", WorkspaceID: "T123", RedirectURL: "https://fusion.example/cb", APIBaseURL: server.URL, HTTPClient: server.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := adapter.BrowseTree(t.Context(), enterpriseconnector.GrantedCredential{AccessToken: "xoxp"}, "", "")
+	if err != nil || len(page.Nodes) != 2 || !page.Nodes[0].Selectable || page.Nodes[1].Selectable || page.NextCursor != "2" {
+		t.Fatalf("page=%+v err=%v", page, err)
+	}
+	node, err := adapter.ResolveTreeLink(t.Context(), enterpriseconnector.GrantedCredential{AccessToken: "xoxp"}, "https://acme.slack.com/files/U1/F12345678/spec")
+	if err != nil || node.ID != "file:F12345678" || !node.Selectable {
+		t.Fatalf("node=%+v err=%v", node, err)
+	}
+	docs, _, err := adapter.ListTree(t.Context(), enterpriseconnector.GrantedCredential{AccessToken: "xoxp"}, "file:F12345678")
+	if err != nil || len(docs) != 1 || docs[0].ExternalID != "F12345678" {
+		t.Fatalf("docs=%+v err=%v", docs, err)
+	}
+	content, err := adapter.FetchTreeDocument(t.Context(), enterpriseconnector.GrantedCredential{AccessToken: "xoxp"}, docs[0])
+	if err != nil || string(content.Body) != "# Slack Spec" {
+		t.Fatalf("content=%+v err=%v", content, err)
+	}
+}

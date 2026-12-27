@@ -205,7 +205,7 @@ func (s *Service) update(ctx context.Context, id string, change func(*connection
 
 func (s *Service) checkURL(value string) error { _, err := s.config.Policy.Check(value); return err }
 func (s *Service) authStatus(ctx context.Context, id string, binding api.BindingRequest) (string, error) {
-	if isGroupCollabSource(binding.Source) {
+	if isGroupCollabSource(binding.Source) || isEnterpriseIMSource(binding.Source) {
 		if s.config.BuiltinURL == "" {
 			return "", ErrUpstream
 		}

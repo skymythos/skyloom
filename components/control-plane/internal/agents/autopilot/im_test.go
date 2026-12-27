@@ -68,6 +68,17 @@ func TestHTTPIMVerifierLarkSlackWeComDingTalk(t *testing.T) {
 			return jsonHTTPResp(http.StatusOK, `{"ok":true,"team_id":"T123","user_id":"U_BOT","bot_id":"B_BOT"}`), nil
 		case r.URL.Host == "slack.com" && r.URL.Path == "/api/bots.info":
 			return jsonHTTPResp(http.StatusOK, `{"ok":true,"bot":{"id":"B_BOT","deleted":false,"name":"OpsBot","app_id":"A01SLACK","user_id":"U_BOT"}}`), nil
+		case r.URL.Host == "slack.com" && r.URL.Path == "/api/apps.connections.open":
+			if r.Header.Get("Authorization") == "Bearer xapp-bad" {
+				return jsonHTTPResp(http.StatusOK, `{"ok":false,"error":"invalid_auth"}`), nil
+			}
+			return jsonHTTPResp(http.StatusOK, `{"ok":true,"url":"wss://wss-primary.slack.com/link/?ticket=t1"}`), nil
+		case r.URL.Host == "api.dingtalk.com" && r.URL.Path == "/v1.0/oauth2/accessToken":
+			raw, _ := io.ReadAll(r.Body)
+			if strings.Contains(string(raw), "bad_secret") {
+				return jsonHTTPResp(http.StatusBadRequest, `{"code":"InvalidAuthentication","message":"invalid"}`), nil
+			}
+			return jsonHTTPResp(http.StatusOK, `{"accessToken":"dt-token-1"}`), nil
 		default:
 			return jsonHTTPResp(http.StatusNotFound, `{}`), nil
 		}
@@ -121,6 +132,25 @@ func TestHTTPIMVerifierLarkSlackWeComDingTalk(t *testing.T) {
 	})
 	if err != nil || gotDing.AppID != "ding_k" || gotDing.ExternalBotID != "ding_r" {
 		t.Fatalf("dingtalk verify = %+v err=%v", gotDing, err)
+	}
+	if _, err := verifier.Verify(t.Context(), autopilot.IMVerifyRequest{
+		Provider:    "dingtalk",
+		Credentials: map[string]string{"appKey": "ding_k", "appSecret": "bad_secret", "robotCode": "ding_r"},
+	}); !errors.Is(err, autopilot.ErrCredentialInvalid) {
+		t.Fatalf("dingtalk bad secret err = %v, want ErrCredentialInvalid", err)
+	}
+	gotSlackSocket, err := verifier.Verify(t.Context(), autopilot.IMVerifyRequest{
+		Provider:    "slack",
+		Credentials: map[string]string{"appId": "A01SLACK", "botToken": "xoxb-ok", "appToken": "xapp-ok"},
+	})
+	if err != nil || gotSlackSocket.ExternalBotID != "U_BOT" {
+		t.Fatalf("slack socket verify = %+v err=%v", gotSlackSocket, err)
+	}
+	if _, err := verifier.Verify(t.Context(), autopilot.IMVerifyRequest{
+		Provider:    "slack",
+		Credentials: map[string]string{"appId": "A01SLACK", "botToken": "xoxb-ok", "appToken": "xapp-bad"},
+	}); !errors.Is(err, autopilot.ErrCredentialInvalid) {
+		t.Fatalf("slack bad appToken err = %v, want ErrCredentialInvalid", err)
 	}
 }
 

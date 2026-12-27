@@ -239,13 +239,20 @@ func (q *EventQueue) prepareDelivery(ctx context.Context, record deliveryRecord)
 		return EventSink{}, nil, connectionFailure(err)
 	}
 	payload := record.payload
+	targetURL := sink.URL
 	if sink.AuthType == "lark_signature" {
 		payload, err = signedLarkMessage(payload, sink.Secret)
 		if err != nil {
 			return EventSink{}, nil, &deliveryResult{status: "dead", reason: "message_template_invalid"}
 		}
 	}
-	req, err := http.NewRequestWithContext(ctx, "POST", sink.URL, bytes.NewReader(payload))
+	if sink.AuthType == "dingtalk_signature" {
+		targetURL, err = signedDingTalkWebhookURL(sink.URL, sink.Secret, time.Now())
+		if err != nil {
+			return EventSink{}, nil, &deliveryResult{status: "dead", reason: "invalid_destination"}
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, "POST", targetURL, bytes.NewReader(payload))
 	if err != nil {
 		return EventSink{}, nil, &deliveryResult{status: "dead", reason: "invalid_destination"}
 	}
@@ -265,7 +272,7 @@ func (q *EventQueue) prepareDelivery(ctx context.Context, record deliveryRecord)
 		req.Header.Set(sink.HeaderName, sink.Secret)
 	case "basic":
 		req.SetBasicAuth(sink.Username, sink.Secret)
-	case "none", "lark_signature":
+	case "none", "lark_signature", "dingtalk_signature":
 	default:
 		return EventSink{}, nil, &deliveryResult{status: "dead", reason: "invalid_authentication"}
 	}

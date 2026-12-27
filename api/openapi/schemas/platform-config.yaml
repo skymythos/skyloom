@@ -330,6 +330,7 @@ EnterpriseConnectorSaveRequest:
     provider: {type: string, enum: [lark, feishu, slack, wecom, dingtalk]}
     region: {type: string, enum: [feishu, lark, global, china]}
     appId: {type: string, description: Enterprise application ID.}
+    botId: {type: string, description: "Platform Bot ID (Slack App ID, WeCom AI Bot ID, or optional DingTalk RobotCode)."}
     externalTenantId:
       type: string
       description: >-
@@ -337,6 +338,10 @@ EnterpriseConnectorSaveRequest:
         discovers the tenant key from the application credentials and stores
         that. Slack keeps the administrator-entered Workspace ID.
     appSecret: {type: string, writeOnly: true}
+    botToken: {type: string, writeOnly: true, description: Slack Bot User OAuth Token (xoxb-...).}
+    appToken: {type: string, writeOnly: true, description: Slack Socket Mode App-Level Token (xapp-...).}
+    signingSecret: {type: string, writeOnly: true, description: Slack Events API Signing Secret.}
+    botSecret: {type: string, writeOnly: true, description: WeCom AI Bot Secret.}
     publicBaseUrl: {type: string, description: HTTP origin for OAuth providers; may be empty for IM-only providers.}
     loginEnabled: {type: boolean}
     contentEnabled: {type: boolean}
@@ -347,7 +352,7 @@ EnterpriseConnectorSaveRequest:
     messageEnabled:
       type: boolean
       default: false
-      description: Hold the bot long connection with these credentials (lark and feishu only; one provider per organization).
+      description: Hold the platform Bot connection with these credentials (one provider per organization).
     autoProvision: {type: boolean}
     expectedRevision: {type: integer, minimum: 0}
 EnterpriseVerifyCredentialsRequest:

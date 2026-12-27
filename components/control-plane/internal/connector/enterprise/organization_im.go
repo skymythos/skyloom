@@ -63,8 +63,8 @@ func buildProviderStatus(organizationID string, descriptor struct{ id, name stri
 	// 消息通道与 SSO 活跃提供方相互独立：群绑定只需要消息长连接，
 	// 组织可以只开 IM Bot 而不接管登录。
 	status.MessageEnabled = runtime.messageEnabled
-	imOnlyEnabled := imOnlyProvider(descriptor.id) && status.Active && !policy.Disabled
-	status.Enabled = status.LoginEnabled || status.ContentGrantEnabled || status.MessageEnabled || imOnlyEnabled
+	imChannelEnabled := allowsCredentialFreeIMActivation(descriptor.id) && status.Active && !policy.Disabled
+	status.Enabled = status.LoginEnabled || status.ContentGrantEnabled || status.MessageEnabled || imChannelEnabled
 	return status
 }
 
@@ -130,7 +130,7 @@ func (s *service) ListProviderConfigs(ctx context.Context, principal Principal, 
 		if !CapabilitiesForProvider(record.Config.ID).OrganizationIM {
 			continue
 		}
-		value, err := s.consoleProviderConfig(ctx, publicProviderConfig(record))
+		value, err := s.consoleProviderConfig(ctx, s.decorateProviderConfig(ctx, record))
 		if err != nil {
 			return nil, err
 		}
@@ -150,14 +150,18 @@ func (s *service) SaveProviderConfig(ctx context.Context, principal Principal, r
 	if err != nil {
 		return ProviderConfig{}, err
 	}
-	plaintext, secretUpdate, err := s.resolveProviderSecret(ctx, config.OrganizationID, config.ID, request.AppSecret, request.ExpectedRevision)
+	bundle, secretUpdate, err := s.resolveProviderSecretBundle(ctx, config.OrganizationID, config.ID, request)
 	if err != nil {
 		return ProviderConfig{}, err
 	}
-	if configNeedsSecret(config) && plaintext == "" {
+	if configNeedsSecret(config) && bundle.isEmpty() {
 		return ProviderConfig{}, ErrSecretUnavailable
 	}
-	return s.persistProviderConfig(ctx, config, plaintext, request.AppSecret != nil, secretUpdate, request.ExpectedRevision)
+	if configNeedsOAuthSecret(config) && bundle.AppSecret == "" {
+		return ProviderConfig{}, ErrSecretUnavailable
+	}
+	secretSupplied := request.AppSecret != nil || request.BotToken != nil || request.AppToken != nil || request.SigningSecret != nil || request.BotSecret != nil
+	return s.persistProviderConfig(ctx, config, bundle, secretSupplied, secretUpdate, request.ExpectedRevision)
 }
 
 func (s *service) prepareSavedProviderConfig(ctx context.Context, principal Principal, request SaveProviderConfigRequest) (ProviderConfig, error) {
@@ -168,9 +172,6 @@ func (s *service) prepareSavedProviderConfig(ctx context.Context, principal Prin
 	config, err := canonicalProviderConfig(configInput)
 	if err != nil {
 		return ProviderConfig{}, err
-	}
-	if imOnlyProvider(config.ID) && request.AppSecret != nil {
-		return ProviderConfig{}, ErrInvalid
 	}
 	if request.LarkCLIUnchanged && request.ExpectedRevision != 0 {
 		current, getErr := s.repository.GetProviderConfig(ctx, config.OrganizationID, config.ID)
@@ -187,16 +188,15 @@ type imApplicationClaimChecker interface {
 	CheckIMApplicationClaim(ctx context.Context, organizationID, providerID, appID string) error
 }
 
-func (s *service) persistProviderConfig(ctx context.Context, config ProviderConfig, plaintext string, secretSupplied bool, secretUpdate *tokenEnvelope, expectedRevision uint64) (ProviderConfig, error) {
+func (s *service) persistProviderConfig(ctx context.Context, config ProviderConfig, bundle providerSecretBundle, secretSupplied bool, secretUpdate *tokenEnvelope, expectedRevision uint64) (ProviderConfig, error) {
 	var err error
-	if checker, ok := s.repository.(imApplicationClaimChecker); ok &&
-		strings.TrimSpace(config.AppID) != "" &&
-		(config.MessageEnabled || config.LoginEnabled || config.ContentEnabled || config.LarkCLIEnabled) {
-		if err = checker.CheckIMApplicationClaim(ctx, config.OrganizationID, config.ID, config.AppID); err != nil {
-			return ProviderConfig{}, err
-		}
+	if err = s.checkProviderIMClaims(ctx, config, bundle); err != nil {
+		return ProviderConfig{}, err
 	}
-	if config, err = s.discoverTenant(ctx, config, plaintext, secretSupplied); err != nil {
+	if config, err = s.discoverTenant(ctx, config, bundle.AppSecret, secretSupplied); err != nil {
+		return ProviderConfig{}, err
+	}
+	if err = validateMessageChannelBundle(config, bundle); err != nil {
 		return ProviderConfig{}, err
 	}
 	if err = validateProviderCapabilities(config); err != nil {
@@ -205,7 +205,7 @@ func (s *service) persistProviderConfig(ctx context.Context, config ProviderConf
 	if err = s.ensureSingleMessageChannel(ctx, config); err != nil {
 		return ProviderConfig{}, err
 	}
-	runtime, err := runtimeForConfig(config, plaintext, expectedRevision+1)
+	runtime, err := runtimeForConfig(config, bundle.AppSecret, expectedRevision+1)
 	if err != nil {
 		return ProviderConfig{}, err
 	}
@@ -216,8 +216,26 @@ func (s *service) persistProviderConfig(ctx context.Context, config ProviderConf
 	runtime.revision = stored.Config.Revision
 	s.storeRuntime(stored.Config.OrganizationID, stored.Config.ID, runtime)
 	public := publicProviderConfig(stored)
+	applySecretBundleMetadata(&public, bundle)
 	s.notifyConfigSaved(public)
 	return public, nil
+}
+
+func (s *service) checkProviderIMClaims(ctx context.Context, config ProviderConfig, bundle providerSecretBundle) error {
+	checker, ok := s.repository.(imApplicationClaimChecker)
+	if !ok || (!config.MessageEnabled && !config.LoginEnabled && !config.ContentEnabled && !config.LarkCLIEnabled) {
+		return nil
+	}
+	if strings.TrimSpace(config.AppID) != "" {
+		if err := checker.CheckIMApplicationClaim(ctx, config.OrganizationID, config.ID, config.AppID); err != nil {
+			return err
+		}
+	}
+	botID := firstNonEmptyString(strings.TrimSpace(bundle.BotID), strings.TrimSpace(config.BotID))
+	if botID != "" && botID != strings.TrimSpace(config.AppID) {
+		return checker.CheckIMApplicationClaim(ctx, config.OrganizationID, config.ID, botID)
+	}
+	return nil
 }
 
 // discoverTenant replaces a client-supplied tenant with the one the provider
@@ -280,7 +298,7 @@ func (s *service) validateActivatableProvider(ctx context.Context, organizationI
 	if err != nil {
 		return err
 	}
-	if !imOnlyProvider(record.Config.ID) && (!record.Config.SecretConfigured || !record.Config.LoginEnabled && !record.Config.ContentEnabled) {
+	if !allowsCredentialFreeIMActivation(record.Config.ID) && (!record.Config.SecretConfigured || !record.Config.LoginEnabled && !record.Config.ContentEnabled) {
 		return ErrProviderUnavailable
 	}
 	return nil

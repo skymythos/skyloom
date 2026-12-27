@@ -261,7 +261,7 @@ func (s *service) loadProviderRecord(ctx context.Context, record providerConfigR
 		if err != nil {
 			return ErrSecretUnavailable
 		}
-		secret = string(plaintext)
+		secret = decodeProviderSecretBundle(plaintext).AppSecret
 	}
 	runtime, err := runtimeForConfig(record.Config, secret, record.Config.Revision)
 	if err != nil {
@@ -271,33 +271,36 @@ func (s *service) loadProviderRecord(ctx context.Context, record providerConfigR
 	return nil
 }
 
-func (s *service) resolveProviderSecret(ctx context.Context, organizationID, id string, update *string, expected uint64) (string, *tokenEnvelope, error) {
-	if update != nil {
-		value := strings.TrimSpace(*update)
-		if value == "" || value != *update || len(value) > 16<<10 {
-			return "", nil, ErrInvalid
+func (s *service) resolveProviderSecretBundle(ctx context.Context, organizationID, id string, request SaveProviderConfigRequest) (providerSecretBundle, *tokenEnvelope, error) {
+	var prev providerSecretBundle
+	if request.ExpectedRevision != 0 {
+		current, err := s.repository.GetProviderConfig(ctx, organizationID, id)
+		if err != nil {
+			return providerSecretBundle{}, nil, err
 		}
-		wrapped, err := s.wrap(ctx, []byte(value), providerSecretAAD(organizationID, id, expected+1))
-		return value, &wrapped, err
+		if current.Config.Revision != request.ExpectedRevision {
+			return providerSecretBundle{}, nil, ErrRevisionConflict
+		}
+		if current.Secret.Ciphertext != "" {
+			plaintext, err := s.unwrap(ctx, current.Secret, providerSecretAAD(organizationID, id, current.SecretRevision))
+			if err != nil {
+				return providerSecretBundle{}, nil, ErrSecretUnavailable
+			}
+			prev = decodeProviderSecretBundle(plaintext)
+		}
 	}
-	if expected == 0 {
-		return "", nil, nil
-	}
-	current, err := s.repository.GetProviderConfig(ctx, organizationID, id)
+	next, changed, err := mergeProviderSecretBundle(prev, request)
 	if err != nil {
-		return "", nil, err
+		return providerSecretBundle{}, nil, err
 	}
-	if current.Config.Revision != expected {
-		return "", nil, ErrRevisionConflict
+	if !changed || next.isEmpty() {
+		return next, nil, nil
 	}
-	if current.Secret.Ciphertext == "" {
-		return "", nil, nil
-	}
-	plaintext, err := s.unwrap(ctx, current.Secret, providerSecretAAD(organizationID, id, current.SecretRevision))
+	wrapped, err := s.wrap(ctx, encodeProviderSecretBundle(next), providerSecretAAD(organizationID, id, request.ExpectedRevision+1))
 	if err != nil {
-		return "", nil, ErrSecretUnavailable
+		return providerSecretBundle{}, nil, err
 	}
-	return string(plaintext), nil, nil
+	return next, &wrapped, nil
 }
 
 func (s *service) storeRuntime(organizationID, id string, runtime providerRuntime) {
@@ -314,7 +317,7 @@ func canonicalProviderConfig(value ProviderConfig) (ProviderConfig, error) {
 	value.ExternalTenantID = strings.TrimSpace(value.ExternalTenantID)
 	value.PublicBaseURL = strings.TrimRight(strings.TrimSpace(value.PublicBaseURL), "/")
 
-	if value.LarkCLIEnabled && !tenantVerifiable(value.ID) || value.MessageEnabled && !tenantVerifiable(value.ID) {
+	if value.LarkCLIEnabled && !tenantVerifiable(value.ID) {
 		return ProviderConfig{}, ErrInvalid
 	}
 	value.Capabilities = CapabilitiesForProvider(value.ID)
@@ -322,6 +325,9 @@ func canonicalProviderConfig(value ProviderConfig) (ProviderConfig, error) {
 		return ProviderConfig{}, err
 	}
 	if !validProviderMetadata(value) || !validProviderPublicBaseURL(value.ID, value.PublicBaseURL) {
+		return ProviderConfig{}, ErrInvalid
+	}
+	if configNeedsOAuthSecret(value) && strings.TrimSpace(value.PublicBaseURL) == "" {
 		return ProviderConfig{}, ErrInvalid
 	}
 	value = providerCallbacks(value)
@@ -334,14 +340,20 @@ func validProviderMetadata(value ProviderConfig) bool {
 	if !validProviderRegion(value.ID, value.Region) || value.Name == "" || len(value.Name) > 128 {
 		return false
 	}
-	return (imOnlyProvider(value.ID) || value.AppID != "") && len(value.AppID) <= 256 && len(value.ExternalTenantID) <= 512 && len(value.PublicBaseURL) <= 2048
+	allowEmptyApp := (allowsCredentialFreeIMActivation(value.ID) && !configNeedsOAuthSecret(value) && !value.MessageEnabled) ||
+		((value.ID == "slack" || value.ID == "wecom") && value.MessageEnabled && !configNeedsOAuthSecret(value))
+	return (allowEmptyApp || value.AppID != "") && len(value.AppID) <= 256 && len(value.BotID) <= 256 && len(value.ExternalTenantID) <= 512 && len(value.PublicBaseURL) <= 2048
 }
 
 func validProviderPublicBaseURL(providerID, raw string) bool {
-	if imOnlyProvider(providerID) && raw == "" {
+	if (allowsCredentialFreeIMActivation(providerID) || providerID == "slack") && raw == "" {
 		return true
 	}
 	return validConsoleOrigin(raw)
+}
+
+func configNeedsOAuthSecret(value ProviderConfig) bool {
+	return value.LoginEnabled || value.ContentEnabled || (tenantVerifiable(value.ID) && value.MessageEnabled) || (value.ID == "dingtalk" && value.MessageEnabled)
 }
 
 // configNeedsSecret reports whether any enabled capability needs the app
@@ -385,6 +397,10 @@ func runtimeForConfig(config ProviderConfig, secret string, revision uint64) (pr
 		provider, err = NewLarkAdapter(LarkConfig{ProviderID: config.ID, AppID: config.AppID, AppSecret: secret, AuthorizationURL: authorizationURL, APIBaseURL: apiBaseURL, RedirectURL: config.LoginCallbackURL, LoginScopes: loginScopes, ContentScopes: larkDocumentReadScopes(), UseApplicationScopes: config.LarkCLIEnabled, RequireContentSubject: config.LarkCLIEnabled, Issuer: apiBaseURL})
 	case "slack":
 		provider, err = NewSlackAdapter(SlackConfig{ClientID: config.AppID, ClientSecret: secret, WorkspaceID: config.ExternalTenantID, RedirectURL: config.LoginCallbackURL})
+	case "dingtalk":
+		provider, err = NewDingTalkAdapter(DingTalkConfig{ClientID: config.AppID, ClientSecret: secret, CorpID: config.ExternalTenantID, RedirectURL: config.LoginCallbackURL})
+	case "wecom":
+		provider, err = NewWeComAdapter(WeComConfig{CorpID: config.ExternalTenantID, AgentID: config.AppID, Secret: secret, RedirectURL: config.LoginCallbackURL})
 	default:
 		return providerRuntime{}, ErrProviderUnavailable
 	}

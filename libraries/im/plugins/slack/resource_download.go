@@ -83,7 +83,7 @@ func resourceSizeInvalid(size int64) bool {
 }
 
 func validResourceReference(chat string, attachment groupcontext.Attachment) bool {
-	return validSlackID(chat) && validSlackID(attachment.ResourceKey) && attachment.MessageID != "" && attachment.Kind == "file"
+	return validSlackID(chat) && validSlackID(attachment.ResourceKey) && attachment.MessageID != "" && (attachment.Kind == "file" || attachment.Kind == "image")
 }
 
 func validFileInfo(info fileInfo, chat string, attachment groupcontext.Attachment) bool {

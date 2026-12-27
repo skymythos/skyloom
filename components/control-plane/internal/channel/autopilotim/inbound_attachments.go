@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -13,7 +14,10 @@ import (
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/agents/autopilot"
 	gc "github.com/SkyMythos-ai/fusion-harness/contracts/groupcontext"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/im/imgateway"
+	dingtalkplugin "github.com/SkyMythos-ai/fusion-harness/libraries/im/plugins/dingtalk"
 	larkplugin "github.com/SkyMythos-ai/fusion-harness/libraries/im/plugins/lark"
+	slackplugin "github.com/SkyMythos-ai/fusion-harness/libraries/im/plugins/slack"
+	wecomplugin "github.com/SkyMythos-ai/fusion-harness/libraries/im/plugins/wecom"
 )
 
 const (
@@ -37,8 +41,31 @@ type failedAttachmentNote struct {
 
 func (b *Bridge) inspectInboundPrompt(conn autopilot.IMConnection, ev imgateway.InboundEvent) (string, []string) {
 	rawText := cleanInboundTextForConn(conn, ev)
-	unsupported := larkplugin.InspectUnsupportedMedia(ev.Payload)
-	return rawText, unsupported
+	if isLarkFamily(conn.Provider) {
+		return rawText, larkplugin.InspectUnsupportedMedia(ev.Payload)
+	}
+	if ev.UnsupportedContent && len(ev.Attachments) == 0 && strings.TrimSpace(rawText) == "" {
+		return rawText, []string{extractGenericMediaType(ev.Payload)}
+	}
+	return rawText, nil
+}
+
+func extractGenericMediaType(payload []byte) string {
+	var env struct {
+		MsgType string `json:"msgtype"`
+		Event   struct {
+			Subtype string `json:"subtype"`
+		} `json:"event"`
+	}
+	if len(payload) > 0 && json.Unmarshal(payload, &env) == nil {
+		if t := strings.TrimSpace(env.MsgType); t != "" {
+			return t
+		}
+		if s := strings.TrimSpace(env.Event.Subtype); s != "" {
+			return s
+		}
+	}
+	return "media"
 }
 
 func (b *Bridge) prepareTurnAttachments(ctx context.Context, conn autopilot.IMConnection, ev imgateway.InboundEvent, rawText string, unsupported []string) turnAttachmentResult {
@@ -47,10 +74,10 @@ func (b *Bridge) prepareTurnAttachments(ctx context.Context, conn autopilot.IMCo
 	}
 	if b.attachmentDownloader == nil {
 		text := appendAttachmentSummary(rawText, ev)
-		return turnAttachmentResult{promptText: appendUnsupportedMediaSection(text, unsupported)}
+		return turnAttachmentResult{promptText: appendUnsupportedMediaSection(text, unsupported, conn.Provider)}
 	}
 	saved, failed := downloadTurnAttachments(ctx, b.attachmentDownloader, conn, ev)
-	text := appendDownloadedAttachmentsSection(rawText, saved, failed, unsupported)
+	text := appendDownloadedAttachmentsSection(rawText, saved, failed, unsupported, conn.Provider)
 	return turnAttachmentResult{attachments: saved, promptText: text}
 }
 
@@ -101,10 +128,16 @@ func downloadOneAttachment(ctx context.Context, downloader AttachmentDownloader,
 }
 
 func classifyAttachmentDownloadError(err error) string {
-	if errors.Is(err, larkplugin.ErrResourceLimit) {
+	switch {
+	case errors.Is(err, slackplugin.ErrResourceLimit):
+		return "超过单文件 8 MiB 上限"
+	case errors.Is(err, larkplugin.ErrResourceLimit),
+		errors.Is(err, dingtalkplugin.ErrResourceLimit),
+		errors.Is(err, wecomplugin.ErrResourceLimit):
 		return "超过单文件 16 MiB 上限"
+	default:
+		return "附件下载失败"
 	}
-	return "附件下载失败"
 }
 
 func attachmentDisplayName(att gc.Attachment) string {
@@ -212,7 +245,7 @@ func detectAttachmentExtension(kind string, data []byte) string {
 	}
 }
 
-func appendDownloadedAttachmentsSection(rawText string, saved []autopilot.SessionInputAttachment, failed []failedAttachmentNote, unsupported []string) string {
+func appendDownloadedAttachmentsSection(rawText string, saved []autopilot.SessionInputAttachment, failed []failedAttachmentNote, unsupported []string, provider string) string {
 	parts := make([]string, 0, 4)
 	if trimmed := strings.TrimSpace(rawText); trimmed != "" {
 		parts = append(parts, trimmed)
@@ -234,17 +267,18 @@ func appendDownloadedAttachmentsSection(rawText string, saved []autopilot.Sessio
 		parts = append(parts, strings.Join(lines, "\n"))
 	}
 	out := strings.Join(parts, "\n\n")
-	return appendUnsupportedMediaSection(out, unsupported)
+	return appendUnsupportedMediaSection(out, unsupported, provider)
 }
 
-func appendUnsupportedMediaSection(rawText string, unsupported []string) string {
+func appendUnsupportedMediaSection(rawText string, unsupported []string, provider string) string {
 	if len(unsupported) == 0 {
 		return rawText
 	}
+	label := providerDisplayLabel(provider)
 	lines := make([]string, 0, len(unsupported)+1)
 	lines = append(lines, "[未自动落盘媒体]")
 	for _, kind := range unsupported {
-		lines = append(lines, fmt.Sprintf("- 类型: %s (原因: 暂不支持该飞书媒体类型自动落盘)", kind))
+		lines = append(lines, fmt.Sprintf("- 类型: %s (原因: 暂不支持该%s媒体类型自动落盘)", kind, label))
 	}
 	section := strings.Join(lines, "\n")
 	if strings.TrimSpace(rawText) == "" {

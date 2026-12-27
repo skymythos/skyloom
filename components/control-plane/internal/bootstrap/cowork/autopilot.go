@@ -2,24 +2,33 @@ package cowork
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"path"
 	"strings"
 
 	autopilotservice "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/agents/autopilot"
 	assetlibrary "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/library"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/channel/autopilotim"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/channel/groupmaterials"
 	enterpriseconnector "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/connector/enterprise"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	memoryengine "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/memory/engine"
 	sandboxsettings "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/control/settings"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/e2bpool"
 	environmentconfig "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/profile"
 	automation "github.com/SkyMythos-ai/fusion-harness/contracts/automation/v1"
 	gc "github.com/SkyMythos-ai/fusion-harness/contracts/groupcontext"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/execution/artifactruntime"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/im/imgateway"
+	dingtalkplugin "github.com/SkyMythos-ai/fusion-harness/libraries/im/plugins/dingtalk"
 	larkplugin "github.com/SkyMythos-ai/fusion-harness/libraries/im/plugins/lark"
+	slackplugin "github.com/SkyMythos-ai/fusion-harness/libraries/im/plugins/slack"
+	wecomplugin "github.com/SkyMythos-ai/fusion-harness/libraries/im/plugins/wecom"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/memory/store"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/workspacesync"
 )
 
 func AutopilotMemoryRecall(enabled bool, eng *memoryengine.Engine) func(context.Context, store.ReadChain, string) string {
@@ -95,8 +104,13 @@ func AutopilotEnvironmentImageResolver(envSvc *environmentconfig.Service, runtim
 	}
 }
 
+type providerLoginScopeReader interface {
+	ProviderLoginScope(ctx context.Context, organizationID, provider string) (externalTenantID string, loginEnabled bool)
+}
+
 type autopilotUnionIdentityResolver struct {
-	identity *iam.Service
+	identity   *iam.Service
+	enterprise enterpriseconnector.Service
 }
 
 func (r autopilotUnionIdentityResolver) ResolvePrincipalByUnionID(ctx context.Context, provider, externalTenantID, unionID string) (iam.Principal, error) {
@@ -106,12 +120,32 @@ func (r autopilotUnionIdentityResolver) ResolvePrincipalByUnionID(ctx context.Co
 	return r.identity.ResolveLinkedPrincipalByUnionID(ctx, iam.DefaultOrganizationID, provider, externalTenantID, unionID)
 }
 
-// NewAutopilotIdentityResolver 构造用于托管 IM 渠道的跨应用 union_id 身份解析器。
-func NewAutopilotIdentityResolver(identity *iam.Service) autopilotim.ExternalIdentityResolver {
+func (r autopilotUnionIdentityResolver) ResolvePrincipalBySubject(ctx context.Context, provider, externalTenantID, subject string) (iam.Principal, error) {
+	if r.identity == nil {
+		return iam.Principal{}, iam.ErrAuthenticationFailed
+	}
+	return r.identity.ResolveLinkedPrincipalBySubject(ctx, iam.DefaultOrganizationID, provider, externalTenantID, subject)
+}
+
+func (r autopilotUnionIdentityResolver) ResolveOrganizationProviderTenant(ctx context.Context, provider string) (string, bool, error) {
+	reader, ok := r.enterprise.(providerLoginScopeReader)
+	if !ok {
+		return "", false, nil
+	}
+	tenant, loginEnabled := reader.ProviderLoginScope(ctx, iam.DefaultOrganizationID, provider)
+	return tenant, loginEnabled, nil
+}
+
+// NewAutopilotIdentityResolver 构造用于托管 IM 渠道的身份解析器（支持 union_id 与 subject）。
+func NewAutopilotIdentityResolver(identity *iam.Service, enterprise ...enterpriseconnector.Service) autopilotim.ExternalIdentityResolver {
 	if identity == nil {
 		return nil
 	}
-	return autopilotUnionIdentityResolver{identity: identity}
+	var ent enterpriseconnector.Service
+	if len(enterprise) > 0 {
+		ent = enterprise[0]
+	}
+	return autopilotUnionIdentityResolver{identity: identity, enterprise: ent}
 }
 
 type autopilotAuthLinkNotifier struct {
@@ -141,6 +175,42 @@ func (n autopilotAuthLinkNotifier) SendAuthLinkByUnionID(ctx context.Context, _ 
 	return larkplugin.SendDirectTextByUnionID(ctx, domain, cfg.AppID, cfg.AppSecret, unionID, text, imgateway.MessageUUID(dedupKey))
 }
 
+func (n autopilotAuthLinkNotifier) SendAuthLinkBySubject(ctx context.Context, provider, expectedTenantID, subject, text, _ string) error {
+	if n.enterprise == nil {
+		return autopilotservice.ErrUnavailable
+	}
+	cfg, err := n.enterprise.ResolveMessageChannel(ctx, iam.DefaultOrganizationID)
+	if err != nil {
+		return err
+	}
+	targetProvider := strings.ToLower(strings.TrimSpace(provider))
+	if !cfg.MessageEnabled || !strings.EqualFold(strings.TrimSpace(cfg.ID), targetProvider) {
+		return autopilotservice.ErrUnavailable
+	}
+	if authTenantMismatch(cfg.ExternalTenantID, expectedTenantID) {
+		return autopilotservice.ErrForbidden
+	}
+	return sendSubjectAuthLink(ctx, targetProvider, cfg, subject, text)
+}
+
+func authTenantMismatch(configured, expected string) bool {
+	c, e := strings.TrimSpace(configured), strings.TrimSpace(expected)
+	return c != "" && e != "" && c != e
+}
+
+func sendSubjectAuthLink(ctx context.Context, provider string, cfg enterpriseconnector.MessageChannelConfig, subject, text string) error {
+	switch provider {
+	case "slack":
+		return slackplugin.SendDirectTextByUserID(ctx, cfg.BotToken, subject, text)
+	case "dingtalk":
+		return dingtalkplugin.SendDirectMarkdownByUserID(ctx, cfg.AppID, cfg.AppSecret, cfg.RobotCode, subject, "SkyMythos 账号绑定", text)
+	case "wecom":
+		return wecomplugin.SendAppDirectMarkdownByUserID(ctx, cfg.ExternalTenantID, cfg.AppID, cfg.AppSecret, subject, text)
+	default:
+		return autopilotservice.ErrUnavailable
+	}
+}
+
 func (n autopilotAuthLinkNotifier) ConsoleBaseURL(context.Context) string {
 	if n.consoleBaseURL == nil {
 		return ""
@@ -158,16 +228,166 @@ func NewAutopilotAuthLinkNotifier(enterprise enterpriseconnector.Service, resolv
 }
 
 func NewAutopilotAttachmentDownloader(svc *autopilotservice.Service, enterprise enterpriseconnector.Service, resolveLarkDomain func(enterpriseconnector.ProviderRegion, string) string) autopilotim.AttachmentDownloader {
-	return func(ctx context.Context, conn autopilotservice.IMConnection, _ imgateway.InboundEvent, att gc.Attachment) ([]byte, error) {
-		if !imgateway.IsLarkProvider(conn.Provider) {
-			return nil, autopilotservice.ErrUnavailable
-		}
+	return func(ctx context.Context, conn autopilotservice.IMConnection, ev imgateway.InboundEvent, att gc.Attachment) ([]byte, error) {
+		return downloadAutopilotAttachment(ctx, svc, enterprise, resolveLarkDomain, conn, ev, att)
+	}
+}
+
+func downloadAutopilotAttachment(ctx context.Context, svc *autopilotservice.Service, enterprise enterpriseconnector.Service, resolveLarkDomain func(enterpriseconnector.ProviderRegion, string) string, conn autopilotservice.IMConnection, ev imgateway.InboundEvent, att gc.Attachment) ([]byte, error) {
+	switch strings.ToLower(strings.TrimSpace(conn.Provider)) {
+	case "feishu", "lark":
 		cfg, err := resolveAutopilotLarkDownloadConfig(ctx, svc, enterprise, resolveLarkDomain, conn)
 		if err != nil {
 			return nil, err
 		}
 		return larkplugin.DownloadMessageResource(ctx, cfg, att)
+	case "slack":
+		return downloadSlackConnectionAttachment(ctx, svc, conn, ev.ExternalChatID, att)
+	case "dingtalk":
+		return downloadDingTalkConnectionAttachment(ctx, svc, conn, att)
+	case "wecom":
+		return wecomplugin.DownloadMessageResource(ctx, strings.TrimSpace(conn.ExternalBotID), att)
+	default:
+		return nil, autopilotservice.ErrUnavailable
 	}
+}
+
+func downloadSlackConnectionAttachment(ctx context.Context, svc *autopilotservice.Service, conn autopilotservice.IMConnection, chatID string, att gc.Attachment) ([]byte, error) {
+	if svc == nil {
+		return nil, autopilotservice.ErrUnavailable
+	}
+	creds, err := svc.DecryptIMCredentials(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	return slackplugin.DownloadMessageResource(ctx, strings.TrimSpace(creds["botToken"]), chatID, att)
+}
+
+func downloadDingTalkConnectionAttachment(ctx context.Context, svc *autopilotservice.Service, conn autopilotservice.IMConnection, att gc.Attachment) ([]byte, error) {
+	if svc == nil {
+		return nil, autopilotservice.ErrUnavailable
+	}
+	creds, err := svc.DecryptIMCredentials(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	return dingtalkplugin.DownloadMessageResource(ctx, strings.TrimSpace(creds["appKey"]), strings.TrimSpace(creds["appSecret"]), strings.TrimSpace(creds["robotCode"]), att)
+}
+
+func firstNonEmptyValue(values ...string) string {
+	for _, v := range values {
+		if t := strings.TrimSpace(v); t != "" {
+			return t
+		}
+	}
+	return ""
+}
+
+// InspectGroupMaterialSource 按渠道校验并返回群材料附件的可追溯来源标识。
+func InspectGroupMaterialSource(ctx context.Context, provider, appID, appSecret, botToken, robotCode, domain, externalGroupID string, att gc.Attachment) (string, error) {
+	var link string
+	var err error
+	switch {
+	case provider == "slack":
+		link, err = slackplugin.MessageResourceSource(ctx, botToken, externalGroupID, att)
+	case imgateway.IsLarkProvider(provider):
+		link, err = larkplugin.MessageResourceSource(ctx, larkplugin.SDKConfig{AppID: appID, AppSecret: appSecret, Domain: domain}, externalGroupID, att)
+	case provider == "dingtalk":
+		if strings.TrimSpace(att.ResourceKey) == "" || strings.TrimSpace(firstNonEmptyValue(robotCode, appID)) == "" {
+			return "", groupmaterials.ErrSourceUnavailable
+		}
+		return "dingtalk://resource/" + strings.TrimSpace(att.ResourceKey), nil
+	case provider == "wecom":
+		if strings.TrimSpace(att.ResourceKey) == "" {
+			return "", groupmaterials.ErrSourceUnavailable
+		}
+		return "wecom://resource/" + strings.TrimSpace(att.ResourceKey), nil
+	default:
+		return "", groupmaterials.ErrSourceUnavailable
+	}
+	return link, mapGroupMaterialError(err)
+}
+
+// DownloadGroupMaterial 按渠道拉取群材料附件并映射统一错误码。
+func DownloadGroupMaterial(ctx context.Context, provider, appID, appSecret, botToken, robotCode, domain, externalGroupID string, att gc.Attachment) ([]byte, error) {
+	var body []byte
+	var err error
+	switch {
+	case provider == "slack":
+		body, err = slackplugin.DownloadMessageResource(ctx, botToken, externalGroupID, att)
+	case imgateway.IsLarkProvider(provider):
+		body, err = larkplugin.DownloadMessageResource(ctx, larkplugin.SDKConfig{AppID: appID, AppSecret: appSecret, Domain: domain}, att)
+	case provider == "dingtalk":
+		body, err = dingtalkplugin.DownloadMessageResource(ctx, appID, appSecret, firstNonEmptyValue(robotCode, appID), att)
+	case provider == "wecom":
+		body, err = wecomplugin.DownloadMessageResource(ctx, appID, att)
+	default:
+		return nil, groupmaterials.ErrSourceUnavailable
+	}
+	return body, mapGroupMaterialError(err)
+}
+
+func mapGroupMaterialError(err error) error {
+	switch {
+	case errors.Is(err, slackplugin.ErrResourceLimit),
+		errors.Is(err, larkplugin.ErrResourceLimit),
+		errors.Is(err, dingtalkplugin.ErrResourceLimit),
+		errors.Is(err, wecomplugin.ErrResourceLimit):
+		return groupmaterials.ErrLimit
+	case errors.Is(err, slackplugin.ErrResourceAccess),
+		errors.Is(err, slackplugin.ErrResourceUnavailable),
+		errors.Is(err, larkplugin.ErrResourceAccess),
+		errors.Is(err, dingtalkplugin.ErrResourceAccess),
+		errors.Is(err, dingtalkplugin.ErrResourceUnavailable),
+		errors.Is(err, wecomplugin.ErrResourceAccess),
+		errors.Is(err, wecomplugin.ErrResourceUnavailable):
+		return groupmaterials.ErrSourceUnavailable
+	default:
+		return err
+	}
+}
+
+// NewAutopilotSessionFileReader 构造读取 Managed Agent 会话工作区/产物文件的只读适配器。
+func NewAutopilotSessionFileReader(orch *managed.Orchestrator, pool *e2bpool.Pool) autopilotim.SessionFileReader {
+	if orch == nil {
+		return nil
+	}
+	return func(ctx context.Context, workspaceID, runID, relPath string) ([]byte, error) {
+		cleanRel, err := workspacesync.CleanRelativePath(relPath)
+		if err != nil {
+			return nil, err
+		}
+		rec, err := orch.GetRun(ctx, workspaceID, runID)
+		if err != nil {
+			return nil, err
+		}
+		if rec.WorkspaceID != workspaceID {
+			return nil, autopilotservice.ErrForbidden
+		}
+		if data, ok := readSandboxWorkspaceFile(ctx, pool, rec, cleanRel); ok {
+			return data, nil
+		}
+		if rec.Spec.WorkspaceScope == nil {
+			return nil, autopilotservice.ErrUnavailable
+		}
+		return orch.ReadWorkspaceFileFromS3(ctx, *rec.Spec.WorkspaceScope, workspacesync.LayerArtifacts, cleanRel)
+	}
+}
+
+func readSandboxWorkspaceFile(ctx context.Context, pool *e2bpool.Pool, rec managed.RunRecord, cleanRel string) ([]byte, bool) {
+	if pool == nil || strings.TrimSpace(rec.SandboxID) == "" {
+		return nil, false
+	}
+	client, _, err := pool.Client(rec.ClusterID)
+	if err != nil {
+		return nil, false
+	}
+	target := pool.ResolveEnvdTarget(ctx, rec.ClusterID, rec.SandboxID)
+	data, err := client.ReadFile(ctx, target, path.Join(managed.WorkspaceRootForSpec(rec.Spec), cleanRel), "user")
+	if err != nil {
+		return nil, false
+	}
+	return data, true
 }
 
 func resolveAutopilotLarkDownloadConfig(ctx context.Context, svc *autopilotservice.Service, enterprise enterpriseconnector.Service, resolveLarkDomain func(enterpriseconnector.ProviderRegion, string) string, conn autopilotservice.IMConnection) (larkplugin.SDKConfig, error) {
@@ -218,13 +438,18 @@ func larkDomainForProvider(region enterpriseconnector.ProviderRegion, provider s
 	return "https://open.feishu.cn"
 }
 
-func AutopilotIMConfig(svc *autopilotservice.Service, registry *imgateway.Registry, identity *iam.Service, enterprise enterpriseconnector.Service, resolveBaseURL func() string, resolveLarkDomain func(enterpriseconnector.ProviderRegion, string) string, owner string, turnTimeouts autopilotim.TurnTimeoutProvider) autopilotim.Config {
+func AutopilotIMConfig(svc *autopilotservice.Service, registry *imgateway.Registry, identity *iam.Service, enterprise enterpriseconnector.Service, resolveBaseURL func() string, resolveLarkDomain func(enterpriseconnector.ProviderRegion, string) string, owner string, turnTimeouts autopilotim.TurnTimeoutProvider, fileReaders ...autopilotim.SessionFileReader) autopilotim.Config {
+	var fileReader autopilotim.SessionFileReader
+	if len(fileReaders) > 0 {
+		fileReader = fileReaders[0]
+	}
 	return autopilotim.Config{
 		Service:              svc,
 		Registry:             registry,
-		IdentityResolver:     NewAutopilotIdentityResolver(identity),
+		IdentityResolver:     NewAutopilotIdentityResolver(identity, enterprise),
 		AuthNotifier:         NewAutopilotAuthLinkNotifier(enterprise, resolveBaseURL, resolveLarkDomain),
 		AttachmentDownloader: NewAutopilotAttachmentDownloader(svc, enterprise, resolveLarkDomain),
+		SessionFileReader:    fileReader,
 		Owner:                owner,
 		TurnTimeoutProvider:  turnTimeouts,
 	}

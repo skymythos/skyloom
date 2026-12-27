@@ -64,6 +64,9 @@ func registerAccessRoutes(mux *http.ServeMux, f foundation, s services, x *execu
 		mux.Handle("/oidc/", f.oidc)
 	}
 	registerLarkChatBindingRoutes(mux, c.lark.HTTP, protectedHTTP)
+	if c.lark.PlatformChannel != nil && c.lark.PlatformChannel.slackWebhook != nil {
+		mux.Handle("POST /api/v1/channels/slack/events", c.lark.PlatformChannel.slackWebhook)
+	}
 	registerDocumentSyncRoutes(mux, s.connectors.documentSyncHTTP, protectedHTTP)
 	knowledgeSync := s.connectors.knowledgeSyncHTTP
 	appknowledge.RegisterSyncRoutes(mux, knowledgeSync, protectedHTTP, knowledgeSync.ImportMiddleware(protectedHTTP, httpidempotency.NewPostgresStore(f.stores.postgresPool)))

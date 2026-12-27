@@ -451,7 +451,11 @@ export const operationMap = {
     "bodyFields": [
       "appId",
       "appSecret",
+      "appToken",
       "autoProvision",
+      "botId",
+      "botSecret",
+      "botToken",
       "contentEnabled",
       "expectedRevision",
       "externalTenantId",
@@ -461,7 +465,8 @@ export const operationMap = {
       "organizationId",
       "provider",
       "publicBaseUrl",
-      "region"
+      "region",
+      "signingSecret"
     ],
     "requiredBodyFields": [
       "appId",

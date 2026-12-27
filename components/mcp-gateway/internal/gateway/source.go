@@ -27,7 +27,7 @@ func (s *Service) normalize(ctx context.Context, source api.Source) (api.Source,
 		return source, err
 	}
 	if source.Type == "remote_mcp" {
-		if !isGroupCollabSource(source) && s.checkURL(source.URL) != nil {
+		if !isGroupCollabSource(source) && !isEnterpriseIMSource(source) && s.checkURL(source.URL) != nil {
 			return source, ErrInvalid
 		}
 		if source.Document != "" || source.DocumentURL != "" {
@@ -101,7 +101,7 @@ func validAuthentication(source api.Source) error {
 		if source.Auth.OAuth == nil || hasCredentialHeader(source.Headers) || len(source.Query) != 0 {
 			return ErrInvalid
 		}
-	case api.AuthTypeEnterpriseConnector, api.AuthTypeBuiltinGroupCollab:
+	case api.AuthTypeEnterpriseConnector, api.AuthTypeBuiltinGroupCollab, api.AuthTypeBuiltinEnterpriseIM:
 		if source.Auth.OAuth != nil || len(source.Headers) != 0 || len(source.Query) != 0 {
 			return ErrInvalid
 		}

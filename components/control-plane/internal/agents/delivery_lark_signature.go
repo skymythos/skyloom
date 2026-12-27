@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"net/url"
 	"strconv"
 	"time"
 )
@@ -22,4 +23,20 @@ func signedLarkMessage(payload []byte, secret string) ([]byte, error) {
 	mac := hmac.New(sha256.New, []byte(timestamp+"\n"+secret))
 	message["timestamp"], message["sign"] = timestamp, base64.StdEncoding.EncodeToString(mac.Sum(nil))
 	return json.Marshal(message)
+}
+
+// signedDingTalkWebhookURL 按钉钉自定义机器人加签协议在目标 URL 追加毫秒时间戳与签名。
+func signedDingTalkWebhookURL(rawURL, secret string, now time.Time) (string, error) {
+	parsed, err := url.Parse(rawURL)
+	if err != nil || parsed.Host == "" {
+		return "", ErrInvalid
+	}
+	timestamp := strconv.FormatInt(now.UnixMilli(), 10)
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(timestamp + "\n" + secret))
+	q := parsed.Query()
+	q.Set("timestamp", timestamp)
+	q.Set("sign", base64.StdEncoding.EncodeToString(mac.Sum(nil)))
+	parsed.RawQuery = q.Encode()
+	return parsed.String(), nil
 }

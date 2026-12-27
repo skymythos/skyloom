@@ -60,6 +60,44 @@ func (s *Supervisor) SendProactiveReply(ctx context.Context, connectionID string
 	return proactiveRec.externalMessageID(), nil
 }
 
+// SendProactiveMedia 主动向已激活的 IM 连接发送图片或文件附件。
+func (s *Supervisor) SendProactiveMedia(ctx context.Context, connectionID string, reply imgateway.Reply, media imgateway.OutboundMedia) error {
+	conn, err := s.loadActiveConnection(ctx, connectionID)
+	if err != nil {
+		return err
+	}
+	prepared := decorateProactiveReply(conn, reply)
+	s.mu.Lock()
+	w := s.workers[conn.ID]
+	s.mu.Unlock()
+	if w != nil && w.adapter != nil {
+		ms, ok := w.adapter.(imgateway.MediaSender)
+		if !ok {
+			return autopilot.ErrUnavailable
+		}
+		return ms.SendBotMedia(ctx, prepared, media)
+	}
+	creds, err := s.service.DecryptIMCredentials(ctx, conn)
+	if err != nil {
+		return err
+	}
+	cfg := buildAdapterConfig(conn, creds, s.bridge.deliveryStore(), nil, func(context.Context, imgateway.InboundEvent) error { return nil }, nil, nil, nil, nil)
+	adapter, err := s.registry.Open(cfg)
+	if err != nil {
+		return err
+	}
+	ms, ok := adapter.(imgateway.MediaSender)
+	if !ok {
+		return autopilot.ErrUnavailable
+	}
+	if verifier, ok := adapter.(imgateway.OneShotVerifier); ok {
+		if err := verifier.VerifyReady(ctx); err != nil {
+			return err
+		}
+	}
+	return ms.SendBotMedia(ctx, prepared, media)
+}
+
 func (s *Supervisor) loadActiveConnection(ctx context.Context, connectionID string) (autopilot.IMConnection, error) {
 	if s == nil || s.service == nil || s.service.Store == nil {
 		return autopilot.IMConnection{}, autopilot.ErrUnavailable
@@ -125,6 +163,11 @@ func (s *Supervisor) deliverProactiveReply(ctx context.Context, conn autopilot.I
 	if err != nil {
 		return err
 	}
+	if verifier, ok := adapter.(imgateway.OneShotVerifier); ok {
+		if err := verifier.VerifyReady(ctx); err != nil {
+			return err
+		}
+	}
 	return adapter.SendBotReply(ctx, reply)
 }
 
@@ -188,6 +231,7 @@ func applyProviderCredentials(cfg *imgateway.AdapterConfig, provider string, cre
 		cfg.AppID = creds["appId"]
 		cfg.BotToken = creds["botToken"]
 		cfg.SigningSecret = creds["signingSecret"]
+		cfg.AppToken = creds["appToken"]
 	case "wecom":
 		cfg.BotID = creds["botId"]
 		cfg.BotSecret = creds["secret"]

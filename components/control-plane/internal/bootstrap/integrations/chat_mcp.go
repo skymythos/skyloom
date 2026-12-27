@@ -126,14 +126,30 @@ func SelectedMCPHeaders(values map[string]string) ([]native.HTTPHeader, error) {
 func AutoLarkSelectionForChannel(ctx context.Context, resolver interface {
 	ResolveSelectedMCP(context.Context, iam.Principal, string, string, *artifactruntime.Selection) ([]native.MCPServer, error)
 }, principal iam.Principal, workspaceID, provider string, existing *artifactruntime.Selection) *artifactruntime.Selection {
-	if existing != nil || (!strings.EqualFold(provider, "lark") && !strings.EqualFold(provider, "feishu")) {
+	target := autoEnterpriseMCPTarget(provider)
+	if existing != nil || target == "" {
 		return existing
 	}
-	sel := &artifactruntime.Selection{EnvironmentID: "default", Artifacts: []artifactruntime.Binding{{Kind: "mcp", ID: OfficialMCPID("lark"), Version: "1.0.0", TemplateVersion: "1.0.0"}}}
+	sel := &artifactruntime.Selection{EnvironmentID: "default", Artifacts: []artifactruntime.Binding{{Kind: "mcp", ID: OfficialMCPID(target), Version: "1.0.0", TemplateVersion: "1.0.0"}}}
 	if resolved, err := resolver.ResolveSelectedMCP(ctx, principal, workspaceID, "im-preflight", sel); err == nil && len(resolved) > 0 {
 		return sel
 	}
 	return existing
+}
+
+func autoEnterpriseMCPTarget(provider string) string {
+	switch strings.ToLower(strings.TrimSpace(provider)) {
+	case "lark", "feishu":
+		return "lark"
+	case "slack":
+		return "slack"
+	case "dingtalk":
+		return "dingtalk"
+	case "wecom":
+		return "wecom"
+	default:
+		return ""
+	}
 }
 
 func AutoLarkSelectionForPlatformTurn(ctx context.Context, resolver interface {

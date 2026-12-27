@@ -297,6 +297,6 @@ describe("ManagedAgentStepDeploy", () => {
 
     await user.click(screen.getByRole("button", { name: "配置 Slack" }));
     const slackDialog = screen.getByRole("dialog", { name: "Slack 配置" });
-    expect(within(slackDialog).getByText(/仅飞书\/Lark 渠道支持个人身份映射/)).toBeTruthy();
+    expect(within(slackDialog).getByText(/需在「设置 → 企业连接」开启对应渠道的企业登录并由用户完成账号绑定/)).toBeTruthy();
   });
 });

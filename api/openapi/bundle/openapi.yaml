@@ -34961,6 +34961,8 @@ components:
             - lark
             - feishu
             - slack
+            - dingtalk
+            - wecom
             - linear
             - jira
         builtIn:
@@ -37671,6 +37673,9 @@ components:
       enum:
         - feishu
         - lark
+        - slack
+        - dingtalk
+        - wecom
         - github_wiki
         - api
     KnowledgeSyncAuthorization:
@@ -38733,6 +38738,8 @@ components:
             - lark
             - slack
             - feishu
+            - dingtalk
+            - wecom
             - github_wiki
             - api
         contentType:
@@ -47859,12 +47866,31 @@ components:
         appId:
           type: string
           description: Enterprise application ID.
+        botId:
+          type: string
+          description: Platform Bot ID (Slack App ID, WeCom AI Bot ID, or optional DingTalk RobotCode).
         externalTenantId:
           type: string
           description: 'For lark and feishu this value is informational only: the server discovers the tenant key from the application credentials and stores that. Slack keeps the administrator-entered Workspace ID.'
         appSecret:
           type: string
           writeOnly: true
+        botToken:
+          type: string
+          writeOnly: true
+          description: Slack Bot User OAuth Token (xoxb-...).
+        appToken:
+          type: string
+          writeOnly: true
+          description: Slack Socket Mode App-Level Token (xapp-...).
+        signingSecret:
+          type: string
+          writeOnly: true
+          description: Slack Events API Signing Secret.
+        botSecret:
+          type: string
+          writeOnly: true
+          description: WeCom AI Bot Secret.
         publicBaseUrl:
           type: string
           description: HTTP origin for OAuth providers; may be empty for IM-only providers.
@@ -47879,7 +47905,7 @@ components:
         messageEnabled:
           type: boolean
           default: false
-          description: Hold the bot long connection with these credentials (lark and feishu only; one provider per organization).
+          description: Hold the platform Bot connection with these credentials (one provider per organization).
         autoProvision:
           type: boolean
         expectedRevision:
@@ -48898,6 +48924,7 @@ components:
             - none
             - oauth2
             - lark_signature
+            - dingtalk_signature
           default: hmac
         headerName:
           type: string
@@ -48912,6 +48939,8 @@ components:
             - http
             - slack
             - lark
+            - dingtalk
+            - wecom
           default: http
         oauthConnectorId:
           type: string
@@ -48928,6 +48957,8 @@ components:
             - slack_api
             - lark_webhook
             - lark_api
+            - dingtalk_webhook
+            - wecom_webhook
           default: event
         messageTemplate:
           type: string

@@ -15,7 +15,7 @@ export const managedChannelMessages = {
   "managedChannels.unbindDescription": { "zh-CN": "确认解绑 {{name}}？解绑后此通道将无法接收新消息。", en: "Unbind {{name}}? This channel will no longer receive new messages." },
   "managedChannels.unbindConfirm": { "zh-CN": "确认解绑", en: "Confirm unbind" },
   "managedChannels.imNonLarkOboHint": {
-    "zh-CN": "当前智能体包含「调用方委托令牌 (OBO)」模式的 MCP 工具；仅飞书/Lark 渠道支持个人身份映射，在该渠道使用这些工具需将其切换为「工作区共享凭据」模式。",
-    en: "This agent includes OBO MCP tools. Only Feishu/Lark supports per-user OBO mapping; switch those tools to Workspace credentials to use them on this channel.",
+    "zh-CN": "当前智能体包含「调用方委托令牌 (OBO)」模式的 MCP 工具；使用此渠道时，需在「设置 → 企业连接」开启对应渠道的企业登录并由用户完成账号绑定，或切换为「工作区共享凭据」模式。",
+    en: "This agent includes OBO MCP tools. Enable enterprise login for this channel under Settings → Enterprise Connections and have users link their accounts, or switch those tools to Workspace credentials.",
   },
 } as const satisfies MessageCatalog;

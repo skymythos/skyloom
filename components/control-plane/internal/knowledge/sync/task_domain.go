@@ -103,7 +103,7 @@ func (t TaskConfig) validateAPISource() error {
 }
 
 func (t TaskConfig) validatePullSource() error {
-	if blank(t.ConnectorID) || !slices.Contains([]string{"feishu", "lark", "github_wiki"}, t.SourceType) {
+	if blank(t.ConnectorID) || !slices.Contains([]string{"feishu", "lark", "slack", "dingtalk", "wecom", "github_wiki"}, t.SourceType) {
 		return ErrInvalid
 	}
 	if !slices.Contains([]string{"15", "60", "1440", "manual"}, t.Frequency) {

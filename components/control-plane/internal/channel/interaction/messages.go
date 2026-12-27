@@ -110,7 +110,7 @@ func (s *MessageStore) PrepareReply(ctx context.Context, d core.NotificationDeli
 	if err = json.Unmarshal(viewRaw, &view); err != nil {
 		return imgateway.Reply{}, err
 	}
-	return imgateway.Reply{ID: d.ID, Provider: d.Target.Provider, TenantID: d.Target.TenantID, ChatID: d.Target.ChatID, Revision: d.Event.Revision, LeaseToken: d.LeaseToken, Delivery: delivery, ExternalMessageID: externalID, Text: d.Event.Detail, Interaction: &view}, nil
+	return imgateway.Reply{ID: d.ID, Provider: d.Target.Provider, TenantID: d.Target.TenantID, ChatID: d.Target.ChatID, ChatType: imgateway.ChatTypeDirect, Revision: d.Event.Revision, LeaseToken: d.LeaseToken, Delivery: delivery, ExternalMessageID: externalID, Text: d.Event.Detail, Interaction: &view}, nil
 }
 
 // SaveReplyDelivery 保存不透明供应商检查点；只有供应商返回消息ID才确认绑定。

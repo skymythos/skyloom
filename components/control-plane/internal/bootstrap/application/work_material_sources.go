@@ -2,13 +2,14 @@ package application
 
 import (
 	"context"
-	"errors"
+
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bootstrap/chatbridge"
+	appcowork "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bootstrap/cowork"
 	groups "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/channel/groupchat"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/channel/groupmaterials"
 	gc "github.com/SkyMythos-ai/fusion-harness/contracts/groupcontext"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/im/imgateway"
 	lark "github.com/SkyMythos-ai/fusion-harness/libraries/im/plugins/lark"
-	slack "github.com/SkyMythos-ai/fusion-harness/libraries/im/plugins/slack"
 )
 
 func (r *workReports) materialConfiguration(ctx context.Context, j groups.Invocation) (lark.SDKConfig, error) {
@@ -50,15 +51,14 @@ func (r *workReports) materialChannelConfiguration(ctx context.Context, j groups
 	}
 	return c, nil
 }
+
 func (r *workReports) sourceDownloadConfiguration(ctx context.Context, j groups.Invocation) (larkChannelBootstrap, error) {
-	if j.Source.ManagedAgentID != "" {
-		return larkChannelBootstrap{}, groups.ErrForbidden
-	}
-	if r.channels == nil {
+	if j.Source.ManagedAgentID != "" || r.channels == nil {
 		return larkChannelBootstrap{}, groups.ErrForbidden
 	}
 	config, err := r.channels.ResolveMessageChannel(ctx, j.Source.OrganizationID)
-	return larkChannelBootstrap{Provider: config.ID, AppID: config.AppID, AppSecret: config.AppSecret, Issuer: larkAPIDomain(config.Region, config.ID), TenantID: config.ExternalTenantID}, err
+	appID := chatbridge.PlatformChannelAppID(config.ID, config.AppID, config.BotID)
+	return larkChannelBootstrap{BotToken: config.BotToken, RobotCode: config.RobotCode, Provider: config.ID, AppID: appID, AppSecret: config.AppSecret, Issuer: larkAPIDomain(config.Region, config.ID), TenantID: config.ExternalTenantID}, err
 }
 
 func (r *workReports) materialSource(ctx context.Context, j groups.Invocation, a gc.Attachment) (string, error) {
@@ -68,23 +68,15 @@ func (r *workReports) materialSource(ctx context.Context, j groups.Invocation, a
 		}
 		return r.inspectMaterial(ctx, j, a)
 	}
-	if j.Source.Provider == "slack" {
-		c, err := r.materialChannelConfiguration(ctx, j)
-		if err != nil {
-			return "", err
-		}
-		link, err := slack.MessageResourceSource(ctx, c.BotToken, j.Source.ExternalGroupID, a)
-		return link, slackMaterialError(err)
-	}
-	c, err := r.materialConfiguration(ctx, j)
+	c, err := r.materialChannelConfiguration(ctx, j)
 	if err != nil {
 		return "", err
 	}
-	link, err := lark.MessageResourceSource(ctx, c, j.Source.ExternalGroupID, a)
-	if errors.Is(err, lark.ErrResourceAccess) {
-		err = groupmaterials.ErrSourceUnavailable
+	domain := c.Domain
+	if domain == "" {
+		domain = c.Issuer
 	}
-	return link, err
+	return appcowork.InspectGroupMaterialSource(ctx, c.Provider, c.AppID, c.AppSecret, c.BotToken, c.RobotCode, domain, j.Source.ExternalGroupID, a)
 }
 
 func (r *workReports) fetchMaterial(ctx context.Context, j groups.Invocation, a gc.Attachment) ([]byte, error) {
@@ -94,34 +86,13 @@ func (r *workReports) fetchMaterial(ctx context.Context, j groups.Invocation, a 
 		}
 		return r.downloadMaterial(ctx, j, a)
 	}
-	if j.Source.Provider == "slack" {
-		c, err := r.materialChannelConfiguration(ctx, j)
-		if err != nil {
-			return nil, err
-		}
-		body, err := slack.DownloadMessageResource(ctx, c.BotToken, j.Source.ExternalGroupID, a)
-		return body, slackMaterialError(err)
-	}
-	c, err := r.materialConfiguration(ctx, j)
+	c, err := r.materialChannelConfiguration(ctx, j)
 	if err != nil {
 		return nil, err
 	}
-	body, err := lark.DownloadMessageResource(ctx, c, a)
-	if errors.Is(err, lark.ErrResourceAccess) {
-		err = groupmaterials.ErrSourceUnavailable
+	domain := c.Domain
+	if domain == "" {
+		domain = c.Issuer
 	}
-	if errors.Is(err, lark.ErrResourceLimit) {
-		err = groupmaterials.ErrLimit
-	}
-	return body, err
-}
-
-func slackMaterialError(err error) error {
-	if errors.Is(err, slack.ErrResourceLimit) {
-		return groupmaterials.ErrLimit
-	}
-	if errors.Is(err, slack.ErrResourceAccess) || errors.Is(err, slack.ErrResourceUnavailable) {
-		return groupmaterials.ErrSourceUnavailable
-	}
-	return err
+	return appcowork.DownloadGroupMaterial(ctx, c.Provider, c.AppID, c.AppSecret, c.BotToken, c.RobotCode, domain, j.Source.ExternalGroupID, a)
 }

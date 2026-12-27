@@ -108,7 +108,7 @@ $defs:
     type: object
     additionalProperties: false
     required: [id, builtIn]
-    properties: { id: { type: string, description: 'Available task requirement sources: built-in sources, deployment-enabled collaboration platforms, and enabled tracker Connector providers.', enum: [markdown, git-issue, lark, feishu, slack, linear, jira] }, builtIn: { type: boolean } }
+    properties: { id: { type: string, description: 'Available task requirement sources: built-in sources, deployment-enabled collaboration platforms, and enabled tracker Connector providers.', enum: [markdown, git-issue, lark, feishu, slack, dingtalk, wecom, linear, jira] }, builtIn: { type: boolean } }
   PlatformTelemetry: { type: object, additionalProperties: false, required: [nodes, collectedAt], properties: { nodes: { type: array, items: { type: object } }, collectedAt: { type: string, format: date-time } } }
   Updated: { type: object, additionalProperties: false, required: [updated], properties: { updated: { type: boolean, const: true } } }
   AccountProfileInput: { type: object, additionalProperties: false, required: [displayName, timezone, language, theme, taskNotifications, approvalNotifications], properties: { displayName: { type: string }, title: { type: string }, department: { type: string }, employeeId: { type: string }, manager: { type: string }, timezone: { type: string }, language: { type: string, enum: [zh-CN, en] }, theme: { type: string, enum: [light, dark, system] }, chatDetailMode: { type: string, enum: [default, verbose] }, taskNotifications: { type: boolean }, approvalNotifications: { type: boolean }, gitCloneTimeoutMinutes: { type: integer, minimum: 0, maximum: 1440 } } }

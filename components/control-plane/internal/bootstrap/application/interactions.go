@@ -57,7 +57,7 @@ func configureInteractions(pool *pgxpool.Pool, tasks *remotetask.Manager, identi
 	bridge := &chatbridge.LarkInteractionBridge{Messages: messages, Items: itemService}
 	policy := interactionNotificationPolicy{identity: identities, authorize: authorize, items: itemService}
 	deliveries, err := interaction.NewDeliveryService(operations, policy, map[string]interaction.DeliverySender{
-		"web": channelinteraction.WebInboxSender{Service: inbox, Items: itemService}, "lark": bridge, "feishu": bridge,
+		"web": channelinteraction.WebInboxSender{Service: inbox, Items: itemService}, "lark": bridge, "feishu": bridge, "slack": bridge, "dingtalk": bridge, "wecom": bridge,
 	})
 	if err != nil {
 		return nil, err

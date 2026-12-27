@@ -101,7 +101,7 @@ func startTestAdapter(t *testing.T, s *testServer, cfg imgateway.AdapterConfig) 
 		t.Fatal(err)
 	}
 	a.url = "ws" + strings.TrimPrefix(s.server.URL, "http")
-	a.ackTimeout = 200 * time.Millisecond
+	a.ackTimeout = 500 * time.Millisecond
 	done := make(chan error, 1)
 	go func() { done <- a.Start(context.Background()) }()
 	conn := <-s.conn

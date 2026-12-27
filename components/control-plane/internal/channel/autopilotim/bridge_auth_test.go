@@ -378,7 +378,7 @@ func TestBridgeNonLarkForbiddenReturnsReadableChineseGuidance(t *testing.T) {
 		t.Fatal(err)
 	}
 	reply := <-sender.ch
-	if !strings.Contains(reply.Text, "当前 IM 渠道暂未绑定平台用户身份") || !strings.Contains(reply.Text, "SkyMythos 控制台") || strings.Contains(strings.ToLower(reply.Text), "forbidden") || strings.Contains(reply.Text, "403") {
+	if !strings.Contains(reply.Text, "尚未绑定平台身份") || !strings.Contains(reply.Text, "开启Slack企业登录") || strings.Contains(strings.ToLower(reply.Text), "forbidden") || strings.Contains(reply.Text, "403") {
 		t.Fatalf("unexpected non-lark forbidden reply = %q", reply.Text)
 	}
 
@@ -402,7 +402,7 @@ func TestBridgeNonLarkForbiddenReturnsReadableChineseGuidance(t *testing.T) {
 		t.Fatal(err)
 	}
 	reply2 := <-sender.ch
-	if !strings.Contains(reply2.Text, "当前 IM 渠道暂未绑定平台用户身份") || orch.submits != 1 {
+	if !strings.Contains(reply2.Text, "尚未绑定平台身份") || orch.submits != 1 {
 		t.Fatalf("existing route non-lark forbidden reply=%q submits=%d", reply2.Text, orch.submits)
 	}
 }

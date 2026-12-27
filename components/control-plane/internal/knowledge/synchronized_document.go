@@ -84,7 +84,7 @@ func normalizeSynchronizedDocument(input SynchronizedDocumentInput) (Synchronize
 }
 
 func synchronizedDocumentSource(kind DocumentSourceKind) bool {
-	return kind == DocumentSourceFeishu || kind == DocumentSourceLark || kind == DocumentSourceGitHubWiki || kind == DocumentSourceAPI
+	return kind == DocumentSourceFeishu || kind == DocumentSourceLark || kind == DocumentSourceSlack || kind == DocumentSourceDingTalk || kind == DocumentSourceWeCom || kind == DocumentSourceGitHubWiki || kind == DocumentSourceAPI
 }
 
 func synchronizedDocumentID(baseID, sourceKey string) string {

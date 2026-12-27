@@ -534,12 +534,9 @@ export interface EnterpriseProviderConfiguration {
   larkCLIEnabled?: boolean;
   messageEnabled?: boolean;
   autoProvision: boolean;
+  botId?: string; botTokenConfigured?: boolean; appTokenConfigured?: boolean; signingSecretConfigured?: boolean; botSecretConfigured?: boolean;
   loginCallbackUrl?: string;
-  revision: number;
-  updatedAt?: string;
-	updatedBy?: string;
-	active?: boolean;
-	policyRevision?: number;
+  revision: number; updatedAt?: string; updatedBy?: string; active?: boolean; policyRevision?: number;
 }
 
 export type EnterpriseVerifiedTenant = import("../api/generated/models").EnterpriseVerifiedTenant;
