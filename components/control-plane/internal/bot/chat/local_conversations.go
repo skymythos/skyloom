@@ -554,6 +554,7 @@ func (r *LocalConversationRepository) call(ctx context.Context, user string, q a
 }
 
 func (r *LocalConversationRepository) Accept(ctx context.Context, q AcceptRequest) (Acceptance, error) {
+	defer invalidateAdmissionReadScope(ctx)
 	if q.Conversation.Type != ConversationTypeAgentSession {
 		return r.PostgresRepository.Accept(ctx, q)
 	}
@@ -581,6 +582,7 @@ func (r *LocalConversationRepository) Accept(ctx context.Context, q AcceptReques
 		return a, ErrAgentServerUnavailable
 	}
 	prepared, err := r.prepare(ctx, q)
+	invalidateAdmissionReadScope(ctx)
 	if err != nil {
 		return a, err
 	}
@@ -746,29 +748,7 @@ func (r *LocalConversationRepository) FilterPersonalConversations(ctx context.Co
 }
 
 func (r *LocalConversationRepository) GetConversationBinding(ctx context.Context, user, id string) (Conversation, error) {
-	if r.usePGAuthority() {
-		if conv, err := r.getPGConversationBinding(ctx, user, id); err == nil {
-			return conv, nil
-		} else if !errors.Is(err, ErrNotFound) {
-			return Conversation{}, err
-		}
-	}
-	old, err := r.PostgresRepository.GetConversationBinding(ctx, user, id)
-	if err == nil && hostedInControlPlane(old.Type) {
-		return old, nil
-	}
-	if err != nil && !errors.Is(err, ErrNotFound) {
-		if r.usePGAuthority() && errors.Is(err, ErrInvalid) {
-			return Conversation{}, ErrNotFound
-		}
-		return Conversation{}, err
-	}
-	if r.usePGAuthority() {
-		return Conversation{}, ErrNotFound
-	}
-	var out Conversation
-	err = r.call(ctx, user, api.Request{Operation: "locate", ConversationID: id}, &out)
-	return out, err
+	return r.resolveConversationBinding(ctx, user, id)
 }
 func (r *LocalConversationRepository) GetConversation(ctx context.Context, user, ws, id string) (ConversationDetail, error) {
 	binding, err := r.GetConversationBinding(ctx, user, id)

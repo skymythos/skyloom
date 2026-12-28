@@ -19,6 +19,7 @@ type conversationTurnMonitor struct {
 	lifetime                                               context.Context
 	closeGrants, confirmActive                             func()
 	stopRequested                                          bool
+	legacyLookup                                           bool
 }
 
 func (m *conversationTurnMonitor) run(ctx context.Context, closeTransport func()) {
@@ -85,7 +86,15 @@ func (m *conversationTurnMonitor) reconcile(ctx context.Context) bool {
 }
 
 func (m *conversationTurnMonitor) lookupTurn(ctx context.Context) (api.Turn, error) {
-	reply, err := m.call(ctx, api.Request{Operation: "get", WorkspaceID: m.workspaceID, ConversationID: m.conversationID})
+	operation := api.OperationConversationState
+	if m.legacyLookup {
+		operation = "get"
+	}
+	reply, err := m.call(ctx, api.Request{Operation: operation, WorkspaceID: m.workspaceID, ConversationID: m.conversationID})
+	if err == nil && !m.legacyLookup && (reply.Error == "invalid" || reply.Error == "unsupported") {
+		m.legacyLookup = true
+		reply, err = m.call(ctx, api.Request{Operation: "get", WorkspaceID: m.workspaceID, ConversationID: m.conversationID})
+	}
 	if err != nil {
 		return api.Turn{}, err
 	}

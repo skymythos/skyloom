@@ -23,6 +23,7 @@ const (
 	managedLLMRoutePrefix = "/internal/managed-llm/"
 	defaultModelLeaseTTL  = 2 * time.Hour
 	maxUsageScanBuffer    = 256 * 1024
+	maxIdleSessionSlots   = 4096
 )
 
 // ModelLeaseSpec defines an ephemeral zero-trust proxy lease for an agent turn inside E2B.
@@ -56,13 +57,14 @@ type modelLease struct {
 	cacheWriteTokens atomic.Uint64
 }
 
-// ModelProxy mints short-lived fmg_<hex> tokens so real LLM API keys never enter sandboxes.
 type ModelProxy struct {
-	cfg       ModelProxyConfig
-	mu        sync.RWMutex
-	leases    map[string]*modelLease
-	transport http.RoundTripper
-	now       func() time.Time
+	cfg        ModelProxyConfig
+	mu         sync.RWMutex
+	leases     map[string]*modelLease
+	slotTokens map[string]string
+	grants     map[string][]*modelLease
+	transport  http.RoundTripper
+	now        func() time.Time
 }
 
 // NewModelProxy creates a ModelProxy that proxies /internal/managed-llm/<leaseToken>/... to upstream LLMs.
@@ -79,42 +81,58 @@ func NewModelProxy(cfg ModelProxyConfig) *ModelProxy {
 		rt = http.DefaultTransport
 	}
 	return &ModelProxy{
-		cfg:       cfg,
-		leases:    make(map[string]*modelLease),
-		transport: rt,
-		now:       nowFn,
+		cfg:        cfg,
+		leases:     make(map[string]*modelLease),
+		slotTokens: make(map[string]string),
+		grants:     make(map[string][]*modelLease),
+		transport:  rt,
+		now:        nowFn,
 	}
 }
 
-// MintLease generates a random fmg_<32hex> token mapped to the real upstream URL and secret API key.
-func (p *ModelProxy) MintLease(spec ModelLeaseSpec) (string, string, error) {
+func (l *modelLease) usage() ModelUsage {
+	return ModelUsage{
+		InputTokens: l.inputTokens.Load(), OutputTokens: l.outputTokens.Load(),
+		CacheReadTokens: l.cacheReadTokens.Load(), CacheWriteTokens: l.cacheWriteTokens.Load(),
+	}
+}
+
+func (p *ModelProxy) newGrant(spec ModelLeaseSpec, now time.Time) (*modelLease, error) {
 	parsed, err := url.Parse(strings.TrimSpace(spec.BaseURL))
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		return "", "", fmt.Errorf("%w: model base URL must be HTTP(S)", ErrInvalidSpec)
-	}
-	token, err := newLeaseToken()
-	if err != nil {
-		return "", "", err
+		return nil, fmt.Errorf("%w: model base URL must be HTTP(S)", ErrInvalidSpec)
 	}
 	ttl := spec.TTL
 	if ttl <= 0 {
 		ttl = p.cfg.DefaultTTL
 	}
+	return &modelLease{
+		runKey: strings.TrimSpace(spec.RunKey), protocol: strings.TrimSpace(spec.Protocol),
+		target: parsed, apiKey: spec.APIKey, expiresAt: now.Add(ttl),
+	}, nil
+}
+
+func (p *ModelProxy) leaseURL(token string) string {
+	return strings.TrimRight(strings.TrimSpace(p.cfg.InternalBaseURL), "/") + managedLLMRoutePrefix + token
+}
+
+// MintLease generates a random fmg_<32hex> token mapped to the real upstream URL and secret API key.
+func (p *ModelProxy) MintLease(spec ModelLeaseSpec) (string, string, error) {
 	now := p.now().UTC()
-	lease := &modelLease{
-		token:     token,
-		runKey:    strings.TrimSpace(spec.RunKey),
-		protocol:  strings.TrimSpace(spec.Protocol),
-		target:    parsed,
-		apiKey:    spec.APIKey,
-		expiresAt: now.Add(ttl),
+	lease, err := p.newGrant(spec, now)
+	if err != nil {
+		return "", "", err
 	}
+	token, err := newLeaseToken()
+	if err != nil {
+		return "", "", err
+	}
+	lease.token = token
 	p.mu.Lock()
 	p.sweepExpiredLocked(now)
 	p.leases[token] = lease
 	p.mu.Unlock()
-	baseURL := strings.TrimRight(strings.TrimSpace(p.cfg.InternalBaseURL), "/") + managedLLMRoutePrefix + token
-	return token, baseURL, nil
+	return token, p.leaseURL(token), nil
 }
 
 func (p *ModelProxy) sweepExpiredLocked(now time.Time) {
@@ -122,6 +140,19 @@ func (p *ModelProxy) sweepExpiredLocked(now time.Time) {
 		if now.After(lease.expiresAt) {
 			delete(p.leases, tok)
 		}
+	}
+	for tok, list := range p.grants {
+		kept := list[:0]
+		for _, g := range list {
+			if !now.After(g.expiresAt) {
+				kept = append(kept, g)
+			}
+		}
+		if len(kept) == 0 {
+			delete(p.grants, tok)
+			continue
+		}
+		p.grants[tok] = kept
 	}
 }
 
@@ -137,12 +168,7 @@ func (p *ModelProxy) RevokeLease(token string) ModelUsage {
 	if !ok {
 		return ModelUsage{}
 	}
-	return ModelUsage{
-		InputTokens:      lease.inputTokens.Load(),
-		OutputTokens:     lease.outputTokens.Load(),
-		CacheReadTokens:  lease.cacheReadTokens.Load(),
-		CacheWriteTokens: lease.cacheWriteTokens.Load(),
-	}
+	return lease.usage()
 }
 
 // ServeHTTP handles /internal/managed-llm/{leaseToken}/{rest...} with streaming SSE pass-through.
@@ -178,10 +204,20 @@ func (p *ModelProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *ModelProxy) lookupValidLease(ctx context.Context, token string) *modelLease {
+	now := p.now().UTC()
 	p.mu.RLock()
 	lease := p.leases[token]
+	if lease == nil || now.After(lease.expiresAt) {
+		lease = nil
+		for _, g := range p.grants[token] {
+			if !now.After(g.expiresAt) {
+				lease = g
+				break
+			}
+		}
+	}
 	p.mu.RUnlock()
-	if lease != nil && !p.now().UTC().After(lease.expiresAt) {
+	if lease != nil {
 		return lease
 	}
 	if strings.HasPrefix(token, "fms_") && p.cfg.ResolveDynamic != nil {
@@ -282,11 +318,7 @@ func (u *usageCountingBody) Read(p []byte) (int, error) {
 		u.consumeChunk(p[:n])
 	}
 	if err == io.EOF {
-		if !u.discardLine && len(u.pending) > 0 {
-			u.scanJSONLine(u.pending)
-		}
-		u.pending = nil
-		u.discardLine = false
+		u.flushTotals()
 	}
 	return n, err
 }
@@ -327,7 +359,7 @@ func (u *usageCountingBody) consumeChunk(chunk []byte) {
 	}
 }
 
-func (u *usageCountingBody) Close() error {
+func (u *usageCountingBody) flushTotals() {
 	if !u.discardLine && len(u.pending) > 0 {
 		u.scanJSONLine(u.pending)
 	}
@@ -349,6 +381,10 @@ func (u *usageCountingBody) Close() error {
 		u.lease.cacheWriteTokens.Add(u.maxCacheWrite)
 		u.maxCacheWrite = 0
 	}
+}
+
+func (u *usageCountingBody) Close() error {
+	u.flushTotals()
 	return u.inner.Close()
 }
 

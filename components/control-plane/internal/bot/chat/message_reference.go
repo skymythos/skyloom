@@ -20,7 +20,7 @@ func (a *Application) resolveMessageReference(ctx context.Context, user string, 
 	if q.ConversationID == "" {
 		return nil, ErrMessageReferenceInvalid
 	}
-	detail, err := a.turns.GetConversation(ctx, user, q.WorkspaceID, q.ConversationID)
+	detail, err := a.turns.GetConversationState(ctx, user, q.WorkspaceID, q.ConversationID)
 	if err != nil {
 		return nil, err
 	}

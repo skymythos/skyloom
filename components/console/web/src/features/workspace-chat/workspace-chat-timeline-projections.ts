@@ -1,4 +1,5 @@
 import { acpStreamedTurnIds, type ACPProjection, type ACPQuestionAnchor } from "../../components/agent-acp-timeline";
+import { readFrame } from "../../components/agent-acp-frames";
 import { projectAssistantToolActivities } from "../../components/assistant-tool-activity";
 import { turnPresentation } from "../../components/chat-message-presentation";
 import { isQuestionResponseEchoText } from "../../components/assistant-creation-questions";
@@ -33,6 +34,7 @@ export function buildDisplayMessages({
   isAgentSession,
   questionTurnIds,
   settledQuestionResponseTurnIds,
+  precomputedStreamedTurnIds,
   turnForMessage,
   assistantPageContext,
   t,
@@ -45,6 +47,7 @@ export function buildDisplayMessages({
   isAgentSession: boolean;
   questionTurnIds: ReadonlySet<string>;
   settledQuestionResponseTurnIds: ReadonlySet<string>;
+  precomputedStreamedTurnIds?: ReadonlySet<string>;
   turnForMessage: ReadonlyMap<string, string>;
   assistantPageContext?: AssistantMessageContext["page"];
   t: Translator;
@@ -52,7 +55,7 @@ export function buildDisplayMessages({
   project?: ChatProject;
   pendingA2uiThreadIds: ReadonlySet<string>;
 }): ChatConversationMessage[] {
-  let streamedTurnIds: ReadonlySet<string> | undefined;
+  let streamedTurnIds: ReadonlySet<string> | undefined = precomputedStreamedTurnIds;
   const filtered = messages.filter((message) => {
     if (!isAgentSession && message.role === "user") {
       const messageTurnId = message.turnId ?? turnForMessage.get(message.id);
@@ -147,17 +150,7 @@ export function collectSupersededTurnIds(
 export function collectRawExecutionDetailTurnIds(publicRawEvents: ChatConversationEvent[]): Set<string> {
   const ids = new Set<string>();
   for (const event of publicRawEvents) {
-    if (ids.has(event.turnId)) continue;
-    if (event.type === "connector.authorization_required") {
-      ids.add(event.turnId);
-      continue;
-    }
-    if (event.type === "agent.acp" && event.data && typeof event.data === "object") {
-      const kind = (event.data as { kind?: unknown }).kind;
-      if (kind === "thought" || kind === "tool" || kind === "permission") {
-        ids.add(event.turnId);
-      }
-    }
+    if (!ids.has(event.turnId) && isRawDetailEvent(event)) ids.add(event.turnId);
   }
   return ids;
 }
@@ -251,13 +244,20 @@ export function buildQuestionAnchors(
   structuredQuestions: ChatUserQuestion[],
   events: ChatConversationEvent[] | undefined,
   emptyAnchors: ACPQuestionAnchor[],
+  precomputedParentTurns?: ReadonlyMap<string, string>,
 ): ACPQuestionAnchor[] {
   if (!structuredQuestions.length) return emptyAnchors;
-  const parentTurns = new Map<string, string>();
-  for (const event of events ?? []) {
-    if (event.type !== "question.updated" || !event.data || typeof event.data !== "object") continue;
-    const id = (event.data as { id?: unknown }).id;
-    if (typeof id === "string" && !parentTurns.has(id)) parentTurns.set(id, event.turnId);
+  let parentTurns: ReadonlyMap<string, string>;
+  if (precomputedParentTurns) {
+    parentTurns = precomputedParentTurns;
+  } else {
+    const computed = new Map<string, string>();
+    for (const event of events ?? []) {
+      if (event.type !== "question.updated" || !event.data || typeof event.data !== "object") continue;
+      const id = (event.data as { id?: unknown }).id;
+      if (typeof id === "string" && !computed.has(id)) computed.set(id, event.turnId);
+    }
+    parentTurns = computed;
   }
   return structuredQuestions.map((question) => ({
     id: question.id,
@@ -265,4 +265,215 @@ export function buildQuestionAnchors(
     createdAt: question.createdAt,
     pending: question.state === "pending",
   }));
+}
+
+export type TimelineEventIndexSnapshot = {
+  attentionMessages: ChatConversationMessage[]; attentionEvents: ChatConversationEvent[]; attentionTurns: ChatConversationTurn[];
+  internalTurns: Set<string>; persistedNativeSequences: Map<string, number>; publicRawEvents: ChatConversationEvent[];
+  rawExecutionDetailTurnIds: Set<string>; streamedTurnIds: ReadonlySet<string>; startedTurnIds: ReadonlySet<string>;
+  queuedAcceptedMessages: ReadonlyArray<{ turnId: string; messageId: string }>; questionParentTurns: ReadonlyMap<string, string>;
+};
+
+function sameSetValues(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
+  if (left.size !== right.size) return false;
+  for (const item of left) if (!right.has(item)) return false;
+  return true;
+}
+
+function sameNumberMap(left: ReadonlyMap<string, number>, right: ReadonlyMap<string, number>): boolean {
+  if (left.size !== right.size) return false;
+  for (const [key, value] of left) if (right.get(key) !== value) return false;
+  return true;
+}
+
+function passesAttentionEventFilter(event: ChatConversationEvent, internalTurns: ReadonlySet<string>, persistedNativeSequences: ReadonlyMap<string, number>): boolean {
+  const frame = event.data as { kind?: unknown; sequence?: number } | undefined;
+  if (!internalTurns.has(event.turnId)) {
+    const persisted = persistedNativeSequences.get(event.turnId);
+    return event.type !== "agent.acp" || persisted === undefined || (typeof frame?.sequence === "number" && frame.sequence > persisted);
+  }
+  if (event.type === "question.requested" || event.type === "question.updated") return true;
+  return event.type === "agent.acp" && (frame?.kind === "permission" || frame?.kind === "permission_resolved");
+}
+
+function isRawDetailEvent(event: ChatConversationEvent): boolean {
+  if (event.type === "connector.authorization_required") return true;
+  if (event.type === "agent.acp" && event.data && typeof event.data === "object") {
+    const kind = (event.data as { kind?: unknown }).kind;
+    return kind === "thought" || kind === "tool" || kind === "permission";
+  }
+  return false;
+}
+
+function isStreamedMessageEvent(event: ChatConversationEvent): boolean {
+  if (event.type !== "agent.acp" || !event.turnId) return false;
+  const frame = readFrame(event.data);
+  return frame?.kind === "message" && Boolean(frame.text?.trim());
+}
+
+export function filterDeliveredMessagesWithIndex(
+  projectMainSelected: boolean,
+  messages: readonly ChatConversationMessage[],
+  turns: readonly ChatConversationTurn[] | undefined,
+  startedTurnIds: ReadonlySet<string>,
+  queuedAcceptedMessages: ReadonlyArray<{ turnId: string; messageId: string }>,
+): ChatConversationMessage[] {
+  if (projectMainSelected) return [...messages];
+  const knownTurnIds = new Set<string>();
+  const undeliveredMessageIds = new Set<string>();
+  for (const turn of turns ?? []) {
+    knownTurnIds.add(turn.id);
+    if (!turn.retrySourceTurnId && !startedTurnIds.has(turn.id) && (turn.status === "queued" || turn.status === "canceled")) {
+      undeliveredMessageIds.add(turn.messageId);
+    }
+  }
+  for (const entry of queuedAcceptedMessages) {
+    if (!knownTurnIds.has(entry.turnId) && !startedTurnIds.has(entry.turnId)) {
+      undeliveredMessageIds.add(entry.messageId);
+    }
+  }
+  return messages.filter((message) => message.role !== "user" || Boolean(message.deliveredAt) || !undeliveredMessageIds.has(message.id));
+}
+
+export function createTimelineEventIndexer() {
+  let prevRawEvents: ChatConversationEvent[] = [];
+  let prevMessagesRef: ChatConversationMessage[] | undefined;
+  let prevTurnsRef: ChatConversationTurn[] | undefined;
+  let attentionMessages: ChatConversationMessage[] = [];
+  let attentionTurns: ChatConversationTurn[] = [];
+  let internalTurns = new Set<string>();
+  let persistedNativeSequences = new Map<string, number>();
+  let attentionEvents: ChatConversationEvent[] = [];
+  let publicRawEvents: ChatConversationEvent[] = [];
+  let rawExecutionDetailTurnIds = new Set<string>();
+  let streamedTurnIds = new Set<string>();
+  let startedTurnIds = new Set<string>();
+  let queuedAcceptedMessages: Array<{ turnId: string; messageId: string }> = [];
+  let questionParentTurns = new Map<string, string>();
+
+  const indexRawEvent = (event: ChatConversationEvent) => {
+    if (event.type === "turn.running" || event.type === "turn.succeeded" || event.type === "agent.acp") {
+      if (!startedTurnIds.has(event.turnId)) {
+        startedTurnIds = new Set(startedTurnIds);
+        startedTurnIds.add(event.turnId);
+      }
+    }
+    if (event.type === "turn.accepted") {
+      const data = event.data as { status?: unknown; retrySourceTurnId?: unknown; messageId?: unknown; message?: { id?: unknown } } | null;
+      if (data && typeof data === "object" && data.status === "queued" && !data.retrySourceTurnId) {
+        const msgId = typeof data.messageId === "string" ? data.messageId : typeof data.message?.id === "string" ? data.message.id : "";
+        if (msgId) queuedAcceptedMessages = [...queuedAcceptedMessages, { turnId: event.turnId, messageId: msgId }];
+      }
+    }
+    if (!streamedTurnIds.has(event.turnId) && isStreamedMessageEvent(event)) {
+      streamedTurnIds = new Set(streamedTurnIds);
+      streamedTurnIds.add(event.turnId);
+    }
+    if (event.type === "question.updated" && event.data && typeof event.data === "object") {
+      const id = (event.data as { id?: unknown }).id;
+      if (typeof id === "string" && !questionParentTurns.has(id)) {
+        questionParentTurns = new Map(questionParentTurns);
+        questionParentTurns.set(id, event.turnId);
+      }
+    }
+  };
+
+  return (
+    messages: ChatConversationMessage[],
+    turns: ChatConversationTurn[],
+    events: ChatConversationEvent[],
+  ): TimelineEventIndexSnapshot => {
+    let filterChanged = false;
+    if (messages !== prevMessagesRef || turns !== prevTurnsRef) {
+      const internalMessages = new Set(messages.filter(m => m.action === "project_thread_coordination").map(m => m.id));
+      const nextInternalTurns = new Set(turns.filter(turn => internalMessages.has(turn.messageId ?? "")).map(turn => turn.id));
+      const nextPersisted = new Map<string, number>();
+      for (const message of messages) {
+        if (message.action === "project_thread_coordination" && message.turnId) nextInternalTurns.add(message.turnId);
+        if (message.role === "assistant" && message.turnId && Number.isSafeInteger(message.nativeSequence) && message.nativeSequence! >= 0) {
+          nextPersisted.set(message.turnId, Math.max(nextPersisted.get(message.turnId) ?? 0, message.nativeSequence!));
+        }
+      }
+      filterChanged = !sameSetValues(internalTurns, nextInternalTurns) || !sameNumberMap(persistedNativeSequences, nextPersisted);
+      internalTurns = nextInternalTurns;
+      persistedNativeSequences = nextPersisted;
+      attentionMessages = messages.filter(
+        message => (message.role === "user" && message.action === "main_input")
+          || (message.role === "assistant" && (message.action === "main_input_reply" || message.action === "project_thread_summary"))
+          || (!internalMessages.has(message.id) && (!message.turnId || !internalTurns.has(message.turnId))),
+      );
+      attentionTurns = turns.filter(turn => !internalTurns.has(turn.id)).map(turn => (persistedNativeSequences.has(turn.id) ? { ...turn, text: undefined } : turn));
+      prevMessagesRef = messages;
+      prevTurnsRef = turns;
+    }
+
+    let isAppend = events.length >= prevRawEvents.length;
+    if (isAppend) {
+      for (let index = 0; index < prevRawEvents.length; index++) {
+        if (events[index] !== prevRawEvents[index]) {
+          isAppend = false;
+          break;
+        }
+      }
+    }
+
+    if (!isAppend) {
+      startedTurnIds = new Set();
+      queuedAcceptedMessages = [];
+      streamedTurnIds = new Set();
+      questionParentTurns = new Map();
+      for (const event of events) indexRawEvent(event);
+    } else if (events.length > prevRawEvents.length) {
+      for (let index = prevRawEvents.length; index < events.length; index++) {
+        indexRawEvent(events[index]!);
+      }
+    }
+
+    if (!isAppend || filterChanged) {
+      attentionEvents = events.filter(event => passesAttentionEventFilter(event, internalTurns, persistedNativeSequences));
+      publicRawEvents = events.filter(event => !internalTurns.has(event.turnId));
+      const detailIds = new Set<string>();
+      for (const event of publicRawEvents) {
+        if (!detailIds.has(event.turnId) && isRawDetailEvent(event)) detailIds.add(event.turnId);
+      }
+      rawExecutionDetailTurnIds = detailIds;
+    } else if (events.length > prevRawEvents.length) {
+      let nextAttention: ChatConversationEvent[] | undefined;
+      let nextPublic: ChatConversationEvent[] | undefined;
+      let nextDetailIds: Set<string> | undefined;
+      for (let index = prevRawEvents.length; index < events.length; index++) {
+        const event = events[index]!;
+        if (passesAttentionEventFilter(event, internalTurns, persistedNativeSequences)) {
+          nextAttention ??= attentionEvents.slice();
+          nextAttention.push(event);
+        }
+        if (!internalTurns.has(event.turnId)) {
+          nextPublic ??= publicRawEvents.slice();
+          nextPublic.push(event);
+          if (!rawExecutionDetailTurnIds.has(event.turnId) && !(nextDetailIds?.has(event.turnId)) && isRawDetailEvent(event)) {
+            nextDetailIds ??= new Set(rawExecutionDetailTurnIds);
+            nextDetailIds.add(event.turnId);
+          }
+        }
+      }
+      if (nextAttention) attentionEvents = nextAttention;
+      if (nextPublic) publicRawEvents = nextPublic;
+      if (nextDetailIds) rawExecutionDetailTurnIds = nextDetailIds;
+    }
+
+    prevRawEvents = events;
+    return {
+      attentionMessages,
+      attentionEvents,
+      attentionTurns,
+      internalTurns,
+      persistedNativeSequences,
+      publicRawEvents,
+      rawExecutionDetailTurnIds,
+      streamedTurnIds,
+      startedTurnIds,
+      queuedAcceptedMessages,
+      questionParentTurns,
+    };
+  };
 }

@@ -112,6 +112,49 @@ func TestStandardNFSRetainCandidateKeepsRuntimeReadyWithoutEditProof(t *testing.
 	}
 }
 
+func TestReadySandboxGetSkipsRepeatedWorkspaceSourceReconciliationUntilRuntimeChanges(t *testing.T) {
+	a, api, handle, _ := newBoundWorkspaceSource(t)
+	sbPath := a.sandboxResourcePath(handle.Properties["sandbox"])
+	api.objects[sbPath]["status"] = map[string]any{
+		"podIPs":     []any{"10.0.0.4"},
+		"conditions": []any{map[string]any{"type": "Ready", "status": "True"}},
+	}
+	if status, err := a.Get(t.Context(), handle); err != nil || !status.Ready {
+		t.Fatalf("initial Get: %+v %v", status, err)
+	}
+
+	var sourceTraffic atomic.Int32
+	api.fail = func(_ http.ResponseWriter, r *http.Request) bool {
+		if strings.Contains(r.URL.Path, "/persistentvolumeclaims") ||
+			strings.Contains(r.URL.Path, "/persistentvolumes") ||
+			strings.Contains(r.URL.Path, "/pods") ||
+			strings.Contains(r.URL.Path, "/configmaps") {
+			sourceTraffic.Add(1)
+		}
+		return false
+	}
+
+	for range 5 {
+		if status, err := a.Get(t.Context(), handle); err != nil || !status.Ready {
+			t.Fatalf("repeated Get: %+v %v", status, err)
+		}
+	}
+	if got := sourceTraffic.Load(); got != 0 {
+		t.Fatalf("expected 0 redundant workspace-source Kubernetes requests on ready sandbox, got %d", got)
+	}
+
+	api.objects[sbPath]["status"] = map[string]any{
+		"podIPs":     []any{"10.0.0.9"},
+		"conditions": []any{map[string]any{"type": "Ready", "status": "True"}},
+	}
+	if status, err := a.Get(t.Context(), handle); err != nil || !status.Ready || status.PodIP != "10.0.0.9" {
+		t.Fatalf("Get after PodIP change: %+v %v", status, err)
+	}
+	if sourceTraffic.Load() == 0 {
+		t.Fatal("expected workspace-source reconciliation to re-run when PodIP changes")
+	}
+}
+
 func assertStandardWorkspaceLifecycle(t *testing.T, a *Adapter, api *workspaceSourceAPI, handle sandbox.Handle, original sandbox.PersistentWorkspaceStatus) {
 	t.Helper()
 	resource := sourceReadResource(t, a, handle)

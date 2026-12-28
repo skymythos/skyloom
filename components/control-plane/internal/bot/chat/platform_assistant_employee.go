@@ -81,7 +81,7 @@ func (a *Application) restorePlatformAssistantRetry(ctx context.Context, princip
 		return nil
 	}
 	detail, err := a.getConversationWithFallback(ctx, principal, request.WorkspaceID, request.ConversationID, true, func() (ConversationDetail, error) {
-		return a.turns.GetConversation(ctx, principal.SubjectID, request.WorkspaceID, request.ConversationID)
+		return a.turns.GetConversationState(ctx, principal.SubjectID, request.WorkspaceID, request.ConversationID)
 	})
 	if err != nil {
 		if errors.Is(err, ErrAgentServerUnavailable) || errors.Is(err, ErrSandboxWaking) {

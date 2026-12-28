@@ -41,7 +41,7 @@ func (r *LocalConversationRepository) executeCloudTurnLifecycle(
 		})
 	}
 	var memberContext string
-	if detail, detailErr := loadPGConversationDetail(ctx, r.pgAuthority, conv); detailErr == nil {
+	if detail, detailErr := loadPGConversationState(ctx, r.pgAuthority, conv); detailErr == nil {
 		memberContext = MemberResultContext(detail)
 	}
 	res, err := r.cloudExecutor.ExecuteCloudTurn(ctx, CloudTurnRequest{

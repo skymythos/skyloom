@@ -89,7 +89,7 @@ func TestLocalAcceptCarriesMessageModeAndCapsExecution(t *testing.T) {
 		switch q.Operation {
 		case "locate":
 			value = c
-		case "get":
+		case "get", api.OperationConversationState:
 			value = workspaceagent.ConversationDetail{Conversation: c}
 		case "accept":
 			acceptCalls++

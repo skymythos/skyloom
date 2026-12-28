@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"reflect"
+	"strings"
 
 	"github.com/SkyMythos-ai/fusion-harness/components/sandbox/agent-sandbox/internal/kubeworkload"
 	source "github.com/SkyMythos-ai/fusion-harness/contracts/workspace/source/v1"
@@ -27,11 +28,70 @@ func sourceClaimName(resource sandboxRead) string {
 	return ""
 }
 
-func (a *Adapter) reconcileWorkspaceSource(ctx context.Context, handle sandbox.Handle, resource sandboxRead) error {
-	if resource.Metadata.Annotations[source.AnnotationKey] != "" {
-		return a.reconcileWorkflowSource(ctx, handle, resource)
+const maxPublishedWorkspaceSources = 4096
+
+func workspaceSourcePublishKey(handle sandbox.Handle, resource sandboxRead) string {
+	ip := firstRoutableIP(resource.Status.PodIPs)
+	if handle.Properties["sandbox"] == "" || resource.Metadata.UID == "" || ip == "" {
+		return ""
 	}
-	return a.reconcilePersistentWorkspaceSource(ctx, handle, resource)
+	return handle.Properties["sandbox"] + "\x00" + resource.Metadata.UID + "\x00" + resource.Metadata.Annotations[kubeworkload.SpecDigestKey] + "\x00" + ip
+}
+
+func hasPublishedWorkspaceSource(a *Adapter, key string) bool {
+	if a == nil || key == "" {
+		return false
+	}
+	a.publishedSourcesMu.Lock()
+	defer a.publishedSourcesMu.Unlock()
+	_, ok := a.publishedSources[key]
+	return ok
+}
+
+func recordPublishedWorkspaceSource(a *Adapter, key string) {
+	if a == nil || key == "" {
+		return
+	}
+	a.publishedSourcesMu.Lock()
+	defer a.publishedSourcesMu.Unlock()
+	if a.publishedSources == nil || len(a.publishedSources) >= maxPublishedWorkspaceSources {
+		a.publishedSources = make(map[string]struct{})
+	}
+	a.publishedSources[key] = struct{}{}
+}
+
+func clearPublishedWorkspaceSource(a *Adapter, sandboxName string) {
+	if a == nil || sandboxName == "" {
+		return
+	}
+	prefix := sandboxName + "\x00"
+	a.publishedSourcesMu.Lock()
+	defer a.publishedSourcesMu.Unlock()
+	for k := range a.publishedSources {
+		if strings.HasPrefix(k, prefix) {
+			delete(a.publishedSources, k)
+		}
+	}
+}
+
+func (a *Adapter) reconcileWorkspaceSource(ctx context.Context, handle sandbox.Handle, resource sandboxRead) error {
+	isReady := ready(resource.Status.Conditions)
+	key := workspaceSourcePublishKey(handle, resource)
+	if isReady && hasPublishedWorkspaceSource(a, key) {
+		return nil
+	}
+	published := false
+	ctx = context.WithValue(ctx, sourcePublishedTrackerKey{}, &published)
+	var err error
+	if resource.Metadata.Annotations[source.AnnotationKey] != "" {
+		err = a.reconcileWorkflowSource(ctx, handle, resource)
+	} else {
+		err = a.reconcilePersistentWorkspaceSource(ctx, handle, resource)
+	}
+	if err == nil && published && isReady && key != "" {
+		recordPublishedWorkspaceSource(a, key)
+	}
+	return err
 }
 
 func (a *Adapter) reconcilePersistentWorkspaceSource(ctx context.Context, handle sandbox.Handle, resource sandboxRead) error {

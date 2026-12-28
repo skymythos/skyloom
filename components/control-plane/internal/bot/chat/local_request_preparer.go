@@ -4,12 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	cpruntime "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/agentruntime"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/conversationpg"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/harness/agentruntime"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/platform/safego"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	conversationworkspace "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/workspace"
 	native "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
@@ -46,7 +50,7 @@ type LocalRequestPreparer struct {
 	pgAuthorityLookup    func(string) (string, bool)
 }
 
-// NewLocalRequestPreparer 在装配时校验必需依赖；续轮通过 Transport 的 get 操作读取历史。
+// NewLocalRequestPreparer 在装配时校验必需依赖；续轮优先通过 Transport 的 conversation.state 操作读取无事件会话状态，旧版回退 get。
 // 例如完整依赖输入返回可准备 Turn 的对象，缺少策略读取或 Transport 返回 ErrInvalid，且不发生外部调用。
 func NewLocalRequestPreparer(config LocalRequestPreparerConfig) (*LocalRequestPreparer, error) {
 	if config.Principals == nil || config.Models == nil || config.PersonalMemory == nil || config.ActionModes == nil || config.Transport == nil {
@@ -145,6 +149,9 @@ func (p *LocalRequestPreparer) Prepare(ctx context.Context, q AcceptRequest) (na
 }
 
 func (p *LocalRequestPreparer) loadContinuationHistory(ctx context.Context, user, workspaceID, conversationID string) (ConversationDetail, error) {
+	if cached, ok := lookupAdmissionState(ctx, user, workspaceID, conversationID); ok {
+		return cached, nil
+	}
 	if p.pgAuthority != nil && ShouldBypassSandboxWakeCache(p.pgAuthorityLookup) {
 		rec, err := p.pgAuthority.GetConversation(ctx, user, conversationID)
 		if err != nil {
@@ -153,9 +160,20 @@ func (p *LocalRequestPreparer) loadContinuationHistory(ctx context.Context, user
 		if rec.Deleted || rec.WorkspaceID != workspaceID {
 			return ConversationDetail{}, ErrNotFound
 		}
-		return loadPGConversationDetail(ctx, p.pgAuthority, decodePGConversation(rec))
+		return loadPGConversationState(ctx, p.pgAuthority, decodePGConversation(rec))
 	}
-	return localConversationHistory(ctx, p.transport, user, workspaceID, conversationID)
+	return localConversationState(ctx, p.transport, user, workspaceID, conversationID)
+}
+
+func localConversationState(ctx context.Context, transport LocalConversationTransport, user, workspaceID, conversationID string) (ConversationDetail, error) {
+	var detail ConversationDetail
+	err := callLocalConversation(ctx, transport, user, api.Request{
+		Operation: api.OperationConversationState, WorkspaceID: workspaceID, ConversationID: conversationID,
+	}, &detail)
+	if errors.Is(err, ErrInvalid) {
+		return localConversationHistory(ctx, transport, user, workspaceID, conversationID)
+	}
+	return detail, err
 }
 
 func localConversationHistory(ctx context.Context, transport LocalConversationTransport, user, workspaceID, conversationID string) (ConversationDetail, error) {
@@ -164,6 +182,87 @@ func localConversationHistory(ctx context.Context, transport LocalConversationTr
 		Operation: "get", WorkspaceID: workspaceID, ConversationID: conversationID,
 	}, &detail)
 	return detail, err
+}
+
+func loadPGConversationState(ctx context.Context, store conversationpg.Store, conv Conversation) (ConversationDetail, error) {
+	records, err := fetchPGStateRecords(ctx, store, conv.UserID, conv.ID)
+	if err != nil {
+		return ConversationDetail{}, err
+	}
+	return buildPGConversationDetail(conv, records), nil
+}
+
+func fetchPGStateRecords(ctx context.Context, store conversationpg.Store, userID, convID string) (pgDetailRecords, error) {
+	if provider, ok := store.(pgPoolProvider); ok {
+		if pool := provider.Pool(); pool != nil {
+			return fetchPGStateRecordsBatch(ctx, pool, store, userID, convID)
+		}
+	}
+	g := safego.NewGroup(ctx, 3)
+	var res pgDetailRecords
+	g.Go("pg-state-messages", func(callCtx context.Context) error {
+		var err error
+		res.msgs, err = store.ListMessages(callCtx, userID, convID)
+		return err
+	})
+	g.Go("pg-state-turns", func(callCtx context.Context) error {
+		var err error
+		res.turns, err = store.ListTurns(callCtx, userID, convID)
+		return err
+	})
+	g.Go("pg-state-proposals", func(callCtx context.Context) error {
+		var err error
+		res.auxProposals, err = store.ListAuxiliaryByParent(callCtx, userID, pgAuxKindProposal, convID)
+		return err
+	})
+	if err := g.Wait(); err != nil {
+		return pgDetailRecords{}, mapPGAuthorityErr(err)
+	}
+	return res, nil
+}
+
+func fetchPGStateRecordsBatch(ctx context.Context, pool *pgxpool.Pool, store conversationpg.Store, userID, convID string) (pgDetailRecords, error) {
+	batch := &pgx.Batch{}
+	batch.Queue(`SELECT user_id, id, conversation_id, ordinal, document, blob_key, created_at FROM ac_messages WHERE user_id = $1 AND conversation_id = $2 ORDER BY ordinal ASC`, userID, convID)
+	batch.Queue(`SELECT user_id, id, conversation_id, workspace_id, status, document, updated_at FROM ac_turns WHERE user_id = $1 AND conversation_id = $2 ORDER BY id ASC`, userID, convID)
+	batch.Queue(`SELECT user_id, workspace_id, table_kind, record_id, parent_id, document, updated_at FROM ac_auxiliary_records WHERE user_id = $1 AND table_kind = $2 AND parent_id = $3 ORDER BY updated_at ASC, record_id ASC`, userID, pgAuxKindProposal, convID)
+	results := pool.SendBatch(ctx, batch)
+	var res pgDetailRecords
+	msgBlob := false
+	var err error
+	res.msgs, err = scanBatchRows(results, func(rows pgx.Rows) (conversationpg.Message, error) {
+		var m conversationpg.Message
+		scanErr := rows.Scan(&m.UserID, &m.ID, &m.ConversationID, &m.Ordinal, &m.Document, &m.BlobKey, &m.CreatedAt)
+		if scanErr == nil && strings.TrimSpace(m.BlobKey) != "" {
+			msgBlob = true
+		}
+		return m, scanErr
+	})
+	if err == nil {
+		res.turns, err = scanBatchRows(results, func(rows pgx.Rows) (conversationpg.Turn, error) {
+			var t conversationpg.Turn
+			return t, rows.Scan(&t.UserID, &t.ID, &t.ConversationID, &t.WorkspaceID, &t.Status, &t.Document, &t.UpdatedAt)
+		})
+	}
+	if err == nil {
+		res.auxProposals, err = scanBatchRows(results, func(rows pgx.Rows) (conversationpg.AuxiliaryRecord, error) {
+			var rec conversationpg.AuxiliaryRecord
+			return rec, rows.Scan(&rec.UserID, &rec.WorkspaceID, &rec.TableKind, &rec.RecordID, &rec.ParentID, &rec.Document, &rec.UpdatedAt)
+		})
+	}
+	closeErr := results.Close()
+	if err != nil {
+		return pgDetailRecords{}, mapPGAuthorityErr(err)
+	}
+	if closeErr != nil {
+		return pgDetailRecords{}, mapPGAuthorityErr(closeErr)
+	}
+	if msgBlob {
+		if res.msgs, err = store.ListMessages(ctx, userID, convID); err != nil {
+			return pgDetailRecords{}, mapPGAuthorityErr(err)
+		}
+	}
+	return res, nil
 }
 
 // callLocalConversation 保留本地会话协议的统一错误映射；Transport 故障与有效空结果分别表达。

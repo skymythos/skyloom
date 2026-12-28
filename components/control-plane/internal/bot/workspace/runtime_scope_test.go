@@ -137,3 +137,55 @@ func TestGroupWorkspaceHTTPRoutesBodyScopeAndPreservesActor(t *testing.T) {
 		t.Fatalf("request=%v closes=%d", err, closed)
 	}
 }
+
+func TestRequestScopeMemoizesPersonalRuntimeAndInvalidatesOnCloseOrDetach(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rpc := grpc.NewServer()
+	t.Cleanup(rpc.Stop)
+	api.Register(rpc, conversationRPCFunc(func(_ context.Context, _ *api.Request) (*api.Response, error) {
+		return &api.Response{Data: json.RawMessage(`{}`)}, nil
+	}))
+	go func() { _ = rpc.Serve(listener) }()
+
+	var runtimeResolves, principalResolves int
+	s, err := New(Config{ResolveRuntime: func(context.Context, iam.Principal) (RuntimeAccess, error) {
+		runtimeResolves++
+		return RuntimeAccess{RuntimeEndpoint: RuntimeEndpoint{BaseURL: "http://" + listener.Addr().String(), Generation: 3}}, nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := s.AgentConversations(func(context.Context, string) (iam.Principal, error) {
+		principalResolves++
+		return memberPrincipal(), nil
+	})
+
+	scopedCtx, closeScope := WithRequestScope(t.Context())
+	for range 5 {
+		if _, err := client.CallAgentConversation(scopedCtx, "user-1", api.Request{Operation: "get", WorkspaceID: "workspace-1", ConversationID: "conv-1"}); err != nil {
+			t.Fatalf("scoped CallAgentConversation: %v", err)
+		}
+	}
+	if runtimeResolves != 1 || principalResolves != 1 {
+		t.Fatalf("expected 1 runtime and 1 principal resolve within request scope, got runtime=%d principal=%d", runtimeResolves, principalResolves)
+	}
+
+	detachedCtx := WithoutRequestScope(scopedCtx)
+	if _, err := client.CallAgentConversation(detachedCtx, "user-1", api.Request{Operation: "get", WorkspaceID: "workspace-1", ConversationID: "conv-1"}); err != nil {
+		t.Fatalf("detached CallAgentConversation: %v", err)
+	}
+	if runtimeResolves != 2 || principalResolves != 2 {
+		t.Fatalf("expected detached background context to re-resolve live authority, got runtime=%d principal=%d", runtimeResolves, principalResolves)
+	}
+
+	closeScope()
+	if _, err := client.CallAgentConversation(scopedCtx, "user-1", api.Request{Operation: "get", WorkspaceID: "workspace-1", ConversationID: "conv-1"}); err != nil {
+		t.Fatalf("post-close CallAgentConversation: %v", err)
+	}
+	if runtimeResolves != 3 || principalResolves != 3 {
+		t.Fatalf("expected closed request scope to re-resolve live authority, got runtime=%d principal=%d", runtimeResolves, principalResolves)
+	}
+}

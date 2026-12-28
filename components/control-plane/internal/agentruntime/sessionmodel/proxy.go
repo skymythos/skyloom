@@ -22,7 +22,12 @@ func (p Proxy) Open(ctx context.Context, workspaceID, conversationID, turnID str
 	if err != nil {
 		return agentbotv1.Model{}, nil, err
 	}
-	leaseToken, proxyURL, err := p.ModelProxy.MintLease(managed.ModelLeaseSpec{
+	lane := "session"
+	if strings.HasSuffix(turnID, ":smart-approval") {
+		lane = "smart-approval"
+	}
+	slotKey := workspaceID + "\x00" + conversationID + "\x00" + lane + "\x00" + validated.Protocol
+	leaseToken, proxyURL, revokeGrant, err := p.ModelProxy.OpenSessionLease(slotKey, managed.ModelLeaseSpec{
 		RunKey:   workspaceID + ":" + conversationID + ":" + turnID,
 		Protocol: validated.Protocol,
 		BaseURL:  validated.BaseURL,
@@ -32,7 +37,7 @@ func (p Proxy) Open(ctx context.Context, workspaceID, conversationID, turnID str
 		return agentbotv1.Model{}, nil, err
 	}
 	revoke := func() {
-		p.ModelProxy.RevokeLease(leaseToken)
+		_ = revokeGrant()
 	}
 	stop := context.AfterFunc(ctx, revoke)
 	validated.BaseURL = llmgateway.RuntimeBaseURL(proxyURL, runnerv1.ModelProtocol(validated.Protocol))

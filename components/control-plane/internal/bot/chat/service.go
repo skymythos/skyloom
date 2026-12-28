@@ -98,6 +98,7 @@ func New(repository Repository) (*Service, error) {
 // atomically records the Conversation (if needed), message, Turn, Job and its
 // first event, so a caller can safely retry with the same idempotency key.
 func (s *Service) StartTurn(ctx context.Context, request StartTurnRequest) (Acceptance, error) {
+	defer invalidateAdmissionReadScope(ctx)
 	request.WorkspaceID = strings.TrimSpace(request.WorkspaceID)
 	request.UserID = strings.TrimSpace(request.UserID)
 	request.ConversationID = strings.TrimSpace(request.ConversationID)
@@ -249,6 +250,17 @@ func (s *Service) FindAcceptance(ctx context.Context, userID, workspaceID, idemp
 	return accepted, nil
 }
 
+type conversationStateReader interface {
+	GetConversationState(context.Context, string, string, string) (ConversationDetail, error)
+}
+
+func readRepositoryConversationState(ctx context.Context, repo Repository, userID, workspaceID, conversationID string) (ConversationDetail, error) {
+	if reader, ok := repo.(conversationStateReader); ok {
+		return reader.GetConversationState(ctx, userID, workspaceID, conversationID)
+	}
+	return repo.GetConversation(ctx, userID, workspaceID, conversationID)
+}
+
 func (s *Service) GetConversation(ctx context.Context, userID, workspaceID, conversationID string) (ConversationDetail, error) {
 	userID, workspaceID, conversationID = strings.TrimSpace(userID), strings.TrimSpace(workspaceID), strings.TrimSpace(conversationID)
 	if userID == "" || workspaceID == "" || conversationID == "" {
@@ -258,7 +270,26 @@ func (s *Service) GetConversation(ctx context.Context, userID, workspaceID, conv
 	if err != nil {
 		return ConversationDetail{}, err
 	}
-	return withMessageContent(detail), nil
+	result := withMessageContent(detail)
+	storeAdmissionState(ctx, userID, workspaceID, conversationID, result)
+	return result, nil
+}
+
+func (s *Service) GetConversationState(ctx context.Context, userID, workspaceID, conversationID string) (ConversationDetail, error) {
+	userID, workspaceID, conversationID = strings.TrimSpace(userID), strings.TrimSpace(workspaceID), strings.TrimSpace(conversationID)
+	if userID == "" || workspaceID == "" || conversationID == "" {
+		return ConversationDetail{}, ErrInvalid
+	}
+	if cached, ok := lookupAdmissionState(ctx, userID, workspaceID, conversationID); ok {
+		return cached, nil
+	}
+	detail, err := readRepositoryConversationState(ctx, s.repository, userID, workspaceID, conversationID)
+	if err != nil {
+		return ConversationDetail{}, err
+	}
+	result := withMessageContent(detail)
+	storeAdmissionState(ctx, userID, workspaceID, conversationID, result)
+	return result, nil
 }
 
 func (s *Service) GetConversationBinding(ctx context.Context, userID, conversationID string) (Conversation, error) {
@@ -266,7 +297,14 @@ func (s *Service) GetConversationBinding(ctx context.Context, userID, conversati
 	if userID == "" || conversationID == "" {
 		return Conversation{}, ErrInvalid
 	}
-	return s.repository.GetConversationBinding(ctx, userID, conversationID)
+	if cached, ok := lookupAdmissionBinding(ctx, userID, conversationID); ok {
+		return cached, nil
+	}
+	binding, err := s.repository.GetConversationBinding(ctx, userID, conversationID)
+	if err == nil {
+		storeAdmissionBinding(ctx, userID, conversationID, binding)
+	}
+	return binding, err
 }
 
 func (s *Service) RenameConversation(ctx context.Context, userID, workspaceID, conversationID, value string) (Conversation, error) {

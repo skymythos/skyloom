@@ -291,3 +291,147 @@ func TestModelProxyDeduplicatesTrailingV1Prefix(t *testing.T) {
 		t.Fatalf("expected /v1/messages, got status=%d path=%q", resp.StatusCode, gotPath)
 	}
 }
+
+func TestModelProxySessionLeaseReusesChannelBlocksIdleAndSupportsQueuedOverlap(t *testing.T) {
+	t.Parallel()
+
+	var mu sync.Mutex
+	var gotAuth string
+	var inTok, outTok int
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		gotAuth = r.Header.Get("Authorization")
+		curIn, curOut := inTok, outTok
+		mu.Unlock()
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprintf(w, "data: {\"type\":\"response.completed\",\"response\":{\"usage\":{\"input_tokens\":%d,\"output_tokens\":%d}}}\n\n", curIn, curOut)
+	}))
+	defer upstream.Close()
+
+	now := time.Unix(1700000000, 0).UTC()
+	var proxy *managed.ModelProxy
+	proxySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxy.ServeHTTP(w, r)
+	}))
+	defer proxySrv.Close()
+
+	proxy = managed.NewModelProxy(managed.ModelProxyConfig{
+		InternalBaseURL: proxySrv.URL,
+		DefaultTTL:      5 * time.Minute,
+		Now:             func() time.Time { return now },
+	})
+
+	callProxy := func(url, token string) int {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url+"/v1/responses", strings.NewReader(`{}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+
+	slotKey := "ws-1\x00conv-1\x00session\x00openai-responses"
+	tok1, base1, revoke1, err := proxy.OpenSessionLease(slotKey, managed.ModelLeaseSpec{
+		RunKey:   "ws-1:conv-1:turn-1",
+		Protocol: "openai-responses",
+		BaseURL:  upstream.URL,
+		APIKey:   "sk-turn-1",
+	})
+	if err != nil {
+		t.Fatalf("OpenSessionLease turn-1: %v", err)
+	}
+
+	mu.Lock()
+	inTok, outTok = 100, 25
+	mu.Unlock()
+	if status := callProxy(base1, tok1); status != http.StatusOK {
+		t.Fatalf("expected 200 during active turn-1, got %d", status)
+	}
+	mu.Lock()
+	if gotAuth != "Bearer sk-turn-1" {
+		mu.Unlock()
+		t.Fatalf("expected turn-1 upstream key, got %q", gotAuth)
+	}
+	mu.Unlock()
+
+	usage1 := revoke1()
+	if usage1.InputTokens != 100 || usage1.OutputTokens != 25 {
+		t.Fatalf("unexpected turn-1 usage: %+v", usage1)
+	}
+
+	if status := callProxy(base1, tok1); status != http.StatusUnauthorized {
+		t.Fatalf("expected 401 when session slot is idle between turns, got %d", status)
+	}
+
+	tok2, base2, revoke2, err := proxy.OpenSessionLease(slotKey, managed.ModelLeaseSpec{
+		RunKey:   "ws-1:conv-1:turn-2",
+		Protocol: "openai-responses",
+		BaseURL:  upstream.URL,
+		APIKey:   "sk-turn-2",
+	})
+	if err != nil {
+		t.Fatalf("OpenSessionLease turn-2: %v", err)
+	}
+	if tok2 != tok1 || base2 != base1 {
+		t.Fatalf("expected stable slot across turns, got (%q, %q) vs (%q, %q)", tok2, base2, tok1, base1)
+	}
+
+	tok3, base3, revoke3, err := proxy.OpenSessionLease(slotKey, managed.ModelLeaseSpec{
+		RunKey:   "ws-1:conv-1:turn-3",
+		Protocol: "openai-responses",
+		BaseURL:  upstream.URL,
+		APIKey:   "sk-turn-3",
+	})
+	if err != nil {
+		t.Fatalf("OpenSessionLease queued turn-3: %v", err)
+	}
+	if tok3 != tok1 || base3 != base1 {
+		t.Fatalf("expected stable slot for queued turn-3, got (%q, %q)", tok3, base3)
+	}
+
+	mu.Lock()
+	inTok, outTok = 200, 40
+	mu.Unlock()
+	if status := callProxy(base2, tok2); status != http.StatusOK {
+		t.Fatalf("expected 200 while turn-2 active, got %d", status)
+	}
+	mu.Lock()
+	if gotAuth != "Bearer sk-turn-2" {
+		mu.Unlock()
+		t.Fatalf("expected active head grant sk-turn-2, got %q", gotAuth)
+	}
+	mu.Unlock()
+
+	usage2 := revoke2()
+	if usage2.InputTokens != 200 || usage2.OutputTokens != 40 {
+		t.Fatalf("unexpected turn-2 usage: %+v", usage2)
+	}
+
+	mu.Lock()
+	inTok, outTok = 300, 60
+	mu.Unlock()
+	if status := callProxy(base3, tok3); status != http.StatusOK {
+		t.Fatalf("expected 200 after handoff to queued turn-3, got %d", status)
+	}
+	mu.Lock()
+	if gotAuth != "Bearer sk-turn-3" {
+		mu.Unlock()
+		t.Fatalf("expected handoff grant sk-turn-3, got %q", gotAuth)
+	}
+	mu.Unlock()
+
+	usage3 := revoke3()
+	if usage3.InputTokens != 300 || usage3.OutputTokens != 60 {
+		t.Fatalf("unexpected turn-3 usage: %+v", usage3)
+	}
+	if status := callProxy(base3, tok3); status != http.StatusUnauthorized {
+		t.Fatalf("expected 401 after all queued grants revoked, got %d", status)
+	}
+}

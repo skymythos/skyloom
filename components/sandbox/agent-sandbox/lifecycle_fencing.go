@@ -236,6 +236,7 @@ func (a *Adapter) RetireRuntime(ctx context.Context, handle sandbox.Handle) erro
 	if err := a.patch(ctx, resourcePath, map[string]any{"metadata": map[string]string{"resourceVersion": resource.Metadata.ResourceVersion}, "spec": map[string]any{"operatingMode": "Suspended"}}); err != nil {
 		return fmt.Errorf("suspend Agent Sandbox for runtime retirement: %w", err)
 	}
+	clearPublishedWorkspaceSource(a, handle.Properties["sandbox"])
 	return a.pollRuntimeRetirement(ctx, resource.Metadata.UID, handle)
 }
 
@@ -329,6 +330,7 @@ func (a *Adapter) Start(ctx context.Context, handle sandbox.Handle) error {
 	if err := a.removeTerminalDevelopmentPod(ctx, handle); err != nil {
 		return err
 	}
+	clearPublishedWorkspaceSource(a, handle.Properties["sandbox"])
 	patch := map[string]any{"spec": map[string]any{"operatingMode": "Running"}}
 	if a.supportsMemoryCheckpoint {
 		patch["metadata"] = map[string]any{"annotations": map[string]any{checkpointFenceKey: nil, checkpointMetadataKey: nil}}

@@ -27,7 +27,7 @@ func (s *Server) startPending(ctx context.Context, q api.Request) (api.Acceptanc
 	if s.ctx.Err() != nil {
 		return api.Acceptance{}, ErrConflict
 	}
-	detail, err := s.store.Detail(ctx, q.WorkspaceID, q.ConversationID)
+	detail, err := s.store.StateDetail(ctx, q.WorkspaceID, q.ConversationID)
 	if err != nil {
 		return api.Acceptance{}, err
 	}

@@ -108,3 +108,11 @@ func (s *Server) claimStep(request native.RunRequest, capacityAware, admit bool)
 	}
 	return s.store.Start
 }
+
+func (s *Server) queryConversationListPage(ctx context.Context, q api.Request) (any, error) {
+	var query api.ConversationListQuery
+	if json.Unmarshal(q.Value, &query) != nil {
+		return nil, ErrInvalid
+	}
+	return s.store.ListPage(ctx, q.WorkspaceID, query)
+}

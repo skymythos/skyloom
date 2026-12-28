@@ -419,6 +419,8 @@ func (a *Application) CancelTurn(ctx context.Context, principal identity.Princip
 }
 
 func (a *Application) SubmitTurn(ctx context.Context, principal identity.Principal, request SubmitTurnRequest) (Acceptance, error) {
+	ctx, closeScope := withSubmitTurnScopes(ctx)
+	defer closeScope()
 	fromIM := IsIMChannelTurn(ctx) || (request.bypassSandboxWake && request.FromIMChannel)
 	request.FromIMChannel = fromIM
 	if fromIM {
@@ -524,15 +526,12 @@ func (a *Application) SubmitTurn(ctx context.Context, principal identity.Princip
 		request.DesignSession = &authorized
 	}
 	var selection AgentSessionSelection
-	var environmentGeneration uint64
+	var environmentGeneration, boundEnvironmentGeneration uint64
 	var boundModelRef *ModelRef
 	var boundModelProtocol runnerv1.ModelProtocol
 	var sessionModelProtocol modelconfig.ModelProtocol
-	var boundEnvironmentGeneration uint64
-	var boundConversation Conversation
+	var boundConversation, priorTurns, retrySource = Conversation{}, ([]Turn)(nil), (*Turn)(nil)
 	var boundDetail ConversationDetail
-	var priorTurns []Turn
-	var retrySource *Turn
 	retrySourceIndex := -1
 	frozenPersonalModel := request.activePersonalModel
 	if request.ConversationID != "" {
@@ -569,7 +568,7 @@ func (a *Application) SubmitTurn(ctx context.Context, principal identity.Princip
 				return Acceptance{}, ErrConflict
 			}
 		}
-		detail, detailErr := a.turns.GetConversation(ctx, principal.SubjectID, request.WorkspaceID, request.ConversationID)
+		detail, detailErr := a.turns.GetConversationState(ctx, principal.SubjectID, request.WorkspaceID, request.ConversationID)
 		if detailErr != nil {
 			return Acceptance{}, detailErr
 		}
@@ -684,7 +683,7 @@ func (a *Application) SubmitTurn(ctx context.Context, principal identity.Princip
 			return Acceptance{}, err
 		}
 	}
-	if err := a.requireConversationRepositoriesReady(ctx, principal, request); err != nil {
+	if err := a.requireConversationRepositoriesReady(ctx, principal, request, boundConversation); err != nil {
 		return Acceptance{}, err
 	}
 	createConversation := request.ConversationID == ""

@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/SkyMythos-ai/fusion-harness/components/sandbox/agent-sandbox/internal/kuberest"
@@ -99,6 +100,8 @@ type Adapter struct {
 	persistentWorkspaceStorageClassName string
 	supportsMemoryCheckpoint            bool
 	checkpointExpectedMetadata          *sandbox.CheckpointMetadata
+	publishedSourcesMu                  sync.Mutex
+	publishedSources                    map[string]struct{}
 }
 
 var _ sandbox.Provider = (*Adapter)(nil)

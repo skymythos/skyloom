@@ -125,7 +125,7 @@ func TestLocalConversationGrantSurvivesRPCDisconnectAndClosesOnTerminal(t *testi
 						t.Error("CLI lease was not replaced with trusted preparation")
 					}
 					data = api.Acceptance{Turn: api.Turn{ID: "turn-1"}}
-				case "get":
+				case "get", api.OperationConversationState:
 					state := "running"
 					if terminal.Load() {
 						state = "succeeded"
@@ -221,7 +221,7 @@ func TestLocalConversationGrantClosesWhenAcceptResponseLostAndGetUnavailable(t *
 			once.Do(func() { close(absent) })
 			return &api.Response{Error: "not_found"}, nil
 		}
-		if q.Operation == "get" {
+		if q.Operation == "get" || q.Operation == api.OperationConversationState {
 			getCalls.Add(1)
 		}
 		return nil, status.Error(codes.Unavailable, "runner response unavailable")
@@ -386,5 +386,93 @@ func BenchmarkCallAgentConversation(b *testing.B) {
 		if _, err := client.CallAgentConversation(ctx, "user-1", req); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func TestConversationMonitorPrefersConversationStateAndFallsBackToLegacyGet(t *testing.T) {
+	for _, legacy := range []bool{false, true} {
+		name := "modern_state"
+		if legacy {
+			name = "legacy_get_fallback"
+		}
+		t.Run(name, func(t *testing.T) {
+			listener, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			rpc := grpc.NewServer()
+			defer rpc.Stop()
+			var stateCalls, getCalls atomic.Int32
+			var terminal atomic.Bool
+			api.Register(rpc, conversationRPCFunc(func(_ context.Context, q *api.Request) (*api.Response, error) {
+				switch q.Operation {
+				case "accept":
+					b, _ := json.Marshal(api.Acceptance{Turn: api.Turn{ID: "turn-1"}})
+					return &api.Response{Data: b}, nil
+				case api.OperationConversationState:
+					if stateCalls.Add(1) >= 2 && !legacy {
+						terminal.Store(true)
+					}
+					if legacy {
+						return &api.Response{Error: "invalid"}, nil
+					}
+					status := "running"
+					if terminal.Load() {
+						status = "succeeded"
+					}
+					b, _ := json.Marshal(api.Detail{Turns: []api.Turn{{ID: "turn-1", Status: status, Revision: 2}}})
+					return &api.Response{Data: b}, nil
+				case "get":
+					if getCalls.Add(1) >= 2 {
+						terminal.Store(true)
+					}
+					status := "running"
+					if terminal.Load() {
+						status = "succeeded"
+					}
+					b, _ := json.Marshal(api.Detail{Turns: []api.Turn{{ID: "turn-1", Status: status, Revision: 2}}})
+					return &api.Response{Data: b}, nil
+				default:
+					t.Errorf("unexpected operation %s", q.Operation)
+					return &api.Response{Error: "invalid"}, nil
+				}
+			}))
+			go func() { _ = rpc.Serve(listener) }()
+			closed := make(chan struct{})
+			service, err := New(Config{
+				ResolveRuntime: func(context.Context, iam.Principal) (RuntimeAccess, error) {
+					return RuntimeAccess{RuntimeEndpoint: RuntimeEndpoint{BaseURL: "http://" + listener.Addr().String(), Generation: 7}}, nil
+				},
+				AgentSessionModels: agentModelBridgeFunc(func(_ context.Context, _, _, _ string, model native.Model) (native.Model, func(), error) {
+					return model, func() { close(closed) }, nil
+				}),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = service.Close() })
+			client := service.AgentConversations(func(context.Context, string) (iam.Principal, error) { return memberPrincipal(), nil })
+			req := api.Request{
+				Operation:   "accept",
+				WorkspaceID: "workspace-1",
+				Accept:      &api.Accept{},
+				Native:      &native.RunRequest{WorkspaceID: "workspace-1", ConversationID: "conversation-1", TurnID: "turn-1"},
+			}
+			if _, err := client.CallAgentConversation(t.Context(), "user-1", req); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-closed:
+			case <-time.After(5 * time.Second):
+				t.Fatal("monitor did not release grant on terminal state")
+			}
+			if legacy {
+				if stateCalls.Load() != 1 || getCalls.Load() < 2 {
+					t.Fatalf("legacy fallback counts: state=%d get=%d", stateCalls.Load(), getCalls.Load())
+				}
+			} else if stateCalls.Load() < 2 || getCalls.Load() != 0 {
+				t.Fatalf("modern monitor counts: state=%d get=%d", stateCalls.Load(), getCalls.Load())
+			}
+		})
 	}
 }

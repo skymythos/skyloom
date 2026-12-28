@@ -48,7 +48,7 @@ func (e *MemberExecutionEngine) memberProjectContext(ctx context.Context, reques
 	if err != nil || projectID == "" {
 		return "", err
 	}
-	detail, err := e.conversations.Detail(ctx, request.WorkspaceID, request.ConversationID)
+	detail, err := e.conversations.StateDetail(ctx, request.WorkspaceID, request.ConversationID)
 	if err != nil {
 		return "", err
 	}

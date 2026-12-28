@@ -173,7 +173,7 @@ func (a *Application) validateFailedWakeRetryConsistency(ctx context.Context, pr
 	if rec.IsNewConversation {
 		return nil
 	}
-	detail, err := a.turns.GetConversation(ctx, principal.SubjectID, request.WorkspaceID, rec.ConversationID)
+	detail, err := a.turns.GetConversationState(ctx, principal.SubjectID, request.WorkspaceID, rec.ConversationID)
 	if err == nil && hasLaterRealActivity(detail, rec.CreatedAt) {
 		return ErrConflict
 	}

@@ -21,7 +21,6 @@ import {
 import { sourceMessageId } from "../../lib/chat-source-location";
 import {
   buildConversationStreamItems,
-  filterDeliveredTimelineMessages,
 } from "../../lib/chat-stream-items";
 import type { ExecutionEnvironment } from "../../lib/execution-environment";
 import { listChatQuestions } from "../../lib/http-api";
@@ -34,7 +33,6 @@ import { platformAssistantTurnMember } from "../../lib/platform-assistant-employ
 import { collectProjectA2uiThreadIds } from "../../lib/project-main-a2ui";
 import {
   isProjectThreadAgentMessage,
-  projectThreadAttention,
 } from "../../lib/project-thread-attention";
 import type {
   ChatActionProposal,
@@ -50,9 +48,10 @@ import {
   buildTurnReplyOwner,
   collectAssistantToolTurnIds,
   collectContinuedMessageIds,
-  collectRawExecutionDetailTurnIds,
   collectRenderedACPTurnIds,
   collectSupersededTurnIds,
+  createTimelineEventIndexer,
+  filterDeliveredMessagesWithIndex,
   type TimelineTurnMember,
 } from "./workspace-chat-timeline-projections";
 
@@ -151,33 +150,52 @@ export function useWorkspaceChatTimeline({
     () => mainA2uiVisible ? collectProjectA2uiThreadIds(mainWorkbenchThreads ?? [], mainProjectDispatches.data ?? []) : new Set<string>(),
     [mainA2uiVisible, mainWorkbenchThreads, mainProjectDispatches.data],
   );
-  const attention = useMemo(
-    () => projectThreadAttention(conversationData?.messages ?? [], conversationData?.turns ?? [], conversationData?.events ?? []),
-    [conversationData?.messages, conversationData?.turns, conversationData?.events],
+  const eventIndexer = useMemo(() => createTimelineEventIndexer(), [executionDetailSource, historyWindowKey]);
+  const eventIndex = useMemo(
+    () => eventIndexer(conversationData?.messages ?? [], conversationData?.turns ?? [], conversationData?.events ?? []),
+    [eventIndexer, conversationData?.messages, conversationData?.turns, conversationData?.events],
   );
-  const messages = useMemo(() => filterDeliveredTimelineMessages({
-    projectMainSelected,
-    messages: attention.messages,
-    turns: conversationData?.turns,
-    events: conversationData?.events,
-  }), [projectMainSelected, attention.messages, conversationData?.turns, conversationData?.events]);
+  const attention = useMemo(
+    () => ({
+      messages: eventIndex.attentionMessages,
+      events: eventIndex.attentionEvents,
+      turns: eventIndex.attentionTurns,
+      internalTurns: eventIndex.internalTurns,
+      persistedNativeSequences: eventIndex.persistedNativeSequences,
+    }),
+    [eventIndex.attentionMessages, eventIndex.attentionEvents, eventIndex.attentionTurns, eventIndex.internalTurns, eventIndex.persistedNativeSequences],
+  );
+  const messages = useMemo(
+    () => filterDeliveredMessagesWithIndex(
+      projectMainSelected,
+      attention.messages,
+      conversationData?.turns,
+      eventIndex.startedTurnIds,
+      eventIndex.queuedAcceptedMessages,
+    ),
+    [projectMainSelected, attention.messages, conversationData?.turns, eventIndex.startedTurnIds, eventIndex.queuedAcceptedMessages],
+  );
   const turnForMessage = useMemo(
     () => new Map((conversationData?.turns ?? []).filter((turn) => turn.messageId).map((turn) => [turn.messageId!, turn.id])),
     [conversationData?.turns],
   );
-  const questionTurnIds = useMemo(() => assistantQuestionTurnIds(conversationData?.events), [conversationData?.events]);
+  const questionTurnIds = useMemo(
+    () => (isAgentSession ? emptyTurnIdSet : assistantQuestionTurnIds(conversationData?.events)),
+    [isAgentSession, conversationData?.events],
+  );
   const settledQuestionResponseTurnIds = useMemo(
-    () => assistantSettledQuestionResponseTurnIds(conversationData?.events),
-    [conversationData?.events],
+    () => (isAgentSession ? emptyTurnIdSet : assistantSettledQuestionResponseTurnIds(conversationData?.events)),
+    [isAgentSession, conversationData?.events],
   );
   // 主 Agent 的 ACP 正文保留单一锚点；成员 ACP 是可展开的过程，具名最终回执是正文权威。
   const displayMessages = useMemo(
     () => buildDisplayMessages({
-      conversationData,
+      conversationData: isAgentSession ? undefined : conversationData,
       messages,
       isAgentSession,
       questionTurnIds,
       settledQuestionResponseTurnIds,
+      precomputedStreamedTurnIds: eventIndex.streamedTurnIds,
       turnForMessage,
       assistantPageContext,
       t,
@@ -185,7 +203,7 @@ export function useWorkspaceChatTimeline({
       project,
       pendingA2uiThreadIds,
     }),
-    [conversationData?.events, conversationData?.messages, conversationData?.turns, messages, isAgentSession, questionTurnIds, settledQuestionResponseTurnIds, turnForMessage, assistantPageContext?.view.operation, assistantPageContext?.view.type, t, projectMainSelected, project, pendingA2uiThreadIds],
+    [isAgentSession, conversationData, messages, questionTurnIds, settledQuestionResponseTurnIds, eventIndex.streamedTurnIds, turnForMessage, assistantPageContext?.view.operation, assistantPageContext?.view.type, t, projectMainSelected, project, pendingA2uiThreadIds],
   );
 
   const sourceTargetId = searchParams.get("thread") || conversationId;
@@ -277,8 +295,8 @@ export function useWorkspaceChatTimeline({
   }, [structuredQuestions, executionDetailSource, setQuestionDrafts]);
 
   const questionAnchors = useMemo(
-    () => buildQuestionAnchors(structuredQuestions, conversationData?.events, emptyQuestionAnchors),
-    [structuredQuestions, conversationData?.events],
+    () => buildQuestionAnchors(structuredQuestions, undefined, emptyQuestionAnchors, eventIndex.questionParentTurns),
+    [structuredQuestions, eventIndex.questionParentTurns],
   );
 
   // 正式助手消息已有正文时，ACP 仅保留过程与本轮操作，不再回退到同一份 turn.text。
@@ -302,10 +320,7 @@ export function useWorkspaceChatTimeline({
   // 事件由网络解码和不可变Query更新发布；派生缓存仅属于当前身份/会话/历史窗口。
   const acpProjector = useMemo(() => createACPTimelineProjector({ immutableEvents: true }), [executionDetailSource, historyWindowKey]);
   const fullACPProjector = useMemo(() => createACPTimelineProjector({ immutableEvents: true }), [executionDetailSource, historyWindowKey]);
-  const publicRawEvents = useMemo(
-    () => (conversationData?.events ?? []).filter((event) => !attention.internalTurns.has(event.turnId)),
-    [conversationData?.events, attention.internalTurns],
-  );
+  const publicRawEvents = eventIndex.publicRawEvents;
   const runningTurnForLiveJobs = hasDormantRunningTurn
     ? undefined
     : (conversationData?.turns ?? []).find((turn) => turn.status === "running");
@@ -318,7 +333,7 @@ export function useWorkspaceChatTimeline({
   });
   const liveLocalJobs = isCompanionEnvironment && runningTurnForLiveJobs ? (activeTurnJobs.data?.jobs ?? []) : [];
   const needFullACPProjection = hasExecutionDetailSelection || chatDetailMode === "verbose";
-  const rawExecutionDetailTurnIds = useMemo(() => collectRawExecutionDetailTurnIds(publicRawEvents), [publicRawEvents]);
+  const rawExecutionDetailTurnIds = eventIndex.rawExecutionDetailTurnIds;
   const baseACPProjectionByTurn = useMemo(
     () => new Map(acpProjector(attention.events, questionAnchors, t).map((projection) => [projection.turnId, projection])),
     [acpProjector, attention.events, questionAnchors, t],
@@ -340,6 +355,7 @@ export function useWorkspaceChatTimeline({
     [needFullACPProjection, baseFullACPProjectionByTurn, liveLocalJobs, acpProjectionByTurn],
   );
   const acpTurnByID = useMemo(() => new Map((conversationData?.turns ?? []).map((turn) => [turn.id, turn])), [conversationData?.turns]);
+  const assistantEvents = isAgentSession ? undefined : conversationData?.events;
   const streamItems = useMemo(() => buildConversationStreamItems({
     isAgentSession,
     displayMessages,
@@ -352,7 +368,7 @@ export function useWorkspaceChatTimeline({
     assistantToolTurnIds,
     questionAnchors,
     questionTurnIds,
-    events: conversationData?.events,
+    events: assistantEvents,
     proposals,
     labels: {
       agentExecutionFailed: t("chat.workspaceChatPage.agentExecutionFailed"),
@@ -360,7 +376,7 @@ export function useWorkspaceChatTimeline({
       agentIsProcessing: t("chat.workspaceChatPage.agentIsProcessing"),
       agentAskedAQuestion: t("chat.workspaceChatPage.agentAskedAQuestion"),
     },
-  }), [attention.internalTurns, attention.persistedNativeSequences, proposals, acpProjectionByTurn, acpTurnByID, assistantToolTurnIds, displayMessages, isAgentSession, turnForMessage, questionAnchors, questionTurnIds, conversationData?.events, memberNameByTurn, t]);
+  }), [attention.internalTurns, attention.persistedNativeSequences, proposals, acpProjectionByTurn, acpTurnByID, assistantToolTurnIds, displayMessages, isAgentSession, turnForMessage, questionAnchors, questionTurnIds, assistantEvents, memberNameByTurn, t]);
 
   const renderedACPTurnIds = useMemo(
     () => collectRenderedACPTurnIds({

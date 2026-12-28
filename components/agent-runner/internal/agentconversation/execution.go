@@ -380,7 +380,7 @@ func (s *Store) Recover(ctx context.Context) error {
 			return err
 		}
 	}
-	return s.ExportJournal(ctx)
+	return s.exportLegacyJournalIfNeeded(ctx)
 }
 func (s *Store) FailInterrupted(ctx context.Context, ws, conv, id string) error {
 	return s.failDirectOrInterrupted(ctx, ws, conv, id, "agent_server_interrupted", "开发机执行已中断；历史和文件已保留，请发送新消息继续。")

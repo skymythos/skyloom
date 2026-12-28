@@ -99,6 +99,7 @@ func (a *Adapter) UpgradeDevelopmentRuntime(ctx context.Context, handle sandbox.
 	// Controller 写入停止状态也会推进 resourceVersion，journal 中的版本不能阻止恢复。
 	// 身份、停止状态、Pod 退出和源镜像已重新校验；用本次读取版本执行 CAS，
 	// 例如 journal=17、当前=18 时允许提交，读取后再次变化仍由 Kubernetes 拒绝。
+	clearPublishedWorkspaceSource(a, handle.Properties["sandbox"])
 	patch := map[string]any{"metadata": map[string]any{"resourceVersion": resource.Metadata.ResourceVersion, "annotations": map[string]any{runtimeImageFenceKey: a.developmentRuntimeFence(toImage), checkpointFenceKey: nil, checkpointMetadataKey: nil}}, "spec": map[string]any{"podTemplate": map[string]any{"spec": map[string]any{"containers": containers, "initContainers": initContainers}}}}
 	patchErr := a.patch(ctx, path, patch)
 	return a.readbackRuntimeProjection(ctx, path, handle, resource.Metadata.UID, from, toImage, patchErr)

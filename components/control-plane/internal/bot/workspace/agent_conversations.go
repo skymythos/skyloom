@@ -81,7 +81,7 @@ func (c *AgentConversationClient) CallAgentConversation(ctx context.Context, use
 	if c == nil || c.service == nil || c.ResolvePrincipal == nil {
 		return empty, ErrUnavailable
 	}
-	principal, err := c.ResolvePrincipal(ctx, user)
+	principal, err := resolveScopedPrincipal(ctx, user, c.ResolvePrincipal)
 	if err != nil || principal.SubjectID != user || (q.Operation != "learning.pending" && q.Operation != api.OperationObservabilityPending && q.Operation != "collaboration.pending" && q.Operation != "locate" && q.Operation != "members.get" && q.Operation != "proposal.get" && !principal.CanAccessWorkspace(q.WorkspaceID)) {
 		return empty, ErrForbidden
 	}
@@ -138,8 +138,11 @@ func (c *AgentConversationClient) CallAgentConversation(ctx context.Context, use
 			md.Set("authorization", "Bearer "+access.BearerToken)
 		}
 		reply, callErr := api.Call(metadata.NewOutgoingContext(ctx, md), conn, request)
-		if callErr != nil && shouldEvictGRPCConn(conn, callErr) {
-			pool.Evict(target.Host)
+		if callErr != nil {
+			invalidateRequestScopeRuntime(ctx, c.service, principal.SubjectID)
+			if shouldEvictGRPCConn(conn, callErr) {
+				pool.Evict(target.Host)
+			}
 		}
 		return reply, callErr
 	}
@@ -281,7 +284,7 @@ func (c *AgentConversationClient) CallAgentConversation(ctx context.Context, use
 	monitor := &conversationTurnMonitor{client: c, owner: user,
 		workspaceID: request.WorkspaceID, conversationID: request.ConversationID, turnID: request.TurnID, actionMode: request.ActionMode,
 		call: call, lifetime: lifetime, closeGrants: closeGrants, confirmActive: confirmActive}
-	go monitor.run(context.WithoutCancel(ctx), closeTransport)
+	go monitor.run(WithoutRequestScope(context.WithoutCancel(ctx)), closeTransport)
 	if callErr != nil || invalidSuccess {
 		return empty, ErrUnavailable
 	}

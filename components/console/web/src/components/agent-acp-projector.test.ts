@@ -2,8 +2,18 @@ import { describe, expect, it } from "vitest";
 import type { Translator } from "../lib/i18n";
 import type { ChatConversationEvent } from "../lib/types";
 import { createACPTimelineProjector, projectACPTimeline } from "./agent-acp-projector";
+import { acpStreamedTurnIds } from "./agent-acp-timeline";
 import { orderedACPQuestions } from "./agent-acp-question-anchors";
 import type { ACPQuestionAnchor } from "./agent-acp-frames";
+import { filterDeliveredTimelineMessages } from "../lib/chat-stream-items";
+import { projectThreadAttention } from "../lib/project-thread-attention";
+import {
+  buildQuestionAnchors,
+  collectRawExecutionDetailTurnIds,
+  createTimelineEventIndexer,
+  filterDeliveredMessagesWithIndex,
+} from "../features/workspace-chat/workspace-chat-timeline-projections";
+import type { ChatConversationMessage, ChatConversationTurn } from "../lib/types";
 
 function event(cursor: number, kind: string, extra: Record<string, unknown> = {}, turnId = "turn-1"): ChatConversationEvent {
   return { cursor, sequence: cursor, turnId, type: "agent.acp", occurredAt: "2026-01-01T00:00:00Z", data: { kind, ...extra } };
@@ -194,4 +204,73 @@ it("回合收到 turn.canceled 或 turn.failed 后将未完结运行中工具收
     ["tool-done", "completed"],
     ["tool-run", "failed"],
   ]);
+});
+
+describe("时间线事件增量索引器", () => {
+  it("流式追加仅扫描新增尾部事件，且与全量投影完全等价并在压缩替换后自动重建", () => {
+    const messages: ChatConversationMessage[] = [
+      { id: "m-1", conversationId: "c-1", role: "user", text: "q1", turnId: "turn-1", createdAt: "2026-01-01T00:00:00Z", deliveredAt: "2026-01-01T00:00:00Z" },
+      { id: "m-1-reply", conversationId: "c-1", role: "assistant", text: "a1", turnId: "turn-1", nativeSequence: 100, createdAt: "2026-01-01T00:00:01Z" },
+      { id: "m-coord", conversationId: "c-1", role: "system", action: "project_thread_coordination", text: "internal", turnId: "turn-internal", createdAt: "2026-01-01T00:00:02Z" },
+      { id: "m-live", conversationId: "c-1", role: "user", text: "q2", turnId: "turn-live", createdAt: "2026-01-01T00:00:03Z" },
+      { id: "m-queued", conversationId: "c-1", role: "user", text: "q3", turnId: "turn-queued", createdAt: "2026-01-01T00:00:04Z" },
+    ];
+    const turns: ChatConversationTurn[] = [
+      { id: "turn-1", conversationId: "c-1", workspaceId: "ws-1", userId: "u-1", messageId: "m-1", personalMemorySnapshotId: "s", personalMemorySnapshotSha256: "h", requestSha256: "r", status: "succeeded", revision: 2, nextEventSequence: 101, createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:01Z" },
+      { id: "turn-internal", conversationId: "c-1", workspaceId: "ws-1", userId: "u-1", messageId: "m-coord", personalMemorySnapshotId: "s", personalMemorySnapshotSha256: "h", requestSha256: "r", status: "succeeded", revision: 2, nextEventSequence: 3, createdAt: "2026-01-01T00:00:02Z", updatedAt: "2026-01-01T00:00:02Z" },
+      { id: "turn-live", conversationId: "c-1", workspaceId: "ws-1", userId: "u-1", messageId: "m-live", personalMemorySnapshotId: "s", personalMemorySnapshotSha256: "h", requestSha256: "r", status: "running", revision: 2, nextEventSequence: 2, createdAt: "2026-01-01T00:00:03Z", updatedAt: "2026-01-01T00:00:03Z" },
+      { id: "turn-queued", conversationId: "c-1", workspaceId: "ws-1", userId: "u-1", messageId: "m-queued", personalMemorySnapshotId: "s", personalMemorySnapshotSha256: "h", requestSha256: "r", status: "queued", revision: 1, nextEventSequence: 1, createdAt: "2026-01-01T00:00:04Z", updatedAt: "2026-01-01T00:00:04Z" },
+    ];
+    let historicalTypeReads = 0;
+    const historical: ChatConversationEvent[] = Array.from({ length: 500 }, (_, idx) => {
+      const raw: ChatConversationEvent = {
+        cursor: idx + 1,
+        sequence: idx + 1,
+        turnId: idx % 10 === 0 ? "turn-internal" : "turn-1",
+        type: "agent.acp",
+        occurredAt: "2026-01-01T00:00:00Z",
+        data: { kind: idx % 5 === 0 ? "thought" : "message", sequence: idx + 1, text: "hist" },
+      };
+      return {
+        ...raw,
+        get type() {
+          historicalTypeReads++;
+          return "agent.acp" as const;
+        },
+      };
+    });
+
+    const indexer = createTimelineEventIndexer();
+    const first = indexer(messages, turns, historical);
+    expect(historicalTypeReads).toBeGreaterThan(0);
+
+    historicalTypeReads = 0;
+    const liveEvents: ChatConversationEvent[] = [
+      ...historical,
+      { cursor: 501, sequence: 1, turnId: "turn-live", type: "agent.acp", occurredAt: "2026-01-01T00:00:03Z", data: { kind: "thought", sequence: 1, text: "thinking" } },
+      { cursor: 502, sequence: 2, turnId: "turn-live", type: "agent.acp", occurredAt: "2026-01-01T00:00:03Z", data: { kind: "message", sequence: 2, text: "hello" } },
+      { cursor: 503, sequence: 3, turnId: "turn-live", type: "question.updated", occurredAt: "2026-01-01T00:00:03Z", data: { id: "q-1" } },
+    ];
+    const next = indexer(messages, turns, liveEvents);
+    expect(historicalTypeReads).toBe(0);
+    expect(next.attentionMessages).toBe(first.attentionMessages);
+
+    const expectedAttention = projectThreadAttention(messages, turns, liveEvents);
+    expect(next.attentionEvents).toEqual(expectedAttention.events);
+    expect(next.publicRawEvents).toEqual(liveEvents.filter(e => !expectedAttention.internalTurns.has(e.turnId)));
+    expect(next.rawExecutionDetailTurnIds).toEqual(collectRawExecutionDetailTurnIds(next.publicRawEvents));
+    expect(next.streamedTurnIds).toEqual(acpStreamedTurnIds(liveEvents));
+    expect(
+      filterDeliveredMessagesWithIndex(false, next.attentionMessages, turns, next.startedTurnIds, next.queuedAcceptedMessages),
+    ).toEqual(
+      filterDeliveredTimelineMessages({ projectMainSelected: false, messages: expectedAttention.messages, turns, events: liveEvents }),
+    );
+    const questions = [{ id: "q-1", turnId: "fallback", createdAt: "2026-01-01T00:00:03Z", state: "pending" }] as never[];
+    expect(buildQuestionAnchors(questions, undefined, [], next.questionParentTurns)).toEqual(buildQuestionAnchors(questions, liveEvents, []));
+
+    const compacted = [liveEvents[500]!, liveEvents[501]!];
+    const rebuilt = indexer(messages, turns, compacted);
+    expect(rebuilt.attentionEvents).toEqual(projectThreadAttention(messages, turns, compacted).events);
+    expect(rebuilt.streamedTurnIds).toEqual(acpStreamedTurnIds(compacted));
+  });
 });

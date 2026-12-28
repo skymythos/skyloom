@@ -332,12 +332,9 @@ func (s *Server) Call(ctx context.Context, q *api.Request) (*api.Response, error
 	case "list":
 		data, err = s.store.List(ctx, q.WorkspaceID)
 	case api.OperationConversationListPage:
-		var query api.ConversationListQuery
-		if json.Unmarshal(q.Value, &query) != nil {
-			err = ErrInvalid
-		} else {
-			data, err = s.store.ListPage(ctx, q.WorkspaceID, query)
-		}
+		data, err = s.queryConversationListPage(ctx, *q)
+	case api.OperationConversationState:
+		data, err = stripStateTurnFiles(s.store.StateDetail(ctx, q.WorkspaceID, q.ConversationID))
 	case "get":
 		data, err = s.store.Detail(ctx, q.WorkspaceID, q.ConversationID)
 	case api.OperationDetailPage:
@@ -534,7 +531,7 @@ func (s *Server) runContext(ctx context.Context, request native.RunRequest) {
 			trace.finish(finishCtx)
 			finishCancel()
 		}
-		_ = s.store.ExportJournal(background)
+		_ = s.store.exportLegacyJournalIfNeeded(background)
 		s.mu.Lock()
 		delete(s.running, request.TurnID)
 		delete(s.activeRequests, request.TurnID)
@@ -706,7 +703,7 @@ func (s *Server) interruptRequest(ctx context.Context, request native.RunRequest
 }
 
 func (s *Server) prepareClaimedRequest(ctx context.Context, request native.RunRequest) (native.RunRequest, error) {
-	detail, err := s.store.Detail(ctx, request.WorkspaceID, request.ConversationID)
+	detail, err := s.store.StateDetail(ctx, request.WorkspaceID, request.ConversationID)
 	if err != nil {
 		return request, err
 	}

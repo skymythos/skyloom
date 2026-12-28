@@ -78,7 +78,7 @@ func (s *Server) completePersonalChat(ctx context.Context, q api.Request) (map[s
 		return nil, err
 	}
 	if turn.Status != "running" {
-		return map[string]bool{"applied": false}, s.store.ExportJournal(ctx)
+		return map[string]bool{"applied": false}, s.store.exportLegacyJournalIfNeeded(ctx)
 	}
 	frame := native.Event{Kind: "completed", Text: result.Reply, Sequence: 1}
 	if result.Failed {
@@ -87,7 +87,7 @@ func (s *Server) completePersonalChat(ctx context.Context, q api.Request) (map[s
 	if err = s.store.AppendNative(ctx, q.WorkspaceID, q.ConversationID, q.TurnID, frame); err != nil {
 		return nil, err
 	}
-	return map[string]bool{"applied": true}, s.store.ExportJournal(ctx)
+	return map[string]bool{"applied": true}, s.store.exportLegacyJournalIfNeeded(ctx)
 }
 
 func (s *Server) personalChatExecution(ctx context.Context, q api.Request) (api.Turn, error) {

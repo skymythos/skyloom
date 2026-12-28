@@ -1,12 +1,20 @@
 package agentconversation
 
 import (
+	"context"
 	"errors"
 	"os"
 	"strings"
 
 	"github.com/SkyMythos-ai/fusion-harness/components/agent-runner/internal/safepurge"
 )
+
+func (s *Store) exportLegacyJournalIfNeeded(ctx context.Context) error {
+	if s != nil && s.journalHandle != nil {
+		return nil
+	}
+	return s.ExportJournal(ctx)
+}
 
 // cleanupJournalProjections 仅在持有 journalMu 时清理崩溃遗留的受管临时投影。
 // 临时投影可由权威事件重建；非数字命名、目录和符号链接全部保留。

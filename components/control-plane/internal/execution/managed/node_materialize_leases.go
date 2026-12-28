@@ -8,6 +8,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/e2bclient"
 )
@@ -211,4 +212,64 @@ func isPlaceholderAuthValue(val string) bool {
 		return strings.HasPrefix(strings.TrimSpace(trimmed[7:]), "fph_")
 	}
 	return false
+}
+
+func (p *ModelProxy) OpenSessionLease(slotKey string, spec ModelLeaseSpec) (string, string, func() ModelUsage, error) {
+	if slotKey == "" {
+		return "", "", nil, fmt.Errorf("%w: session slot key is required", ErrInvalidSpec)
+	}
+	now := p.now().UTC()
+	grant, err := p.newGrant(spec, now)
+	if err != nil {
+		return "", "", nil, err
+	}
+	p.mu.Lock()
+	p.sweepExpiredLocked(now)
+	token := p.slotTokens[slotKey]
+	if token == "" {
+		if len(p.slotTokens) >= maxIdleSessionSlots {
+			for k, tok := range p.slotTokens {
+				if len(p.grants[tok]) == 0 {
+					delete(p.slotTokens, k)
+				}
+			}
+		}
+		tok, tokErr := newLeaseToken()
+		if tokErr != nil {
+			p.mu.Unlock()
+			return "", "", nil, tokErr
+		}
+		token = tok
+		p.slotTokens[slotKey] = token
+	}
+	grant.token = token
+	p.grants[token] = append(p.grants[token], grant)
+	p.mu.Unlock()
+	var once sync.Once
+	var usage ModelUsage
+	return token, p.leaseURL(token), func() ModelUsage {
+		once.Do(func() { usage = p.revokeSessionGrant(token, grant) })
+		return usage
+	}, nil
+}
+
+func (p *ModelProxy) revokeSessionGrant(token string, target *modelLease) ModelUsage {
+	if p == nil || target == nil {
+		return ModelUsage{}
+	}
+	p.mu.Lock()
+	list := p.grants[token]
+	kept := list[:0]
+	for _, g := range list {
+		if g != target {
+			kept = append(kept, g)
+		}
+	}
+	if len(kept) == 0 {
+		delete(p.grants, token)
+	} else {
+		p.grants[token] = kept
+	}
+	p.mu.Unlock()
+	return target.usage()
 }

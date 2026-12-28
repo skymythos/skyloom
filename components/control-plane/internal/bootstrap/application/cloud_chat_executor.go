@@ -93,8 +93,11 @@ func (e *managedCloudChatExecutor) ExecuteCloudTurn(
 	if _, err := e.runtime.orch.SubmitRun(ctx, spec); err != nil {
 		return workspaceagent.CloudTurnResult{}, fmt.Errorf("submit cloud chat turn run: %w", err)
 	}
+	secrets := managed.CollectChatLiveSecrets(req.Prepared, spec)
 	done := make(chan struct{})
-	go safego.Run("application.forward_cloud_chat_events", func() { forwardCloudChatLiveEvents(ctx, liveCh, req.OnEvent, done) })
+	go safego.Run("application.forward_cloud_chat_events", func() {
+		forwardCloudChatLiveEvents(ctx, liveCh, req.OnEvent, secrets, done)
+	})
 	defer func() {
 		detach()
 		<-done
@@ -255,26 +258,16 @@ func composeCloudTurnPrompt(req workspaceagent.CloudTurnRequest) string {
 	return strings.Join(parts, "\n\n")
 }
 
-func forwardCloudChatLiveEvents(
-	ctx context.Context,
-	ch <-chan managed.LiveEvent,
-	emit func(context.Context, workspaceagent.EventType, json.RawMessage),
-	done chan<- struct{},
-) {
+func forwardCloudChatLiveEvents(ctx context.Context, ch <-chan managed.LiveEvent, emit func(context.Context, workspaceagent.EventType, json.RawMessage), secrets []string, done chan<- struct{}) {
 	defer close(done)
-	for ev := range ch {
-		if ev.Kind == "run.terminal" || emit == nil || len(ev.Payload) == 0 {
-			continue
+	if emit == nil {
+		for range ch {
 		}
-		data, err := json.Marshal(map[string]any{
-			"kind":    ev.Kind,
-			"stream":  ev.Stream,
-			"payload": string(ev.Payload),
-		})
-		if err == nil {
-			emit(ctx, workspaceagent.EventToolActivity, data)
-		}
+		return
 	}
+	managed.ForwardChatLiveEvents(ctx, ch, secrets, func(evCtx context.Context, kind string, data json.RawMessage) {
+		emit(evCtx, workspaceagent.EventType(kind), data)
+	})
 }
 
 func extractCloudTurnReply(rec managed.RunRecord) string {

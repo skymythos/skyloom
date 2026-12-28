@@ -10,6 +10,14 @@ import (
 	source "github.com/SkyMythos-ai/fusion-harness/contracts/workspace/source/v1"
 )
 
+type sourcePublishedTrackerKey struct{}
+
+func markSourcePublishedInContext(ctx context.Context) {
+	if flag, ok := ctx.Value(sourcePublishedTrackerKey{}).(*bool); ok && flag != nil {
+		*flag = true
+	}
+}
+
 func (a *Adapter) publishVolumeFailure(ctx context.Context, record source.Record, podUID string, cause error) error {
 	reason := cause.Error()
 	if reason != "source_unsupported" && reason != "source_mismatch" {
@@ -40,6 +48,7 @@ func (a *Adapter) publishWorkspaceSource(ctx context.Context, record source.Reco
 	}
 	postErr := a.post(ctx, a.coreResourcePath("configmaps"), object)
 	if postErr == nil {
+		markSourcePublishedInContext(ctx)
 		return nil
 	}
 	var observed struct {
@@ -53,6 +62,7 @@ func (a *Adapter) publishWorkspaceSource(ctx context.Context, record source.Reco
 	if !a.sourceResultOwned(observed.Metadata, name, record.Binding) || !observed.Immutable || !reflect.DeepEqual(observed.Data, map[string]string{source.ProviderDataKey: string(value)}) {
 		return fmt.Errorf("source_mismatch")
 	}
+	markSourcePublishedInContext(ctx)
 	return nil
 }
 

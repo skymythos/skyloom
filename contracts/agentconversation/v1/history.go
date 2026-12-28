@@ -4,6 +4,7 @@ import native "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
 
 const OperationDetailPage = "get.page"
 const OperationEventHistory = "events.page"
+const OperationConversationState = "conversation.state"
 
 // MessageCursor 定位同一会话内的稳定消息排序；下一页严格读取比它更旧的消息。
 type MessageCursor struct {

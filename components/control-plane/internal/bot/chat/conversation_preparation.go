@@ -34,6 +34,8 @@ type ConversationPreparationResource struct {
 
 // GetConversationPreparation 只读取调用者拥有的 Agent Session；读取故障返回错误，不伪装为空列表。
 func (a *Application) GetConversationPreparation(ctx context.Context, principal iam.Principal, ws, conv string) (ConversationPreparation, error) {
+	ctx, closeScope := conversationworkspace.WithRequestScope(ctx)
+	defer closeScope()
 	conversation, err := a.preparationConversation(ctx, principal, ws, conv)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) || isTransientWakeHandoffError(err) {
@@ -137,17 +139,20 @@ func (a *Application) preparationConversation(ctx context.Context, principal iam
 	if a == nil || a.turns == nil || principal.SubjectID == "" || !principal.CanAccessWorkspace(ws) {
 		return Conversation{}, ErrForbidden
 	}
-	if strings.TrimSpace(conv) == "" {
+	if strings.TrimSpace(ws) == "" || strings.TrimSpace(conv) == "" {
 		return Conversation{}, ErrInvalid
 	}
-	detail, err := a.turns.GetConversation(ctx, principal.SubjectID, ws, conv)
+	binding, err := a.turns.GetConversationBinding(ctx, principal.SubjectID, conv)
 	if err != nil {
 		return Conversation{}, err
 	}
-	if detail.Conversation.Type != ConversationTypeAgentSession {
+	if binding.WorkspaceID != ws {
+		return Conversation{}, ErrNotFound
+	}
+	if binding.Type != ConversationTypeAgentSession {
 		return Conversation{}, ErrCapabilityUnavailable
 	}
-	return detail.Conversation, nil
+	return binding, nil
 }
 
 func (a *Application) checkPreparationWorkspace(ctx context.Context, principal iam.Principal, conversation Conversation) error {
@@ -444,21 +449,11 @@ func safePreparationRepositoryURL(raw string) string {
 }
 
 // 同一权威状态检查必需仓库；旧无绑定会话无需依赖 clone 队列。
-func (a *Application) requireConversationRepositoriesReady(ctx context.Context, principal iam.Principal, request SubmitTurnRequest) error {
+func (a *Application) requireConversationRepositoriesReady(ctx context.Context, principal iam.Principal, request SubmitTurnRequest, bound ...Conversation) error {
 	if request.ConversationType != ConversationTypeAgentSession {
 		return nil
 	}
-	var resources []ConversationPreparationResource
-	var err error
-	if request.ConversationID != "" {
-		detail, loadErr := a.turns.GetConversation(ctx, principal.SubjectID, request.WorkspaceID, request.ConversationID)
-		if loadErr != nil {
-			return loadErr
-		}
-		resources, err = a.conversationRepositoryPreparation(ctx, principal, detail.Conversation)
-	} else if request.ProjectID != "" {
-		resources, err = a.projectRepositoryPreparation(ctx, principal, Conversation{WorkspaceID: request.WorkspaceID, ProjectID: request.ProjectID})
-	}
+	resources, err := a.requiredRepositoryPreparationResources(ctx, principal, request, bound...)
 	if err != nil {
 		return err
 	}
@@ -468,4 +463,24 @@ func (a *Application) requireConversationRepositoriesReady(ctx context.Context, 
 		}
 	}
 	return nil
+}
+
+func (a *Application) requiredRepositoryPreparationResources(ctx context.Context, principal iam.Principal, request SubmitTurnRequest, bound ...Conversation) ([]ConversationPreparationResource, error) {
+	if request.ConversationID == "" {
+		if request.ProjectID == "" {
+			return nil, nil
+		}
+		return a.projectRepositoryPreparation(ctx, principal, Conversation{WorkspaceID: request.WorkspaceID, ProjectID: request.ProjectID})
+	}
+	if len(bound) > 0 && bound[0].ID == request.ConversationID {
+		return a.conversationRepositoryPreparation(ctx, principal, bound[0])
+	}
+	binding, err := a.turns.GetConversationBinding(ctx, principal.SubjectID, request.ConversationID)
+	if err != nil {
+		return nil, err
+	}
+	if binding.WorkspaceID != request.WorkspaceID {
+		return nil, ErrNotFound
+	}
+	return a.conversationRepositoryPreparation(ctx, principal, binding)
 }

@@ -111,6 +111,7 @@ func (a *Adapter) Bind(ctx context.Context, handle sandbox.Handle, publicTaskID,
 	if err := a.validateHandle(handle); err != nil {
 		return err
 	}
+	clearPublishedWorkspaceSource(a, handle.Properties["sandbox"])
 	if strings.TrimSpace(publicTaskID) == "" || strings.TrimSpace(workspaceID) == "" {
 		return errors.New("public task ID and workspace ID are required")
 	}
@@ -129,6 +130,7 @@ func (a *Adapter) Stop(ctx context.Context, handle sandbox.Handle) error {
 	if err := a.validatePersonalLifecycle(ctx, handle); err != nil {
 		return err
 	}
+	clearPublishedWorkspaceSource(a, handle.Properties["sandbox"])
 	return a.patch(ctx, a.sandboxResourcePath(handle.Properties["sandbox"]), map[string]any{"spec": map[string]any{"operatingMode": "Suspended"}})
 }
 
@@ -140,6 +142,7 @@ func (a *Adapter) Delete(ctx context.Context, handle sandbox.Handle) error {
 	if err := a.validateHandle(handle); err != nil {
 		return err
 	}
+	clearPublishedWorkspaceSource(a, handle.Properties["sandbox"])
 	if err := a.validatePersonalLifecycle(ctx, handle); err != nil {
 		return err
 	}
@@ -230,6 +233,7 @@ func (a *Adapter) Get(ctx context.Context, handle sandbox.Handle) (sandbox.Statu
 		return sandbox.Status{}, fmt.Errorf("get Agent Sandbox: %w", err)
 	}
 	if resource.Spec.OperatingMode == "Suspended" {
+		clearPublishedWorkspaceSource(a, handle.Properties["sandbox"])
 		return sandbox.Status{Phase: sandbox.PhasePending, Ready: false, ReasonCode: "suspended"}, nil
 	}
 	_ = a.reconcileWorkspaceSource(ctx, handle, resource)

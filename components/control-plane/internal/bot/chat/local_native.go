@@ -64,7 +64,7 @@ func (w *Worker) authorizeLocalLarkCLIPrincipal(ctx context.Context, principal i
 }
 
 func (w *Worker) authorizeLocalLarkCLITurn(ctx context.Context, principal iam.Principal, turn Turn) error {
-	detail, err := w.config.Repository.GetConversation(ctx, principal.SubjectID, turn.WorkspaceID, turn.ConversationID)
+	detail, err := readRepositoryConversationState(ctx, w.config.Repository, principal.SubjectID, turn.WorkspaceID, turn.ConversationID)
 	if err != nil {
 		return ErrForbidden
 	}
@@ -408,7 +408,7 @@ func (w *Worker) LocalCapabilities(ctx context.Context, principal iam.Principal,
 		if e != nil || principalAuthorizationFingerprint(current) != principalAuthorizationFingerprint(principal) || !current.CanAccessWorkspace(run.WorkspaceID) {
 			return nil, ErrForbidden
 		}
-		detail, e := w.config.Repository.GetConversation(callCtx, principal.SubjectID, run.WorkspaceID, run.ConversationID)
+		detail, e := readRepositoryConversationState(callCtx, w.config.Repository, principal.SubjectID, run.WorkspaceID, run.ConversationID)
 		if e != nil {
 			return nil, e
 		}

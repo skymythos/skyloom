@@ -6,10 +6,101 @@ import (
 	"encoding/json"
 	"io"
 	"net/url"
+	"sync"
 
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
 )
+
+type requestScopeKey struct{}
+
+type runtimeCacheKey struct {
+	service *Service
+	userID  string
+}
+
+type requestScope struct {
+	mu         sync.Mutex
+	closed     bool
+	principals map[string]iam.Principal
+	runtimes   map[runtimeCacheKey]RuntimeEndpoint
+}
+
+func WithRequestScope(ctx context.Context) (context.Context, func()) {
+	if existing := activeRequestScope(ctx); existing != nil {
+		return ctx, func() {}
+	}
+	scope := &requestScope{
+		principals: make(map[string]iam.Principal),
+		runtimes:   make(map[runtimeCacheKey]RuntimeEndpoint),
+	}
+	closeFn := func() {
+		scope.mu.Lock()
+		scope.closed = true
+		clear(scope.principals)
+		clear(scope.runtimes)
+		scope.mu.Unlock()
+	}
+	return context.WithValue(ctx, requestScopeKey{}, scope), closeFn
+}
+
+func WithoutRequestScope(ctx context.Context) context.Context {
+	if ctx.Value(requestScopeKey{}) == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, requestScopeKey{}, (*requestScope)(nil))
+}
+
+func activeRequestScope(ctx context.Context) *requestScope {
+	if ctx == nil {
+		return nil
+	}
+	scope, _ := ctx.Value(requestScopeKey{}).(*requestScope)
+	if scope == nil {
+		return nil
+	}
+	scope.mu.Lock()
+	closed := scope.closed
+	scope.mu.Unlock()
+	if closed {
+		return nil
+	}
+	return scope
+}
+
+func resolveScopedPrincipal(ctx context.Context, user string, resolve func(context.Context, string) (iam.Principal, error)) (iam.Principal, error) {
+	scope := activeRequestScope(ctx)
+	if scope != nil {
+		scope.mu.Lock()
+		cached, ok := scope.principals[user]
+		scope.mu.Unlock()
+		if ok {
+			return cached, nil
+		}
+	}
+	principal, err := resolve(ctx, user)
+	if err != nil {
+		return iam.Principal{}, err
+	}
+	if scope != nil && principal.SubjectID == user {
+		scope.mu.Lock()
+		if !scope.closed {
+			scope.principals[user] = principal
+		}
+		scope.mu.Unlock()
+	}
+	return principal, nil
+}
+
+func invalidateRequestScopeRuntime(ctx context.Context, s *Service, userID string) {
+	scope := activeRequestScope(ctx)
+	if scope == nil || s == nil || userID == "" {
+		return
+	}
+	scope.mu.Lock()
+	delete(scope.runtimes, runtimeCacheKey{service: s, userID: userID})
+	scope.mu.Unlock()
+}
 
 // SetConversationRuntimeResolver binds the group router after application assembly.
 func (s *Service) SetConversationRuntimeResolver(resolve ConversationRuntimeResolver) error {
@@ -35,7 +126,25 @@ func (s *Service) scopedRuntime(ctx context.Context, p iam.Principal, q api.Requ
 			return access, err
 		}
 	}
-	return s.resolveRuntime(ctx, p)
+	scope := activeRequestScope(ctx)
+	key := runtimeCacheKey{service: s, userID: p.SubjectID}
+	if scope != nil && p.SubjectID != "" {
+		scope.mu.Lock()
+		cached, ok := scope.runtimes[key]
+		scope.mu.Unlock()
+		if ok {
+			return RuntimeAccess{RuntimeEndpoint: cached}, nil
+		}
+	}
+	access, err := s.resolveRuntime(ctx, p)
+	if err == nil && scope != nil && p.SubjectID != "" && access.Close == nil && access.GroupID == "" {
+		scope.mu.Lock()
+		if !scope.closed {
+			scope.runtimes[key] = access.RuntimeEndpoint
+		}
+		scope.mu.Unlock()
+	}
+	return access, err
 }
 
 func runtimeRequestScope(q api.Request) api.Request {

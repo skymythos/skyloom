@@ -36,6 +36,7 @@ func (a *Adapter) Hibernate(ctx context.Context, handle sandbox.Handle) error {
 	if !a.supportsMemoryCheckpoint {
 		return a.Stop(ctx, handle)
 	}
+	clearPublishedWorkspaceSource(a, handle.Properties["sandbox"])
 	if err := a.validatePersonalLifecycle(ctx, handle); err != nil {
 		return err
 	}
@@ -92,6 +93,7 @@ func (a *Adapter) Wake(ctx context.Context, handle sandbox.Handle) error {
 	if err := a.verifyCheckpointFence(resource); err != nil {
 		return err
 	}
+	clearPublishedWorkspaceSource(a, handle.Properties["sandbox"])
 	return a.patch(ctx, resourcePath, map[string]any{"spec": map[string]any{"operatingMode": "Running"}})
 }
 

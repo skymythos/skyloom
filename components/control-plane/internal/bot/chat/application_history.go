@@ -77,6 +77,8 @@ func (a *Application) GetConversationEventHistory(ctx context.Context, principal
 // user-initiated collaboration launch. It never locks a model, records a
 // message, creates a Turn, or starts an Agent process.
 func (a *Application) PrepareConversation(ctx context.Context, principal identity.Principal, request PrepareConversationRequest) (ConversationDetail, error) {
+	ctx, closeScope := withSubmitTurnScopes(ctx)
+	defer closeScope()
 	if err := a.validatePrepareConversationRequest(principal, &request); err != nil {
 		return ConversationDetail{}, err
 	}
@@ -85,7 +87,7 @@ func (a *Application) PrepareConversation(ctx context.Context, principal identit
 	}
 	digest := sha256.Sum256([]byte(principal.SubjectID + "\x00" + request.WorkspaceID + "\x00" + request.IdempotencyKey))
 	conversationID := "chat-prepared-" + hex.EncodeToString(digest[:16])
-	existing, existingErr := a.turns.GetConversation(ctx, principal.SubjectID, request.WorkspaceID, conversationID)
+	existing, existingErr := a.turns.GetConversationState(ctx, principal.SubjectID, request.WorkspaceID, conversationID)
 	if existingErr == nil {
 		return a.replayPreparedConversation(ctx, principal, request, existing)
 	}

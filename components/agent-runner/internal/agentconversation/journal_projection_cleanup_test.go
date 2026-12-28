@@ -2,6 +2,7 @@ package agentconversation
 
 import (
 	"errors"
+	native "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
 	"os"
 	"path/filepath"
@@ -110,4 +111,50 @@ func TestJournalProjectionMatcherAndMissingRootFailClosed(t *testing.T) {
 		t.Fatal("missing root export acknowledged")
 	}
 	s.root = old
+}
+
+func TestUnifiedJournalSkipsPerTurnFullNDJSONExportWhilePreservingCrashRecovery(t *testing.T) {
+	t.Parallel()
+	root := canonicalTemp(t)
+	s, err := Open(root, "owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.journalHandle == nil {
+		_ = s.Close()
+		t.Fatal("expected unified session.journal to be enabled")
+	}
+	a := fixture("no-per-turn-ndjson")
+	if _, _, err := s.Accept(t.Context(), a, "accept-key"); err != nil {
+		_ = s.Close()
+		t.Fatal(err)
+	}
+	if err := s.Start(t.Context(), "workspace", a.Conversation.ID, a.Turn.ID); err != nil {
+		_ = s.Close()
+		t.Fatal(err)
+	}
+	if err := s.AppendNative(t.Context(), "workspace", a.Conversation.ID, a.Turn.ID, native.Event{Sequence: 1, Kind: "completed", Text: "fast"}); err != nil {
+		_ = s.Close()
+		t.Fatal(err)
+	}
+	if err := s.exportLegacyJournalIfNeeded(t.Context()); err != nil {
+		_ = s.Close()
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "events.ndjson")); !errors.Is(err, os.ErrNotExist) {
+		_ = s.Close()
+		t.Fatalf("expected events.ndjson not to be written per turn when session.journal is active, err=%v", err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(root, "owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = reopened.Close() }()
+	detail, err := reopened.Detail(t.Context(), "workspace", a.Conversation.ID)
+	if err != nil || len(detail.Messages) != 2 || detail.Messages[1].Text != "fast" {
+		t.Fatalf("reopened detail mismatch: %+v err=%v", detail, err)
+	}
 }

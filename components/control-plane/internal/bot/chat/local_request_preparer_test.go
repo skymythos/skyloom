@@ -12,6 +12,7 @@ import (
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	personalmemory "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/memory/personal"
 	modelconfig "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/model"
+	chattest "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/testsupport/chattest"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
 	modelv1 "github.com/SkyMythos-ai/fusion-harness/contracts/model/v1"
 )
@@ -141,7 +142,7 @@ func TestLocalRequestPreparerReadsContinuationFromTransport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(transport.requests) != 1 || transport.users[0] != "user-a" || transport.requests[0].Operation != "get" || transport.requests[0].WorkspaceID != "workspace-a" || transport.requests[0].ConversationID != "conversation-a" {
+	if len(transport.requests) != 1 || transport.users[0] != "user-a" || transport.requests[0].Operation != api.OperationConversationState || transport.requests[0].WorkspaceID != "workspace-a" || transport.requests[0].ConversationID != "conversation-a" {
 		t.Fatalf("history request=%+v users=%+v", transport.requests, transport.users)
 	}
 	if !strings.Contains(run.InitialContext, "historical answer") {
@@ -195,5 +196,168 @@ func TestLocalRequestPreparerIncludesSessionArtifactDirectoryRules(t *testing.T)
 		if !strings.Contains(run.Context, want) {
 			t.Errorf("prepared run.Context missing %q: %s", want, run.Context)
 		}
+	}
+}
+
+type fallbackPreparerTransport struct {
+	operations []string
+	detail     json.RawMessage
+}
+
+func (f *fallbackPreparerTransport) CallAgentConversation(_ context.Context, _ string, q api.Request) (api.Response, error) {
+	f.operations = append(f.operations, q.Operation)
+	if q.Operation == api.OperationConversationState {
+		return api.Response{Error: "invalid"}, nil
+	}
+	return api.Response{Data: f.detail}, nil
+}
+
+func TestLocalRequestPreparerFallsBackToLegacyGetWhenConversationStateInvalid(t *testing.T) {
+	detail := workspaceagent.ConversationDetail{
+		Conversation: workspaceagent.Conversation{ID: "conversation-a", WorkspaceID: "workspace-a"},
+		Messages:     []workspaceagent.Message{{ID: "previous", Role: "assistant", Text: "legacy runner answer"}},
+	}
+	raw, err := json.Marshal(detail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport := &fallbackPreparerTransport{detail: raw}
+	preparer, err := workspaceagent.NewLocalRequestPreparer(workspaceagent.LocalRequestPreparerConfig{
+		Principals:     workerPrincipalResolver{principal: iam.Principal{SubjectID: "user-a", WorkspaceIDs: []string{"workspace-a"}}},
+		Models:         workerModelResolver{model: modelconfig.FrozenModel{Protocol: modelconfig.ModelProtocolOpenAIResponses, Model: "model-a", Capabilities: modelv1.Capabilities{ContextWindowTokens: 4096}}},
+		PersonalMemory: workerSnapshotReader{snapshot: personalmemory.Snapshot{ID: "snapshot", SHA256: snapshotSHA256, Summary: "memory-a"}},
+		ActionModes:    &preparerActionModes{maximum: workspaceagent.ActionModeAutomatic},
+		Transport:      transport,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := preparer.Prepare(t.Context(), preparerAcceptRequest(false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(transport.operations) != 2 || transport.operations[0] != api.OperationConversationState || transport.operations[1] != "get" {
+		t.Fatalf("fallback operations=%+v", transport.operations)
+	}
+	if !strings.Contains(run.InitialContext, "legacy runner answer") {
+		t.Fatalf("fallback history missing: %q", run.InitialContext)
+	}
+}
+
+type admissionCountingRepository struct {
+	*chattest.MemoryRepository
+	preparer     *workspaceagent.LocalRequestPreparer
+	bindingReads int
+	stateReads   int
+	fullReads    int
+}
+
+func (r *admissionCountingRepository) GetConversationBinding(ctx context.Context, userID, conversationID string) (workspaceagent.Conversation, error) {
+	r.bindingReads++
+	return r.MemoryRepository.GetConversationBinding(ctx, userID, conversationID)
+}
+
+func (r *admissionCountingRepository) GetConversation(ctx context.Context, userID, workspaceID, conversationID string) (workspaceagent.ConversationDetail, error) {
+	r.fullReads++
+	return r.MemoryRepository.GetConversation(ctx, userID, workspaceID, conversationID)
+}
+
+func (r *admissionCountingRepository) GetConversationState(ctx context.Context, userID, workspaceID, conversationID string) (workspaceagent.ConversationDetail, error) {
+	r.stateReads++
+	detail, err := r.MemoryRepository.GetConversation(ctx, userID, workspaceID, conversationID)
+	detail.Events = nil
+	return detail, err
+}
+
+func (r *admissionCountingRepository) Accept(ctx context.Context, q workspaceagent.AcceptRequest) (workspaceagent.Acceptance, error) {
+	if !q.CreateConversation && r.preparer != nil {
+		if _, err := r.preparer.Prepare(ctx, q); err != nil {
+			return workspaceagent.Acceptance{}, err
+		}
+	}
+	return r.MemoryRepository.Accept(ctx, q)
+}
+
+func TestSubmitTurnAdmissionScopeCoalescesStateAndBindingReadsAndInvalidatesOnAccept(t *testing.T) {
+	base := chattest.NewMemoryRepository()
+	transport := &preparerTransport{response: api.Response{Error: "not_found"}}
+	preparer := newPreparerFixture(t, transport, &preparerActionModes{maximum: workspaceagent.ActionModeAutomatic})
+	counting := &admissionCountingRepository{MemoryRepository: base, preparer: preparer}
+	service, err := workspaceagent.New(counting)
+	if err != nil {
+		t.Fatal(err)
+	}
+	contexts, err := workspaceagent.NewContextAssembler(&fakePersonalMemoryService{snapshot: personalmemory.Snapshot{ID: "snapshot", SHA256: snapshotSHA256}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := workspaceagent.NewApplication(service, contexts, workerModelResolver{model: modelconfig.FrozenModel{Protocol: modelconfig.ModelProtocolOpenAIResponses, BaseURL: testModelLock.BaseURL, APIKey: "secret", Model: testModelLock.ModelID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	principal := iam.Principal{SubjectID: "user-a", WorkspaceIDs: []string{"workspace-a"}}
+	first, err := app.SubmitTurn(t.Context(), principal, workspaceagent.SubmitTurnRequest{
+		WorkspaceID: "workspace-a", Text: "first question", IdempotencyKey: "turn-1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	delivered := first.Message.CreatedAt
+	msg := base.Messages[first.Message.ID]
+	msg.DeliveredAt = &delivered
+	base.Messages[first.Message.ID] = msg
+	counting.bindingReads, counting.stateReads, counting.fullReads = 0, 0, 0
+
+	second, err := app.SubmitTurn(t.Context(), principal, workspaceagent.SubmitTurnRequest{
+		WorkspaceID:         "workspace-a",
+		ConversationID:      first.Conversation.ID,
+		Text:                "follow-up referencing first",
+		IdempotencyKey:      "turn-2",
+		ReferencedMessageID: first.Message.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Turn.ID == "" || counting.fullReads != 0 || counting.bindingReads != 1 || counting.stateReads != 1 || len(transport.requests) != 0 {
+		t.Fatalf("unexpected admission reads: binding=%d state=%d full=%d transport=%d", counting.bindingReads, counting.stateReads, counting.fullReads, len(transport.requests))
+	}
+	after, err := service.GetConversationState(t.Context(), "user-a", "workspace-a", first.Conversation.ID)
+	if err != nil || len(after.Turns) != 2 || counting.stateReads != 2 {
+		t.Fatalf("post-accept state read did not bypass invalidated scope: turns=%d stateReads=%d err=%v", len(after.Turns), counting.stateReads, err)
+	}
+}
+
+func TestGetConversationPreparationUsesBindingWithoutFullConversationRead(t *testing.T) {
+	base := chattest.NewMemoryRepository()
+	counting := &admissionCountingRepository{MemoryRepository: base}
+	service, err := workspaceagent.New(counting)
+	if err != nil {
+		t.Fatal(err)
+	}
+	contexts, err := workspaceagent.NewContextAssembler(&fakePersonalMemoryService{snapshot: personalmemory.Snapshot{ID: "snapshot", SHA256: snapshotSHA256}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := workspaceagent.NewApplication(service, contexts, workerModelResolver{model: modelconfig.FrozenModel{Protocol: modelconfig.ModelProtocolOpenAIResponses, BaseURL: testModelLock.BaseURL, APIKey: "secret", Model: testModelLock.ModelID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.SetConversationWorkspace(&fakeConversationWorkspace{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.SetAgentSessionResolver(workspaceagent.BuiltinAgentSessionResolver{}); err != nil {
+		t.Fatal(err)
+	}
+	principal := iam.Principal{SubjectID: "user-a", WorkspaceIDs: []string{"workspace-a"}}
+	first, err := app.SubmitTurn(t.Context(), principal, workspaceagent.SubmitTurnRequest{
+		WorkspaceID: "workspace-a", Text: "seed", IdempotencyKey: "seed-1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	counting.bindingReads, counting.stateReads, counting.fullReads = 0, 0, 0
+	prep, err := app.GetConversationPreparation(t.Context(), principal, "workspace-a", first.Conversation.ID)
+	if err != nil || prep.State != "ready" || counting.bindingReads != 1 || counting.fullReads != 0 || counting.stateReads != 0 {
+		t.Fatalf("GetConversationPreparation reads: state=%q binding=%d stateReads=%d full=%d err=%v", prep.State, counting.bindingReads, counting.stateReads, counting.fullReads, err)
 	}
 }

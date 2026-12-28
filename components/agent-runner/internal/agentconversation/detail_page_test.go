@@ -1,6 +1,7 @@
 package agentconversation
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	native "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
+	"google.golang.org/grpc/metadata"
 )
 
 func seedHistoryMessages(t *testing.T, s *Store, q api.Accept, count int) {
@@ -138,5 +140,73 @@ func TestEventHistoryUsesFixedSnapshotAndFilteredContinuation(t *testing.T) {
 	query.TurnIDs, query.ThroughCursor = nil, ^uint64(0)
 	if _, err = s.EventHistory(t.Context(), q.Conversation.WorkspaceID, q.Conversation.ID, query); !errors.Is(err, ErrConflict) {
 		t.Fatal(err)
+	}
+}
+
+func TestConversationStateOperationOmitsEventsAndSkillFileBlobsWhilePreservingDerivedState(t *testing.T) {
+	t.Parallel()
+	s := openTest(t)
+	q := fixture("state-op")
+	q.Turn.Instructions = &api.InstructionSnapshot{
+		Sources: []api.InstructionSource{{
+			Kind:    "system_skill",
+			ID:      "skill-heavy",
+			Name:    "Heavy Skill",
+			Version: "v1",
+			Content: "summary",
+			Enabled: true,
+			Files:   []api.InstructionFile{{Path: "SKILL.md", Content: []byte(strings.Repeat("S", 4096))}},
+		}},
+	}
+	if _, _, err := s.Accept(t.Context(), q, "state-op"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Start(t.Context(), q.Conversation.WorkspaceID, q.Conversation.ID, q.Turn.ID); err != nil {
+		t.Fatal(err)
+	}
+	for seq := uint64(1); seq <= 5; seq++ {
+		if err := s.AppendNative(t.Context(), q.Conversation.WorkspaceID, q.Conversation.ID, q.Turn.ID, native.Event{Sequence: seq, Kind: "message", Text: "chunk"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	server, err := NewServer(t.Context(), s, 7, localRunner{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(server.Close)
+	callCtx := metadata.NewIncomingContext(t.Context(), metadata.Pairs("x-fusion-user-id", "owner", "x-fusion-runtime-generation", "7"))
+	reply, err := server.Call(callCtx, &api.Request{Operation: api.OperationConversationState, WorkspaceID: q.Conversation.WorkspaceID, ConversationID: q.Conversation.ID})
+	if err != nil || reply.Error != "" {
+		t.Fatalf("conversation.state failed: %+v %v", reply, err)
+	}
+	var stateDetail api.Detail
+	if err = json.Unmarshal(reply.Data, &stateDetail); err != nil {
+		t.Fatal(err)
+	}
+	if len(stateDetail.Events) != 0 {
+		t.Fatalf("conversation.state unexpectedly returned %d events", len(stateDetail.Events))
+	}
+	if len(stateDetail.Turns) != 1 || stateDetail.Turns[0].Instructions == nil || len(stateDetail.Turns[0].Instructions.Sources) != 1 {
+		t.Fatalf("conversation.state lost turn instructions metadata: %+v", stateDetail.Turns)
+	}
+	if len(stateDetail.Turns[0].Instructions.Sources[0].Files) != 0 {
+		t.Fatalf("conversation.state leaked embedded instruction file blobs: %d", len(stateDetail.Turns[0].Instructions.Sources[0].Files))
+	}
+	fullDetail, err := s.Detail(t.Context(), q.Conversation.WorkspaceID, q.Conversation.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fullDetail.Events) < 6 {
+		t.Fatalf("full Detail lost events: %d", len(fullDetail.Events))
+	}
+	if len(fullDetail.Turns[0].Instructions.Sources[0].Files) != 1 {
+		t.Fatalf("full Detail lost persisted instruction file blobs: %+v", fullDetail.Turns[0].Instructions)
+	}
+	if stateDetail.Conversation.ExecutionState != fullDetail.Conversation.ExecutionState || stateDetail.Conversation.RunningTurnCount != fullDetail.Conversation.RunningTurnCount || len(stateDetail.Messages) != len(fullDetail.Messages) {
+		t.Fatalf("derived conversation state mismatch: state=%+v full=%+v", stateDetail.Conversation, fullDetail.Conversation)
+	}
+	prepared, err := server.prepareClaimedRequest(t.Context(), native.RunRequest{WorkspaceID: q.Conversation.WorkspaceID, ConversationID: q.Conversation.ID, TurnID: q.Turn.ID, ActionMode: "automatic"})
+	if err != nil || prepared.Prompt != q.Turn.Text {
+		t.Fatalf("prepareClaimedRequest failed: %+v %v", prepared, err)
 	}
 }

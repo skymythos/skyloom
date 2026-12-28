@@ -213,3 +213,81 @@ func scanHistoryMessage(row *sql.Rows) (historyMessage, error) {
 	item.message.Ordinal = item.cursor.Ordinal
 	return item, nil
 }
+
+func (s *Store) StateDetail(ctx context.Context, ws, id string) (api.Detail, error) {
+	questions, err := s.ListQuestions(ctx, ws, id)
+	if err != nil {
+		return api.Detail{}, err
+	}
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return api.Detail{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	out := api.Detail{Messages: []api.Message{}, Turns: []api.Turn{}, Events: []api.Event{}, Proposals: []json.RawMessage{}, Questions: questions}
+	if err = s.loadStateDetailTx(ctx, tx, ws, id, &out); err != nil {
+		return out, err
+	}
+	return out, tx.Commit()
+}
+
+func (s *Store) loadStateDetailTx(ctx context.Context, tx *sql.Tx, ws, id string, out *api.Detail) error {
+	var err error
+	if out.Conversation, err = s.conversation(ctx, tx, ws, id); err != nil {
+		return err
+	}
+	if out.Queue, err = readQueueState(ctx, tx, id); err != nil {
+		return err
+	}
+	if out.Messages, err = readConversationMessages(ctx, tx, id); err != nil {
+		return err
+	}
+	if err = readStateTurnsAndProposals(ctx, tx, id, out); err != nil {
+		return err
+	}
+	return s.projectStateDetailTx(ctx, tx, out)
+}
+
+func readStateTurnsAndProposals(ctx context.Context, tx *sql.Tx, id string, out *api.Detail) error {
+	if err := readHistoryDocuments(ctx, tx, `SELECT document FROM turns WHERE conversation=? ORDER BY ordinal,id`, []any{id}, &out.Turns); err != nil {
+		return err
+	}
+	if out.Turns == nil {
+		out.Turns = []api.Turn{}
+	}
+	if err := readHistoryDocuments(ctx, tx, `SELECT document FROM collaboration WHERE conversation=? AND kind='proposal' ORDER BY id`, []any{id}, &out.Proposals); err != nil {
+		return err
+	}
+	if out.Proposals == nil {
+		out.Proposals = []json.RawMessage{}
+	}
+	return nil
+}
+
+func (s *Store) projectStateDetailTx(ctx context.Context, tx *sql.Tx, out *api.Detail) error {
+	if err := applyLoadedDetailStatus(ctx, tx, out); err != nil {
+		return err
+	}
+	if err := projectLegacyMessageContent(out); err != nil {
+		return err
+	}
+	if err := projectLegacyLiveMessages(ctx, tx, out); err != nil {
+		return err
+	}
+	return s.projectMessageThreadReferences(ctx, tx, out)
+}
+
+func stripStateTurnFiles(detail api.Detail, err error) (api.Detail, error) {
+	if err != nil {
+		return detail, err
+	}
+	for i := range detail.Turns {
+		if detail.Turns[i].Instructions == nil {
+			continue
+		}
+		for j := range detail.Turns[i].Instructions.Sources {
+			detail.Turns[i].Instructions.Sources[j].Files = nil
+		}
+	}
+	return detail, nil
+}

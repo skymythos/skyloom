@@ -2,8 +2,14 @@ package managed
 
 import (
 	"context"
+	"encoding/json"
+	"sort"
+	"strings"
 	"sync"
 	"time"
+
+	native "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
+	acp "github.com/coder/acp-go-sdk"
 )
 
 const (
@@ -222,4 +228,204 @@ func (h *LiveHub) DropRun(workspaceID, runID string) {
 		}
 	}
 	delete(shard.runs, k)
+}
+
+type chatLiveToolSnapshot struct {
+	title  string
+	status string
+}
+
+type chatLiveActivityPayload struct {
+	Kind    string `json:"kind"`
+	Stream  string `json:"stream"`
+	Payload string `json:"payload"`
+}
+
+type chatLiveForwarder struct {
+	seq     uint64
+	secrets []string
+	tools   map[string]chatLiveToolSnapshot
+}
+
+func ForwardChatLiveEvents(
+	ctx context.Context,
+	ch <-chan LiveEvent,
+	secrets []string,
+	emit func(context.Context, string, json.RawMessage),
+) {
+	state := &chatLiveForwarder{secrets: secrets, tools: make(map[string]chatLiveToolSnapshot)}
+	for ev := range ch {
+		state.forwardOne(ctx, ev, emit)
+	}
+}
+
+func (f *chatLiveForwarder) forwardOne(ctx context.Context, ev LiveEvent, emit func(context.Context, string, json.RawMessage)) {
+	if ev.Kind == "run.terminal" || ev.Kind == "acp.prompt" || emit == nil || len(ev.Payload) == 0 {
+		return
+	}
+	if ev.Kind == "acp.frame" {
+		f.forwardACPFrame(ctx, ev, emit)
+		return
+	}
+	data, err := json.Marshal(chatLiveActivityPayload{
+		Kind:    ev.Kind,
+		Stream:  ev.Stream,
+		Payload: redactChatLiveText(string(ev.Payload), f.secrets),
+	})
+	if err == nil {
+		emit(ctx, "tool.activity", data)
+	}
+}
+
+func (f *chatLiveForwarder) forwardACPFrame(ctx context.Context, ev LiveEvent, emit func(context.Context, string, json.RawMessage)) {
+	notif, ok := parseLiveACPNotification(ev)
+	if !ok {
+		return
+	}
+	event, ok := f.projectSessionUpdate(notif.Update)
+	if !ok {
+		return
+	}
+	if raw, err := json.Marshal(event); err == nil {
+		emit(ctx, "agent.acp", raw)
+	}
+}
+
+func parseLiveACPNotification(ev LiveEvent) (acp.SessionNotification, bool) {
+	if ev.Stream != "" && ev.Stream != "stdout" {
+		return acp.SessionNotification{}, false
+	}
+	line := extractLiveACPLine(ev.Payload)
+	if !strings.HasPrefix(line, "{") {
+		return acp.SessionNotification{}, false
+	}
+	var rpc acpRPCMsg
+	if json.Unmarshal([]byte(line), &rpc) != nil || rpc.JSONRPC != "2.0" || rpc.Method != "session/update" {
+		return acp.SessionNotification{}, false
+	}
+	var notif acp.SessionNotification
+	if json.Unmarshal(rpc.Params, &notif) != nil {
+		return acp.SessionNotification{}, false
+	}
+	return notif, true
+}
+
+func extractLiveACPLine(payload []byte) string {
+	var envelope struct {
+		Line string `json:"line"`
+	}
+	if json.Unmarshal(payload, &envelope) == nil && envelope.Line != "" {
+		return strings.TrimSpace(envelope.Line)
+	}
+	return strings.TrimSpace(string(payload))
+}
+
+func (f *chatLiveForwarder) projectSessionUpdate(u acp.SessionUpdate) (native.Event, bool) {
+	if text := extractTextChunk(u.AgentMessageChunk); text != "" {
+		f.seq++
+		return native.Event{Sequence: f.seq, Kind: "message", Text: redactChatLiveText(text, f.secrets)}, true
+	}
+	if text := extractThoughtChunk(u.AgentThoughtChunk); text != "" {
+		f.seq++
+		return native.Event{Sequence: f.seq, Kind: "thought", Text: redactChatLiveText(text, f.secrets)}, true
+	}
+	if u.ToolCall != nil {
+		return f.projectToolCall(u.ToolCall), true
+	}
+	if u.ToolCallUpdate != nil {
+		return f.projectToolCallUpdate(u.ToolCallUpdate), true
+	}
+	return native.Event{}, false
+}
+
+func extractTextChunk(chunk *acp.SessionUpdateAgentMessageChunk) string {
+	if chunk == nil || chunk.Content.Text == nil {
+		return ""
+	}
+	return chunk.Content.Text.Text
+}
+
+func extractThoughtChunk(chunk *acp.SessionUpdateAgentThoughtChunk) string {
+	if chunk == nil || chunk.Content.Text == nil {
+		return ""
+	}
+	return chunk.Content.Text.Text
+}
+
+func (f *chatLiveForwarder) projectToolCall(u *acp.SessionUpdateToolCall) native.Event {
+	f.seq++
+	id := string(u.ToolCallId)
+	snap := chatLiveToolSnapshot{title: redactChatLiveText(u.Title, f.secrets), status: string(u.Status)}
+	f.tools[id] = snap
+	return native.Event{Sequence: f.seq, Kind: "tool", ToolID: id, Title: snap.title, Status: snap.status}
+}
+
+func (f *chatLiveForwarder) projectToolCallUpdate(u *acp.SessionToolCallUpdate) native.Event {
+	f.seq++
+	id := string(u.ToolCallId)
+	snap := f.tools[id]
+	if u.Title != nil {
+		snap.title = redactChatLiveText(*u.Title, f.secrets)
+	}
+	if u.Status != nil {
+		snap.status = string(*u.Status)
+	}
+	f.tools[id] = snap
+	return native.Event{Sequence: f.seq, Kind: "tool", ToolID: id, Title: snap.title, Status: snap.status}
+}
+
+func CollectChatLiveSecrets(prepared native.RunRequest, spec RunSpec) []string {
+	seen := make(map[string]struct{})
+	add := func(value string) {
+		if trimmed := strings.TrimSpace(value); len(trimmed) >= 6 {
+			seen[trimmed] = struct{}{}
+		}
+	}
+	add(prepared.Model.APIKey)
+	addPreparedChatSecrets(prepared, add)
+	for _, node := range spec.Nodes {
+		for _, sec := range collectRunSecrets(node.Model.APIKey, "", node.Materialize) {
+			seen[sec] = struct{}{}
+		}
+	}
+	out := make([]string, 0, len(seen))
+	for secret := range seen {
+		out = append(out, secret)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if len(out[i]) != len(out[j]) {
+			return len(out[i]) > len(out[j])
+		}
+		return out[i] < out[j]
+	})
+	return out
+}
+
+func addPreparedChatSecrets(prepared native.RunRequest, add func(string)) {
+	for _, srv := range prepared.MCPServers {
+		for _, h := range srv.Headers {
+			addAuthHeaderSecret(h.Value, add)
+		}
+	}
+	for _, cli := range prepared.LarkCLI {
+		add(cli.Token)
+	}
+	if prepared.SessionTools == nil {
+		return
+	}
+	for _, h := range prepared.SessionTools.Authorization.Headers {
+		addAuthHeaderSecret(h.Value, add)
+	}
+}
+
+func redactChatLiveText(text string, secrets []string) string {
+	if text == "" || len(secrets) == 0 {
+		return text
+	}
+	for _, secret := range secrets {
+		if strings.Contains(text, secret) {
+			text = strings.ReplaceAll(text, secret, "[REDACTED]")
+		}
+	}
+	return text
 }
