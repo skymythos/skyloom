@@ -172,9 +172,7 @@ func TestGitOAuthBrowserCallbackAuthenticatesOnlyAfterSameOriginLanding(t *testi
 	query := "?state=" + state + "&code=approved&iss=" + url.QueryEscape(connectors[0].BaseURL+"/login/oauth")
 	landing := httptest.NewRecorder()
 	wrapped.ServeHTTP(landing, httptest.NewRequest(http.MethodGet, GitOAuthCallbackPath+query, nil))
-	if landing.Code != http.StatusOK || authenticated || !strings.Contains(landing.Body.String(), gitOAuthContinueScript) || strings.Contains(landing.Body.String(), state) || !strings.Contains(landing.Header().Get("Content-Security-Policy"), "sha256-") {
-		t.Fatal("initial cross-site callback must serve a static same-origin document without consuming the grant")
-	}
+	assertGitOAuthLandingDocument(t, landing, authenticated, state)
 	completed := httptest.NewRecorder()
 	wrapped.ServeHTTP(completed, httptest.NewRequest(http.MethodGet, GitOAuthCallbackPath+query+"&complete=1", nil))
 	if completed.Code != http.StatusFound || !authenticated || !strings.Contains(completed.Header().Get("Location"), "gitAuthorization=ok") {
@@ -184,5 +182,24 @@ func TestGitOAuthBrowserCallbackAuthenticatesOnlyAfterSameOriginLanding(t *testi
 		result := httptest.NewRecorder()
 		wrapped.ServeHTTP(result, httptest.NewRequest(http.MethodGet, GitOAuthCallbackPath+query, nil))
 		assertEnvelope(t, result, http.StatusBadRequest, "http.invalid_request")
+	}
+}
+
+func assertGitOAuthLandingDocument(t *testing.T, landing *httptest.ResponseRecorder, authenticated bool, state string) {
+	t.Helper()
+	body := landing.Body.String()
+	csp := landing.Header().Get("Content-Security-Policy")
+	if landing.Code != http.StatusOK || authenticated || !strings.Contains(body, gitOAuthContinueScript) || strings.Contains(body, state) {
+		t.Fatal("initial cross-site callback must serve a static same-origin document without consuming the grant")
+	}
+	styleHash := "style-src 'sha256-" + cspSHA256(extractInlineBlock(body, "<style>", "</style>")) + "'"
+	scriptHash := "script-src 'sha256-" + cspSHA256(extractInlineBlock(body, "<script>", "</script>")) + "'"
+	if strings.Contains(csp, "unsafe-inline") || !strings.Contains(csp, styleHash) || !strings.Contains(csp, scriptHash) {
+		t.Fatalf("landing CSP must pin exact SHA-256 hashes for inline style and script: %s", csp)
+	}
+	for _, snippet := range []string{`<meta name="color-scheme" content="light dark"`, `<main class="page-main">`, `<progress id="handoff-spinner"`, "SkyMythos.ai", "正在完成授权", "Completing authorization", "<noscript>"} {
+		if !strings.Contains(body, snippet) {
+			t.Fatalf("landing HTML missing required structure %q", snippet)
+		}
 	}
 }
