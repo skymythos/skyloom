@@ -40,7 +40,7 @@ func validateVariableRevision(r SaveVariableRequest, records map[string]SecretVa
 }
 func (s *Service) buildNextVariableValue(ctx context.Context, env Environment, r SaveVariableRequest, values map[string]storedVariable, hosts []string) (storedVariable, error) {
 	previous := values[r.Key]
-	if s.secretVault != nil && (len(hosts) > 0 || r.Secret || r.Binding.Secret) {
+	if s.secretVault != nil && len(hosts) > 0 {
 		return s.syncVariableVault(ctx, env, r, previous, hosts)
 	}
 	next, err := s.nextPlainVariableValue(ctx, env, r, previous, hosts)

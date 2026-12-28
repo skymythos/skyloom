@@ -21,7 +21,7 @@ describe("Hub releases", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ code: "ok", data: HUB_ASSET }))));
     expect(await getHubAgent(HUB_AGENT.agentRef)).toEqual(HUB_AGENT);
     expect(await getHubAgent({ ...HUB_AGENT.agentRef, digest: "b".repeat(64) })).toEqual(HUB_AGENT);
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ code: "ok", data: [HUB_ASSET] }))));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ code: "ok", data: [HUB_ASSET], total: 1 }))));
     expect(await listHubAgents("w1", "public")).toEqual([HUB_AGENT]);
   });
   it("offers and previews the latest saved employee even with an older node reference", async () => {

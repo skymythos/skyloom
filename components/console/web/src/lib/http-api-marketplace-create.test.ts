@@ -3,8 +3,8 @@ import { createPlatformSkillDraft, createMarketplaceAssetDraft, deleteFlowDefini
 
 afterEach(() => vi.unstubAllGlobals());
 
-function respond(data: unknown) {
-  const fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ code: "ok", info: "", data }), { status: 200, headers: { "Content-Type": "application/json" } }));
+function respond(data: unknown, extra: Record<string, unknown> = {}) {
+  const fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ code: "ok", info: "", data, ...extra }), { status: 200, headers: { "Content-Type": "application/json" } }));
   vi.stubGlobal("fetch", fetch);
   return fetch;
 }
@@ -25,7 +25,7 @@ it("Skill 最终保存传递两级范围且保留稳定来源和作者身份", a
   expect(await saveSkillDraft(input)).toMatchObject({ ...audit, capabilityId: draft.id, workspaceId: "origin", ownerUserId: "author", revision: 8 });
   expect(fetch.mock.calls[0][0]).toBe("/api/v1/capability/skill-draft-save");
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual(input);
-  respond([{ ...draft, owner: "Author", updatedAt: "2026-11-05T00:00:00Z" }]);
+  respond([{ ...draft, owner: "Author", updatedAt: "2026-11-05T00:00:00Z" }], { total: 1 });
   expect(await listSkillDrafts({ workspaceId: "consumer" })).toEqual([expect.objectContaining({ ...audit, workspaceId: "origin", ownerUserId: "author" })]);
 });
 

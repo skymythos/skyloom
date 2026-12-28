@@ -64,7 +64,7 @@ function Host({ onPatchSpy }: { onPatchSpy?: (patch: Partial<AutopilotManagedAge
             <ManagedAgentStepMcp
               workspaceId="ws-1"
               draft={draft}
-              selectedEnv={null}
+              selectedEnv={{ id: "env-1", workspaceId: "ws-1", scope: "workspace", name: "Prod", description: "", revision: 1, values: [], assetValues: [], usedBy: [] }}
               onPatch={(patch) => {
                 setDraft((prev) => ({ ...prev, ...patch }));
                 onPatchSpy?.(patch);
