@@ -32,12 +32,66 @@ export function serializeCapabilityRef(ref: FusionManagedCapabilityRef): string 
   return ref.name;
 }
 
+export function normalizeManagedAgentSkillRefs(
+  skills: string[] | undefined,
+  options: AgentCapabilityOption[] = [],
+): string[] {
+  if (!skills?.length) return [];
+  if (!options.length) return skills;
+  return skills.map((raw) => {
+    const parsed = parseStoredCapabilityRef("skill", raw);
+    if (parsed.assetId && parsed.version) return raw.trim();
+    const matched =
+      options.find(
+        (o) =>
+          o.kind === "skill" &&
+          o.projectedAssetId &&
+          o.reference?.version &&
+          (o.name === parsed.name || o.key === parsed.name),
+      ) ??
+      options.find(
+        (o) =>
+          o.kind === "skill" &&
+          o.reference?.assetId &&
+          o.reference.version &&
+          o.name === parsed.name,
+      );
+    if (matched?.projectedAssetId && matched.reference?.version) {
+      return serializeCapabilityRef({
+        kind: "skill",
+        name: matched.name,
+        assetId: matched.projectedAssetId,
+        version: parsed.version || matched.reference.version,
+        digest: matched.reference.digest,
+      });
+    }
+    if (matched?.reference?.assetId && matched.reference.version) {
+      return serializeCapabilityRef(matched.reference);
+    }
+    return raw.trim();
+  });
+}
+
 export function toManagedAgentCapabilities(draft: AutopilotManagedAgent, options: AgentCapabilityOption[] = []): FusionManagedCapabilityRef[] {
   const skillRefs = (draft.skills ?? []).map((s) => {
     const parsed = parseStoredCapabilityRef("skill", s);
-    if (!parsed.assetId) return parsed;
-    const matched = options.find((o) => o.kind === "skill" && o.projectedAssetId === parsed.assetId && o.reference?.version === parsed.version);
-    return matched?.reference ?? parsed;
+    if (!parsed.assetId) {
+      const byName =
+        options.find(
+          (o) =>
+            o.kind === "skill" &&
+            o.reference &&
+            (o.name === parsed.name || o.key === parsed.name) &&
+            (!parsed.version || o.reference.version === parsed.version),
+        ) ?? options.find((o) => o.kind === "skill" && o.reference && (o.name === parsed.name || o.key === parsed.name));
+      return byName?.reference ?? parsed;
+    }
+    const exact = options.find(
+      (o) => o.kind === "skill" && (o.projectedAssetId === parsed.assetId || o.reference?.assetId === parsed.assetId) && o.reference?.version === parsed.version,
+    );
+    if (exact?.reference) return exact.reference;
+    const sameAsset = options.find((o) => o.kind === "skill" && (o.projectedAssetId === parsed.assetId || o.reference?.assetId === parsed.assetId));
+    return sameAsset ? { ...parsed, name: sameAsset.name } : parsed;
   });
   const mcpRefs = (draft.mcpBindings ?? []).map((b) => ({ ...parseStoredCapabilityRef("mcp", b.mcpId), toolPolicies: b.toolPolicies }));
   return [...skillRefs, ...mcpRefs];
@@ -102,7 +156,9 @@ export function applyCapabilitiesToDraft(
   const existingMap = new Map((draft.mcpBindings ?? []).map((b) => [b.mcpId, b]));
   const skills = next.filter((r) => r.kind === "skill").map((r) => {
     if (!r.assetId && r.version) {
-      const matched = options.find((o) => o.kind === "skill" && o.projectedAssetId && o.name === r.name && o.reference?.version === r.version);
+      const matched =
+        options.find((o) => o.kind === "skill" && o.projectedAssetId && o.name === r.name && o.reference?.version === r.version) ??
+        options.find((o) => o.kind === "skill" && o.projectedAssetId && o.name === r.name);
       if (matched?.projectedAssetId) return serializeCapabilityRef({ ...r, assetId: matched.projectedAssetId });
     }
     return serializeCapabilityRef(r);

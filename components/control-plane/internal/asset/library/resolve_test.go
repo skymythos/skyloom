@@ -234,3 +234,36 @@ func TestRegistrySkillProjectionDoesNotRebindSameName(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectedRegistrySkillGetAndLegacyNameResolution(t *testing.T) {
+	service, _ := packageService(t)
+	source := legacyFixture()
+	if err := service.SetRegistrySkills(source); err != nil {
+		t.Fatal(err)
+	}
+	memberA := principal("member-a", "workspace-a", identity.WorkspaceMember)
+	memberB := principal("member-b", "workspace-b", identity.WorkspaceMember)
+
+	reviewProjectedID := automation.RegistrySkillAssetID(source.skills[0].ID)
+	gotReview, err := service.Get(t.Context(), memberA, reviewProjectedID)
+	if err != nil || gotReview.ID != reviewProjectedID || gotReview.Name != "review" || gotReview.LatestVersion != "1.0.0" {
+		t.Fatalf("Get workspace projected skill = %#v, %v", gotReview, err)
+	}
+	if _, err = service.Get(t.Context(), memberB, reviewProjectedID); !errors.Is(err, assetlibrary.ErrNotFound) {
+		t.Fatalf("foreign workspace Get projected skill = %v", err)
+	}
+
+	auditProjectedID := automation.RegistrySkillAssetID(source.skills[1].ID)
+	gotAudit, err := service.Get(t.Context(), memberB, auditProjectedID)
+	if err != nil || gotAudit.ID != auditProjectedID || gotAudit.Name != "audit" || gotAudit.Scope != assetlibrary.ScopePublic {
+		t.Fatalf("Get public projected skill = %#v, %v", gotAudit, err)
+	}
+
+	resolvedByName, err := service.ResolveLegacySkillRef(t.Context(), memberB, "workspace-b", "audit")
+	if err != nil || resolvedByName.Ref.AssetID != auditProjectedID || resolvedByName.Ref.Version != "2.0.0" {
+		t.Fatalf("ResolveLegacySkillRef(audit) = %#v, %v", resolvedByName, err)
+	}
+	if _, err = service.ResolveLegacySkillRef(t.Context(), memberB, "workspace-b", "review"); !errors.Is(err, assetlibrary.ErrNotFound) {
+		t.Fatalf("ResolveLegacySkillRef foreign workspace skill = %v", err)
+	}
+}

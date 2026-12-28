@@ -201,7 +201,7 @@ async function environmentCapabilityOptions(workspaceId: string) {
   const groups = await Promise.all(
     (["mcp", "skill"] as const).flatMap((kind) =>
       (["workspace", "public"] as const).map((scope) =>
-        listMarketplaceAssets({ scope, workspaceId: scope === "workspace" ? workspaceId : undefined, kind }),
+        listMarketplaceAssets({ scope, workspaceId: workspaceId || undefined, kind }),
       ),
     ),
   );

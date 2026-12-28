@@ -21,6 +21,8 @@ type Rules = Record<string, MCPToolExecutionPolicy>;
 type Props = {
   workspaceId: string;
   environmentId: string;
+  credentialMode?: "workspace" | "obo" | "bot";
+  environmentMissing?: boolean;
   automatic?: boolean;
   reference: Pick<FusionManagedCapabilityRef, "assetId" | "version" | "toolPolicies">;
   onChange: (rules: Rules) => void;
@@ -32,7 +34,7 @@ function marketRule(policy: MCPAssetPolicy, tool: string): MCPToolExecutionPolic
   return rule || "allow";
 }
 
-export function McpToolPolicyEditor({ workspaceId, environmentId, automatic, reference, onChange }: Props) {
+export function McpToolPolicyEditor({ workspaceId, environmentId, credentialMode, environmentMissing = false, automatic, reference, onChange }: Props) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [manual, setManual] = useState("");
@@ -40,7 +42,7 @@ export function McpToolPolicyEditor({ workspaceId, environmentId, automatic, ref
   const tools = useQuery({
     queryKey: ["mcp-binding-tools", workspaceId, assetId, version, environmentId],
     queryFn: () => discoverMCPTools(t, { assetId, version, workspaceId, environmentId }, createRequestId()),
-    enabled: open && Boolean(assetId && workspaceId),
+    enabled: open && !environmentMissing && Boolean(assetId && workspaceId),
     retry: false,
   });
   const policy = useQuery({
@@ -53,7 +55,7 @@ export function McpToolPolicyEditor({ workspaceId, environmentId, automatic, ref
   const entries = new Map((tools.data?.tools ?? []).map((tool) => [tool.name, tool.description]));
   for (const name of Object.keys(rules)) if (!entries.has(name)) entries.set(name, "");
   const count = Object.keys(rules).length;
-  const reason = tools.error instanceof MCPAssetError ? mcpAssetErrorMessage(t, tools.error.code, tools.error.details) : "";
+  const reason = tools.error instanceof MCPAssetError ? mcpAssetErrorMessage(t, tools.error.code, tools.error.details, { credentialMode }) : "";
   const name = manual.trim();
   const canAdd =
     market?.enabled && /^[A-Za-z0-9_.:-]{1,128}$/.test(name) && !entries.has(name) && marketRule(market, name) !== "deny";
@@ -94,12 +96,17 @@ export function McpToolPolicyEditor({ workspaceId, environmentId, automatic, ref
             </p>
           ) : (
             <>
-              {(policy.isPending || tools.isPending) && (
+              {environmentMissing && (
+                <p role="status" className="text-xs text-warning">
+                  {t("autopilot.editor.catalogWorkspaceEnvRequired")}
+                </p>
+              )}
+              {(policy.isPending || (!environmentMissing && tools.isPending)) && (
                 <p role="status" className="text-xs text-muted-foreground">
                   {t("autopilot.editor.catalogLoading")}
                 </p>
               )}
-              {(policy.isError || tools.isError) && (
+              {(policy.isError || (!environmentMissing && tools.isError)) && (
                 <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-xs text-warning">
                   <span>
                     {t(policy.isError ? "autopilot.editor.policyFailed" : "autopilot.editor.catalogFailed")} {reason}
@@ -125,7 +132,7 @@ export function McpToolPolicyEditor({ workspaceId, environmentId, automatic, ref
               {market?.enabled && automatic && (
                 <p className="text-xs text-muted-foreground">{t("autopilot.editor.automaticNotice")}</p>
               )}
-              {market && tools.isSuccess && !entries.size && (
+              {market && !environmentMissing && tools.isSuccess && !entries.size && (
                 <p className="text-xs text-muted-foreground">{t("autopilot.editor.catalogEmpty")}</p>
               )}
             </>

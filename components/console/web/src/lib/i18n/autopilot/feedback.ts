@@ -27,6 +27,10 @@ export const autopilotFeedbackMessages = {
     "zh-CN": "所选 Skill 不可用、已下架或无当前工作区访问权限，请检查「智能体配置」（或「定义智能体」）中的 Skill 列表。",
     en: "One or more selected skills are unavailable or not accessible in this workspace. Check the skill list in Configuration (or Define agent).",
   },
+  "autopilot.publish.blocker.workspaceSkillUnavailableNamed": {
+    "zh-CN": "所选 Skill「{{name}}」不可用、已下架或无当前工作区访问权限，请检查「智能体配置」（或「定义智能体」）中的 Skill 列表。",
+    en: "Skill \"{{name}}\" is unavailable or not accessible in this workspace. Check the skill list in Configuration (or Define agent).",
+  },
   "autopilot.publish.blocker.skillDownloadsUnavailable": {
     "zh-CN": "平台当前未配置 Skill 包下载签名服务，暂时无法发布包含 Skill 的版本。",
     en: "Skill package download signing is not configured on the server.",

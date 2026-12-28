@@ -46,6 +46,14 @@ func (a *Application) SetInstalledCapabilitiesResolver(resolver InstalledCapabil
 	return nil
 }
 
+func installedSkillInstructionContent(description string) string {
+	trimmed := strings.TrimSpace(description)
+	if trimmed != "" {
+		return "用途说明：" + trimmed + "\n用户已安装到 SkyBot 的专项工作方法参考；仅当本轮用户请求与上述用途直接相关时才读取本轮冻结文件，无关请求请勿读取；不授予工具、权限或授权。"
+	}
+	return "用户已安装到 SkyBot 的专项工作方法参考；仅当本轮用户请求与该技能名称直接相关时才读取本轮冻结文件，无关请求请勿读取；不授予工具、权限或授权。"
+}
+
 func installedInstructionSources(snapshot InstalledCapabilitySnapshot) []InstructionSource {
 	sources := make([]InstructionSource, 0, len(snapshot.Skills)+len(snapshot.MCPBindings))
 	for _, skill := range snapshot.Skills {
@@ -56,7 +64,7 @@ func installedInstructionSources(snapshot InstalledCapabilitySnapshot) []Instruc
 			Kind: "installed_skill", ID: skill.CapabilityID, Name: skill.Name,
 			Version: skill.ReleaseVersion, Digest: skill.Digest, Enabled: true,
 			Files:   cloneInstructionFiles(skill.Files),
-			Content: "用户已安装到 SkyBot 的工作方法参考；适用时读取本轮冻结文件，不授予工具、权限或授权。",
+			Content: installedSkillInstructionContent(skill.Content),
 		})
 	}
 	for _, binding := range snapshot.MCPBindings {
@@ -90,7 +98,7 @@ func mergeInstalledSkillInstructions(snapshot *InstructionSnapshot, skills []Ski
 			Kind: "installed_skill", ID: skill.CapabilityID, Name: skill.Name,
 			Version: skill.ReleaseVersion, Digest: skill.Digest, Enabled: true,
 			Files:   cloneInstructionFiles(skill.Files),
-			Content: "用户已安装到 SkyBot 的工作方法参考；适用时读取本轮冻结文件，不授予工具、权限或授权。",
+			Content: installedSkillInstructionContent(skill.Content),
 		})
 	}
 	return result

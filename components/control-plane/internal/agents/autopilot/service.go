@@ -47,6 +47,7 @@ type Service struct {
 	ResolveSessionModel             SessionModelResolver
 	ResolvePublishedModel           SessionModelResolver
 	ResolvePublishedCapability      PublishedCapabilityResolver
+	ResolveLegacySkill              func(context.Context, iam.Principal, string, string) (assetlibrary.ResolvedCapability, error)
 	GetPublishedAsset               func(context.Context, iam.Principal, string) (assetlibrary.Asset, error)
 	GetPublishedMCPPolicy           func(context.Context, string) (assetlibrary.MCPAssetPolicy, error)
 	ResolveAuthorizedSessionMCP     AuthorizedSessionMCPResolver

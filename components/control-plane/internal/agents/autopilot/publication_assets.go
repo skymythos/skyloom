@@ -22,12 +22,12 @@ func (s *Service) resolveDraftSkills(ctx context.Context, p iam.Principal, works
 	out := make([]automation.Capability, 0, len(skills))
 	seen := map[string]bool{}
 	for _, raw := range skills {
-		skill, err := s.resolvePublishedSkill(ctx, p, workspaceID, raw)
+		skill, err := resolveDraftOrPublishedSkill(ctx, s, p, workspaceID, raw)
 		if err != nil {
 			return nil, err
 		}
 		if seen[skill.Name] {
-			return nil, ErrInvalid
+			return nil, formatSkillUnavailableBlocker(ctx, s, p, skill.Name, ErrInvalid)
 		}
 		seen[skill.Name] = true
 		out = append(out, skill)

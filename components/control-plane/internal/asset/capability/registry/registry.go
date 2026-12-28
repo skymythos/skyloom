@@ -71,7 +71,8 @@ func IsEmployeeInternalSkill(c Capability) bool {
 }
 
 func (r *Registry) List(ctx context.Context, principal identity.Principal, request ListRequest) ([]Capability, error) {
-	if request.WorkspaceID == "" || !principal.IsPlatformAdmin() && !principal.CanAccessWorkspace(request.WorkspaceID) {
+	publicOnly := request.WorkspaceID == "__public__"
+	if request.WorkspaceID == "" || publicOnly && principal.SubjectID == "" || !publicOnly && !principal.IsPlatformAdmin() && !principal.CanAccessWorkspace(request.WorkspaceID) {
 		return nil, ErrForbidden
 	}
 	if request.Kind != "" && request.Kind != KindSkill && request.Kind != KindMCP {
@@ -84,7 +85,7 @@ func (r *Registry) List(ctx context.Context, principal identity.Principal, reque
 	visible := result[:0]
 	for index := range result {
 		copied := &result[index]
-		if copied.Deleted || !activeCapabilityIdentity(*copied) {
+		if copied.Deleted || !activeCapabilityIdentity(*copied) || publicOnly && copied.Scope != ScopePublic {
 			continue
 		}
 		if !request.IncludeInternal && IsEmployeeInternalSkill(*copied) {

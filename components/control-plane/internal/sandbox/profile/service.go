@@ -687,17 +687,12 @@ func (s *Service) Preview(ctx context.Context, p iam.Principal, r ResolveRequest
 		return Preview{}, err
 	}
 	a.WorkspaceID = ""
-	var t Template
-	var userScoped bool
-	if r.TemplateVersion == "" {
-		t, userScoped, err = s.template(ctx, p, a)
-	} else {
-		var release Release
-		release, userScoped, err = s.release(ctx, p, a, r.TemplateVersion)
-		t = Template{Content: release.Content, PlatformKeys: release.PlatformKeys, OwnKeys: release.OwnKeys}
-	}
+	t, userScoped, hasTemplate, err := s.previewTemplate(ctx, p, a, r.TemplateVersion)
 	if err != nil {
 		return Preview{}, err
+	}
+	if !hasTemplate {
+		return Preview{RenderedContent: json.RawMessage("{}"), Ready: true}, nil
 	}
 	userID := ""
 	if userScoped {

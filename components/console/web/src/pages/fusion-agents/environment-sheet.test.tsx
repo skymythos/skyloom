@@ -134,7 +134,7 @@ it("handles deleted capabilities cleanly without showing 名称或说明太长 o
     if (init.method === "POST" && path.endsWith("/environments/save")) {
       return new Response(JSON.stringify({ code: "environment_config.capability_not_found", info: "capability missing" }), { status: 422, headers: { "Content-Type": "application/json" } });
     }
-    return new Response(JSON.stringify({ code: "ok", info: "", data: [] }), { headers: { "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ code: "ok", info: "", data: [], total: 0 }), { headers: { "Content-Type": "application/json" } });
   }));
   const api = new HttpFusionAgentsApi("team");
   const [env] = await api.listEnvironments();
@@ -215,7 +215,7 @@ it("pre-syncs addCapabilities by replacing older asset versions in-place and sav
       savedPayload = JSON.parse(String(init.body));
       return new Response(JSON.stringify({ code: "ok", info: "", data: { ...environment, revision: 2 } }), { headers: { "Content-Type": "application/json" } });
     }
-    return new Response(JSON.stringify({ code: "ok", info: "", data: [] }), { headers: { "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ code: "ok", info: "", data: [], total: 0 }), { headers: { "Content-Type": "application/json" } });
   }));
   const api = new HttpFusionAgentsApi("team");
   const [env] = await api.listEnvironments();
@@ -282,16 +282,21 @@ it("hides 0.0.0-saved snapshot versions on capability badges and selector option
       return new Response(JSON.stringify({ code: "ok", info: "", data: [{ environmentId: environment.id, variables: [], values: [], users: [] }] }), { headers: { "Content-Type": "application/json" } });
     }
     if (path === "/api/v1/marketplace/asset-get" || path === "/api/v1/marketplace/asset-list") {
+      const url = new URL(input, "http://console.test");
+      if (path === "/api/v1/marketplace/asset-list") {
+        expect(url.searchParams.get("workspaceId")).toBe("team");
+      }
       const asset = {
-        id: assetId, kind: "skill", name: "draft-skill", displayName: "Draft Skill", scope: "workspace",
+        id: assetId, kind: "skill", name: "draft-skill", displayName: "Draft Skill", scope: "public",
         status: "active", builtin: false, authorUserId: "alice", maintainerUserIds: [],
         latestVersion: "0.0.0-saved.4ac6870b899a",
-        releases: [{ id: "r1", assetId, version: "0.0.0-saved.4ac6870b899a", scope: "workspace", digest: "b".repeat(64), notes: "", publishedBy: "alice", publishedAt: "2026-10-01T00:00:00Z", content: {} }],
+        releases: [{ id: "r1", assetId, version: "0.0.0-saved.4ac6870b899a", scope: "public", digest: "b".repeat(64), notes: "", publishedBy: "alice", publishedAt: "2026-10-01T00:00:00Z", content: {} }],
         tagRevision: 1, revision: 1, createdAt: "2026-10-01T00:00:00Z", updatedAt: "2026-10-01T00:00:00Z",
       };
-      return new Response(JSON.stringify({ code: "ok", info: "", data: path === "/api/v1/marketplace/asset-get" ? asset : [asset], ...(path === "/api/v1/marketplace/asset-list" ? { total: 1 } : {}) }), { headers: { "Content-Type": "application/json" } });
+      const items = path === "/api/v1/marketplace/asset-list" && url.searchParams.get("scope") !== "public" ? [] : [asset];
+      return new Response(JSON.stringify({ code: "ok", info: "", data: path === "/api/v1/marketplace/asset-get" ? asset : items, ...(path === "/api/v1/marketplace/asset-list" ? { total: items.length } : {}) }), { headers: { "Content-Type": "application/json" } });
     }
-    return new Response(JSON.stringify({ code: "ok", info: "", data: [] }), { headers: { "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ code: "ok", info: "", data: [], total: 0 }), { headers: { "Content-Type": "application/json" } });
   }));
   const api = new HttpFusionAgentsApi("team");
   const [env] = await api.listEnvironments();

@@ -95,10 +95,15 @@ func (s *Service) buildCapabilitySource(ctx context.Context, principal identity.
 		display = item.Name
 	}
 	version := latestCapabilityVersion(item)
+	desc := strings.TrimSpace(item.Tags["description"])
+	if desc == "" {
+		desc = strings.TrimSpace(item.Tags["summary"])
+	}
 	src := resolvedSource{
 		id: item.ID, kind: kind, sourceType: SourceCapability,
 		name: item.Name, displayName: display,
-		scope: string(item.Scope), originWorkspaceID: item.WorkspaceID,
+		description: desc,
+		scope:       string(item.Scope), originWorkspaceID: item.WorkspaceID,
 		version: version,
 	}
 	if kind != KindSkill {

@@ -163,7 +163,7 @@ func (s *Service) Get(ctx context.Context, p identity.Principal, id string) (Ass
 
 // GetForExecution 仅供内部已授权执行装配使用；HTTP 和目录必须使用 Get 的安全投影。
 func (s *Service) GetForExecution(ctx context.Context, principal identity.Principal, assetID string) (Asset, error) {
-	value, err := s.loadAsset(ctx, strings.TrimSpace(assetID))
+	value, err := s.loadAssetOrProjectedSkill(ctx, principal, assetID)
 	if err != nil {
 		return Asset{}, err
 	}

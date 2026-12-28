@@ -189,8 +189,10 @@ func (h *Handler) mcpConnectionFailure(w http.ResponseWriter, r *http.Request, e
 		status, code = http.StatusUnprocessableEntity, "missing_parameters"
 	case errors.As(err, &failure):
 		status, code = gatewayFaultStatus(failure.Code), failure.Code
-	case errors.Is(err, assetlibrary.ErrInvalid):
+	case errors.Is(err, assetlibrary.ErrInvalid), errors.Is(err, environmentconfig.ErrInvalid):
 		status, code = http.StatusBadRequest, "invalid_request"
+	case errors.Is(err, assetlibrary.ErrNotFound), errors.Is(err, environmentconfig.ErrNotFound):
+		status, code = http.StatusNotFound, "configuration_unavailable"
 	case errors.Is(err, assetlibrary.ErrForbidden), errors.Is(err, environmentconfig.ErrForbidden):
 		status, code = http.StatusForbidden, "configuration_unavailable"
 	}

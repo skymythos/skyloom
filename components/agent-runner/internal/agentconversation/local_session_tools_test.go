@@ -51,7 +51,11 @@ func localSessionToolFixture(t *testing.T, shared bool) (*Store, *Server, native
 	t.Helper()
 	store := openTest(t)
 	input := fixture("local-tools")
-	sources := []api.InstructionSource{{Kind: "system_skill", ID: "public", Name: "Public", Version: "v1", Enabled: true, Files: []api.InstructionFile{{Path: "SKILL.md", Content: []byte("hello")}}}, {Kind: "selected_skill", ID: "private", Name: "Private", Version: "v1", Enabled: true, Files: []api.InstructionFile{{Path: "SKILL.md", Content: []byte("secret")}}}}
+	sources := []api.InstructionSource{
+		{Kind: "system_skill", ID: "public", Name: "Public", Version: "v1", Enabled: true, Files: []api.InstructionFile{{Path: "SKILL.md", Content: []byte("hello")}}},
+		{Kind: "selected_skill", ID: "private", Name: "Private", Version: "v1", Enabled: true, Files: []api.InstructionFile{{Path: "SKILL.md", Content: []byte("secret")}}},
+		{Kind: "installed_skill", ID: "workspace_private:ws:skill:feishu-bill-query", Name: "feishu-bill-query", Version: "0.0.0-saved.a9daf718aec0", Enabled: true, Files: []api.InstructionFile{{Path: "SKILL.md", Content: []byte("bill-query-guide")}}},
+	}
 	if shared {
 		sources = append(sources, api.InstructionSource{Kind: "group_context"})
 	}
@@ -98,6 +102,7 @@ func TestLocalSessionMCPAuthorizationAndFrozenScope(t *testing.T) {
 		t.Fatalf("missing frozen content: %s", value)
 	}
 	callLocalSessionTool(t, client, native.SessionToolSkillRead, map[string]any{"skillId": "private", "path": "SKILL.md"}, true)
+	callLocalSessionTool(t, client, native.SessionToolSkillRead, map[string]any{"skillId": "workspace_private:ws:skill:feishu-bill-query", "path": "SKILL.md"}, true)
 	allowed.Store(false)
 	callLocalSessionTool(t, client, native.SessionToolSkillRead, map[string]any{"skillId": "public"}, true)
 	allowed.Store(true)
@@ -186,6 +191,11 @@ func TestLocalSessionMCPRejectsPendingTerminalAndBadGrants(t *testing.T) {
 		t.Fatal(err)
 	}
 	callLocalSessionTool(t, client, native.SessionToolSkillRead, map[string]any{"skillId": "public"}, false)
+	installedOut := callLocalSessionTool(t, client, native.SessionToolSkillRead, map[string]any{"skillId": "workspace_private:ws:skill:feishu-bill-query", "path": "SKILL.md"}, false)
+	installedRaw, _ := json.Marshal(installedOut.StructuredContent)
+	if !strings.Contains(string(installedRaw), "bill-query-guide") {
+		t.Fatalf("expected installed_skill content, got: %s", installedRaw)
+	}
 	detail, err := store.Detail(t.Context(), run.WorkspaceID, run.ConversationID)
 	if err != nil {
 		t.Fatal(err)

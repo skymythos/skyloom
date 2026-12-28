@@ -12,7 +12,7 @@ import { Button } from "../ui/button";
 import { SelectControl } from "../ui/select";
 import { useI18n } from "../use-i18n";
 import { environmentDependencies } from "./environment-capability-editor";
-import { applyCapabilitiesToDraft, normalizeMcpBindingsForCatalog, serializeCapabilityRef, toManagedAgentCapabilities } from "./managed-agent-step-define";
+import { applyCapabilitiesToDraft, defaultMcpCredentialMode, normalizeMcpBindingsForCatalog, serializeCapabilityRef, toManagedAgentCapabilities } from "./managed-agent-step-define";
 
 function parseMcpBindingRef(mcpId: string): { assetId?: string; version?: string } {
   const trimmed = mcpId.trim();
@@ -28,6 +28,7 @@ export function ManagedAgentStepMcp({
   workspaceId,
   draft,
   selectedEnv,
+  environments = [],
   onPatch,
   onConfigureEnvironment,
   mcpOnly = false,
@@ -36,12 +37,13 @@ export function ManagedAgentStepMcp({
   workspaceId: string;
   draft: AutopilotManagedAgent;
   selectedEnv: RunEnvironment | null;
+  environments?: RunEnvironment[];
   onPatch: (patch: Partial<AutopilotManagedAgent>) => void;
   onConfigureEnvironment: (mode: "create" | "edit", addKeys?: string[]) => void;
 }) {
   const { t } = useI18n();
-  const capabilities = toManagedAgentCapabilities(draft);
   const catalog = useAgentCapabilityCatalog(workspaceId);
+  const capabilities = toManagedAgentCapabilities(draft, catalog.data ?? []);
   const environmentId = selectedEnv?.id || "default";
   const selectedMcps = capabilities.filter((ref) => ref.kind === "mcp");
   const bindings = draft.mcpBindings ?? [];
@@ -84,7 +86,43 @@ export function ManagedAgentStepMcp({
     <div className="grid gap-6">
       <p className="text-sm text-muted-foreground">{t(mcpOnly ? "managedDetail.mcpHint" : "autopilot.editor.mcpCatalogHint")}</p>
 
-      {missingEnvKeys.length > 0 && (
+      {workspaceMcpRefStrings.length > 0 && !selectedEnv && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning-soft p-3.5 text-sm">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+            <div className="grid gap-0.5">
+              <p className="font-medium text-foreground">{t("autopilot.editor.mcpEnvSelectTitle")}</p>
+              <p className="text-xs text-muted-foreground">
+                {missingEnvKeys.length > 0
+                  ? t("autopilot.editor.mcpEnvWarningBody", { keys: missingEnvKeys.join(", ") })
+                  : t("autopilot.editor.mcpEnvSelectBody")}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {environments.length > 0 && (
+              <SelectControl
+                width="auto"
+                ariaLabel={t("autopilot.editor.mcpEnvSelectPlaceholder")}
+                placeholder={t("autopilot.editor.mcpEnvSelectPlaceholder")}
+                value={draft.environmentId ?? ""}
+                options={environments.map((env) => ({ value: env.id, label: env.name }))}
+                onChange={(value) => onPatch({ environmentId: value })}
+              />
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onConfigureEnvironment("create", missingEnvKeys)}
+            >
+              {t("autopilot.editor.mcpEnvCreate")}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {selectedEnv && missingEnvKeys.length > 0 && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning-soft p-3.5 text-sm">
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
@@ -99,7 +137,7 @@ export function ManagedAgentStepMcp({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => onConfigureEnvironment(selectedEnv ? "edit" : "create", missingEnvKeys)}
+            onClick={() => onConfigureEnvironment("edit", missingEnvKeys)}
           >
             {t("autopilot.editor.mcpEnvConfigure")}
           </Button>
@@ -115,14 +153,21 @@ export function ManagedAgentStepMcp({
         onRetry={() => void catalog.refetch()}
         value={capabilities}
         onChange={(next) => onPatch(applyCapabilitiesToDraft(draft, next, catalog.data ?? []))}
-        renderMcpTools={(ref, update) => (
-          <McpToolPolicyEditor
-            workspaceId={workspaceId}
-            environmentId={environmentId}
-            reference={ref}
-            onChange={toolPolicies => update({ ...ref, toolPolicies })}
-          />
-        )}
+        renderMcpTools={(ref, update) => {
+          const serialized = serializeCapabilityRef(ref);
+          const matchedBinding = bindings.find((b) => b.mcpId === serialized || b.mcpId === ref.name);
+          const mode = (matchedBinding?.credentialMode as "workspace" | "obo" | "bot" | undefined) ?? defaultMcpCredentialMode(ref, catalog.data ?? []);
+          return (
+            <McpToolPolicyEditor
+              workspaceId={workspaceId}
+              environmentId={environmentId}
+              credentialMode={mode}
+              environmentMissing={mode === "workspace" && !selectedEnv}
+              reference={ref}
+              onChange={toolPolicies => update({ ...ref, toolPolicies })}
+            />
+          );
+        }}
       />
 
       {bindings.length > 0 && (
@@ -135,6 +180,7 @@ export function ManagedAgentStepMcp({
                 key={binding.mcpId}
                 workspaceId={workspaceId}
                 environmentId={environmentId}
+                hasSelectedEnvironment={Boolean(selectedEnv)}
                 displayName={matched?.displayName}
                 authType={matched?.authType}
                 binding={binding}
@@ -153,6 +199,7 @@ export function ManagedAgentStepMcp({
 function ManagedAgentBindingPolicyCard({
   workspaceId,
   environmentId,
+  hasSelectedEnvironment,
   displayName,
   authType,
   binding,
@@ -162,6 +209,7 @@ function ManagedAgentBindingPolicyCard({
 }: {
   workspaceId: string;
   environmentId: string;
+  hasSelectedEnvironment: boolean;
   displayName?: string;
   authType?: string;
   binding: AutopilotMCPBinding;
@@ -173,7 +221,7 @@ function ManagedAgentBindingPolicyCard({
   const { assetId, version } = parseMcpBindingRef(binding.mcpId);
   const requiresBot = authType === "enterprise_connector" || binding.credentialMode === "bot";
   const requiresOBO = !requiresBot && authType === "oauth";
-  const selectValue = requiresBot ? "bot" : requiresOBO ? "obo" : (binding.credentialMode ?? "workspace");
+  const selectValue: "workspace" | "obo" | "bot" = requiresBot ? "bot" : requiresOBO ? "obo" : (binding.credentialMode === "obo" ? "obo" : "workspace");
   const selectOptions = requiresBot
     ? [{ value: "bot", label: t("autopilot.editor.credBot") }]
     : requiresOBO
@@ -217,7 +265,11 @@ function ManagedAgentBindingPolicyCard({
           {t(hasLarkBotBinding ? "autopilot.editor.larkBotCollabHint" : "autopilot.editor.larkBotBindingMissingHint")}
         </p>
       )}
-      <McpToolPolicyEditor workspaceId={workspaceId} environmentId={environmentId}
+      <McpToolPolicyEditor
+        workspaceId={workspaceId}
+        environmentId={environmentId}
+        credentialMode={selectValue}
+        environmentMissing={selectValue === "workspace" && !hasSelectedEnvironment}
         reference={{ assetId, version: version ?? "current", toolPolicies: binding.toolPolicies }}
         onChange={toolPolicies => onUpdate({ toolPolicies })}
       />

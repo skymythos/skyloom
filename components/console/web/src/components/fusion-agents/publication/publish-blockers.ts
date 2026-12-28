@@ -24,6 +24,11 @@ export const PUBLISH_BLOCKER_KEYS: Readonly<Record<string, MessageKey>> = {
 export function formatPublishBlocker(t: Translator, blocker: string): string {
   const exact = PUBLISH_BLOCKER_KEYS[blocker];
   if (exact) return t(exact);
+  if (blocker.startsWith("workspace_skill_unavailable:")) {
+    const [, skill = ""] = blocker.split(":", 2);
+    if (skill) return t("autopilot.publish.blocker.workspaceSkillUnavailableNamed", { name: skill });
+    return t("autopilot.publish.blocker.workspaceSkillUnavailable");
+  }
   if (blocker.startsWith("workspace_mcp_configuration_unavailable:")) {
     const [, mcp = "", keys = ""] = blocker.split(":", 3);
     if (mcp && keys) return t("autopilot.publish.blocker.workspaceMcpMissingKeys", { name: mcp, keys });

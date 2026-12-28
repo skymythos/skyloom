@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 )
 
 // savedTemplateRelease 将当前已保存的配置冻结为内部快照，用户无需额外发布。
@@ -32,4 +34,26 @@ func (s *Service) savedTemplateRelease(ctx context.Context, artifact ArtifactRef
 		return Release{}, ErrRevisionConflict
 	}
 	return saved, nil
+}
+
+func (s *Service) previewTemplate(ctx context.Context, p iam.Principal, a ArtifactRef, templateVersion string) (Template, bool, bool, error) {
+	if templateVersion == "" {
+		t, userScoped, err := s.template(ctx, p, a)
+		return t, userScoped, err == nil, err
+	}
+	release, userScoped, err := s.release(ctx, p, a, templateVersion)
+	if err == nil {
+		return Template{Content: release.Content, PlatformKeys: release.PlatformKeys, OwnKeys: release.OwnKeys}, userScoped, true, nil
+	}
+	if a.Kind != ArtifactSkill || !errors.Is(err, ErrNotFound) {
+		return Template{}, false, false, err
+	}
+	tpl, tplUserScoped, tplErr := s.template(ctx, p, a)
+	if tplErr == nil {
+		return tpl, tplUserScoped, true, nil
+	}
+	if errors.Is(tplErr, ErrNotFound) {
+		return Template{}, false, false, nil
+	}
+	return Template{}, false, false, tplErr
 }

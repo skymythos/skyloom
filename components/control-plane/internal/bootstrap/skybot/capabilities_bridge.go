@@ -45,6 +45,7 @@ func toWorkspaceInstalledSnapshot(res skybotcapabilities.RuntimeResolution) work
 			CapabilityID:   bundle.ID,
 			ReleaseVersion: bundle.Version,
 			Name:           bundle.Name,
+			Content:        bundle.Description,
 			Digest:         bundle.Digest,
 			Files:          toInstructionFiles(bundle.Files),
 		})

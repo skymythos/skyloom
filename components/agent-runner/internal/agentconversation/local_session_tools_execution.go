@@ -142,12 +142,22 @@ func frozenSessionSkill(turn api.Turn, skillID string) (api.InstructionSource, e
 		}
 	}
 	for _, source := range turn.Instructions.Sources {
-		if !source.Enabled || source.ID != skillID || (source.Kind != "system_skill" && (shared || source.Kind != "selected_skill")) {
+		if !source.Enabled || source.ID != skillID || !allowedSessionSkillKind(source.Kind, shared) {
 			continue
 		}
 		return source, nil
 	}
 	return api.InstructionSource{}, ErrNotFound
+}
+
+func allowedSessionSkillKind(kind string, shared bool) bool {
+	if kind == "system_skill" {
+		return true
+	}
+	if shared {
+		return false
+	}
+	return kind == "selected_skill" || kind == "installed_skill"
 }
 
 func sessionToolID(prefix string) (string, error) {

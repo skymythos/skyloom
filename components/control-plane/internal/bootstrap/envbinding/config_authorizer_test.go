@@ -2,13 +2,19 @@ package envbinding
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	capabilityregistry "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/capability/registry"
 	assetlibrary "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/library"
 	identity "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
+	gateway "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/model/gateway"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/profile"
+	assetlibrarytest "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/testsupport/assetlibrarytest"
+	sandboxprofiletest "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/testsupport/sandboxprofiletest"
+	automation "github.com/SkyMythos-ai/fusion-harness/contracts/automation/v1"
 )
 
 type environmentAgentStub struct{ asset assetlibrary.Asset }
@@ -119,5 +125,111 @@ func TestMCPTemplateSeparatesTypedEnvironmentAndLegacyArtifactKeys(t *testing.T)
 	}
 	if len(template.PlatformKeys) != 1 || template.PlatformKeys[0] != "WEATHER_MCP_API_KEY" || len(template.OwnKeys) != 1 || template.OwnKeys[0] != "OLD" {
 		t.Fatalf("incorrect template dependencies %+v", template)
+	}
+}
+
+func TestProjectedRegistrySkillEnvironmentPreviewAndAuthorization(t *testing.T) {
+	t.Parallel()
+	const ws = "ws-eng"
+	digest := strings.Repeat("e", 64)
+	regSkill := capabilityregistry.Capability{
+		ID:          "workspace_private:" + ws + ":skill:single-condition-check",
+		Scope:       capabilityregistry.ScopeWorkspace,
+		WorkspaceID: ws,
+		Kind:        capabilityregistry.KindSkill,
+		Name:        "single-condition-check",
+		Releases:    []capabilityregistry.Release{{Version: "1.0.0", SHA256: digest}},
+	}
+	projectedID := automation.RegistrySkillAssetID(regSkill.ID)
+	assets, err := assetlibrary.New(assetlibrarytest.NewMemoryRepository())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = assets.SetRegistrySkills(environmentCapabilityStub{value: regSkill}); err != nil {
+		t.Fatal(err)
+	}
+	authorizer := ArtifactAuthorizer{Agents: assets, Capabilities: environmentCapabilityStub{value: regSkill, managed: false}}
+	member := identity.Principal{
+		SubjectID:    "member-1",
+		WorkspaceIDs: []string{ws},
+		Memberships:  []identity.Membership{{WorkspaceID: ws, Role: identity.WorkspaceMember}},
+	}
+	outsider := identity.Principal{SubjectID: "outsider", WorkspaceIDs: []string{"other-ws"}}
+
+	ref := environmentconfig.ArtifactRef{Kind: environmentconfig.ArtifactSkill, ID: projectedID, Version: "1.0.0", WorkspaceID: ws}
+	for _, action := range []environmentconfig.Action{environmentconfig.ActionRead, environmentconfig.ActionConfigure, environmentconfig.ActionUse} {
+		if err := authorizer.AuthorizeArtifact(t.Context(), member, ref, action); err != nil {
+			t.Fatalf("member projected registry skill %s failed: %v", action, err)
+		}
+	}
+	if !errors.Is(authorizer.AuthorizeArtifact(t.Context(), member, ref, environmentconfig.ActionManage), environmentconfig.ErrForbidden) {
+		t.Fatal("non-manager granted ActionManage on projected registry skill")
+	}
+	if !errors.Is(authorizer.AuthorizeArtifact(t.Context(), outsider, ref, environmentconfig.ActionConfigure), environmentconfig.ErrForbidden) {
+		t.Fatal("outsider workspace granted access to workspace registry skill")
+	}
+	if !errors.Is(authorizer.AuthorizeArtifact(t.Context(), member, environmentconfig.ArtifactRef{Kind: environmentconfig.ArtifactSkill, ID: projectedID, Version: "9.9.9", WorkspaceID: ws}, environmentconfig.ActionConfigure), environmentconfig.ErrNotFound) {
+		t.Fatal("non-existent registry skill release did not return ErrNotFound")
+	}
+
+	cipher, err := gateway.NewAESKeyProvider("test", []byte("01234567890123456789012345678901"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	managedAuth := ArtifactAuthorizer{Agents: assets, Capabilities: environmentCapabilityStub{value: regSkill, managed: true}}
+	envSvc, err := environmentconfig.New(sandboxprofiletest.NewMemoryRepository(), cipher, managedAuth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = envSvc.SetCapabilityResolver(EnvironmentCapabilityResolver{Assets: assets}); err != nil {
+		t.Fatal(err)
+	}
+	admin := identity.Principal{
+		SubjectID:    "admin-1",
+		WorkspaceIDs: []string{ws},
+		Memberships:  []identity.Membership{{WorkspaceID: ws, Role: identity.WorkspaceAdmin}},
+	}
+	skillRef := "skill/" + projectedID + "@1.0.0"
+	createdEnv, err := envSvc.SaveEnvironment(t.Context(), admin, environmentconfig.SaveEnvironmentRequest{
+		Environment: environmentconfig.Environment{
+			WorkspaceID:  ws,
+			Name:         "issue-workspace",
+			Capabilities: []environmentconfig.Capability{{Kind: "skill", Ref: skillRef}},
+		},
+	})
+	if err != nil {
+		t.Fatalf("CreateEnvironment with projected registry skill: %v", err)
+	}
+	preview, err := envSvc.Preview(t.Context(), member, environmentconfig.ResolveRequest{
+		ArtifactKind:    environmentconfig.ArtifactSkill,
+		ArtifactID:      projectedID,
+		ArtifactVersion: "1.0.0",
+		TemplateVersion: "1.0.0",
+		WorkspaceID:     ws,
+		EnvironmentID:   createdEnv.ID,
+	})
+	if err != nil || !preview.Ready || len(preview.MissingKeys) != 0 {
+		t.Fatalf("source-only projected registry skill Preview = %+v, err = %v", preview, err)
+	}
+
+	if _, err = envSvc.SaveTemplate(t.Context(), admin, environmentconfig.SaveTemplateRequest{
+		ArtifactKind:    environmentconfig.ArtifactSkill,
+		ArtifactID:      projectedID,
+		ArtifactVersion: "1.0.0",
+		WorkspaceID:     ws,
+		Content:         json.RawMessage(`{"files":[{"path":"SKILL.md","content":{"kind":"envRef","key":"REQUIRED_SKILL_VAR"}}]}`),
+	}); err != nil {
+		t.Fatalf("SaveTemplate on projected registry skill: %v", err)
+	}
+	previewWithTpl, err := envSvc.Preview(t.Context(), member, environmentconfig.ResolveRequest{
+		ArtifactKind:    environmentconfig.ArtifactSkill,
+		ArtifactID:      projectedID,
+		ArtifactVersion: "1.0.0",
+		TemplateVersion: "1.0.0",
+		WorkspaceID:     ws,
+		EnvironmentID:   createdEnv.ID,
+	})
+	if err != nil || previewWithTpl.Ready || len(previewWithTpl.MissingKeys) != 1 || !strings.Contains(previewWithTpl.MissingKeys[0], "REQUIRED_SKILL_VAR") {
+		t.Fatalf("templated projected registry skill Preview = %+v, err = %v", previewWithTpl, err)
 	}
 }

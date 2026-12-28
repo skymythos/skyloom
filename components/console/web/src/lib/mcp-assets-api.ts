@@ -73,17 +73,31 @@ function readMCPAssetErrorDetails(value: unknown): MCPAssetErrorDetails | undefi
   return Object.keys(details).length ? details : undefined;
 }
 
-export function mcpAssetErrorMessage(t: Translator, code: string, details?: MCPAssetErrorDetails): string {
+export function mcpAssetErrorMessage(
+  t: Translator,
+  code: string,
+  details?: MCPAssetErrorDetails,
+  options?: { credentialMode?: "workspace" | "obo" | "bot" },
+): string {
   const safeDetails = readMCPAssetErrorDetails(details);
+  const workspaceMode = options?.credentialMode === "workspace";
+  const fallbackDiscoveryKey = workspaceMode ? "mcp.tools.workspaceDiscoveryFailed" : "mcp.mcpAssetsApi.discoveryFailed";
   if (code === "marketplace.mcp.variable_key_conflict") return t("mcp.binding.variableKeyConflict");
-  if (code === "marketplace.mcp.upstream_unavailable") return t("mcp.mcpAssetsApi.discoveryFailed");
+  if (code === "marketplace.mcp.upstream_unavailable") return t(fallbackDiscoveryKey);
   if (code === "marketplace.mcp.configuration_unavailable") return t("mcp.gateway.statusFailed");
   if (code === "marketplace.mcp.local_discovery_unsupported") return t("mcp.onboarding.localHelp");
   if (code === "marketplace.mcp.oauth_callback_unavailable") return t("mcp.gateway.httpsRequired");
   if (code === "marketplace.mcp.authorization_required") return t("mcp.gateway.authorizationRequired");
   if (code === "marketplace.mcp.unavailable") return t("mcp.gateway.unavailable");
-  if (code === "marketplace.mcp.missing_parameters" || code === "environment_config.missing_keys") return safeDetails?.missingKeys?.length ? t("mcp.tools.missingKeys", { keys: safeDetails.missingKeys.join(", ") }) : t("mcp.mcpAssetsApi.configureThisVersionSPersonalParametersInConnectionsAnd");
-  if (code === "marketplace.mcp.upstream_http_error") return safeDetails?.upstreamStatus ? upstreamHttpMessage(t, safeDetails.upstreamStatus) : t("mcp.mcpAssetsApi.discoveryFailed");
+  if (code === "marketplace.mcp.missing_parameters" || code === "environment_config.missing_keys") {
+    if (workspaceMode) {
+      return safeDetails?.missingKeys?.length
+        ? t("mcp.tools.workspaceMissingKeys", { keys: safeDetails.missingKeys.join(", ") })
+        : t("mcp.tools.workspaceMissingParameters");
+    }
+    return safeDetails?.missingKeys?.length ? t("mcp.tools.missingKeys", { keys: safeDetails.missingKeys.join(", ") }) : t("mcp.mcpAssetsApi.configureThisVersionSPersonalParametersInConnectionsAnd");
+  }
+  if (code === "marketplace.mcp.upstream_http_error") return safeDetails?.upstreamStatus ? upstreamHttpMessage(t, safeDetails.upstreamStatus) : t(fallbackDiscoveryKey);
   if (code === "marketplace.mcp.upstream_timeout") return t("mcp.tools.upstreamTimeout");
   if (code === "marketplace.mcp.upstream_dns_error") return t("mcp.tools.upstreamDnsError");
   if (code === "marketplace.mcp.upstream_tls_error") return t("mcp.tools.upstreamTlsError");
@@ -96,7 +110,7 @@ export function mcpAssetErrorMessage(t: Translator, code: string, details?: MCPA
   if (code === "marketplace.mcp.upstream_limit_exceeded") return t("mcp.tools.upstreamLimitExceeded");
   if (/^http\.\d{3}$/.test(code)) return t("mcp.tools.requestHttpStatus", { status: Number(code.slice(5)) });
   if (code === "marketplace.mcp.endpoint_rejected") return t("mcp.mcpAssetsApi.endpointRejected");
-  if (code === "marketplace.mcp.discovery_failed") return t("mcp.mcpAssetsApi.discoveryFailed");
+  if (code === "marketplace.mcp.discovery_failed") return t(fallbackDiscoveryKey);
   if (/forbidden|unauthorized/.test(code)) return t("mcp.mcpAssetsApi.youDoNotHavePermissionToMaintainThisMcp");
   if (/name.*exists/.test(code)) return t("mcp.mcpAssetsApi.thisMcpNameAlreadyExistsUseADifferentName");
   if (/version.*exists|revision|conflict|stale/.test(code)) return t("mcp.mcpAssetsApi.theMcpVersionOrDraftChangedRefreshAndTry");

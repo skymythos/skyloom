@@ -24,6 +24,9 @@ func (s *Service) GetInstallableSkillBundle(ctx context.Context, p identity.Prin
 		return registry.InstallableSkillBundle{}, ErrForbidden
 	}
 	value, err := s.loadAsset(ctx, request.CapabilityID)
+	if errors.Is(err, ErrNotFound) {
+		value, err = s.getRegistrySkillAsset(ctx, p, request.CapabilityID)
+	}
 	if err != nil {
 		return registry.InstallableSkillBundle{}, err
 	}

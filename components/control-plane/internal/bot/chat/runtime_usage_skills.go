@@ -25,8 +25,12 @@ func (a *Application) runtimeUsageSkillSources(ctx context.Context, principal id
 }
 
 func (a *Application) projectRuntimeSkill(ctx context.Context, principal identity.Principal, detail ConversationDetail, event Event, record native.RuntimeUsageEvent, allowed map[string]InstructionSource, access map[string]bool, skills map[string]native.RuntimeSkillUsage) {
+	userSkill := false
 	current, ok := observedRuntimeSkillSource(detail.Turns, event.TurnID, record, allowed)
-	if !ok || current.Kind == "selected_skill" && a.skills == nil {
+	if ok {
+		userSkill = current.Kind == "selected_skill" || current.Kind == "installed_skill"
+	}
+	if !ok || userSkill && a.skills == nil {
 		return
 	}
 	key := record.ID + "\x00" + record.Version
@@ -54,7 +58,7 @@ func observedRuntimeSkillSource(turns []Turn, turnID string, record native.Runti
 			continue
 		}
 		for _, source := range turn.Instructions.Sources {
-			if source.Kind == "selected_skill" && source.Enabled && source.ID == record.ID && source.Version == record.Version {
+			if (source.Kind == "selected_skill" || source.Kind == "installed_skill") && source.Enabled && source.ID == record.ID && source.Version == record.Version {
 				return source, true
 			}
 		}

@@ -10,6 +10,7 @@ import (
 	assetlibrary "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/library"
 	identity "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/sandbox/profile"
+	automation "github.com/SkyMythos-ai/fusion-harness/contracts/automation/v1"
 	artifacttemplate "github.com/SkyMythos-ai/fusion-harness/libraries/execution/artifacttemplate"
 )
 
@@ -161,7 +162,7 @@ func (a ArtifactAuthorizer) authorizeAssetArtifact(ctx context.Context, p identi
 
 func (a ArtifactAuthorizer) lookupMatchedAsset(ctx context.Context, p identity.Principal, ref environmentconfig.ArtifactRef) (assetlibrary.Asset, bool) {
 	asset, err := a.Agents.Get(ctx, p, ref.ID)
-	if err != nil || asset.ID != ref.ID || asset.Kind != assetlibrary.Kind(ref.Kind) {
+	if err != nil || asset.ID != ref.ID || asset.Kind != assetlibrary.Kind(ref.Kind) || asset.RegistryCapabilityID != "" {
 		return assetlibrary.Asset{}, false
 	}
 	return asset, true
@@ -182,6 +183,9 @@ func (a ArtifactAuthorizer) authorizeCapabilityArtifact(ctx context.Context, p i
 	if a.Capabilities == nil || (ref.Kind != environmentconfig.ArtifactMCP && ref.Kind != environmentconfig.ArtifactSkill) {
 		return environmentconfig.ErrForbidden
 	}
+	if ref.Kind == environmentconfig.ArtifactSkill && !strings.Contains(ref.ID, ":") {
+		return a.authorizeProjectedRegistrySkill(ctx, p, ref, action)
+	}
 	// Capability ID 的字段只是定位符；GetManaged/List 仍执行真实的领域授权。
 	parts := strings.Split(ref.ID, ":")
 	if len(parts) != 4 || parts[2] != string(ref.Kind) {
@@ -193,6 +197,115 @@ func (a ArtifactAuthorizer) authorizeCapabilityArtifact(ctx context.Context, p i
 		return environmentconfig.ErrForbidden
 	}
 	return authorizeCapabilityRelease(value, ref, action)
+}
+
+func (a ArtifactAuthorizer) authorizeProjectedRegistrySkill(ctx context.Context, p identity.Principal, ref environmentconfig.ArtifactRef, action environmentconfig.Action) error {
+	if _, err := automation.ParseCapabilityRef(automation.CapabilitySkill + "/" + ref.ID + "@1.0.0"); err != nil {
+		return environmentconfig.ErrInvalid
+	}
+	value, ok := a.lookupProjectedRegistrySkill(ctx, p, ref.ID, ref.WorkspaceID)
+	if !ok {
+		return environmentconfig.ErrForbidden
+	}
+	if action == environmentconfig.ActionManage && !a.canManageCapability(ctx, p, value) {
+		return environmentconfig.ErrForbidden
+	}
+	return authorizeProjectedSkillVersion(value, ref.Version, action)
+}
+
+func (a ArtifactAuthorizer) canManageCapability(ctx context.Context, p identity.Principal, value capabilityregistry.Capability) bool {
+	_, err := a.Capabilities.GetManaged(ctx, p, value.Scope, value.WorkspaceID, value.Kind, value.Name)
+	return err == nil
+}
+
+func authorizeProjectedSkillVersion(value capabilityregistry.Capability, version string, action environmentconfig.Action) error {
+	if version == "draft" {
+		return authorizeProjectedSkillDraft(value, action)
+	}
+	for _, release := range value.Releases {
+		if matchesProjectedSkillRelease(release, version, action) {
+			return nil
+		}
+	}
+	return environmentconfig.ErrNotFound
+}
+
+func authorizeProjectedSkillDraft(value capabilityregistry.Capability, action environmentconfig.Action) error {
+	switch action {
+	case environmentconfig.ActionUse, environmentconfig.ActionConfigure:
+		return environmentconfig.ErrInvalid
+	case environmentconfig.ActionRead:
+		if value.Draft == nil {
+			return environmentconfig.ErrInvalid
+		}
+	case environmentconfig.ActionManage:
+		return nil
+	}
+	return nil
+}
+
+func matchesProjectedSkillRelease(release capabilityregistry.Release, version string, action environmentconfig.Action) bool {
+	if release.Version != version || release.YankedAt != nil {
+		return false
+	}
+	return action != environmentconfig.ActionManage || release.DeprecatedAt == nil
+}
+
+func (a ArtifactAuthorizer) lookupProjectedRegistrySkill(ctx context.Context, p identity.Principal, projectedID, workspaceID string) (capabilityregistry.Capability, bool) {
+	spaces, ok := projectedSkillSearchSpaces(p, workspaceID)
+	if !ok {
+		return capabilityregistry.Capability{}, false
+	}
+	for _, ws := range spaces {
+		if candidate, found := a.findProjectedSkillInWorkspace(ctx, p, ws, projectedID); found {
+			return candidate, true
+		}
+	}
+	return capabilityregistry.Capability{}, false
+}
+
+func projectedSkillSearchSpaces(p identity.Principal, workspaceID string) ([]string, bool) {
+	if workspaceID != "" {
+		if !p.CanAccessWorkspace(workspaceID) {
+			return nil, false
+		}
+		return []string{workspaceID}, true
+	}
+	raw := append(append([]string(nil), p.WorkspaceIDs...), memberWorkspaceIDs(p)...)
+	raw = append(raw, "__public__")
+	seen := make(map[string]bool, len(raw))
+	spaces := make([]string, 0, len(raw))
+	for _, ws := range raw {
+		if ws != "" && !seen[ws] {
+			seen[ws] = true
+			spaces = append(spaces, ws)
+		}
+	}
+	return spaces, true
+}
+
+func (a ArtifactAuthorizer) findProjectedSkillInWorkspace(ctx context.Context, p identity.Principal, ws, projectedID string) (capabilityregistry.Capability, bool) {
+	list, err := a.Capabilities.List(ctx, p, capabilityregistry.ListRequest{WorkspaceID: ws, Kind: capabilityregistry.KindSkill, IncludeDeprecated: true})
+	if err != nil {
+		return capabilityregistry.Capability{}, false
+	}
+	for _, candidate := range list {
+		if matchesProjectedRegistrySkill(candidate, ws, projectedID) {
+			return candidate, true
+		}
+	}
+	return capabilityregistry.Capability{}, false
+}
+
+func matchesProjectedRegistrySkill(candidate capabilityregistry.Capability, ws, projectedID string) bool {
+	inScope := candidate.Scope == capabilityregistry.ScopePublic || ws != "__public__" && candidate.WorkspaceID == ws
+	if !inScope || candidate.Kind != capabilityregistry.KindSkill || candidate.Deleted {
+		return false
+	}
+	if !capabilityregistry.ValidCapabilityID(candidate.ID) || capabilityregistry.IsEmployeeInternalSkill(candidate) {
+		return false
+	}
+	return automation.RegistrySkillAssetID(candidate.ID) == projectedID
 }
 
 func authorizeCapabilityRelease(value capabilityregistry.Capability, ref environmentconfig.ArtifactRef, action environmentconfig.Action) error {

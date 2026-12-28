@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 
 	capabilityregistry "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/capability/registry"
 	identity "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	automation "github.com/SkyMythos-ai/fusion-harness/contracts/automation/v1"
+	"github.com/google/uuid"
 )
 
 // RegistrySkillSource 读取 Capability Registry 中的 Skill。*capabilityregistry.Registry 满足这个接口。
@@ -48,6 +50,68 @@ func (s *Service) withRegistrySkills(ctx context.Context, principal identity.Pri
 		}
 	}
 	return visible, nil
+}
+
+func (s *Service) loadAssetOrProjectedSkill(ctx context.Context, principal identity.Principal, assetID string) (Asset, error) {
+	trimmedID := strings.TrimSpace(assetID)
+	value, err := s.loadAsset(ctx, trimmedID)
+	if errors.Is(err, ErrNotFound) {
+		return s.getRegistrySkillAsset(ctx, principal, trimmedID)
+	}
+	return value, err
+}
+
+func (s *Service) getRegistrySkillAsset(ctx context.Context, principal identity.Principal, assetID string) (Asset, error) {
+	if s.registrySkills == nil || principal.SubjectID == "" {
+		return Asset{}, ErrNotFound
+	}
+	if _, err := uuid.Parse(assetID); err != nil {
+		return Asset{}, ErrNotFound
+	}
+	for _, workspaceID := range registrySkillSearchSpaces(principal) {
+		if asset, found := s.findProjectedSkillAssetInSpace(ctx, principal, workspaceID, assetID); found {
+			return asset, nil
+		}
+	}
+	return Asset{}, ErrNotFound
+}
+
+func (s *Service) findProjectedSkillAssetInSpace(ctx context.Context, principal identity.Principal, workspaceID, assetID string) (Asset, bool) {
+	skills, err := s.registrySkills.List(ctx, principal, capabilityregistry.ListRequest{WorkspaceID: workspaceID, Kind: capabilityregistry.KindSkill, IncludeDeprecated: true})
+	if err != nil {
+		return Asset{}, false
+	}
+	for _, skill := range skills {
+		if automation.RegistrySkillAssetID(skill.ID) != assetID {
+			continue
+		}
+		if asset, ok := registrySkillAsset(skill, workspaceID); ok {
+			return asset, true
+		}
+	}
+	return Asset{}, false
+}
+
+func registrySkillSearchSpaces(principal identity.Principal) []string {
+	raw := make([]string, 0, len(principal.WorkspaceIDs)+len(principal.Memberships)+1)
+	raw = append(raw, principal.WorkspaceIDs...)
+	for _, membership := range principal.Memberships {
+		raw = append(raw, membership.WorkspaceID)
+	}
+	seen := make(map[string]bool, len(raw)+1)
+	spaces := make([]string, 0, len(raw)+1)
+	for _, ws := range raw {
+		ws = strings.TrimSpace(ws)
+		if ws == "" || seen[ws] || !principal.IsPlatformAdmin() && !principal.CanAccessWorkspace(ws) {
+			continue
+		}
+		seen[ws] = true
+		spaces = append(spaces, ws)
+	}
+	if !seen["__public__"] {
+		spaces = append(spaces, "__public__")
+	}
+	return spaces
 }
 
 // registrySkillAsset 把注册表记录投影为只读资产。没有可用 Release 时返回 false。
@@ -115,7 +179,8 @@ func (s *Service) resolveRegistrySkill(ctx context.Context, principal identity.P
 
 func registrySkillVisible(skill capabilityregistry.Capability, workspaceID string) bool {
 	_, sharedScope := registryScopes[skill.Scope]
-	return sharedScope && (skill.Scope == capabilityregistry.ScopePublic || skill.WorkspaceID == workspaceID) && skill.Kind == capabilityregistry.KindSkill && capabilityregistry.ValidCapabilityID(skill.ID) && !skill.Deleted && !capabilityregistry.IsEmployeeInternalSkill(skill)
+	inWorkspace := skill.Scope == capabilityregistry.ScopePublic || workspaceID != "__public__" && skill.WorkspaceID == workspaceID
+	return sharedScope && inWorkspace && skill.Kind == capabilityregistry.KindSkill && capabilityregistry.ValidCapabilityID(skill.ID) && !skill.Deleted && !capabilityregistry.IsEmployeeInternalSkill(skill)
 }
 
 func isHiddenInternalSkillAsset(asset Asset) bool {
@@ -129,4 +194,53 @@ func registryResolved(skill capabilityregistry.Capability, ref automation.Capabi
 		}
 	}
 	return ResolvedCapability{}, ErrNotFound
+}
+
+func (s *Service) ResolveLegacySkillRef(ctx context.Context, principal identity.Principal, workspaceID, raw string) (ResolvedCapability, error) {
+	target := strings.TrimSpace(raw)
+	if principal.SubjectID == "" || workspaceID == "" || target == "" {
+		return ResolvedCapability{}, ErrInvalid
+	}
+	if !principal.CanAccessWorkspace(workspaceID) {
+		return ResolvedCapability{}, ErrForbidden
+	}
+	targetName := normalizeLegacySkillTarget(target)
+	for _, scope := range []Scope{ScopeWorkspace, ScopePublic} {
+		resolved, found, err := s.resolveLegacySkillInScope(ctx, principal, workspaceID, scope, target, targetName)
+		if err != nil || found {
+			return resolved, err
+		}
+	}
+	return ResolvedCapability{}, ErrNotFound
+}
+
+func normalizeLegacySkillTarget(target string) string {
+	targetName := target
+	if at := strings.LastIndex(targetName, "@"); at > 0 && !strings.Contains(targetName, ":") {
+		targetName = targetName[:at]
+	}
+	return strings.TrimPrefix(targetName, "skill/")
+}
+
+func (s *Service) resolveLegacySkillInScope(ctx context.Context, principal identity.Principal, workspaceID string, scope Scope, target, targetName string) (ResolvedCapability, bool, error) {
+	items, err := s.List(ctx, principal, ListRequest{Scope: scope, Kind: KindSkill, WorkspaceID: workspaceID})
+	if err != nil {
+		return ResolvedCapability{}, false, err
+	}
+	for _, item := range items {
+		if !matchesLegacySkillItem(item, target, targetName) {
+			continue
+		}
+		ref := automation.CapabilityRef{Kind: automation.CapabilitySkill, AssetID: item.ID, Version: item.LatestVersion}
+		resolved, resolveErr := s.ResolveCapability(ctx, principal, workspaceID, ref)
+		return resolved, true, resolveErr
+	}
+	return ResolvedCapability{}, false, nil
+}
+
+func matchesLegacySkillItem(item Asset, target, targetName string) bool {
+	if item.Status != StatusActive || item.LatestVersion == "" {
+		return false
+	}
+	return item.Name == targetName || item.ID == target || item.RegistryCapabilityID == target
 }

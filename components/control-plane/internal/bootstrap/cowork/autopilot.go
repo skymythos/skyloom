@@ -54,6 +54,7 @@ func ConfigureAutopilotPublication(service *autopilotservice.Service, env *envir
 	}
 	if assets != nil {
 		service.ResolvePublishedCapability = assets.ResolveCapability
+		service.ResolveLegacySkill = assets.ResolveLegacySkillRef
 		service.GetPublishedAsset = assets.GetActive
 		service.GetPublishedMCPPolicy = assets.EffectiveMCPAssetPolicy
 		if env != nil {

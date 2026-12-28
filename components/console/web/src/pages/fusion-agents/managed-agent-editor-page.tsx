@@ -6,10 +6,11 @@ import { ManagedAgentDeleteDialog } from "../../components/fusion-agents/managed
 import { ManagedAgentEmployeeImport, ManagedAgentImportAction } from "../../components/fusion-agents/publication/managed-agent-employee-import";
 import { ManagedAgentPublishDialog } from "../../components/fusion-agents/publication/managed-agent-publish-dialog";
 import { ManagedAgentDetail, managedAgentTab, type ManagedAgentTab } from "../../components/fusion-agents/editor/managed-agent-detail";
-import { ManagedAgentStepDefine } from "../../components/fusion-agents/managed-agent-step-define";
+import { ManagedAgentStepDefine, normalizeManagedAgentSkillRefs } from "../../components/fusion-agents/managed-agent-step-define";
 import { ManagedAgentStepDeploy } from "../../components/fusion-agents/managed-agent-step-deploy";
 import { ManagedAgentStepMcp } from "../../components/fusion-agents/managed-agent-step-mcp";
 import { useAgentsHref } from "../../components/fusion-agents/primitives";
+import { useAgentCapabilityCatalog } from "../agent-capability-data";
 import { PageColumn, PageFrame, PageHeader, PageState } from "../../components/product/page";
 import { CreationModeCapsule, ResourceCreationStageOne } from "../../components/resource-creation-stage-one";
 import { LinkedResourceDraftsBar, ResourceCandidateReviewBanner } from "../../components/resource-creation-stage-two-bars";
@@ -68,6 +69,7 @@ function AgentEditor() {
   const href = useAgentsHref();
   const agentQuery = useAutopilotAgent(workspaceId, agentId);
   const envsQuery = useEnvironments();
+  const capabilityCatalog = useAgentCapabilityCatalog(workspaceId);
   const saveMutation = useSaveManagedAgent(workspaceId);
   const publishMutation = usePublishManagedAgent(workspaceId);
   const previewMutation = usePreviewManagedAgent(workspaceId);
@@ -179,6 +181,7 @@ function AgentEditor() {
       responsibility: draft.responsibility?.trim(),
       model: draft.model?.trim(),
       instructions: draft.instructions?.trim(),
+      skills: normalizeManagedAgentSkillRefs(draft.skills, capabilityCatalog.data ?? []),
     };
   };
 
@@ -233,8 +236,8 @@ function AgentEditor() {
     };
     publishMutation.reset();
     previewMutation.reset();
-    if (draft.id && baseline === JSON.stringify(draft) && !(draft.sourceMode === "employee" && !draft.employeeSource)) {
-      previewDraft(draft);
+    if (draft.id && baseline === JSON.stringify(payload) && !(draft.sourceMode === "employee" && !draft.employeeSource)) {
+      previewDraft(payload);
       return;
     }
     saveMutation.mutate(
@@ -296,6 +299,7 @@ function AgentEditor() {
       workspaceId={workspaceId}
       draft={draft}
       selectedEnv={selectedEnv}
+      environments={environments}
       onPatch={patch}
       onConfigureEnvironment={(mode, addKeys) => setEnvDialog({ mode, addKeys })}
     />
@@ -471,7 +475,10 @@ function AgentEditor() {
             scope={envDialog.mode === "edit" ? "values" : "full"}
             addKeys={envDialog.addKeys}
             onClose={() => setEnvDialog(null)}
-            onSaved={() => {
+            onSaved={(_, savedEnvironment) => {
+              if (envDialog.mode === "create" || !draft.environmentId) {
+                patch({ environmentId: savedEnvironment.id });
+              }
               void envsQuery.refetch();
             }}
           />

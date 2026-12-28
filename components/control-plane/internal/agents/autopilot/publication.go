@@ -255,7 +255,12 @@ func (s *Service) previewReleaseSkills(ctx context.Context, p iam.Principal, dra
 	}
 	skills, err := s.resolveDraftSkills(ctx, p, draft.WorkspaceID, draft.Skills)
 	if releaseResourceRejected(err) {
-		preview.Blockers = append(preview.Blockers, "workspace_skill_unavailable")
+		blocker := "workspace_skill_unavailable"
+		var skillErr skillBlockerError
+		if errors.As(err, &skillErr) && skillErr.code != "" {
+			blocker = skillErr.code
+		}
+		preview.Blockers = append(preview.Blockers, blocker)
 	} else if err != nil {
 		return err
 	}

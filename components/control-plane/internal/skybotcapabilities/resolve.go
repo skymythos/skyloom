@@ -19,11 +19,12 @@ import (
 
 // SkillFileBundle 表示供隔离本地会话按需物化或读取的已安装 Skill 包。
 type SkillFileBundle struct {
-	ID      string
-	Name    string
-	Version string
-	Digest  string
-	Files   []skillbundle.File
+	ID          string
+	Name        string
+	Description string
+	Version     string
+	Digest      string
+	Files       []skillbundle.File
 }
 
 // SkippedCapability 记录本轮因缺凭据或无权限被软跳过的能力提示。
@@ -193,7 +194,7 @@ func (s *Service) resolveSkillRecord(item InstalledCapability, src resolvedSourc
 		SourceDigest: sourceDigest,
 		Content:      rawContent,
 	}
-	bundle := &SkillFileBundle{ID: src.id, Name: src.name, Version: version, Digest: sourceDigest, Files: src.skillBundle.Files}
+	bundle := &SkillFileBundle{ID: src.id, Name: src.name, Description: src.description, Version: version, Digest: sourceDigest, Files: src.skillBundle.Files}
 	return item, cfg, nil, bundle, nil
 }
 

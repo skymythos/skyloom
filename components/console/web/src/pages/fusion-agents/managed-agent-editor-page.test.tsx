@@ -732,9 +732,10 @@ describe("ManagedAgentEditorPage", () => {
               },
             }],
           }],
+          total: 1,
         }), { headers: { "Content-Type": "application/json" } });
       }
-      return new Response(JSON.stringify({ code: "ok", info: "", data: [] }), { headers: { "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ code: "ok", info: "", data: [], total: 0 }), { headers: { "Content-Type": "application/json" } });
     }));
 
     const user = userEvent.setup();

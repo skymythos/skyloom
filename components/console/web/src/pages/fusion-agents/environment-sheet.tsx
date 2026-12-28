@@ -107,7 +107,7 @@ export function EnvironmentDialog({
   include?: string[];
   notice?: MessageKey;
   onClose: () => void;
-  onSaved?: (newKeys: string[]) => void;
+  onSaved?: (newKeys: string[], saved: RunEnvironment) => void;
   onConflict?: () => void;
 }) {
   const { t } = useI18n();
@@ -176,8 +176,8 @@ export function EnvironmentDialog({
     saveEnvironment.mutate(
       { id: baseEnv?.id ?? null, input },
       {
-        onSuccess: () => {
-          onSaved?.((input.variables ?? []).map((v) => v.key).filter((k) => !env?.values.some((v) => v.key === k)));
+        onSuccess: (saved) => {
+          onSaved?.((input.variables ?? []).map((v) => v.key).filter((k) => !env?.values.some((v) => v.key === k)), saved);
           onClose();
         },
         onError: (error) => {

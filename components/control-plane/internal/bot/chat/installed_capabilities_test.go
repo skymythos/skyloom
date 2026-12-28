@@ -57,7 +57,7 @@ func TestFreezeInstructionsIncludesInstalledAndDedupesSelectedSkill(t *testing.T
 			snapshot: workspaceagent.InstalledCapabilitySnapshot{
 				MCPBindings: []artifactruntime.Binding{{Kind: "mcp", ID: "mcp-github", Version: "v2"}},
 				Skills: []workspaceagent.SkillReference{
-					{CapabilityID: "skill-shared", ReleaseVersion: "v1", Name: "Shared", Files: []api.InstructionFile{{Path: "SKILL.md", Content: []byte("installed-content")}}},
+					{CapabilityID: "skill-shared", ReleaseVersion: "v1", Name: "Shared", Content: "查询飞书应收账单", Files: []api.InstructionFile{{Path: "SKILL.md", Content: []byte("installed-content")}}},
 					{CapabilityID: "skill-only", ReleaseVersion: "v1", Name: "Only", Files: []api.InstructionFile{{Path: "SKILL.md", Content: []byte("only-content")}}},
 				},
 			},
@@ -67,6 +67,9 @@ func TestFreezeInstructionsIncludesInstalledAndDedupesSelectedSkill(t *testing.T
 	snapshot, err := app.FreezeInstructionsForTest(context.Background(), principal, "ws-1", "", "", workspaceagent.ConversationTypeAgentSession)
 	if err != nil || snapshot == nil || len(snapshot.Sources) != 3 {
 		t.Fatalf("snapshot=%+v err=%v", snapshot, err)
+	}
+	if !strings.Contains(snapshot.Sources[0].Content, "查询飞书应收账单") || !strings.Contains(snapshot.Sources[0].Content, "无关请求请勿读取") {
+		t.Fatalf("expected skill description and relevance guard in installed_skill content, got %q", snapshot.Sources[0].Content)
 	}
 	merged := workspaceagent.SelectedSkillInstructions(snapshot, []workspaceagent.SkillReference{
 		{CapabilityID: "skill-shared", ReleaseVersion: "v2", Name: "Shared", Files: []api.InstructionFile{{Path: "SKILL.md", Content: []byte("selected-content")}}},

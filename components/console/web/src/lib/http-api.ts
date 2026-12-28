@@ -50,8 +50,8 @@ import {
   chatSessionRepositoryCloneStart, chatSessionRepositoryDiff, chatSidecarSend, sessionComposer,
 } from "../api/generated/chat/chat";
 import {
-  capabilityDelete, capabilityList, capabilityResolve, capabilitySkillDraftDelete,
-  capabilitySkillDraftDeleteFile, capabilitySkillDraftGet, capabilitySkillDraftList,
+  capabilityDelete, capabilityResolve, capabilitySkillDraftDelete,
+  capabilitySkillDraftDeleteFile, capabilitySkillDraftGet,
   capabilitySkillDraftSave, capabilitySkillDraftSaveFile, capabilitySkillReleaseGetBundle, capabilitySkillSourceList,
   capabilitySkillSourceSave, capabilitySkillSourceSync,
 } from "../api/generated/capability/capability";
@@ -69,7 +69,7 @@ import {
   knowledgeFolderMove, knowledgeGrantRevoke, knowledgeGrantSave,
 } from "../api/generated/knowledge/knowledge";
 import { larkChatBindingList } from "../api/generated/lark-integration/lark-integration";
-import { marketplaceAssetGet, marketplaceAssetList } from "../api/generated/marketplace/marketplace";
+import { marketplaceAssetGet } from "../api/generated/marketplace/marketplace";
 import {
   observabilityRunsGet, observabilityRunsPurge, observabilityRunsResolveTask, observabilityTaskContent,
   observabilityTaskContext, observabilityTaskOverview, observabilityTaskTrace,
@@ -841,7 +841,7 @@ async function fileToBase64(file: File): Promise<string> {
 }
 
 export async function getSkillDraft(input: { workspaceId: string; capabilityId: string }): Promise<SkillDraftView> { return mapSkillDraft((await capabilitySkillDraftGet(input)).data as unknown as RawSkillDraft); }
-export async function listSkillDrafts(input: { workspaceId: string }): Promise<SkillDraftSummaryView[]> { const values = (await capabilitySkillDraftList(input)).data as unknown as RawSkillDraftSummary[]; return values.map((value) => ({ capabilityId: value.id, name: value.name, displayName: value.displayName, owner: value.owner, ownerDisplayName: value.ownerDisplayName, scope: value.scope, workspaceId: value.workspaceId, ownerUserId: value.ownerUserId, revision: value.revision, createdAt: value.createdAt, updatedBy: value.updatedBy, updatedByDisplayName: value.updatedByDisplayName, updatedAt: value.updatedAt, unpublished: value.unpublished, version: value.validation?.version, source: { type: value.sourceKind } })); }
+export async function listSkillDrafts(input: { workspaceId: string }): Promise<SkillDraftSummaryView[]> { const values = await listAllPages<RawSkillDraftSummary>("capability.skillDraft.list", input); return values.map((value) => ({ capabilityId: value.id, name: value.name, displayName: value.displayName, owner: value.owner, ownerDisplayName: value.ownerDisplayName, scope: value.scope, workspaceId: value.workspaceId, ownerUserId: value.ownerUserId, revision: value.revision, createdAt: value.createdAt, updatedBy: value.updatedBy, updatedByDisplayName: value.updatedByDisplayName, updatedAt: value.updatedAt, unpublished: value.unpublished, version: value.validation?.version, source: { type: value.sourceKind } })); }
 export async function deleteSkillDraft(input: { workspaceId: string; capabilityId: string; expectedRevision: number }): Promise<{ deleted: boolean }> { return (await capabilitySkillDraftDelete(input)).data as unknown as { deleted: boolean }; }
 export async function saveSkillDraft(input: { workspaceId: string; capabilityId: string; expectedRevision: number; scope: "workspace_private" | "public"; displayName?: string }): Promise<SkillDraftView> { return mapSkillDraft((await capabilitySkillDraftSave(input)).data as unknown as RawSkillDraft); }
 export async function saveSkillDraftFile(input: { workspaceId: string; capabilityId: string; path: string; dataBase64: string; expectedRevision: number }): Promise<SkillDraftView> { return mapSkillDraft((await capabilitySkillDraftSaveFile(input)).data as unknown as RawSkillDraft); }
@@ -910,7 +910,7 @@ export async function archiveManagedKnowledgeBase(knowledgeBaseId: string): Prom
 export async function searchKnowledgeBases(query: string, limit = 20): Promise<KnowledgeSearchHit[]> { return (await knowledgeBaseSearch({ query, page: 1, size: limit })).data as unknown as KnowledgeSearchHit[]; }
 export async function searchKnowledgeBase(knowledgeBaseId: string, query: string, limit = 20): Promise<KnowledgeSearchHit[]> { return (await knowledgeBaseSearch({ knowledgeBaseId, query, page: 1, size: limit })).data as unknown as KnowledgeSearchHit[]; }
 
-export async function listCapabilities(input: { workspaceId: string; kind: CapabilityKind; includeDeprecated?: boolean }): Promise<Capability[]> { return (await capabilityList(input)).data as unknown as Capability[]; }
+export function listCapabilities(input: { workspaceId: string; kind: CapabilityKind; includeDeprecated?: boolean }): Promise<Capability[]> { return listAllPages<Capability>("capability.list", input); }
 
 export type ResolvedCapabilityReference = Pick<Capability, "kind" | "name" | "scope" | "workspaceId"> & { version: string };
 export async function resolveCapabilities(input: import("../api/generated/models").CapabilityResolveRequest): Promise<{ locks: ResolvedCapabilityReference[] }> { return (await capabilityResolve(input)).data as unknown as { locks: ResolvedCapabilityReference[] }; }
@@ -926,8 +926,8 @@ export async function getMarketplaceAsset(assetId: string): Promise<MarketplaceA
   return (await marketplaceAssetGet({ assetId })).data as unknown as MarketplaceAsset;
 }
 
-export async function listMarketplaceAssets(input: { scope: MarketplaceAssetScope; workspaceId?: string; kind?: MarketplaceAssetKind }): Promise<MarketplaceAsset[]> {
-  return (await marketplaceAssetList(input)).data as unknown as MarketplaceAsset[];
+export function listMarketplaceAssets(input: { scope: MarketplaceAssetScope; workspaceId?: string; kind?: MarketplaceAssetKind }): Promise<MarketplaceAsset[]> {
+  return listAllPages<MarketplaceAsset>("marketplace.asset.list", input);
 }
 
 export function saveMarketplaceAssetDraft(input: { assetId: string; scope: MarketplaceAssetScope; targetScope?: MarketplaceVisibility; workspaceId?: string; displayName?: string; content: unknown; expectedRevision: number }): Promise<MarketplaceAsset> {
