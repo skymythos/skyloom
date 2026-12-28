@@ -4297,147 +4297,6 @@ func (e EmbeddingGatewayWriteSource) Valid() bool {
 	}
 }
 
-// Defines values for EmployeeAvatarPreset.
-const (
-	EmployeeAvatarPresetCapsuleAmber   EmployeeAvatarPreset = "capsule-amber"
-	EmployeeAvatarPresetCapsuleBlue    EmployeeAvatarPreset = "capsule-blue"
-	EmployeeAvatarPresetCapsuleCyan    EmployeeAvatarPreset = "capsule-cyan"
-	EmployeeAvatarPresetCapsuleLime    EmployeeAvatarPreset = "capsule-lime"
-	EmployeeAvatarPresetCapsuleRose    EmployeeAvatarPreset = "capsule-rose"
-	EmployeeAvatarPresetCapsuleViolet  EmployeeAvatarPreset = "capsule-violet"
-	EmployeeAvatarPresetCloudAmber     EmployeeAvatarPreset = "cloud-amber"
-	EmployeeAvatarPresetCloudBlue      EmployeeAvatarPreset = "cloud-blue"
-	EmployeeAvatarPresetCloudCyan      EmployeeAvatarPreset = "cloud-cyan"
-	EmployeeAvatarPresetCloudLime      EmployeeAvatarPreset = "cloud-lime"
-	EmployeeAvatarPresetCloudRose      EmployeeAvatarPreset = "cloud-rose"
-	EmployeeAvatarPresetCloudViolet    EmployeeAvatarPreset = "cloud-violet"
-	EmployeeAvatarPresetConeAmber      EmployeeAvatarPreset = "cone-amber"
-	EmployeeAvatarPresetConeBlue       EmployeeAvatarPreset = "cone-blue"
-	EmployeeAvatarPresetConeCyan       EmployeeAvatarPreset = "cone-cyan"
-	EmployeeAvatarPresetConeLime       EmployeeAvatarPreset = "cone-lime"
-	EmployeeAvatarPresetConeRose       EmployeeAvatarPreset = "cone-rose"
-	EmployeeAvatarPresetConeViolet     EmployeeAvatarPreset = "cone-violet"
-	EmployeeAvatarPresetCubeAmber      EmployeeAvatarPreset = "cube-amber"
-	EmployeeAvatarPresetCubeBlue       EmployeeAvatarPreset = "cube-blue"
-	EmployeeAvatarPresetCubeCyan       EmployeeAvatarPreset = "cube-cyan"
-	EmployeeAvatarPresetCubeLime       EmployeeAvatarPreset = "cube-lime"
-	EmployeeAvatarPresetCubeRose       EmployeeAvatarPreset = "cube-rose"
-	EmployeeAvatarPresetCubeViolet     EmployeeAvatarPreset = "cube-violet"
-	EmployeeAvatarPresetCylinderAmber  EmployeeAvatarPreset = "cylinder-amber"
-	EmployeeAvatarPresetCylinderBlue   EmployeeAvatarPreset = "cylinder-blue"
-	EmployeeAvatarPresetCylinderCyan   EmployeeAvatarPreset = "cylinder-cyan"
-	EmployeeAvatarPresetCylinderLime   EmployeeAvatarPreset = "cylinder-lime"
-	EmployeeAvatarPresetCylinderRose   EmployeeAvatarPreset = "cylinder-rose"
-	EmployeeAvatarPresetCylinderViolet EmployeeAvatarPreset = "cylinder-violet"
-	EmployeeAvatarPresetDiamondAmber   EmployeeAvatarPreset = "diamond-amber"
-	EmployeeAvatarPresetDiamondBlue    EmployeeAvatarPreset = "diamond-blue"
-	EmployeeAvatarPresetDiamondCyan    EmployeeAvatarPreset = "diamond-cyan"
-	EmployeeAvatarPresetDiamondLime    EmployeeAvatarPreset = "diamond-lime"
-	EmployeeAvatarPresetDiamondRose    EmployeeAvatarPreset = "diamond-rose"
-	EmployeeAvatarPresetDiamondViolet  EmployeeAvatarPreset = "diamond-violet"
-	EmployeeAvatarPresetEmpty          EmployeeAvatarPreset = ""
-	EmployeeAvatarPresetSphereAmber    EmployeeAvatarPreset = "sphere-amber"
-	EmployeeAvatarPresetSphereBlue     EmployeeAvatarPreset = "sphere-blue"
-	EmployeeAvatarPresetSphereCyan     EmployeeAvatarPreset = "sphere-cyan"
-	EmployeeAvatarPresetSphereLime     EmployeeAvatarPreset = "sphere-lime"
-	EmployeeAvatarPresetSphereRose     EmployeeAvatarPreset = "sphere-rose"
-	EmployeeAvatarPresetSphereViolet   EmployeeAvatarPreset = "sphere-violet"
-)
-
-// Valid indicates whether the value is a known member of the EmployeeAvatarPreset enum.
-func (e EmployeeAvatarPreset) Valid() bool {
-	switch e {
-	case EmployeeAvatarPresetCapsuleAmber:
-		return true
-	case EmployeeAvatarPresetCapsuleBlue:
-		return true
-	case EmployeeAvatarPresetCapsuleCyan:
-		return true
-	case EmployeeAvatarPresetCapsuleLime:
-		return true
-	case EmployeeAvatarPresetCapsuleRose:
-		return true
-	case EmployeeAvatarPresetCapsuleViolet:
-		return true
-	case EmployeeAvatarPresetCloudAmber:
-		return true
-	case EmployeeAvatarPresetCloudBlue:
-		return true
-	case EmployeeAvatarPresetCloudCyan:
-		return true
-	case EmployeeAvatarPresetCloudLime:
-		return true
-	case EmployeeAvatarPresetCloudRose:
-		return true
-	case EmployeeAvatarPresetCloudViolet:
-		return true
-	case EmployeeAvatarPresetConeAmber:
-		return true
-	case EmployeeAvatarPresetConeBlue:
-		return true
-	case EmployeeAvatarPresetConeCyan:
-		return true
-	case EmployeeAvatarPresetConeLime:
-		return true
-	case EmployeeAvatarPresetConeRose:
-		return true
-	case EmployeeAvatarPresetConeViolet:
-		return true
-	case EmployeeAvatarPresetCubeAmber:
-		return true
-	case EmployeeAvatarPresetCubeBlue:
-		return true
-	case EmployeeAvatarPresetCubeCyan:
-		return true
-	case EmployeeAvatarPresetCubeLime:
-		return true
-	case EmployeeAvatarPresetCubeRose:
-		return true
-	case EmployeeAvatarPresetCubeViolet:
-		return true
-	case EmployeeAvatarPresetCylinderAmber:
-		return true
-	case EmployeeAvatarPresetCylinderBlue:
-		return true
-	case EmployeeAvatarPresetCylinderCyan:
-		return true
-	case EmployeeAvatarPresetCylinderLime:
-		return true
-	case EmployeeAvatarPresetCylinderRose:
-		return true
-	case EmployeeAvatarPresetCylinderViolet:
-		return true
-	case EmployeeAvatarPresetDiamondAmber:
-		return true
-	case EmployeeAvatarPresetDiamondBlue:
-		return true
-	case EmployeeAvatarPresetDiamondCyan:
-		return true
-	case EmployeeAvatarPresetDiamondLime:
-		return true
-	case EmployeeAvatarPresetDiamondRose:
-		return true
-	case EmployeeAvatarPresetDiamondViolet:
-		return true
-	case EmployeeAvatarPresetEmpty:
-		return true
-	case EmployeeAvatarPresetSphereAmber:
-		return true
-	case EmployeeAvatarPresetSphereBlue:
-		return true
-	case EmployeeAvatarPresetSphereCyan:
-		return true
-	case EmployeeAvatarPresetSphereLime:
-		return true
-	case EmployeeAvatarPresetSphereRose:
-		return true
-	case EmployeeAvatarPresetSphereViolet:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for EmployeeConfigurationMcpToolPolicies.
 const (
 	EmployeeConfigurationMcpToolPoliciesAllow EmployeeConfigurationMcpToolPolicies = "allow"
@@ -18961,8 +18820,8 @@ type EmbeddingGatewayWrite struct {
 // EmbeddingGatewayWriteSource defines model for EmbeddingGatewayWrite.Source.
 type EmbeddingGatewayWriteSource string
 
-// EmployeeAvatarPreset 协作员工头像；空值使用稳定默认形象，SkyBot 保留专属头像。
-type EmployeeAvatarPreset string
+// EmployeeAvatarPreset 协作员工头像；空值使用稳定默认形象，支持形状-颜色与可选材质后缀，SkyBot 保留专属头像。
+type EmployeeAvatarPreset = string
 
 // EmployeeCandidatesEnvelope defines model for EmployeeCandidatesEnvelope.
 type EmployeeCandidatesEnvelope struct {
@@ -19491,7 +19350,7 @@ type EmployeeHireRequest struct {
 
 // EmployeeInstance defines model for EmployeeInstance.
 type EmployeeInstance struct {
-	// AvatarPreset 协作员工头像；空值使用稳定默认形象，SkyBot 保留专属头像。
+	// AvatarPreset 协作员工头像；空值使用稳定默认形象，支持形状-颜色与可选材质后缀，SkyBot 保留专属头像。
 	AvatarPreset  *EmployeeAvatarPreset     `json:"avatarPreset,omitempty"`
 	Configuration *EmployeeConfiguration    `json:"configuration,omitempty"`
 	CreatedAt     time.Time                 `json:"createdAt"`
@@ -19636,7 +19495,7 @@ type EmployeeSaveRequest struct {
 
 // EmployeeSetAvatarRequest defines model for EmployeeSetAvatarRequest.
 type EmployeeSetAvatarRequest struct {
-	// AvatarPreset 协作员工头像；空值使用稳定默认形象，SkyBot 保留专属头像。
+	// AvatarPreset 协作员工头像；空值使用稳定默认形象，支持形状-颜色与可选材质后缀，SkyBot 保留专属头像。
 	AvatarPreset     EmployeeAvatarPreset `json:"avatarPreset"`
 	EmployeeId       string               `json:"employeeId"`
 	ExpectedRevision int                  `json:"expectedRevision"`
@@ -19678,7 +19537,7 @@ type EmployeeView struct {
 	AuthorUserId         *string `json:"authorUserId,omitempty"`
 	AuthoringWorkspaceId *string `json:"authoringWorkspaceId,omitempty"`
 
-	// AvatarPreset 协作员工头像；空值使用稳定默认形象，SkyBot 保留专属头像。
+	// AvatarPreset 协作员工头像；空值使用稳定默认形象，支持形状-颜色与可选材质后缀，SkyBot 保留专属头像。
 	AvatarPreset          *EmployeeAvatarPreset  `json:"avatarPreset,omitempty"`
 	CanCopy               *bool                  `json:"canCopy,omitempty"`
 	CanMaintain           *bool                  `json:"canMaintain,omitempty"`

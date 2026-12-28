@@ -1824,56 +1824,11 @@ export interface EmployeeWorkNodeDefinitionEnvelope {
 }
 
 /**
- * 协作员工头像；空值使用稳定默认形象，SkyBot 保留专属头像。
+ * 协作员工头像；空值使用稳定默认形象，支持形状-颜色与可选材质后缀，SkyBot 保留专属头像。
+ * @maxLength 40
+ * @pattern ^(|(spark|mochi|bloom|clover|cloud|shield|dome|hexagon|pebble|squircle|sphere|cube|capsule|cylinder|cone|diamond)-(amber|rose|violet|cyan|lime|blue)(-(flat|plush|sticker|matrix))?)$
  */
-export type EmployeeAvatarPreset = typeof EmployeeAvatarPreset[keyof typeof EmployeeAvatarPreset];
-
-
-export const EmployeeAvatarPreset = {
-  '': '',
-  'cloud-amber': 'cloud-amber',
-  'cloud-rose': 'cloud-rose',
-  'cloud-violet': 'cloud-violet',
-  'cloud-cyan': 'cloud-cyan',
-  'cloud-lime': 'cloud-lime',
-  'cloud-blue': 'cloud-blue',
-  'sphere-amber': 'sphere-amber',
-  'sphere-rose': 'sphere-rose',
-  'sphere-violet': 'sphere-violet',
-  'sphere-cyan': 'sphere-cyan',
-  'sphere-lime': 'sphere-lime',
-  'sphere-blue': 'sphere-blue',
-  'cube-amber': 'cube-amber',
-  'cube-rose': 'cube-rose',
-  'cube-violet': 'cube-violet',
-  'cube-cyan': 'cube-cyan',
-  'cube-lime': 'cube-lime',
-  'cube-blue': 'cube-blue',
-  'capsule-amber': 'capsule-amber',
-  'capsule-rose': 'capsule-rose',
-  'capsule-violet': 'capsule-violet',
-  'capsule-cyan': 'capsule-cyan',
-  'capsule-lime': 'capsule-lime',
-  'capsule-blue': 'capsule-blue',
-  'cylinder-amber': 'cylinder-amber',
-  'cylinder-rose': 'cylinder-rose',
-  'cylinder-violet': 'cylinder-violet',
-  'cylinder-cyan': 'cylinder-cyan',
-  'cylinder-lime': 'cylinder-lime',
-  'cylinder-blue': 'cylinder-blue',
-  'cone-amber': 'cone-amber',
-  'cone-rose': 'cone-rose',
-  'cone-violet': 'cone-violet',
-  'cone-cyan': 'cone-cyan',
-  'cone-lime': 'cone-lime',
-  'cone-blue': 'cone-blue',
-  'diamond-amber': 'diamond-amber',
-  'diamond-rose': 'diamond-rose',
-  'diamond-violet': 'diamond-violet',
-  'diamond-cyan': 'diamond-cyan',
-  'diamond-lime': 'diamond-lime',
-  'diamond-blue': 'diamond-blue',
-} as const;
+export type EmployeeAvatarPreset = string;
 
 export type EmployeeReadinessState = typeof EmployeeReadinessState[keyof typeof EmployeeReadinessState];
 

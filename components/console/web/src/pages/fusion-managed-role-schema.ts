@@ -1,4 +1,4 @@
-import { employeeAvatarPresets, type EmployeeAvatarPreset } from "../components/employee/employee-avatar-presets";
+import { isEmployeeAvatarPreset, type EmployeeAvatarPreset } from "../components/employee/employee-avatar-presets";
 import type { CapabilityKind, MarketplaceAsset, ModelRef } from "../lib/types";
 import { validAgentRoles, type BuiltinAgentRoleID } from "../lib/agent-roles";
 
@@ -63,7 +63,7 @@ export function readFusionManagedRole(value: unknown): FusionManagedRole | undef
     || typeof role.instructions !== "string"
   ) return undefined;
   if (role.displayName !== undefined && typeof role.displayName !== "string") return undefined;
-  if (role.avatarPreset !== undefined && !employeeAvatarPresets.includes(role.avatarPreset)) return undefined;
+  if (role.avatarPreset !== undefined && !isEmployeeAvatarPreset(role.avatarPreset)) return undefined;
   if (role.defaultModel !== undefined && !validModelReference(role.defaultModel)) return undefined;
   if ("agentBot" in role || "agentBotOptions" in role) return undefined;
   if (role.roles !== undefined && !validAgentRoles(role.roles)) return undefined;

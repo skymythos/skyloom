@@ -122,10 +122,13 @@ func TestSetAvatarRejectsInvalidMutation(t *testing.T) {
 }
 func TestSetAvatarAllowedPresetsAndSaveFailure(t *testing.T) {
 	presets := []string{"", "cloud-amber", "cloud-rose", "cloud-violet", "cloud-cyan", "cloud-lime", "cloud-blue"}
-	for _, shape := range []string{"sphere", "cube", "capsule", "cylinder", "cone", "diamond"} {
+	for _, shape := range []string{"spark", "mochi", "bloom", "clover", "shield", "dome", "hexagon", "pebble", "squircle", "sphere", "cube", "capsule", "cylinder", "cone", "diamond"} {
 		for _, color := range []string{"amber", "rose", "violet", "cyan", "lime", "blue"} {
 			presets = append(presets, shape+"-"+color)
 		}
+	}
+	for _, material := range []string{"flat", "plush", "sticker", "matrix"} {
+		presets = append(presets, "spark-violet-"+material, "cloud-blue-"+material)
 	}
 	for _, preset := range presets {
 		service, _ := newAvatarService()

@@ -1,86 +1,91 @@
-import { AgentAvatar } from "../agent-avatar";
-import type { Employee } from "../../store/colleague-store";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
+  ACTIVE_ANIMATION_STATES,
+  AgentAvatar,
+  agentAvatarAnimation,
+  useAvatarMotionActive,
+  type AgentAvatarState,
+} from "../agent-avatar";
+import { cn } from "../../lib/utils";
+import type { Employee } from "../../store/colleague-store";
+import { employeeBodySvgPath, employeeShapeEyeOffsetY } from "./avatar/geometry";
+import {
+  employeeAvatarColorNames,
+  employeeAvatarColorPalette,
+  employeeAvatarMaterialNames,
   employeeAvatarPresets,
+  employeeAvatarShapeNames,
   employeeAvatarShapePresets,
+  formatEmployeeAvatarPreset,
   isEmployeeAvatarPreset,
   legacyEmployeeAvatarPresets,
+  parseEmployeeAvatarPreset,
   type EmployeeAvatarColorName,
+  type EmployeeAvatarMaterialName,
   type EmployeeAvatarPreset,
-  type EmployeeAvatarShapeName,
+  type EmployeeAvatarVisualShape,
 } from "./employee-avatar-presets";
+import type { MountedEmployeeAvatarCanvas } from "./avatar/webgl";
 
-export { employeeAvatarPresets, isEmployeeAvatarPreset, type EmployeeAvatarPreset };
-
-type EmployeeAvatarVisualShape = "cloud" | EmployeeAvatarShapeName;
+export {
+  employeeAvatarColorNames,
+  employeeAvatarColorPalette,
+  employeeAvatarMaterialNames,
+  employeeAvatarPresets,
+  employeeAvatarShapeNames,
+  formatEmployeeAvatarPreset,
+  isEmployeeAvatarPreset,
+  parseEmployeeAvatarPreset,
+  type EmployeeAvatarColorName,
+  type EmployeeAvatarMaterialName,
+  type EmployeeAvatarPreset,
+  type EmployeeAvatarVisualShape,
+};
 
 export type EmployeeAvatarDefinition = {
   preset: EmployeeAvatarPreset;
   shape: EmployeeAvatarVisualShape;
   color: EmployeeAvatarColorName;
+  material: EmployeeAvatarMaterialName;
   bodyColor: string;
   eyeColor: string;
 };
 
-const EMPLOYEE_EYE_COLOR = "#20252d";
+const basePresets: readonly EmployeeAvatarPreset[] = [
+  ...legacyEmployeeAvatarPresets,
+  ...employeeAvatarShapePresets.filter((item) => !item.startsWith("cloud-")),
+];
 
-const colors: Record<EmployeeAvatarColorName, string> = {
-  amber: "#e6a23c",
-  rose: "#e57591",
-  violet: "#a58be0",
-  cyan: "#53b9c5",
-  lime: "#96ba52",
-  blue: "#6399db",
-};
-
-export const employeeAvatarDefinitions: readonly EmployeeAvatarDefinition[] = employeeAvatarPresets.map((preset) => {
-  const [shape, color] = preset.split("-") as [EmployeeAvatarVisualShape, EmployeeAvatarColorName];
+export const employeeAvatarDefinitions: readonly EmployeeAvatarDefinition[] = basePresets.map((preset) => {
+  const parsed = parseEmployeeAvatarPreset(preset)!;
+  const palette = employeeAvatarColorPalette[parsed.color];
   return {
     preset,
-    shape,
-    color,
-    bodyColor: colors[color],
-    eyeColor: EMPLOYEE_EYE_COLOR,
+    shape: parsed.shape,
+    color: parsed.color,
+    material: parsed.material,
+    bodyColor: palette.hex,
+    eyeColor: palette.eye,
   };
 });
 
-const definitionMap = new Map(employeeAvatarDefinitions.map((item) => [item.preset, item]));
+const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 
-function EmployeeBodyShape({ shape, fill }: { shape: EmployeeAvatarVisualShape; fill: string }) {
-  switch (shape) {
-    case "cloud":
-      return (
-        <path
-          d="M -52 62 C -82 62 -100 42 -100 16 C -100 -8 -84 -26 -62 -29 C -56 -64 -26 -88 10 -88 C 46 -88 76 -62 80 -26 C 94 -18 102 -2 102 16 C 102 44 82 62 52 62 Z"
-          fill={fill}
-        />
-      );
-    case "sphere":
-      return <circle cx={0} cy={0} r={92} fill={fill} />;
-    case "cube":
-      return <rect x={-86} y={-86} width={172} height={172} rx={44} fill={fill} />;
-    case "capsule":
-      return <rect x={-66} y={-96} width={132} height={192} rx={66} fill={fill} />;
-    case "cylinder":
-      return <rect x={-78} y={-82} width={156} height={164} rx={34} fill={fill} />;
-    case "cone":
-      return (
-        <path
-          d="M 0 -94 C 22 -94 86 12 86 48 C 86 78 52 92 0 92 C -52 92 -86 78 -86 48 C -86 12 -22 -94 0 -94 Z"
-          fill={fill}
-        />
-      );
-    case "diamond":
-      return (
-        <path
-          d="M 0 -96 C 18 -96 96 -18 96 0 C 96 18 18 96 0 96 C -18 96 -96 18 -96 0 C -96 -18 -18 -96 0 -96 Z"
-          fill={fill}
-        />
-      );
-  }
+function subscribeReducedMotion(listener: () => void) {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
+  const media = window.matchMedia(reducedMotionQuery);
+  media.addEventListener("change", listener);
+  return () => media.removeEventListener("change", listener);
 }
 
-/** 旧员工没有已保存头像时，以身份种子分配稳定默认值，翻页和刷新不会变脸。 */
+function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeReducedMotion,
+    () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(reducedMotionQuery).matches,
+    () => false,
+  );
+}
+
 export function employeeAvatarPreset(employee: Pick<Employee, "id" | "avatarPreset" | "templateId">): EmployeeAvatarPreset {
   if (isEmployeeAvatarPreset(employee.avatarPreset)) return employee.avatarPreset;
   let seed = 2166136261;
@@ -89,47 +94,204 @@ export function employeeAvatarPreset(employee: Pick<Employee, "id" | "avatarPres
 }
 
 export function randomEmployeeAvatar(current?: string): EmployeeAvatarPreset {
-  const [currentShape, currentColor] = (current ?? "").split("-");
-  const candidates = employeeAvatarShapePresets.filter((preset) => {
-    const [shape, color] = preset.split("-");
-    return shape !== currentShape && color !== currentColor;
-  });
-  const random = crypto.getRandomValues(new Uint32Array(1))[0];
-  return candidates[random % candidates.length];
+  const parsed = parseEmployeeAvatarPreset(current);
+  const shapes = employeeAvatarShapeNames.filter((shape) => shape !== parsed?.shape);
+  const colors = employeeAvatarColorNames.filter((color) => color !== parsed?.color);
+  const rand = crypto.getRandomValues(new Uint32Array(3));
+  const nextShape = shapes[rand[0] % shapes.length];
+  const nextColor = colors[rand[1] % colors.length];
+  const nextMaterial = employeeAvatarMaterialNames[rand[2] % employeeAvatarMaterialNames.length];
+  return formatEmployeeAvatarPreset(nextShape, nextColor, nextMaterial);
 }
 
-/** 按已保存的头像预设渲染纯平数字员工头像；聊天等紧凑场景可指定尺寸、框尺寸和可访问名称。 */
-export function EmployeeAvatarPresetView({ preset, size = 32, label, frameClassName }: { preset: EmployeeAvatarPreset; size?: number; label?: string; frameClassName?: string }) {
-  const def = definitionMap.get(preset) ?? employeeAvatarDefinitions[0];
-  const eyeY = def.shape === "cone" ? 8 : def.shape === "cloud" ? -8 : -16;
-  const eyeH = def.shape === "cone" ? 30 : 36;
+function EmployeeEyesSvg({
+  eyeColor,
+  eyeY,
+  eyeH,
+  state,
+}: {
+  eyeColor: string;
+  eyeY: number;
+  eyeH: number;
+  state: AgentAvatarState;
+}) {
+  if (state === "success") {
+    const archY = eyeY + eyeH * 0.45;
+    return (
+      <g data-part="eyes" fill="none" stroke={eyeColor} strokeWidth={10} strokeLinecap="round">
+        <path data-part="eye-l" d={`M -35 ${archY + 4} Q -21 ${archY - 15} -7 ${archY + 4}`} />
+        <path data-part="eye-r" d={`M 7 ${archY + 4} Q 21 ${archY - 15} 35 ${archY + 4}`} />
+      </g>
+    );
+  }
+  if (state === "error") {
+    return (
+      <g data-part="eyes" fill={eyeColor}>
+        <rect data-part="eye-l" x={-31} y={eyeY + 8} width={19} height={28} rx={9.5} transform={`rotate(-11 -21 ${eyeY + 20})`} />
+        <rect data-part="eye-r" x={12} y={eyeY + 4} width={20} height={36} rx={10} transform={`rotate(11 22 ${eyeY + 20})`} />
+      </g>
+    );
+  }
+  return (
+    <g data-part="eyes" fill={eyeColor}>
+      <rect data-part="eye-l" x={-31} y={eyeY} width={19} height={eyeH} rx={9.5} />
+      <rect data-part="eye-r" x={12} y={eyeY} width={19} height={eyeH} rx={9.5} />
+    </g>
+  );
+}
+
+export function EmployeeAvatarPresetView({
+  preset,
+  size = 32,
+  label,
+  frameClassName,
+  state = "idle",
+  animated = true,
+  interactive = false,
+}: {
+  preset: EmployeeAvatarPreset;
+  size?: number;
+  label?: string;
+  frameClassName?: string;
+  state?: AgentAvatarState;
+  animated?: boolean;
+  interactive?: boolean;
+}) {
+  const parsed = parseEmployeeAvatarPreset(preset) ?? { shape: "cloud", color: "amber", material: "flat" };
+  const palette = employeeAvatarColorPalette[parsed.color];
+  const hostRef = useRef<HTMLSpanElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const mountedRef = useRef<MountedEmployeeAvatarCanvas | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
+  const wantsMotion = animated && !reducedMotion && (ACTIVE_ANIMATION_STATES.has(state) || interactive);
+  const motionActive = useAvatarMotionActive(hostRef, wantsMotion);
+  const wantsWebgl = (parsed.material !== "flat" || interactive) && size >= 24;
+  const [glReady, setGlReady] = useState(false);
+
+  useEffect(() => {
+    if (!wantsWebgl) {
+      mountedRef.current?.destroy();
+      mountedRef.current = null;
+      setGlReady(false);
+      return;
+    }
+    let cancelled = false;
+    void import("./avatar/webgl").then(({ mountEmployeeAvatarCanvas }) => {
+      if (cancelled || !canvasRef.current) return;
+      if (mountedRef.current) {
+        mountedRef.current.update({
+          shape: parsed.shape,
+          color: parsed.color,
+          material: parsed.material,
+          state,
+          size,
+          animated: motionActive,
+          interactive: interactive && !reducedMotion,
+        });
+        return;
+      }
+      mountedRef.current = mountEmployeeAvatarCanvas(
+        canvasRef.current,
+        {
+          shape: parsed.shape,
+          color: parsed.color,
+          material: parsed.material,
+          state,
+          size,
+          animated: motionActive,
+          interactive: interactive && !reducedMotion,
+        },
+        (ready) => {
+          if (!cancelled) setGlReady(ready);
+        },
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsWebgl, parsed.shape, parsed.color, parsed.material, state, size, motionActive, interactive, reducedMotion]);
+
+  useEffect(() => {
+    return () => {
+      mountedRef.current?.destroy();
+      mountedRef.current = null;
+    };
+  }, []);
+
+  const eyeCenterY = employeeShapeEyeOffsetY(parsed.shape) * 100;
+  const eyeH = parsed.shape === "cone" || parsed.shape === "spark" ? 32 : 36;
+  const eyeY = Math.round(eyeCenterY - eyeH * 0.5);
+  const animatedValue = motionActive ? "true" : "false";
+
   return (
     <span
+      ref={hostRef}
       aria-hidden={label ? undefined : true}
       data-slot="employee-avatar"
       data-avatar-preset={preset}
-      className={`inline-flex shrink-0 items-center justify-center leading-none${frameClassName ? ` ${frameClassName}` : ""}`}
+      data-avatar-material={parsed.material}
+      data-state={state}
+      data-animation={agentAvatarAnimation[state]}
+      data-animated={animatedValue}
+      className={cn("inline-flex shrink-0 items-center justify-center leading-none", frameClassName)}
     >
       <span
-        className="fusion-avatar"
+        className="fusion-avatar relative"
+        data-state={state}
+        data-animated={animatedValue}
+        data-anim={motionActive && !glReady ? state : undefined}
         role={label ? "img" : undefined}
         aria-label={label || undefined}
       >
-        <svg className="fusion-avatar-svg block overflow-visible" width={size} height={size} viewBox="-115 -115 230 230" aria-hidden="true">
+        <svg
+          className={cn("fusion-avatar-svg col-start-1 row-start-1 block overflow-visible", glReady && "pointer-events-none opacity-0")}
+          width={size}
+          height={size}
+          viewBox="-115 -115 230 230"
+          aria-hidden="true"
+        >
           <g data-part="body">
-            <EmployeeBodyShape shape={def.shape} fill={def.bodyColor} />
-            <g data-part="eyes" fill={def.eyeColor}>
-              <rect x={-32} y={eyeY} width={20} height={eyeH} rx={10} />
-              <rect x={12} y={eyeY} width={20} height={eyeH} rx={10} />
+            <path d={employeeBodySvgPath(parsed.shape)} fill={palette.hex} />
+            <g data-part="face">
+              <EmployeeEyesSvg eyeColor={palette.eye} eyeY={eyeY} eyeH={eyeH} state={state} />
             </g>
           </g>
         </svg>
+        {wantsWebgl && (
+          <canvas
+            ref={canvasRef}
+            aria-hidden="true"
+            className={cn(
+              "col-start-1 row-start-1 block size-full",
+              interactive && "cursor-grab active:cursor-grabbing",
+              !glReady && "pointer-events-none opacity-0",
+            )}
+          />
+        )}
       </span>
     </span>
   );
 }
 
-export function EmployeeAvatar({ employee }: { employee: Employee }) {
-  if (employee.kind === "root") return <AgentAvatar size={32} />;
-  return <EmployeeAvatarPresetView preset={employeeAvatarPreset(employee)} frameClassName="size-8" />;
+export function EmployeeAvatar({
+  employee,
+  state,
+  size = 32,
+  interactive = false,
+}: {
+  employee: Employee;
+  state?: AgentAvatarState;
+  size?: number;
+  interactive?: boolean;
+}) {
+  if (employee.kind === "root") return <AgentAvatar size={size} state={state} />;
+  return (
+    <EmployeeAvatarPresetView
+      preset={employeeAvatarPreset(employee)}
+      size={size}
+      state={state}
+      interactive={interactive}
+      frameClassName={size === 32 ? "size-8" : undefined}
+    />
+  );
 }

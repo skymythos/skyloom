@@ -8,6 +8,8 @@ import { createRequestId } from "../../lib/request-id";
 import { useSettingsMutation } from "../../lib/settings-mutation";
 import { ApiClientError } from "../../api/errors";
 import { EmployeeAvatarPicker } from "./employee-avatar-picker";
+import { EmployeeImAvatarDialog } from "./avatar/studio";
+import { employeeAvatarPreset } from "./employee-avatar";
 import { EmployeeLifecycleActions } from "./employee-lifecycle-actions";
 import { EmployeeIdentityForm } from "./employee-identity-form";
 import { EmployeeShareDialog } from "./employee-share-dialog";
@@ -161,12 +163,18 @@ function EmployeeManagementActions({ employee, scope, api }: { employee: Employe
   const { t } = useI18n();
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const [avatarOpen, setAvatarOpen] = useState(false);
+  const [imExportOpen, setImExportOpen] = useState(false);
   if (employee.kind === "root") return null;
+  const canEditAvatar = Boolean(employee.canTrain && api.setAvatar);
   return <>
     <EmployeeLifecycleActions employee={employee} scope={scope} api={api} triggerRef={menuTrigger}>
-      {employee.canTrain && api.setAvatar && <DropdownMenuItem onSelect={() => setAvatarOpen(true)}>{t("employee.platform.avatar")}</DropdownMenuItem>}
+      {canEditAvatar
+        ? <DropdownMenuItem onSelect={() => setAvatarOpen(true)}>{t("employee.platform.avatar")}</DropdownMenuItem>
+        : <DropdownMenuItem onSelect={() => setImExportOpen(true)}>{t("employee.platform.imAvatar.menu")}</DropdownMenuItem>}
     </EmployeeLifecycleActions>
-    <EmployeeAvatarPicker employee={employee} scope={scope} api={api} open={avatarOpen} onOpenChange={setAvatarOpen} fallbackFocusRef={menuTrigger} />
+    {canEditAvatar
+      ? <EmployeeAvatarPicker employee={employee} scope={scope} api={api} open={avatarOpen} onOpenChange={setAvatarOpen} fallbackFocusRef={menuTrigger} />
+      : <EmployeeImAvatarDialog open={imExportOpen} onClose={() => setImExportOpen(false)} preset={employeeAvatarPreset(employee)} employeeName={employee.name} fallbackFocusRef={menuTrigger} />}
   </>;
 }
 

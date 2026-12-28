@@ -411,51 +411,9 @@ EmployeeWorkRecordsEnvelope:
         type: string
 EmployeeAvatarPreset:
   type: string
-  enum:
-  - ''
-  - cloud-amber
-  - cloud-rose
-  - cloud-violet
-  - cloud-cyan
-  - cloud-lime
-  - cloud-blue
-  - sphere-amber
-  - sphere-rose
-  - sphere-violet
-  - sphere-cyan
-  - sphere-lime
-  - sphere-blue
-  - cube-amber
-  - cube-rose
-  - cube-violet
-  - cube-cyan
-  - cube-lime
-  - cube-blue
-  - capsule-amber
-  - capsule-rose
-  - capsule-violet
-  - capsule-cyan
-  - capsule-lime
-  - capsule-blue
-  - cylinder-amber
-  - cylinder-rose
-  - cylinder-violet
-  - cylinder-cyan
-  - cylinder-lime
-  - cylinder-blue
-  - cone-amber
-  - cone-rose
-  - cone-violet
-  - cone-cyan
-  - cone-lime
-  - cone-blue
-  - diamond-amber
-  - diamond-rose
-  - diamond-violet
-  - diamond-cyan
-  - diamond-lime
-  - diamond-blue
-  description: 协作员工头像；空值使用稳定默认形象，SkyBot 保留专属头像。
+  pattern: '^(|(spark|mochi|bloom|clover|cloud|shield|dome|hexagon|pebble|squircle|sphere|cube|capsule|cylinder|cone|diamond)-(amber|rose|violet|cyan|lime|blue)(-(flat|plush|sticker|matrix))?)$'
+  maxLength: 40
+  description: 协作员工头像；空值使用稳定默认形象，支持形状-颜色与可选材质后缀，SkyBot 保留专属头像。
 EmployeeSetAvatarRequest:
   type: object
   additionalProperties: false

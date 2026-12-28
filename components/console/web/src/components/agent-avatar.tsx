@@ -93,7 +93,7 @@ function useDocumentVisible(enabled: boolean) {
   return visible;
 }
 
-const ACTIVE_ANIMATION_STATES: ReadonlySet<AgentAvatarState> = new Set([
+export const ACTIVE_ANIMATION_STATES: ReadonlySet<AgentAvatarState> = new Set([
   "connecting",
   "thinking",
   "searching",
@@ -101,6 +101,13 @@ const ACTIVE_ANIMATION_STATES: ReadonlySet<AgentAvatarState> = new Set([
   "speaking",
   "listening",
 ]);
+
+export function useAvatarMotionActive(host: RefObject<HTMLElement | null>, shouldAnimate: boolean): boolean {
+  const inactive = useInteractionInactive();
+  const onscreen = useAvatarOnscreen(host as RefObject<HTMLSpanElement | null>, shouldAnimate && !inactive);
+  const pageVisible = useDocumentVisible(shouldAnimate && !inactive);
+  return shouldAnimate && !inactive && onscreen && pageVisible;
+}
 
 function AvatarEyes({ eyeColor, eyeY, eyeH, state }: { eyeColor: string; eyeY: number; eyeH: number; state: AgentAvatarState }) {
   if (state === "success") {
@@ -129,12 +136,9 @@ function AvatarEyes({ eyeColor, eyeY, eyeH, state }: { eyeColor: string; eyeY: n
 
 /** 渲染纯平哑光 Agent / Assistant SVG 头像，仅在入屏、激活且页面可见时启用活跃状态动画。 */
 export function AgentAvatar({ identity = "agent", state = "idle", size = 20, className, label, animated = true }: AgentAvatarProps) {
-  const inactive = useInteractionInactive();
   const host = useRef<HTMLSpanElement>(null);
   const shouldAnimate = animated && ACTIVE_ANIMATION_STATES.has(state);
-  const onscreen = useAvatarOnscreen(host, shouldAnimate && !inactive);
-  const pageVisible = useDocumentVisible(shouldAnimate && !inactive);
-  const animate = shouldAnimate && !inactive && onscreen && pageVisible;
+  const animate = useAvatarMotionActive(host, shouldAnimate);
   const isAssistant = identity === "assistant";
   const eyeColor = isAssistant ? "#111316" : "#ffffff";
   const eyeY = isAssistant ? -28 : -32;

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Shuffle } from "lucide-react";
 import { colleagueQueryKey, type ColleagueApi, type ColleagueScope, type Employee } from "../../store/colleague-store";
 import { createRequestId } from "../../lib/request-id";
 import { useSettingsMutation } from "../../lib/settings-mutation";
@@ -8,20 +7,34 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { SaveButton } from "../ui/save-button";
 import { useI18n } from "../use-i18n";
-import { EmployeeAvatar, employeeAvatarPreset, randomEmployeeAvatar } from "./employee-avatar";
+import { employeeAvatarPreset } from "./employee-avatar";
+import { EmployeeAvatarStudio } from "./avatar/studio";
 
 /** 选择只更新草稿，确认后由服务端校验所有权和版本并保存。 */
-export function EmployeeAvatarPicker({ employee, scope, api, open: controlledOpen, onOpenChange, fallbackFocusRef }: { employee: Employee; scope: ColleagueScope; api: ColleagueApi; open?: boolean; onOpenChange?: (open: boolean) => void; fallbackFocusRef?: RefObject<HTMLElement | null> }) {
+export function EmployeeAvatarPicker({
+  employee,
+  scope,
+  api,
+  open: controlledOpen,
+  onOpenChange,
+  fallbackFocusRef,
+}: {
+  employee: Employee;
+  scope: ColleagueScope;
+  api: ColleagueApi;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  fallbackFocusRef?: RefObject<HTMLElement | null>;
+}) {
   const { t } = useI18n();
   const client = useQueryClient();
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlledOpen ?? localOpen;
-  const setOpen = (value: boolean) => { setLocalOpen(value); onOpenChange?.(value); };
+  const setOpen = (value: boolean) => {
+    setLocalOpen(value);
+    onOpenChange?.(value);
+  };
   const wasOpen = useRef(false);
-  useEffect(() => {
-    if (controlledOpen && !wasOpen.current) { setPreset(employeeAvatarPreset(employee)); setRevision(employee.revision); save.reset(); }
-    wasOpen.current = Boolean(controlledOpen);
-  }, [controlledOpen, employee]);
   const [preset, setPreset] = useState(employeeAvatarPreset(employee));
   const [revision, setRevision] = useState(employee.revision);
   const requestKeys = useRef(new Map<string, string>());
@@ -42,17 +55,67 @@ export function EmployeeAvatarPicker({ employee, scope, api, open: controlledOpe
       setOpen(false);
     },
   });
+
+  useEffect(() => {
+    if (controlledOpen && !wasOpen.current) {
+      setPreset(employeeAvatarPreset(employee));
+      setRevision(employee.revision);
+      save.reset();
+    }
+    wasOpen.current = Boolean(controlledOpen);
+  }, [controlledOpen, employee, save]);
+
   if (employee.kind === "root" || employee.canTrain !== true || !api.setAvatar) return null;
-  return <>
-    {controlledOpen === undefined && <Button variant="outline" size="sm" onClick={() => { setPreset(employeeAvatarPreset(employee)); setRevision(employee.revision); save.reset(); setOpen(true); }}>{t("employee.platform.avatar")}</Button>}
-    <Dialog fallbackFocusRef={fallbackFocusRef} open={open} title={t("employee.platform.avatar")} onClose={() => setOpen(false)} closeDisabled={save.isPending} busy={save.isPending}
-      footer={<><Button variant="outline" disabled={save.isPending} onClick={() => setOpen(false)}>{t("employee.platform.avatarCancel")}</Button><SaveButton type="button" pending={save.isPending} pendingLabel={t("employee.platform.avatarSaving")} onClick={() => save.mutate()}>{t("employee.platform.avatarSave")}</SaveButton></>}>
-      <p className="mb-4 text-xs text-muted-foreground">{t("employee.platform.avatarDescription")}</p>
-      <div className="flex items-center gap-3">
-        <EmployeeAvatar employee={{ ...employee, avatarPreset: preset }} />
-        <Button variant="outline" size="sm" disabled={save.isPending} onClick={() => { setPreset(randomEmployeeAvatar(preset)); save.reset(); }}><Shuffle className="size-3.5" />{t("employee.platform.randomAvatar")}</Button>
-      </div>
-      {save.isError && <p role="alert" className="mt-3 text-xs text-destructive">{t("employee.platform.avatarFailed")}</p>}
-    </Dialog>
-  </>;
+  return (
+    <>
+      {controlledOpen === undefined && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setPreset(employeeAvatarPreset(employee));
+            setRevision(employee.revision);
+            save.reset();
+            setOpen(true);
+          }}
+        >
+          {t("employee.platform.avatar")}
+        </Button>
+      )}
+      <Dialog
+        fallbackFocusRef={fallbackFocusRef}
+        open={open}
+        title={t("employee.platform.avatar")}
+        onClose={() => setOpen(false)}
+        closeDisabled={save.isPending}
+        busy={save.isPending}
+        footer={
+          <>
+            <Button variant="outline" disabled={save.isPending} onClick={() => setOpen(false)}>
+              {t("employee.platform.avatarCancel")}
+            </Button>
+            <SaveButton type="button" pending={save.isPending} pendingLabel={t("employee.platform.avatarSaving")} onClick={() => save.mutate()}>
+              {t("employee.platform.avatarSave")}
+            </SaveButton>
+          </>
+        }
+      >
+        <p className="mb-3 text-xs text-muted-foreground">{t("employee.platform.avatarDescription")}</p>
+        <EmployeeAvatarStudio
+          value={preset}
+          employeeName={employee.name}
+          disabled={save.isPending}
+          onChange={(next) => {
+            setPreset(next);
+            save.reset();
+          }}
+        />
+        {save.isError && (
+          <p role="alert" className="mt-3 text-xs text-destructive">
+            {t("employee.platform.avatarFailed")}
+          </p>
+        )}
+      </Dialog>
+    </>
+  );
 }
