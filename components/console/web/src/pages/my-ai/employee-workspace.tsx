@@ -15,19 +15,18 @@ export function EmployeeWorkspace({
   teach,
   mcp,
   training,
-  trial,
 }: {
   tab: EmployeeEditorTab;
   onTab: (tab: EmployeeEditorTab) => void;
   teach: ReactNode;
   mcp: ReactNode;
   training: ReactNode;
-  trial: ReactNode;
+  trial?: ReactNode;
 }) {
   const { t } = useI18n();
   const sections = useEmployeeEditorSections("detail");
   const trainingEnabled = activeEdition().capabilities.employeeAutonomousTraining;
-  const activeTab = !trainingEnabled && tab === "training" ? "teach" : tab;
+  const activeTab = tab === "trial" || (!trainingEnabled && tab === "training") ? "teach" : tab;
   return (
     <Tabs value={activeTab} onValueChange={value => onTab(value as EmployeeEditorTab)} className="min-w-0">
       <EmployeeEditorNavigation items={sections} active={activeTab} label={t("employee.platform.detailTabs")} />
@@ -35,7 +34,6 @@ export function EmployeeWorkspace({
         <TabsContent value="teach" className="min-w-0">{teach}</TabsContent>
         <TabsContent value="mcp" className="min-w-0">{mcp}</TabsContent>
         {trainingEnabled && <TabsContent value="training" className="min-w-0">{training}</TabsContent>}
-        <TabsContent value="trial" className="min-w-0">{trial}</TabsContent>
       </EmployeeEditorBody>
     </Tabs>
   );

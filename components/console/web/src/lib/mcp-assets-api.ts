@@ -36,7 +36,13 @@ export interface PublishMCPAssetInput {
   expectedRevision: number;
 }
 
-export interface MCPAssetErrorDetails { upstreamStatus?: number; rpcCode?: number; missingKeys?: string[] }
+export interface MCPAssetErrorDetails {
+  upstreamStatus?: number;
+  rpcCode?: number;
+  missingKeys?: string[];
+  unauthorizedKeys?: string[];
+  employeeId?: string;
+}
 export class MCPAssetError extends Error { constructor(public readonly code: string, message: string, public readonly details?: MCPAssetErrorDetails) { super(message); } }
 
 /** 缺少个人参数属于待配置，不能与连接服务故障混为一类。 */
@@ -70,6 +76,8 @@ function readMCPAssetErrorDetails(value: unknown): MCPAssetErrorDetails | undefi
   if (Number.isInteger(source.upstreamStatus) && (source.upstreamStatus as number) >= 100 && (source.upstreamStatus as number) <= 599) details.upstreamStatus = source.upstreamStatus as number;
   if (Number.isInteger(source.rpcCode) && Math.abs(source.rpcCode as number) <= 2147483647) details.rpcCode = source.rpcCode as number;
   if (Array.isArray(source.missingKeys) && source.missingKeys.length <= 32 && source.missingKeys.every(key => typeof key === "string" && key.length > 0 && key.length <= 128 && /^[A-Za-z0-9_.-]+$/.test(key))) details.missingKeys = [...source.missingKeys];
+  if (Array.isArray(source.unauthorizedKeys) && source.unauthorizedKeys.length <= 32 && source.unauthorizedKeys.every(key => typeof key === "string" && key.length > 0 && key.length <= 128 && /^[A-Za-z0-9_.-]+$/.test(key))) details.unauthorizedKeys = [...source.unauthorizedKeys];
+  if (typeof source.employeeId === "string" && source.employeeId.length > 0 && source.employeeId.length <= 256) details.employeeId = source.employeeId;
   return Object.keys(details).length ? details : undefined;
 }
 
@@ -91,6 +99,9 @@ export function mcpAssetErrorMessage(
   if (code === "marketplace.mcp.unavailable") return t("mcp.gateway.unavailable");
   if (code === "marketplace.mcp.missing_parameters" || code === "environment_config.missing_keys") {
     if (workspaceMode) {
+      if (safeDetails?.unauthorizedKeys?.length) {
+        return t("mcp.tools.workspaceEmployeeUnauthorized", { keys: safeDetails.unauthorizedKeys.join(", ") });
+      }
       return safeDetails?.missingKeys?.length
         ? t("mcp.tools.workspaceMissingKeys", { keys: safeDetails.missingKeys.join(", ") })
         : t("mcp.tools.workspaceMissingParameters");
@@ -164,7 +175,14 @@ export function mcpAssetEnvironmentVariables(content: MCPAssetContent): string[]
   return [...new Set(Object.values(content.mcpServers).flatMap(server => mcpEnvironmentKeys(server.parameterBindings)))].sort();
 }
 
-export interface MCPBindingInput { assetId: string; version: string; workspaceId: string; environmentId: string }
+export interface MCPBindingInput {
+  assetId: string;
+  version: string;
+  workspaceId: string;
+  environmentId: string;
+  credentialMode?: "workspace" | "obo" | "bot";
+  employeeId?: string;
+}
 export interface MCPConnectionStatus { connectionId: string; authStatus: string; callbackUrl?: string; personalSecretConfigured?: boolean }
 export function getMCPConnectionStatus(t: Translator, input: MCPBindingInput, requestId: string) { return command<MCPConnectionStatus>(t, "mcp-connection-status", input, requestId); }
 export function beginMCPOAuth(t: Translator, input: MCPBindingInput & { returnTo: string }, requestId: string) { return command<{ url: string }>(t, "mcp-oauth-begin", input, requestId); }
@@ -172,7 +190,11 @@ export function revokeMCPOAuth(t: Translator, input: MCPBindingInput, requestId:
 
 interface MCPToolExecution { type: string; method?: string; path?: string; baseURL?: string; toolName?: string }
 export interface MCPToolDefinition { execution?: MCPToolExecution; name: string; title?: string; description?: string; inputSchema: Record<string, unknown>; outputSchema?: Record<string, unknown>; annotations?: Record<string, unknown> }
-export function discoverMCPTools(t: Translator, input: { assetId: string; version: string; workspaceId: string; environmentId: string }, idempotencyKey: string) {
+export function discoverMCPTools(
+  t: Translator,
+  input: { assetId: string; version: string; workspaceId: string; environmentId: string; credentialMode?: "workspace" | "obo" | "bot"; employeeId?: string },
+  idempotencyKey: string,
+) {
   return command<{ tools: MCPToolDefinition[]; version: string; connectionId?: string; authStatus?: string }>(t, "mcp-discover", input, idempotencyKey);
 }
 

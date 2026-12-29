@@ -79,7 +79,21 @@ func (s *Service) resolveEmployeeImportMCP(ctx context.Context, p iam.Principal,
 			return MCPBinding{}, err
 		}
 	}
-	return MCPBinding{MCPID: capRef.String(), CredentialMode: defaultImportedMCPCredentialMode(resolved)}, nil
+	return MCPBinding{MCPID: capRef.String(), CredentialMode: selectImportedMCPCredentialMode(resolved, ref.CredentialMode)}, nil
+}
+
+func selectImportedMCPCredentialMode(resolved assetlibrary.ResolvedCapability, rawMode string) CredentialMode {
+	if requiresBotMCPCredentialMode(resolved) {
+		return CredentialModeBot
+	}
+	explicit := CredentialMode(strings.TrimSpace(rawMode))
+	if explicit == CredentialModeOBO {
+		return CredentialModeOBO
+	}
+	if explicit == CredentialModeWorkspace && !requiresOBOMCPCredentialMode(resolved) {
+		return CredentialModeWorkspace
+	}
+	return defaultImportedMCPCredentialMode(resolved)
 }
 
 func defaultImportedMCPCredentialMode(resolved assetlibrary.ResolvedCapability) CredentialMode {
@@ -157,6 +171,21 @@ func (s *Service) applySessionSkillPackages(ctx context.Context, ver ManagedAgen
 		return err
 	}
 	spec.Nodes[0].Materialize = &managed.NodeMaterializationSpec{Packages: packages}
+	if s.ResolveSkillEnvironment != nil && strings.TrimSpace(ver.ExecutionSpec.EnvironmentID) != "" {
+		envVars, vaultSecrets, envErr := s.ResolveSkillEnvironment(ctx, p, ver.WorkspaceID, ver.ExecutionSpec.EnvironmentID, frozen)
+		if envErr != nil {
+			return envErr
+		}
+		if len(envVars) > 0 {
+			if spec.Nodes[0].Env == nil {
+				spec.Nodes[0].Env = make(map[string]string, len(envVars))
+			}
+			maps.Copy(spec.Nodes[0].Env, envVars)
+		}
+		if len(vaultSecrets) > 0 {
+			spec.Nodes[0].VaultSecrets = append(spec.Nodes[0].VaultSecrets, vaultSecrets...)
+		}
+	}
 	return nil
 }
 

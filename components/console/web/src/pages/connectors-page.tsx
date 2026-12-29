@@ -8,6 +8,7 @@ import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { PageFrame, PageHeader, PageState } from "../components/product/page";
+import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useI18n } from "../components/use-i18n";
 import { Button } from "../components/ui/button";
 import { useCurrentIdentity } from "../lib/auth-api";
@@ -20,6 +21,7 @@ import { useConnectorLabels } from "./connector-presentation";
 import { ConnectorBrowser, type ConnectorStatusFilter } from "./connector-browser";
 import { ConnectorListDialog } from "./connector-list-dialog";
 import type { ConnectorEntry } from "./connector-types";
+import { ConnectorWorkspaceShared } from "../components/connectors/connector-workspace-shared";
 import { MaaSAccountSection } from "./maas-integration-section";
 
 export function ConnectorsPage() {
@@ -43,7 +45,18 @@ function ConnectorWorkspace({ identity, workspaceId }: { identity: AuthIdentity;
   const importReturn = skybotImportReturn(scope, identity.userId, workspaceId, syncParams);
   const rawReturnTo = syncParams.get("returnTo") ?? "";
   const employeePrefix = `/w/${encodeURIComponent(workspaceId)}/my-ai`;
-  const employeeReturn = rawReturnTo.startsWith(employeePrefix) && !rawReturnTo.startsWith("//") && !rawReturnTo.includes("://") ? rawReturnTo : undefined;
+  const managedPrefix = `/w/${encodeURIComponent(workspaceId)}/agents/managed`;
+  const safeLocalReturn = !rawReturnTo.startsWith("//") && !rawReturnTo.includes("://");
+  const employeeReturn = safeLocalReturn && rawReturnTo.startsWith(employeePrefix) ? rawReturnTo : undefined;
+  const managedReturn = safeLocalReturn && rawReturnTo.startsWith(managedPrefix) ? rawReturnTo : undefined;
+  const activeScope = syncParams.get("scope") === "shared" ? "shared" : "personal";
+  const setActiveScope = (value: string) => {
+    const next = new URLSearchParams(syncParams);
+    if (value === "shared") next.set("scope", "shared");
+    else next.delete("scope");
+    for (const k of ["connector", "version", "environment", "view"]) next.delete(k);
+    navigate({ search: next.toString() ? `?${next}` : "" }, { replace: true });
+  };
   const valid = scope.capture();
   const authorizationUpdated = () => {
     if (!returnContext || !valid() || scope.userId !== identity.userId) return;
@@ -61,13 +74,25 @@ function ConnectorWorkspace({ identity, workspaceId }: { identity: AuthIdentity;
   const refresh = () => { void catalog.retry(); void queryClient.invalidateQueries({ queryKey: ["mcp-oauth-status"] }); void queryClient.invalidateQueries({ queryKey: ["connector-mcp-values"] }); };
   const select = (id: string) => { const entry = catalog.entries.find(item => item.id === id); if (entry) navigation.choose(entry); };
   return <PageFrame data-slot="connectors-page">
-    <PageHeader back={returnContext ? { label: t("knowledgeSync.returnConfigure"), to: returnContext.to } : importReturn ? { label: t("skybot.import.returnResult"), to: importReturn } : employeeReturn ? { label: t("connectors.returnEmployee"), to: employeeReturn } : undefined} title={t("connectors.title")} description={t("connectors.description")} actions={<><Button variant="ghost" size="icon" aria-label={t("connectors.refresh")} onClick={refresh}><RefreshCw className="size-4" /></Button><Button asChild variant="outline"><Link to={`/w/${workspaceId}/marketplace?type=mcp`}>{t("connectors.marketplace")}</Link></Button></>} />
-    <MaaSAccountSection userId={identity.userId} compact />
-    {!catalog.loading && !hasAnyMCP && <p role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-subtle px-3 py-2 text-xs text-muted-foreground"><span>{t("skybot.capabilities.connectorsFilteredHint")}</span><Link className="font-medium text-console-action underline" to={`/w/${encodeURIComponent(workspaceId)}/marketplace?type=mcp`}>{t("connectors.marketplace")}</Link></p>}
-    {(catalog.error || catalog.entries.some(entry => entry.status === "unknown")) && <p role="alert" className="mb-3 flex items-center justify-between gap-2 text-xs text-warning">{t("connectors.partialError")}<Button variant="ghost" size="sm" onClick={refresh}>{t("common.retry")}</Button></p>}
-    <ConnectorBrowser entries={entries} query={navigation.query} onQuery={value => navigation.filter("q", value)} type={navigation.type} onType={value => navigation.filter("type", value)} status={navigation.status} onStatus={value => navigation.filter("status", value)} fallbackFocusRef={fallbackFocusRef} loading={catalog.loading} onClear={navigation.clear} onSelect={select} />
-    {unavailable && <PageState kind="error" title={t("connectors.unavailable")} description={t("connectors.unavailableHelp")} action={<Button variant="outline" onClick={navigation.close}>{t("connectors.backToCatalog")}</Button>} />}
-    {selected && <ConnectorListDialog key={selected.id} entry={selected} workspaceId={workspaceId} userId={identity.userId} identity={identity} workspaceName={workspaceName} organizationId={catalog.organizationId} importReturn={importReturn} onAuthorizationUpdated={returnContext && selected.id === returnContext.connectorId.replace(/^git-/, "git:").replace(/^enterprise-/, "enterprise:") ? authorizationUpdated : undefined} onClose={navigation.close} fallbackFocusRef={fallbackFocusRef} />}
+    <PageHeader back={returnContext ? { label: t("knowledgeSync.returnConfigure"), to: returnContext.to } : importReturn ? { label: t("skybot.import.returnResult"), to: importReturn } : employeeReturn ? { label: t("connectors.returnEmployee"), to: employeeReturn } : managedReturn ? { label: t("connectors.returnManaged"), to: managedReturn } : undefined} title={t("connectors.title")} description={t("connectors.description")} actions={<><Button variant="ghost" size="icon" aria-label={t("connectors.refresh")} onClick={refresh}><RefreshCw className="size-4" /></Button><Button asChild variant="outline"><Link to={`/w/${workspaceId}/marketplace?type=mcp`}>{t("connectors.marketplace")}</Link></Button></>} />
+    <Tabs value={activeScope} onValueChange={setActiveScope} className="mb-4">
+      <TabsList variant="underline" className="w-full justify-start" aria-label={t("connectors.title")}>
+        <TabsTrigger variant="underline" value="personal">{t("connectors.tab.personal")}</TabsTrigger>
+        <TabsTrigger variant="underline" value="shared">{t("connectors.tab.shared")}</TabsTrigger>
+      </TabsList>
+    </Tabs>
+    {activeScope === "shared" ? (
+      <ConnectorWorkspaceShared workspaceId={workspaceId} identity={identity} />
+    ) : (
+      <>
+        <MaaSAccountSection userId={identity.userId} compact />
+        {!catalog.loading && !hasAnyMCP && <p role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-subtle px-3 py-2 text-xs text-muted-foreground"><span>{t("skybot.capabilities.connectorsFilteredHint")}</span><Link className="font-medium text-console-action underline" to={`/w/${encodeURIComponent(workspaceId)}/marketplace?type=mcp`}>{t("connectors.marketplace")}</Link></p>}
+        {(catalog.error || catalog.entries.some(entry => entry.status === "unknown")) && <p role="alert" className="mb-3 flex items-center justify-between gap-2 text-xs text-warning">{t("connectors.partialError")}<Button variant="ghost" size="sm" onClick={refresh}>{t("common.retry")}</Button></p>}
+        <ConnectorBrowser entries={entries} query={navigation.query} onQuery={value => navigation.filter("q", value)} type={navigation.type} onType={value => navigation.filter("type", value)} status={navigation.status} onStatus={value => navigation.filter("status", value)} fallbackFocusRef={fallbackFocusRef} loading={catalog.loading} onClear={navigation.clear} onSelect={select} />
+        {unavailable && <PageState kind="error" title={t("connectors.unavailable")} description={t("connectors.unavailableHelp")} action={<Button variant="outline" onClick={navigation.close}>{t("connectors.backToCatalog")}</Button>} />}
+        {selected && <ConnectorListDialog key={selected.id} entry={selected} workspaceId={workspaceId} userId={identity.userId} identity={identity} workspaceName={workspaceName} organizationId={catalog.organizationId} importReturn={importReturn} onAuthorizationUpdated={returnContext && selected.id === returnContext.connectorId.replace(/^git-/, "git:").replace(/^enterprise-/, "enterprise:") ? authorizationUpdated : undefined} onClose={navigation.close} fallbackFocusRef={fallbackFocusRef} />}
+      </>
+    )}
   </PageFrame>;
 }
 

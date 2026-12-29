@@ -101,7 +101,7 @@ export function usePersonalSandboxBanner({
   });
 
   const sandboxOffline = shouldProbe && state !== "ready";
-  const showBanner = sandboxOffline && state !== "loading";
+  const showBanner = (!employee || employee.kind === "root") && sandboxOffline && state !== "loading";
 
   return {
     state,

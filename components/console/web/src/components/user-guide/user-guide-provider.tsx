@@ -12,12 +12,15 @@ import {
 } from "react";
 import { useLocation } from "react-router-dom";
 import { HelpCircle } from "lucide-react";
+import { readBrowserStorage, writeBrowserStorage } from "../../lib/browser-storage";
 import type { MessageKey } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
 import { useI18n } from "../use-i18n";
 import { Button } from "../ui/button";
-import type { SectionGuideId } from "./guide-catalog";
+import { FIRST_VISIT_AUTO_GUIDE_ROUTES, resolveRouteGuideKey, type SectionGuideId } from "./guide-catalog";
 import type { TourRequest } from "./user-guide-runtime";
+
+const FIRST_VISIT_STORAGE_PREFIX = "fusion-user-guide-seen:v2:";
 
 let loadedRuntime: typeof import("./user-guide-runtime") | undefined;
 let runtimePromise: Promise<typeof import("./user-guide-runtime")> | undefined;
@@ -70,7 +73,13 @@ export function GuideSuppressionProvider({ children }: { children: ReactNode }) 
 }
 
 /** 提供工作区级新手引导调度；仅在用户触发引导或分区气泡时按需加载重型导览目录与 TDesign Guide。 */
-export function UserGuideProvider({ children }: { children: ReactNode }) {
+export function UserGuideProvider({
+  children,
+  autoOpenFirstVisit = import.meta.env.MODE !== "test",
+}: {
+  children: ReactNode;
+  autoOpenFirstVisit?: boolean;
+}) {
   const location = useLocation();
   const [activeTour, setActiveTour] = useState<TourRequest | null>(null);
   const [currentStep, setCurrentStep] = useState(-1);
@@ -117,6 +126,30 @@ export function UserGuideProvider({ children }: { children: ReactNode }) {
       closeTour();
     }
   }, [locationKey, activeTour, closeTour]);
+
+  useEffect(() => {
+    if (!autoOpenFirstVisit || activeTour) return;
+    const routeKey = resolveRouteGuideKey(location.pathname, location.search);
+    if (!FIRST_VISIT_AUTO_GUIDE_ROUTES.has(routeKey)) return;
+    const storageKey = `${FIRST_VISIT_STORAGE_PREFIX}${routeKey}`;
+    if (readBrowserStorage("localStorage", storageKey) === "1") return;
+    const timer = window.setTimeout(() => {
+      if (document.querySelector('[data-slot="dialog-content"], [data-slot="drawer-content"]')) return;
+      writeBrowserStorage("localStorage", storageKey, "1");
+      void preloadUserGuideRuntime().then(() => {
+        counterRef.current += 1;
+        setActiveTour({
+          id: `auto-${routeKey}-${counterRef.current}`,
+          kind: "page",
+          pathname: location.pathname,
+          search: location.search,
+          locationKey,
+        });
+        setCurrentStep(0);
+      });
+    }, 240);
+    return () => window.clearTimeout(timer);
+  }, [activeTour, autoOpenFirstVisit, location.pathname, location.search, locationKey]);
 
   const value = useMemo<UserGuideContextValue>(
     () => ({ locationKey, activeTour, startPlatformTour, startPageTour, startSectionTour }),

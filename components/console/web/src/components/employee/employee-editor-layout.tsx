@@ -12,7 +12,7 @@ export interface EmployeeEditorSection {
   description: string;
 }
 
-/** 创建与已创建员工共用的配置工作面；创建按教它做事 → MCP → 验收排列。 */
+/** 创建与已创建员工共用的配置工作面；创建按定义 → 系统接入 → 验收排列，详情按定义 → 系统接入 → 经验训练排列。 */
 export function useEmployeeEditorSections(order: "detail" | "creation"): EmployeeEditorSection[] {
   const { t } = useI18n();
   const sections: Record<EmployeeEditorSectionID, EmployeeEditorSection> = {
@@ -21,9 +21,12 @@ export function useEmployeeEditorSections(order: "detail" | "creation"): Employe
     training: { id: "training", title: t("employee.platform.editor.training"), description: t("employee.platform.editor.trainingHint") },
     trial: { id: "trial", title: t("employee.platform.editor.trial"), description: t("employee.platform.editor.trialHint") },
   };
-  return order === "creation" || !activeEdition().capabilities.employeeAutonomousTraining
-    ? [sections.teach, sections.mcp, sections.trial]
-    : [sections.teach, sections.mcp, sections.training, sections.trial];
+  if (order === "creation") {
+    return [sections.teach, sections.mcp, sections.trial];
+  }
+  return activeEdition().capabilities.employeeAutonomousTraining
+    ? [sections.teach, sections.mcp, sections.training]
+    : [sections.teach, sections.mcp];
 }
 
 export function EmployeeEditorNavigation({
@@ -40,6 +43,20 @@ export function EmployeeEditorNavigation({
   label: string;
 }) {
   const { t } = useI18n();
+  if (!creation) {
+    return (
+      <TabsList variant="underline" aria-label={label} className="mb-6 w-full justify-start gap-6">
+        {items.map((item, index) => (
+          <TabsTrigger key={item.id} value={item.id} variant="underline" className="gap-2">
+            <span className={`grid size-5 shrink-0 place-items-center rounded-full text-2xs font-semibold ${active === item.id ? "bg-console-action-fill text-accent-foreground" : "bg-surface-subtle text-muted-foreground"}`}>
+              {index + 1}
+            </span>
+            <span className="text-sm">{item.title}</span>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    );
+  }
   return (
     <TabsList variant="underline" aria-label={label} className={`mb-8 grid w-full gap-4 ${items.length === 3 ? "grid-cols-3" : "grid-cols-4"}`}>
       {items.map((item, index) => (

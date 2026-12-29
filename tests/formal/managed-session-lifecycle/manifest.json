@@ -1,6 +1,6 @@
 {
   "id": "managed-session-lifecycle",
-  "sync_commit": "994cba860fb628da5d78fe233ab3aadfbf71d284",
+  "sync_commit": "e876f5e2e258f74ec91e122eeeb13f78211d8e26",
   "specs": [
     {
       "engine": "tlc",
@@ -20,7 +20,7 @@
     "components/control-plane/internal/execution/managed/workspacegit/baseline.go"
   ],
   "covered_sha256": {
-    "components/control-plane/internal/agents/autopilot/session_admission.go": "d2e688d34274c06cb12a250619d78839837cb46b3e5f42e2ee67313c17185d95",
+    "components/control-plane/internal/agents/autopilot/session_admission.go": "6c4502870468864afbc66ff0e72a17f634b7b1783bc2c81d85ad4a34c405b1fe",
     "components/control-plane/internal/execution/managed/git_governor.go": "b7936692dd38f91689df9a68e85e1844bac0d046308a44b0803aa0075276682c",
     "components/control-plane/internal/execution/managed/memory_store_session.go": "fed34cc9c75e6ae552777176d82f603257d9c22a42061fb9350cc0dae93d8e81",
     "components/control-plane/internal/execution/managed/orchestrator_session.go": "cb95afc1219c0f99dbe91ec4c2885bbb0dd01c5c808f3d2cbdb5ee4c849f6655",

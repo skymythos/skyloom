@@ -163,6 +163,14 @@ func (s PostgresStore) ListAgents(ctx context.Context, workspaceID string) ([]Ma
 	return listJSONBodies[ManagedAgent](rows)
 }
 
+func (s PostgresStore) ListAllAgents(ctx context.Context) ([]ManagedAgent, error) {
+	rows, err := s.query.Query(ctx, `SELECT `+agentSelectCol+` FROM autopilot_managed_agents a WHERE a.deleted_at IS NULL ORDER BY a.id ASC`)
+	if err != nil {
+		return nil, err
+	}
+	return listJSONBodies[ManagedAgent](rows)
+}
+
 func (s PostgresStore) GetAgent(ctx context.Context, workspaceID, agentID string) (ManagedAgent, error) {
 	return scanJSONBody[ManagedAgent](s.query.QueryRow(ctx, `SELECT `+agentSelectCol+` FROM autopilot_managed_agents a WHERE a.workspace_id=$1 AND a.id=$2 AND a.deleted_at IS NULL`, workspaceID, agentID))
 }

@@ -52,6 +52,25 @@ AutopilotMemoryPolicy:
     keepPerUserHistory: {type: boolean}
     extractSharedInsights: {type: boolean}
 
+AutopilotAgentTrigger:
+  type: object
+  required: [id, kind, name, enabled, prompt]
+  properties:
+    id: {type: string}
+    kind:
+      type: string
+      enum: [schedule, webhook]
+    name: {type: string}
+    enabled: {type: boolean}
+    cronExpr: {type: string}
+    timezone: {type: string}
+    eventTopic: {type: string}
+    prompt: {type: string}
+    targetLabel: {type: string}
+    lastSessionId: {type: string}
+    lastFiredAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+
 AutopilotManagedAgent:
   type: object
   required: [id, workspaceId, slug, name, sourceMode, revision, hasDraftChanges, memory, channels, createdAt, updatedAt]
@@ -83,6 +102,9 @@ AutopilotManagedAgent:
       items: {$ref: '#/AutopilotMCPBinding'}
     memory: {$ref: '#/AutopilotMemoryPolicy'}
     channels: {$ref: '#/AutopilotChannelConfig'}
+    triggers:
+      type: array
+      items: {$ref: '#/AutopilotAgentTrigger'}
     sessionSpec:
       type: object
       additionalProperties: true
@@ -327,6 +349,10 @@ AutopilotCreateSessionRequest:
     channel: {type: string}
     callerId: {type: string}
     scopeKey: {type: string}
+    triggerId: {type: string}
+    eventPayload:
+      type: object
+      additionalProperties: true
     initialMessage: {type: string}
     idempotencyKey:
       type: string

@@ -9,7 +9,6 @@ import (
 	registry "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/capability/registry"
 	workspaceagent "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/chat"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
-	"github.com/SkyMythos-ai/fusion-harness/libraries/harness/systemskills"
 )
 
 type personalInstructionsFixture struct {
@@ -39,12 +38,17 @@ func TestChatInstructionResolverAddsNativeRulesAndPersonalInstructions(t *testin
 		skills:   systemSkillsFixture{skills: []registry.ResolvedSystemSkill{{CapabilityID: "skill-1", Name: "review", Version: "1.0.0"}}},
 	}
 	native, err := resolver.ResolveInstructions(t.Context(), principal, "w", workspaceagent.ConversationTypeAgentSession)
-	if err != nil || len(native) != 4 || !strings.Contains(native[0].Content, "原生 CLI 随 Harness") || native[1].ID != systemskills.PlatformDocsSkillID || len(native[1].Files) != 0 || native[1].Version == "" || native[1].Digest == "" || native[2].Kind != "system_skill" || native[3].Kind != "personal" || !native[3].Enabled {
+	if err != nil || len(native) != 3 || !strings.Contains(native[0].Content, "原生 CLI 随 Harness") || !strings.Contains(native[0].Content, "0 次工具调用") || native[1].Kind != "system_skill" || native[1].ID != "skill-1" || native[2].Kind != "personal" || !native[2].Enabled {
 		t.Fatalf("native sources = %#v, %v", native, err)
 	}
 	chat, err := resolver.ResolveInstructions(t.Context(), principal, "w", workspaceagent.ConversationTypeAssistantChat)
-	if err != nil || len(chat) != 6 || strings.Contains(chat[0].Content, "原生 CLI 随 Harness") || chat[1].ID != "builtin:skymythos-kg-query" || len(chat[1].Files) == 0 || chat[2].ID != "builtin:skymythos-resource-authoring" || len(chat[2].Files) == 0 || chat[2].Digest == "" || chat[3].ID != systemskills.PlatformDocsSkillID || len(chat[3].Files) != 0 || chat[3].Version == "" || chat[3].Digest == "" {
+	if err != nil || len(chat) != 5 || strings.Contains(chat[0].Content, "原生 CLI 随 Harness") || !strings.Contains(chat[0].Content, "0 次工具调用") || chat[1].ID != "builtin:skymythos-kg-query" || len(chat[1].Files) == 0 || chat[2].ID != "builtin:skymythos-resource-authoring" || len(chat[2].Files) == 0 || chat[2].Digest == "" || chat[3].ID != "skill-1" {
 		t.Fatalf("assistant chat sources = %#v, %v", chat, err)
+	}
+	for _, src := range append(append([]workspaceagent.InstructionSource(nil), native...), chat...) {
+		if strings.Contains(src.ID, "platform-docs") || strings.Contains(src.Name, "platform-docs") {
+			t.Fatalf("unexpected platform-docs source remained: %#v", src)
+		}
 	}
 	if _, err = resolver.ResolveInstructions(t.Context(), principal, "other", workspaceagent.ConversationTypeAssistantChat); !errors.Is(err, workspaceagent.ErrForbidden) {
 		t.Fatalf("a foreign Workspace was resolved: %v", err)

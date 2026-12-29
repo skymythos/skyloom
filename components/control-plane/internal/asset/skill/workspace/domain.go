@@ -63,14 +63,15 @@ type UploadEvidence struct {
 }
 
 type Validation struct {
-	Valid       bool     `json:"valid"`
-	Name        string   `json:"name,omitempty"`
-	Description string   `json:"description,omitempty"`
-	Version     string   `json:"version,omitempty"`
-	SHA256      string   `json:"sha256,omitempty"`
-	Size        int64    `json:"size,omitempty"`
-	Errors      []string `json:"errors"`
-	Warnings    []string `json:"warnings"`
+	Valid           bool     `json:"valid"`
+	Name            string   `json:"name,omitempty"`
+	Description     string   `json:"description,omitempty"`
+	Version         string   `json:"version,omitempty"`
+	RequiredSecrets []string `json:"requiredSecrets,omitempty"`
+	SHA256          string   `json:"sha256,omitempty"`
+	Size            int64    `json:"size,omitempty"`
+	Errors          []string `json:"errors"`
+	Warnings        []string `json:"warnings"`
 }
 
 type Draft struct {
@@ -231,4 +232,39 @@ func normalizeFiles(files []File) []File {
 	result := append([]File(nil), files...)
 	sort.Slice(result, func(i, j int) bool { return result[i].Path < result[j].Path })
 	return result
+}
+
+func validationFromResult(result skillbundle.Result, compileErr error) Validation {
+	var requiredSecrets []string
+	for _, f := range result.Files {
+		if f.Path == "SKILL.md" {
+			requiredSecrets, _ = skillbundle.ExtractRequiredSecrets(f.Content)
+			break
+		}
+	}
+	validation := Validation{
+		Valid:           compileErr == nil && result.Report.Valid,
+		Name:            result.Metadata.Name,
+		Description:     result.Metadata.Description,
+		Version:         result.Metadata.Version,
+		RequiredSecrets: requiredSecrets,
+		SHA256:          result.SHA256,
+		Size:            int64(len(result.Archive)),
+		Errors:          []string{},
+		Warnings:        []string{},
+	}
+	for _, issue := range result.Report.Errors {
+		validation.Errors = append(validation.Errors, issueMessage(issue))
+	}
+	for _, issue := range result.Report.Warnings {
+		validation.Warnings = append(validation.Warnings, issueMessage(issue))
+	}
+	return validation
+}
+
+func issueMessage(issue skillbundle.ValidationIssue) string {
+	if issue.Path == "" {
+		return issue.Code + ": " + issue.Message
+	}
+	return issue.Path + ": " + issue.Message
 }

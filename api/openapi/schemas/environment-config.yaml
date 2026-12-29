@@ -165,6 +165,8 @@ $defs:
       binding: {$ref: ./value-binding.yaml}
       secret: {type: boolean}
       allowedHosts: {type: array, items: {type: string}}
+      allowedEmployeeIds: {type: array, items: {type: string}}
+      employeeAllowlistSet: {type: boolean}
       configured: {type: boolean}
       revision: {type: integer, minimum: 1}
       updatedAt: {type: string, format: date-time}
@@ -193,6 +195,7 @@ $defs:
           secret: {type: boolean}
       secret: {type: boolean}
       allowedHosts: {type: array, items: {type: string}}
+      allowedEmployeeIds: {type: array, items: {type: string}}
       expectedRevision: {type: integer, minimum: 0}
   VariableDeleteRequest:
     type: object

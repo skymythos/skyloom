@@ -68,10 +68,11 @@ type BindingRequest struct {
 	// CredentialRevisions 防止任务恢复或乱序请求回写旧个人凭据，不参与连接身份。
 	CredentialRevisions map[string]uint64 `json:"credentialRevisions,omitempty"`
 	// ScopedAllowedTools 为单次绑定租约附加的瞬态工具白名单；nil 表示不额外收窄，空切片禁用全部。
-	ScopedAllowedTools []string          `json:"scopedAllowedTools"`
-	ScopedDeniedTools  []string          `json:"scopedDeniedTools,omitempty"`
-	ManagedScope       *ManagedToolScope `json:"managedScope,omitempty"`
-	Source             Source            `json:"source"`
+	ScopedAllowedTools []string                `json:"scopedAllowedTools"`
+	ScopedDeniedTools  []string                `json:"scopedDeniedTools,omitempty"`
+	ManagedScope       *ManagedToolScope       `json:"managedScope,omitempty"`
+	CallerIdentity     *VerifiedCallerIdentity `json:"callerIdentity,omitempty"`
+	Source             Source                  `json:"source"`
 }
 
 // Prepared 仅携带 Gateway 凭据，上游 OAuth/Header 密钥不会下发给 Agent。

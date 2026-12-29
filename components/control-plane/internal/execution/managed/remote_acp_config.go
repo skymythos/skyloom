@@ -52,6 +52,10 @@ func stageModelConfig(ctx context.Context, opts RemoteACPOptions, runtimeID stri
 		return nil
 	}
 	ctxWindow, maxOut := resolveManagedTokenCapacities(runtimeID, model)
+	instructions := model.Instructions
+	if opts.domain == DomainSession {
+		instructions = composeSessionRuntimeInstructions(opts.Node)
+	}
 	cfg, err := agentruntime.Configure(runtimeID, agentruntime.ModelConfiguration{
 		ModelID:             model.ModelID,
 		BaseURL:             model.BaseURL,
@@ -60,7 +64,7 @@ func stageModelConfig(ctx context.Context, opts RemoteACPOptions, runtimeID stri
 		ContextWindowTokens: ctxWindow,
 		MaxOutputTokens:     maxOut,
 		InputModalities:     slices.Clone(model.InputModalities),
-		Instructions:        model.Instructions,
+		Instructions:        instructions,
 	})
 	if err != nil {
 		return err

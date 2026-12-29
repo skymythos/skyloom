@@ -698,7 +698,7 @@ func (s *Service) Preview(ctx context.Context, p iam.Principal, r ResolveRequest
 	if userScoped {
 		userID = p.SubjectID
 	}
-	values, missing, frozen, err := s.resolveValues(ctx, userID, bindingPlatformKeys(t.Content, t.PlatformKeys), t.OwnKeys, r.EnvironmentID, a)
+	values, missing, frozen, err := s.resolveValues(withPreviewMode(ctx), userID, bindingPlatformKeys(t.Content, t.PlatformKeys), t.OwnKeys, r.EnvironmentID, a)
 	if err != nil {
 		return Preview{}, err
 	}

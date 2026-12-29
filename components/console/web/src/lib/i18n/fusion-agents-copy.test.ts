@@ -73,18 +73,14 @@ describe("Fusion Agents copy", () => {
     expect(titleMatch?.[1]).not.toMatch(/fusion/i);
   });
 
-  it("removes legacy Fusion and Marketplace navigation copy from IDE extension and platform docs", () => {
+  it("removes legacy Fusion and Marketplace navigation copy from IDE extension and excludes bundled platform docs", () => {
     const extPkg = readFileSync(new URL("../../../../../agent-runner/extensions/fusion-workspace/package.json", import.meta.url), "utf8");
     const extJs = readFileSync(new URL("../../../../../agent-runner/extensions/fusion-workspace/extension.js", import.meta.url), "utf8");
-    const skillMd = readFileSync(new URL("../../../../../../libraries/harness/systemskills/platform-docs/SKILL.md", import.meta.url), "utf8");
-    const enMarket = readFileSync(new URL("../../../../../../libraries/harness/systemskills/platform-docs/en/features/marketplace-connectors.md", import.meta.url), "utf8");
-    const zhArch = readFileSync(new URL("../../../../../../libraries/harness/systemskills/platform-docs/zh/architecture.md", import.meta.url), "utf8");
+    const bundledDocsDir = new URL("../../../../../../libraries/harness/systemskills/platform-docs", import.meta.url);
 
     expect(extPkg).not.toMatch(/Fusion Workspace|添加到 Fusion|Fusion 项目/);
     expect(extJs).not.toMatch(/Fusion 对话|Fusion 项目/);
-    expect(skillMd).not.toMatch(/Fusion Resume|\bMarketplace\b/);
-    expect(enMarket).not.toMatch(/Open \*\*Marketplace\*\*|\bMarketplace\b/);
-    expect(zhArch).not.toMatch(/Fusion Resume/);
+    expect(existsSync(bundledDocsDir)).toBe(false);
   });
 
   it("uses SKYMYTHOS_* instead of legacy FUSION_* variables in OpenAPI and webhook examples", () => {

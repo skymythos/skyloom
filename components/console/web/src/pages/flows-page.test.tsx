@@ -154,8 +154,7 @@ describe("Flow list and detail navigation", () => {
     expect(getFlowDefinition).not.toHaveBeenCalled();
   });
 
-  it("presents unified Flow and Task Node tabs with adaptive cards and run actions", async () => {
-    const user = userEvent.setup();
+  it("presents Flow cards and run actions without standalone WorkNode library switcher", async () => {
     renderFlows("/w/platform-engineering/flows");
 
     expect(await screen.findByRole("heading", { name: "Task Flow" })).toBeTruthy();
@@ -163,10 +162,8 @@ describe("Flow list and detail navigation", () => {
     expect(document.querySelectorAll('[data-slot="flow-catalog-card"]')).toHaveLength(3);
     expect(screen.queryByRole("link", { name: "工作区知识质量" })).toBeNull();
     expect((await screen.findByRole("button", { name: "新建 Flow Template" })).getAttribute("data-size")).toBe("default");
-    expect(screen.getByRole("tab", { name: "流程编排" }).getAttribute("aria-selected")).toBe("true");
-    await user.click(screen.getByRole("tab", { name: /可复用节点库/ }));
-    expect(await screen.findByRole("button", { name: "新建 WorkNode" })).toBeTruthy();
-    expect(document.querySelectorAll('[data-slot="worknode-catalog-card"]')).toHaveLength(4);
+    expect(screen.queryByRole("tab", { name: "流程编排" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: /可复用节点库/ })).toBeNull();
   });
 
   it("keeps the explicit workflow context when a legacy Marketplace query is present", async () => {

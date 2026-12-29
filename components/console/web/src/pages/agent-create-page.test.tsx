@@ -128,7 +128,7 @@ function setup(search = "?method=form", client = new QueryClient({ defaultOption
   return userEvent.setup();
 }
 async function goTeach(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("tab", { name: /教它做事/ }));
+  await user.click(screen.getByRole("tab", { name: /定义/ }));
 }
 async function fill(user: ReturnType<typeof userEvent.setup>) {
   await goTeach(user);
@@ -143,19 +143,19 @@ it("默认进入居中 Stage 1 胶囊页，点击“表单自己创建”后切�
   expect(screen.getByRole("tab", { name: "Assistant 对话创建" }).getAttribute("aria-selected")).toBe("true");
   await user.click(screen.getByRole("tab", { name: "表单自己创建" }));
   expect(screen.getByRole("tab", { name: "表单自己创建" }).getAttribute("aria-selected")).toBe("true");
-  expect(screen.getByRole("tab", { name: /教它做事/ })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: /定义/ })).toBeTruthy();
   expect(screen.getByTestId("location").textContent).toBe("/w/ws/my-ai/agents/new?method=form");
 });
 
-it("创建按教它做事、MCP、验收排列，填写完成前不能进入验收", async () => {
+it("创建按定义、系统接入、验收排列，填写完成前不能进入验收", async () => {
   setup();
   const tabs = within(screen.getByRole("tablist", { name: "创建员工步骤" })).getAllByRole("tab");
   expect(tabs.map((tab) => tab.textContent)).toEqual([
-    expect.stringContaining("教它做事"),
-    expect.stringContaining("接入系统"),
+    expect.stringContaining("定义"),
+    expect.stringContaining("系统接入"),
     expect.stringContaining("验收"),
   ]);
-  expect(screen.getByRole("tab", { name: /教它做事/ }).getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("tab", { name: /定义/ }).getAttribute("aria-selected")).toBe("true");
   expect((screen.getByRole("tab", { name: /验收/ }) as HTMLButtonElement).disabled).toBe(true);
   const nextBtn = screen.getByRole("button", { name: "下一步，选择 MCP" }) as HTMLButtonElement;
   expect(nextBtn.disabled).toBe(true);
@@ -187,7 +187,7 @@ it("MCP 卡片支持整卡与键盘选择，搜索和往返步骤保留草稿与
   await user.click(await screen.findByRole("checkbox", { name: "Review checklist" }));
   await user.click(screen.getByRole("button", { name: "完成" }));
   await user.click(screen.getByRole("button", { name: "下一步，选择 MCP" }));
-  expect(screen.getByRole("tab", { name: /接入系统/ }).getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("tab", { name: /系统接入/ }).getAttribute("aria-selected")).toBe("true");
   await user.click(screen.getByRole("button", { name: "选择 MCP" }));
   const checkbox = await screen.findByRole("checkbox", { name: "get-weather" });
   await user.click(checkbox);
@@ -207,7 +207,7 @@ it("MCP 卡片支持整卡与键盘选择，搜索和往返步骤保留草稿与
   await user.click(screen.getByRole("button", { name: "选择 MCP" }));
   expect(screen.getByRole("checkbox", { name: "get-weather" }).getAttribute("aria-checked")).toBe("true");
   await user.click(screen.getByRole("button", { name: "完成" }));
-  await user.click(screen.getByRole("button", { name: "返回教它做事" }));
+  await user.click(screen.getByRole("button", { name: "返回定义" }));
   expect((screen.getByLabelText("员工名称") as HTMLInputElement).value).toBe("Review Agent");
   expect(screen.getByText("Review checklist")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "下一步，选择 MCP" }));
@@ -304,7 +304,7 @@ it("修改草稿后清除旧试做结果", async () => {
   await user.click(screen.getByRole("button", { name: "试做一次" }));
   expect(await screen.findByText("已按草稿检查变更。")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "返回选择 MCP" }));
-  await user.click(screen.getByRole("button", { name: "返回教它做事" }));
+  await user.click(screen.getByRole("button", { name: "返回定义" }));
   await user.type(screen.getByLabelText("角色 Prompt"), " More.");
   await user.click(screen.getByRole("button", { name: "下一步，选择 MCP" }));
   await user.click(screen.getByRole("button", { name: "下一步，试做验收" }));
@@ -333,7 +333,7 @@ it("从真实 Marketplace 目录选择 Skill，创建时保存引用", async () 
   ]);
 });
 
-it("缺少名称或 Prompt 时停留在教它做事，不创建", async () => {
+it("缺少名称或 Prompt 时停留在定义，不创建", async () => {
   const user = setup();
   await goTeach(user);
   await user.type(screen.getByLabelText("员工名称"), "Review Agent");

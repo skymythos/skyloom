@@ -86,21 +86,22 @@ beforeEach(() => {
   vi.mocked(colleagueApi.list).mockResolvedValue({ items: [staff], page: 1, size: 20, total: 1 });
 });
 afterEach(cleanup);
-describe("WorkNode 支持直接配置（默认）与雇佣 Employee 二选一互斥", () => {
-  it("已雇佣员工为只读摘要，切到雇佣员工模式不展示本地 Prompt 或技能配置", async () => {
+describe("WorkNode 纯引用数字员工", () => {
+  it("已绑定员工为只读继承摘要，不展示直接配置页签或本地 Prompt 表单", async () => {
     mount();
     await screen.findByText(staff.name);
-    expect(screen.queryByRole("radiogroup", { name: "Agent 来源" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "直接配置" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "雇佣员工" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Prompt" })).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.getByRole("button", { name: "新建 Agent" })).toBeTruthy();
   });
-  it("默认进入直接配置模式可编辑 Prompt、模型与 CLI，切换雇佣员工并选择员工后清空全部直配字段", async () => {
+  it("历史内嵌 YAML 节点只读展示旧指令，选择数字员工后清空全部直配字段", async () => {
     const user = userEvent.setup();
     mount({ hired: false });
-    expect(screen.getByRole("tab", { name: "直接配置" }).getAttribute("aria-selected")).toBe("true");
-    expect((screen.getByRole("textbox", { name: "Prompt" }) as HTMLTextAreaElement).value).toBe(spec.prompt);
-    await user.click(screen.getByRole("tab", { name: "雇佣员工" }));
+    expect(screen.queryByRole("tab", { name: "直接配置" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Prompt" })).toBeNull();
+    expect(screen.getByText(spec.prompt)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "选择 Agent" }));
     await user.click(await screen.findByRole("radio", { name: staff.name }));
     expect(screen.queryByRole("tab", { name: "AgentHub" })).toBeNull();
@@ -108,16 +109,13 @@ describe("WorkNode 支持直接配置（默认）与雇佣 Employee 二选一互
     await waitFor(() => expect(value().employee).toEqual({ id: staff.id }));
     expect(value()).toMatchObject({ prompt: "", model: "", skills: [], mcp: [], subagents: [], allowSubagents: false });
   });
-  it("从雇佣员工切回直接配置清空 employee，取消选择员工保留原有配置", async () => {
+  it("取消选择员工保留原有配置", async () => {
     const user = userEvent.setup();
     mount({ hired: false });
-    await user.click(screen.getByRole("tab", { name: "雇佣员工" }));
     await user.click(screen.getByRole("button", { name: "选择 Agent" }));
     await user.click(screen.getByRole("button", { name: "取消" }));
     expect(value().employee).toBeUndefined();
     expect(value().prompt).toBe(spec.prompt);
-    await user.click(screen.getByRole("tab", { name: "直接配置" }));
-    expect(screen.getByRole("textbox", { name: "Prompt" })).toBeTruthy();
   });
   it("目录不显示其他人的员工或退休员工", async () => {
     vi.mocked(colleagueApi.list).mockResolvedValue({
@@ -132,7 +130,6 @@ describe("WorkNode 支持直接配置（默认）与雇佣 Employee 二选一互
     });
     const user = userEvent.setup();
     mount({ hired: false });
-    await user.click(screen.getByRole("tab", { name: "雇佣员工" }));
     await user.click(screen.getByRole("button", { name: "选择 Agent" }));
     await screen.findByRole("radio", { name: staff.name });
     expect(screen.queryByRole("radio", { name: "他人员工" })).toBeNull();
@@ -141,7 +138,6 @@ describe("WorkNode 支持直接配置（默认）与雇佣 Employee 二选一互
   it("新建进入正式员工页并携带准确来源", async () => {
     const user = userEvent.setup();
     mount({ hired: false });
-    await user.click(screen.getByRole("tab", { name: "雇佣员工" }));
     await user.click(screen.getByRole("button", { name: "新建 Agent" }));
     const path = screen.getByTestId("location").textContent!;
     expect(path).toContain("/w/ws/my-ai/agents/new?");

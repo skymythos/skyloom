@@ -147,7 +147,7 @@ let client: QueryClient;
 
 beforeAll(async () => {
   await Promise.all([preloadGlobalAssistantPanel(), import("../../pages/workspace-chat-page")]);
-});
+}, 30_000);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -218,21 +218,20 @@ function renderManagedCreation(initialEntry = "/w/ws-1/agents/managed/new", onPi
 }
 
 describe("Managed Agent 两段式创建与协同修订", () => {
-  it("默认进入 Stage 1 居中引导，点击“表单自己创建”切入全宽 3 步表单且不自动展开右侧助手", async () => {
+  it("默认直达零弹窗详情创建页（不弹 Stage 1 中间拦截页且不自动展开右侧助手），按需可切换至 Assistant 对话创建", async () => {
     const user = userEvent.setup();
     const { onPinnedChange } = renderManagedCreation();
 
-    expect(await screen.findByRole("heading", { name: "你想创建一个什么样的 Managed Agent？", level: 2 })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "新建托管代理", level: 1 })).toBeTruthy();
+    expect(screen.getByLabelText("显示名称")).toBeTruthy();
     expect(document.querySelector('[data-slot="global-assistant"]')).toBeNull();
     expect(onPinnedChange).not.toHaveBeenCalledWith(true);
 
     const switcher = screen.getByRole("tablist", { name: "创建方式" });
-    expect(within(switcher).getByRole("tab", { name: "Assistant 对话创建" }).getAttribute("aria-selected")).toBe("true");
-    await user.click(within(switcher).getByRole("tab", { name: "表单自己创建" }));
+    expect(within(switcher).getByRole("tab", { name: "表单自己创建" }).getAttribute("aria-selected")).toBe("true");
+    await user.click(within(switcher).getByRole("tab", { name: "Assistant 对话创建" }));
 
-    expect(await screen.findByRole("heading", { name: "新建 Managed Agent", level: 1 })).toBeTruthy();
-    expect(screen.getByLabelText("显示名称")).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "表单自己创建" }).getAttribute("aria-selected")).toBe("true");
+    expect(await screen.findByRole("heading", { name: "你想创建一个什么样的 Managed Agent？", level: 2 })).toBeTruthy();
     expect(document.querySelector('[data-slot="global-assistant"]')).toBeNull();
     expect(onPinnedChange).not.toHaveBeenCalledWith(true);
   });
@@ -325,7 +324,7 @@ describe("Managed Agent 两段式创建与协同修订", () => {
       return detail;
     });
 
-    renderManagedCreation();
+    renderManagedCreation("/w/ws-1/agents/managed/new?method=assistant");
     const suggestions = await screen.findByLabelText("快捷入口");
     await user.click(within(suggestions).getAllByRole("button")[0]);
     const composer = screen.getByRole("textbox");
@@ -382,7 +381,7 @@ describe("Managed Agent 两段式创建与协同修订", () => {
     expect((screen.getByLabelText("显示名称") as HTMLInputElement).value).toBe("值守运维助手（人工微调）");
 
     // 保存草稿后触发 completeChatActionForm 回执
-    await user.click(screen.getByRole("button", { name: "保存草稿" }));
+    await user.click(screen.getByRole("button", { name: "创建托管代理" }));
     await waitFor(() => {
       expect(autopilotApi.autopilotAgentsSave).toHaveBeenCalledTimes(1);
       expect(api.completeChatActionForm).toHaveBeenCalledWith(
@@ -450,7 +449,7 @@ describe("Managed Agent 两段式创建与协同修订", () => {
       data: savedManagedAgent({ id: "ma-single-1", name: "智能对话助手" }),
     });
 
-    renderManagedCreation();
+    renderManagedCreation("/w/ws-1/agents/managed/new?method=assistant");
     const suggestions = await screen.findByLabelText("快捷入口");
     await user.click(within(suggestions).getAllByRole("button")[0]);
     const composer = screen.getByRole("textbox");
@@ -461,7 +460,7 @@ describe("Managed Agent 两段式创建与协同修订", () => {
     await waitFor(() => expect(nameInput.value).toBe("智能对话助手"));
     expect(screen.queryByRole("navigation", { name: "联动草稿" })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "保存草稿" }));
+    await user.click(screen.getByRole("button", { name: "创建托管代理" }));
     await screen.findByRole("heading", { name: /智能对话助手/, level: 1 });
     await waitFor(() => {
       expect(api.completeChatActionForm).toHaveBeenCalledWith(

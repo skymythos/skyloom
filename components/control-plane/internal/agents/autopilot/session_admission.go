@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
@@ -185,6 +186,14 @@ func (s *Service) CreateSession(ctx context.Context, workspaceID, agentRef, acto
 	if err != nil {
 		return Session{}, err
 	}
+	firedTriggerID := strings.TrimSpace(input.TriggerID)
+	if firedTriggerID != "" {
+		ctx, input, err = applySessionTriggerInput(ctx, agent, input)
+		if err != nil {
+			return Session{}, err
+		}
+	}
+	agent = refreshPureEmployeeAgentBeforeSession(ctx, s, workspaceID, actorID, agent)
 	cmd, err := makeSessionCommand(workspaceID, agent.ID, actorID, input)
 	if err != nil {
 		return Session{}, err
@@ -216,7 +225,23 @@ func (s *Service) CreateSession(ctx context.Context, workspaceID, agentRef, acto
 			Payload: mustJSON(map[string]string{"text": input.InitialMessage}), CreatedAt: now,
 		}
 	}
-	return s.commitAdmission(ctx, admission)
+	created, err := s.commitAdmission(ctx, admission)
+	if err == nil && firedTriggerID != "" {
+		recordTriggerFire(ctx, s, workspaceID, agent.ID, firedTriggerID, created.ID, now)
+	}
+	return created, err
+}
+
+func (s *Service) EvaluateDueWorkspaceTriggers(ctx context.Context, workspaceID string, now time.Time) ([]Session, error) {
+	return evaluateDueWorkspaceTriggers(ctx, s, workspaceID, now)
+}
+
+func (s *Service) EvaluateAllDueTriggers(ctx context.Context, now time.Time) ([]Session, error) {
+	return evaluateAllDueTriggers(ctx, s, now)
+}
+
+func (s *Service) RunTriggerScheduler(ctx context.Context) {
+	runTriggerScheduler(ctx, s)
 }
 
 func (s *Service) commitAdmission(ctx context.Context, admission sessionAdmission) (Session, error) {

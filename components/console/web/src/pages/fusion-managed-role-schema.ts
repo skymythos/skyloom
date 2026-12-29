@@ -6,6 +6,7 @@ const fusionManagedRoleKind = "fusion_managed_role" as const;
 
 export interface FusionManagedCapabilityRef {
   toolPolicies?: Record<string, "allow" | "ask" | "deny">;
+  credentialMode?: "workspace" | "obo" | "bot";
   kind: CapabilityKind;
   name: string;
   version: string;

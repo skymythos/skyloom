@@ -27,12 +27,13 @@ beforeEach(() => {
   vi.mocked(getCurrentIdentity).mockResolvedValue({ userId: "owner" } as Awaited<ReturnType<typeof getCurrentIdentity>>);
 });
 describe("编排Employee引用", () => {
-  it("以员工修订锁定定义，不复制个人运行就绪状态和凭据", () => {
+  it("以无版本员工ID引用最新定义，不复制个人运行就绪状态和凭据", () => {
     expect(employeeAgent(employee)).toMatchObject({
-      agentRef: { employeeId: "e", employeeRevision: 3 },
+      agentRef: { employeeId: "e" },
       model: "workspace::m",
       capabilities: ["skill/skill@1"],
     });
+    expect(employeeAgent(employee)?.agentRef.employeeRevision).toBeUndefined();
     expect(employeeAgent({ ...employee, lifecycle: "retired" })).toBeNull();
     expect(employeeAgent({ ...employee, kind: "root" })).toBeNull();
   });
@@ -43,9 +44,9 @@ describe("编排Employee引用", () => {
     expect((await listEmployeeAgents("ws")).map((row) => row.agentRef.employeeId)).toEqual(["e", "last"]);
     expect(colleagueApi.list).toHaveBeenCalledTimes(2);
   });
-  it("员工修订变化后明确失效，不能悄悄换执行定义", async () => {
+  it("员工保存更新后立即解析最新定义，兼容存量带修订引用", async () => {
     vi.mocked(colleagueApi.get).mockResolvedValue(employee);
-    expect(await getEmployeeAgent("ws", { employeeId: "e", employeeRevision: 2 })).toBeNull();
-    expect((await getEmployeeAgent("ws", { employeeId: "e", employeeRevision: 3 }))?.instructions).toBe("检查真实结果");
+    expect((await getEmployeeAgent("ws", { employeeId: "e" }))?.instructions).toBe("检查真实结果");
+    expect((await getEmployeeAgent("ws", { employeeId: "e", employeeRevision: 2 }))?.instructions).toBe("检查真实结果");
   });
 });

@@ -99,7 +99,8 @@ describe("WorkNode Library list and detail navigation", () => {
     mockCatalog();
     const user = userEvent.setup();
     renderWorkNodes("/w/platform-engineering/worknodes");
-    expect(await screen.findByRole("tab", { name: /可复用节点库/ })).toBeTruthy();
+    expect(await screen.findByText("维护可复用的任务节点，供 Task Flow 编排使用。")).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: /可复用节点库/ })).toBeNull();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getAllByText("维护可复用的任务节点，供 Task Flow 编排使用。")).toHaveLength(1);
     await user.click(await screen.findByRole("button", { name: "实现代码 更多操作" }));
@@ -238,8 +239,8 @@ describe("WorkNode Library list and detail navigation", () => {
     const user = userEvent.setup();
     renderWorkNodes("/w/platform-engineering/worknodes");
     await screen.findByText("implement-change");
-    expect(screen.getByRole("tab", { name: "流程编排" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: /可复用节点库/ }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("tab", { name: "流程编排" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: /可复用节点库/ })).toBeNull();
     expect((await screen.findByRole("button", { name: "新建 WorkNode" })).getAttribute("data-size")).toBe("default");
     await user.click(screen.getByRole("radio", { name: "列表" }));
     const list = await screen.findByRole("table", { name: "WorkNode 定义" });
@@ -355,7 +356,6 @@ describe("WorkNode Library list and detail navigation", () => {
     mockCatalog();
     renderWorkNodes("/w/platform-engineering/worknodes/implement-change");
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("tab", { name: "雇佣员工" }));
     await user.click(await screen.findByRole("button", { name: "选择 Agent" }));
     await user.click(await screen.findByRole("radio", { name: "测试员工" }));
     await user.click(screen.getByRole("button", { name: "分配到节点" }));

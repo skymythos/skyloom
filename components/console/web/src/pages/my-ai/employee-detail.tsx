@@ -21,7 +21,7 @@ import { EmployeeWorkOverview } from "./employee-overview";
 import { Button } from "../../components/ui/button";
 import { QueryError } from "./query-error";
 import { hasPersonalSandboxUnavailable, isAgentServerUnavailable } from "./personal-sandbox-banner";
-import { EmployeeCultivationFallback, EmployeeTrialPanel, EmployeeWorkspace, type EmployeeEditorTab } from "./employee-workspace";
+import { EmployeeCultivationFallback, EmployeeWorkspace, type EmployeeEditorTab } from "./employee-workspace";
 import { EmployeeTeachEditor, teachCapabilities, type EmployeeTeachValue } from "../../components/employee/employee-teach-editor";
 import { EmployeeMcpEditor } from "../../components/employee/employee-mcp-editor";
 import { SaveButton } from "../../components/ui/save-button";
@@ -398,9 +398,8 @@ function RootEmployeeDetail(props: EmployeeDetailProps) {
   );
 }
 
-const cleanDirty = { instructions: false, skills: false, model: false, mcp: false };
+const cleanDirty = { instructions: false, skills: false, knowledge: false, model: false, mcp: false };
 
-/** 专业员工四页签：教它做事、接入系统、训练、验收；归属成员可直接保存完整配置或从训练页提炼改进。 */
 function SpecialistEmployeeDetail(props: EmployeeDetailProps) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
@@ -411,15 +410,14 @@ function SpecialistEmployeeDetail(props: EmployeeDetailProps) {
     retry: false,
   });
   const configuration = props.employee.configuration ?? definition.data?.configuration;
-  const workspaceTab: EmployeeEditorTab = ["teach", "mcp", "training", "trial"].includes(props.tab)
+  const workspaceTab: EmployeeEditorTab = ["teach", "mcp", "training"].includes(props.tab)
     ? (props.tab as EmployeeEditorTab)
     : "teach";
   const [draft, setDraft] = useState<EmployeeTeachValue>();
   const [dirty, setDirty] = useState(cleanDirty);
   useEffect(() => { setDraft(undefined); setDirty(cleanDirty); }, [props.employee.id]);
   useEffect(() => {
-    // 外部应用新版本后只丢弃没有本地编辑的旧视图，保留成员正在整理的 Prompt/Skill。
-    if (!dirty.instructions && !dirty.skills && !dirty.model && !dirty.mcp) setDraft(undefined);
+    if (!dirty.instructions && !dirty.skills && !dirty.knowledge && !dirty.model && !dirty.mcp) setDraft(undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.employee.revision]);
   const current: EmployeeTeachValue = {
@@ -427,10 +425,11 @@ function SpecialistEmployeeDetail(props: EmployeeDetailProps) {
     responsibility: configuration?.responsibility ?? "",
     instructions: configuration?.instructions ?? "",
     capabilities: withToolPolicies(teachCapabilities(configuration?.capabilities ?? []), configuration?.mcpToolPolicies),
+    knowledgeBaseIds: configuration?.knowledgeBaseIds ?? [],
     model: configuration?.defaultModel,
   };
   const value = draft ?? current;
-  const anyDirty = dirty.model || dirty.mcp || dirty.instructions || dirty.skills;
+  const anyDirty = dirty.model || dirty.mcp || dirty.instructions || dirty.skills || dirty.knowledge;
   const emptyInstructions = !value.instructions.trim();
   const canEdit = props.employee.canTrain === true;
   const saveConfiguration = useSettingsMutation({
@@ -448,6 +447,7 @@ function SpecialistEmployeeDetail(props: EmployeeDetailProps) {
           ...splitToolPolicies(value.capabilities, configuration.mcpToolPolicies),
           ...(value.model ? { defaultModel: value.model } : {}),
           roles: configuration.roles ?? [],
+          knowledgeBaseIds: value.knowledgeBaseIds ?? [],
         },
         idempotencyKey: createRequestId(),
       });
@@ -459,6 +459,7 @@ function SpecialistEmployeeDetail(props: EmployeeDetailProps) {
         ...previous,
         instructions: saved.configuration?.instructions ?? previous.instructions,
         model: saved.configuration?.defaultModel,
+        knowledgeBaseIds: saved.configuration?.knowledgeBaseIds ?? previous.knowledgeBaseIds,
         capabilities: withToolPolicies(teachCapabilities(saved.configuration?.capabilities ?? []), saved.configuration?.mcpToolPolicies),
       } : previous);
       setDirty(cleanDirty);
@@ -470,6 +471,7 @@ function SpecialistEmployeeDetail(props: EmployeeDetailProps) {
       ...previous,
       instructions: previous.instructions || patch.instructions !== undefined,
       skills: previous.skills || patch.capabilities !== undefined,
+      knowledge: previous.knowledge || patch.knowledgeBaseIds !== undefined,
       model: previous.model || patch.model !== undefined,
     }));
   }
@@ -478,8 +480,7 @@ function SpecialistEmployeeDetail(props: EmployeeDetailProps) {
     setDirty(previous => ({ ...previous, mcp: true }));
   }
   const busy = saveConfiguration.isPending;
-  const trainingEnabled = activeEdition().capabilities.employeeAutonomousTraining, runtimeActions = canEdit ? <div className="grid gap-3" aria-busy={busy}>
-    <p className="text-sm leading-6 text-muted-foreground">{t(trainingEnabled ? "employee.platform.editor.runtimeHint" : "employee.platform.editor.runtimeHintBasic")}</p>
+  const runtimeActions = canEdit ? <div className="grid gap-2" aria-busy={busy}>
     <div className="flex flex-wrap items-center gap-2">
       <SaveButton
         pending={saveConfiguration.isPending}
@@ -489,7 +490,6 @@ function SpecialistEmployeeDetail(props: EmployeeDetailProps) {
       >
         {t("employee.platform.editor.saveConfig")}
       </SaveButton>
-      {trainingEnabled && <Button variant="outline" disabled={busy} onClick={() => props.onOpenTrainingChanges?.()}>{t("employee.platform.editor.goTraining")}</Button>}
     </div>
     {emptyInstructions && <p role="alert" className="text-sm text-destructive">{t("employee.platform.editor.proposeEmpty")}</p>}
   </div> : <p className="text-sm leading-6 text-muted-foreground">{t("employee.platform.trial.readOnly")}</p>;
@@ -506,6 +506,7 @@ function SpecialistEmployeeDetail(props: EmployeeDetailProps) {
           readOnly={!canEdit}
           skillsReadOnly={!canEdit}
           disabled={busy}
+          onOpenMcpTab={() => props.onTab("mcp")}
         />
       </fieldset>
       {runtimeActions}
@@ -513,11 +514,10 @@ function SpecialistEmployeeDetail(props: EmployeeDetailProps) {
   );
   const mcp = <div className="grid gap-5" aria-busy={busy}>
     <fieldset disabled={busy} inert={busy || undefined} className={`m-0 min-w-0 border-0 p-0 ${lockedEditor}`}>
-      <EmployeeMcpEditor capabilities={value.capabilities} onChange={updateMcp} workspaceId={props.scope.workspaceId} readOnly={!canEdit} showConnectionsLink />
+      <EmployeeMcpEditor capabilities={value.capabilities} onChange={updateMcp} workspaceId={props.scope.workspaceId} employeeId={props.employee.id} readOnly={!canEdit} showConnectionsLink />
     </fieldset>
     {runtimeActions}
   </div>;
   const training = props.cultivation ?? <EmployeeCultivationFallback canTrain={canEdit} hasEmployee onStartTraining={props.onStartTraining} />;
-  const trial = <EmployeeTrialPanel hasEmployee onOpenWork={props.onOpenWork} />;
-  return <EmployeeWorkspace tab={workspaceTab} onTab={props.onTab} teach={teach} mcp={mcp} training={training} trial={trial} />;
+  return <EmployeeWorkspace tab={workspaceTab} onTab={props.onTab} teach={teach} mcp={mcp} training={training} />;
 }

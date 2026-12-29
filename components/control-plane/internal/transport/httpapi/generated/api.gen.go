@@ -442,6 +442,24 @@ func (e AutomationToolCallPageAvailability) Valid() bool {
 	}
 }
 
+// Defines values for AutopilotAgentTriggerKind.
+const (
+	AutopilotAgentTriggerKindSchedule AutopilotAgentTriggerKind = "schedule"
+	AutopilotAgentTriggerKindWebhook  AutopilotAgentTriggerKind = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the AutopilotAgentTriggerKind enum.
+func (e AutopilotAgentTriggerKind) Valid() bool {
+	switch e {
+	case AutopilotAgentTriggerKindSchedule:
+		return true
+	case AutopilotAgentTriggerKindWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AutopilotAgentUsageListEnvelopeDataKind.
 const (
 	AutopilotAgentUsageListEnvelopeDataKindDraft          AutopilotAgentUsageListEnvelopeDataKind = "draft"
@@ -4291,6 +4309,27 @@ func (e EmbeddingGatewayWriteSource) Valid() bool {
 	case EmbeddingGatewayWriteSourceBuiltin:
 		return true
 	case EmbeddingGatewayWriteSourceCustom:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EmployeeCapabilityRefCredentialMode.
+const (
+	EmployeeCapabilityRefCredentialModeBot       EmployeeCapabilityRefCredentialMode = "bot"
+	EmployeeCapabilityRefCredentialModeObo       EmployeeCapabilityRefCredentialMode = "obo"
+	EmployeeCapabilityRefCredentialModeWorkspace EmployeeCapabilityRefCredentialMode = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the EmployeeCapabilityRefCredentialMode enum.
+func (e EmployeeCapabilityRefCredentialMode) Valid() bool {
+	switch e {
+	case EmployeeCapabilityRefCredentialModeBot:
+		return true
+	case EmployeeCapabilityRefCredentialModeObo:
+		return true
+	case EmployeeCapabilityRefCredentialModeWorkspace:
 		return true
 	default:
 		return false
@@ -12583,6 +12622,27 @@ func (e WorkspaceRole) Valid() bool {
 	}
 }
 
+// Defines values for BindingCredentialMode.
+const (
+	BindingCredentialModeBot       BindingCredentialMode = "bot"
+	BindingCredentialModeObo       BindingCredentialMode = "obo"
+	BindingCredentialModeWorkspace BindingCredentialMode = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the BindingCredentialMode enum.
+func (e BindingCredentialMode) Valid() bool {
+	switch e {
+	case BindingCredentialModeBot:
+		return true
+	case BindingCredentialModeObo:
+		return true
+	case BindingCredentialModeWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConsoleStateEventPayloadModes.
 const (
 	Legacy       ConsoleStateEventPayloadModes = "legacy"
@@ -13447,6 +13507,69 @@ const (
 func (e MarketplaceAssetList200JSONResponseBodyCode) Valid() bool {
 	switch e {
 	case MarketplaceAssetList200JSONResponseBodyCodeOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MarketplaceMcpDiscoverJSONBodyCredentialMode.
+const (
+	MarketplaceMcpDiscoverJSONBodyCredentialModeBot       MarketplaceMcpDiscoverJSONBodyCredentialMode = "bot"
+	MarketplaceMcpDiscoverJSONBodyCredentialModeObo       MarketplaceMcpDiscoverJSONBodyCredentialMode = "obo"
+	MarketplaceMcpDiscoverJSONBodyCredentialModeWorkspace MarketplaceMcpDiscoverJSONBodyCredentialMode = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the MarketplaceMcpDiscoverJSONBodyCredentialMode enum.
+func (e MarketplaceMcpDiscoverJSONBodyCredentialMode) Valid() bool {
+	switch e {
+	case MarketplaceMcpDiscoverJSONBodyCredentialModeBot:
+		return true
+	case MarketplaceMcpDiscoverJSONBodyCredentialModeObo:
+		return true
+	case MarketplaceMcpDiscoverJSONBodyCredentialModeWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MarketplaceMcpOauthBeginJSONBodyCredentialMode.
+const (
+	MarketplaceMcpOauthBeginJSONBodyCredentialModeBot       MarketplaceMcpOauthBeginJSONBodyCredentialMode = "bot"
+	MarketplaceMcpOauthBeginJSONBodyCredentialModeObo       MarketplaceMcpOauthBeginJSONBodyCredentialMode = "obo"
+	MarketplaceMcpOauthBeginJSONBodyCredentialModeWorkspace MarketplaceMcpOauthBeginJSONBodyCredentialMode = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the MarketplaceMcpOauthBeginJSONBodyCredentialMode enum.
+func (e MarketplaceMcpOauthBeginJSONBodyCredentialMode) Valid() bool {
+	switch e {
+	case MarketplaceMcpOauthBeginJSONBodyCredentialModeBot:
+		return true
+	case MarketplaceMcpOauthBeginJSONBodyCredentialModeObo:
+		return true
+	case MarketplaceMcpOauthBeginJSONBodyCredentialModeWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MarketplaceMcpToolPolicySaveJSONBodyCredentialMode.
+const (
+	MarketplaceMcpToolPolicySaveJSONBodyCredentialModeBot       MarketplaceMcpToolPolicySaveJSONBodyCredentialMode = "bot"
+	MarketplaceMcpToolPolicySaveJSONBodyCredentialModeObo       MarketplaceMcpToolPolicySaveJSONBodyCredentialMode = "obo"
+	MarketplaceMcpToolPolicySaveJSONBodyCredentialModeWorkspace MarketplaceMcpToolPolicySaveJSONBodyCredentialMode = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the MarketplaceMcpToolPolicySaveJSONBodyCredentialMode enum.
+func (e MarketplaceMcpToolPolicySaveJSONBodyCredentialMode) Valid() bool {
+	switch e {
+	case MarketplaceMcpToolPolicySaveJSONBodyCredentialModeBot:
+		return true
+	case MarketplaceMcpToolPolicySaveJSONBodyCredentialModeObo:
+		return true
+	case MarketplaceMcpToolPolicySaveJSONBodyCredentialModeWorkspace:
 		return true
 	default:
 		return false
@@ -14753,6 +14876,25 @@ type AutomationWorkTarget struct {
 	Url          string    `json:"url"`
 }
 
+// AutopilotAgentTrigger defines model for AutopilotAgentTrigger.
+type AutopilotAgentTrigger struct {
+	CronExpr      *string                   `json:"cronExpr,omitempty"`
+	Enabled       bool                      `json:"enabled"`
+	EventTopic    *string                   `json:"eventTopic,omitempty"`
+	Id            string                    `json:"id"`
+	Kind          AutopilotAgentTriggerKind `json:"kind"`
+	LastFiredAt   *time.Time                `json:"lastFiredAt,omitempty"`
+	LastSessionId *string                   `json:"lastSessionId,omitempty"`
+	Name          string                    `json:"name"`
+	Prompt        string                    `json:"prompt"`
+	TargetLabel   *string                   `json:"targetLabel,omitempty"`
+	Timezone      *string                   `json:"timezone,omitempty"`
+	UpdatedAt     *time.Time                `json:"updatedAt,omitempty"`
+}
+
+// AutopilotAgentTriggerKind defines model for AutopilotAgentTrigger.Kind.
+type AutopilotAgentTriggerKind string
+
 // AutopilotAgentUsageListEnvelope defines model for AutopilotAgentUsageListEnvelope.
 type AutopilotAgentUsageListEnvelope struct {
 	Code string `json:"code"`
@@ -14796,14 +14938,16 @@ type AutopilotChannelConfigImVersionMode string
 
 // AutopilotCreateSessionRequest defines model for AutopilotCreateSessionRequest.
 type AutopilotCreateSessionRequest struct {
-	AgentVersion *int    `json:"agentVersion,omitempty"`
-	CallerId     *string `json:"callerId,omitempty"`
-	Channel      *string `json:"channel,omitempty"`
+	AgentVersion *int                    `json:"agentVersion,omitempty"`
+	CallerId     *string                 `json:"callerId,omitempty"`
+	Channel      *string                 `json:"channel,omitempty"`
+	EventPayload *map[string]interface{} `json:"eventPayload,omitempty"`
 
 	// IdempotencyKey Reuse the same key and input to recover the original session creation receipt for this caller and agent.
 	IdempotencyKey *string `json:"idempotencyKey,omitempty"`
 	InitialMessage *string `json:"initialMessage,omitempty"`
 	ScopeKey       *string `json:"scopeKey,omitempty"`
+	TriggerId      *string `json:"triggerId,omitempty"`
 	WorkspaceId    *string `json:"workspaceId,omitempty"`
 }
 
@@ -14923,6 +15067,7 @@ type AutopilotManagedAgent struct {
 	Skills           *[]string                       `json:"skills,omitempty"`
 	Slug             string                          `json:"slug"`
 	SourceMode       AutopilotManagedAgentSourceMode `json:"sourceMode"`
+	Triggers         *[]AutopilotAgentTrigger        `json:"triggers,omitempty"`
 	UpdatedAt        time.Time                       `json:"updatedAt"`
 	UpdatedBy        *string                         `json:"updatedBy,omitempty"`
 	WorkspaceId      string                          `json:"workspaceId"`
@@ -18832,12 +18977,16 @@ type EmployeeCandidatesEnvelope struct {
 
 // EmployeeCapabilityRef defines model for EmployeeCapabilityRef.
 type EmployeeCapabilityRef struct {
-	AssetId *string `json:"assetId,omitempty"`
-	Digest  string  `json:"digest"`
-	Kind    string  `json:"kind"`
-	Name    string  `json:"name"`
-	Version string  `json:"version"`
+	AssetId        *string                              `json:"assetId,omitempty"`
+	CredentialMode *EmployeeCapabilityRefCredentialMode `json:"credentialMode,omitempty"`
+	Digest         string                               `json:"digest"`
+	Kind           string                               `json:"kind"`
+	Name           string                               `json:"name"`
+	Version        string                               `json:"version"`
 }
+
+// EmployeeCapabilityRefCredentialMode defines model for EmployeeCapabilityRef.CredentialMode.
+type EmployeeCapabilityRefCredentialMode string
 
 // EmployeeConfiguration defines model for EmployeeConfiguration.
 type EmployeeConfiguration struct {
@@ -18846,7 +18995,8 @@ type EmployeeConfiguration struct {
 		GatewayId string `json:"gatewayId"`
 		Model     string `json:"model"`
 	} `json:"defaultModel,omitempty"`
-	Instructions string `json:"instructions"`
+	Instructions     string    `json:"instructions"`
+	KnowledgeBaseIds *[]string `json:"knowledgeBaseIds,omitempty"`
 
 	// McpToolPolicies 以 mcp/<assetId 或旧版名称>@<version> 为键。未提交时保留仍引用服务的策略，显式空对象恢复继承。每个工具仅可收紧市场策略。
 	McpToolPolicies *map[string]map[string]EmployeeConfigurationMcpToolPolicies `json:"mcpToolPolicies,omitempty"`
@@ -26941,17 +27091,19 @@ type ValueStatus struct {
 
 // Variable defines model for Variable.
 type Variable struct {
-	AllowedHosts *[]string `json:"allowedHosts,omitempty"`
+	AllowedEmployeeIds *[]string `json:"allowedEmployeeIds,omitempty"`
+	AllowedHosts       *[]string `json:"allowedHosts,omitempty"`
 
 	// Binding Explicit literal or same-environment reference. Literal strings are never interpolated. Missing literal.value only preserves a saved sensitive literal in variable save, and is omitted from sensitive read projections.
-	Binding    ValueBinding       `json:"binding"`
-	Configured bool               `json:"configured"`
-	Key        string             `json:"key"`
-	Legacy     *bool              `json:"legacy,omitempty"`
-	Resolution VariableResolution `json:"resolution"`
-	Revision   int                `json:"revision"`
-	Secret     bool               `json:"secret"`
-	UpdatedAt  time.Time          `json:"updatedAt"`
+	Binding              ValueBinding       `json:"binding"`
+	Configured           bool               `json:"configured"`
+	EmployeeAllowlistSet *bool              `json:"employeeAllowlistSet,omitempty"`
+	Key                  string             `json:"key"`
+	Legacy               *bool              `json:"legacy,omitempty"`
+	Resolution           VariableResolution `json:"resolution"`
+	Revision             int                `json:"revision"`
+	Secret               bool               `json:"secret"`
+	UpdatedAt            time.Time          `json:"updatedAt"`
 }
 
 // VariableDeleteRequest defines model for VariableDeleteRequest.
@@ -26978,8 +27130,9 @@ type VariableResolutionStatus string
 
 // VariableSaveRequest 环境变量仅保存名称和实际值；省略 value 只用于保留已保存的敏感值，不接受变量引用。
 type VariableSaveRequest struct {
-	AllowedHosts *[]string `json:"allowedHosts,omitempty"`
-	Binding      struct {
+	AllowedEmployeeIds *[]string `json:"allowedEmployeeIds,omitempty"`
+	AllowedHosts       *[]string `json:"allowedHosts,omitempty"`
+	Binding            struct {
 		Kind   VariableSaveRequestBindingKind `json:"kind"`
 		Secret *bool                          `json:"secret,omitempty"`
 		Value  *string                        `json:"value,omitempty"`
@@ -27568,11 +27721,16 @@ type WorkspaceSettingsUpdate struct {
 
 // Binding defines model for binding.
 type Binding struct {
-	AssetId       string `json:"assetId"`
-	EnvironmentId string `json:"environmentId"`
-	Version       string `json:"version"`
-	WorkspaceId   string `json:"workspaceId"`
+	AssetId        string                 `json:"assetId"`
+	CredentialMode *BindingCredentialMode `json:"credentialMode,omitempty"`
+	EmployeeId     *string                `json:"employeeId,omitempty"`
+	EnvironmentId  string                 `json:"environmentId"`
+	Version        string                 `json:"version"`
+	WorkspaceId    string                 `json:"workspaceId"`
 }
+
+// BindingCredentialMode defines model for Binding.CredentialMode.
+type BindingCredentialMode string
 
 // ConsoleStateEvent defines model for console-state-event.
 type ConsoleStateEvent struct {
@@ -30574,10 +30732,12 @@ type MarketplaceMcpConnectionStatusParams struct {
 
 // MarketplaceMcpDiscoverJSONBody defines parameters for MarketplaceMcpDiscover.
 type MarketplaceMcpDiscoverJSONBody struct {
-	AssetId       string `json:"assetId"`
-	EnvironmentId string `json:"environmentId"`
-	Version       string `json:"version"`
-	WorkspaceId   string `json:"workspaceId"`
+	AssetId        string                                        `json:"assetId"`
+	CredentialMode *MarketplaceMcpDiscoverJSONBodyCredentialMode `json:"credentialMode,omitempty"`
+	EmployeeId     *string                                       `json:"employeeId,omitempty"`
+	EnvironmentId  string                                        `json:"environmentId"`
+	Version        string                                        `json:"version"`
+	WorkspaceId    string                                        `json:"workspaceId"`
 }
 
 // MarketplaceMcpDiscoverParams defines parameters for MarketplaceMcpDiscover.
@@ -30585,19 +30745,27 @@ type MarketplaceMcpDiscoverParams struct {
 	IdempotencyKey string `json:"Idempotency-Key"`
 }
 
+// MarketplaceMcpDiscoverJSONBodyCredentialMode defines parameters for MarketplaceMcpDiscover.
+type MarketplaceMcpDiscoverJSONBodyCredentialMode string
+
 // MarketplaceMcpOauthBeginJSONBody defines parameters for MarketplaceMcpOauthBegin.
 type MarketplaceMcpOauthBeginJSONBody struct {
-	AssetId       string `json:"assetId"`
-	EnvironmentId string `json:"environmentId"`
-	ReturnTo      string `json:"returnTo"`
-	Version       string `json:"version"`
-	WorkspaceId   string `json:"workspaceId"`
+	AssetId        string                                          `json:"assetId"`
+	CredentialMode *MarketplaceMcpOauthBeginJSONBodyCredentialMode `json:"credentialMode,omitempty"`
+	EmployeeId     *string                                         `json:"employeeId,omitempty"`
+	EnvironmentId  string                                          `json:"environmentId"`
+	ReturnTo       string                                          `json:"returnTo"`
+	Version        string                                          `json:"version"`
+	WorkspaceId    string                                          `json:"workspaceId"`
 }
 
 // MarketplaceMcpOauthBeginParams defines parameters for MarketplaceMcpOauthBegin.
 type MarketplaceMcpOauthBeginParams struct {
 	IdempotencyKey Idempotency `json:"Idempotency-Key"`
 }
+
+// MarketplaceMcpOauthBeginJSONBodyCredentialMode defines parameters for MarketplaceMcpOauthBegin.
+type MarketplaceMcpOauthBeginJSONBodyCredentialMode string
 
 // MarketplaceMcpOauthCallbackParams defines parameters for MarketplaceMcpOauthCallback.
 type MarketplaceMcpOauthCallbackParams struct {
@@ -30630,17 +30798,22 @@ type MarketplaceMcpToolCatalogParams struct {
 
 // MarketplaceMcpToolPolicySaveJSONBody defines parameters for MarketplaceMcpToolPolicySave.
 type MarketplaceMcpToolPolicySaveJSONBody struct {
-	AllowedTools  []string `json:"allowedTools"`
-	AssetId       string   `json:"assetId"`
-	EnvironmentId string   `json:"environmentId"`
-	Version       string   `json:"version"`
-	WorkspaceId   string   `json:"workspaceId"`
+	AllowedTools   []string                                            `json:"allowedTools"`
+	AssetId        string                                              `json:"assetId"`
+	CredentialMode *MarketplaceMcpToolPolicySaveJSONBodyCredentialMode `json:"credentialMode,omitempty"`
+	EmployeeId     *string                                             `json:"employeeId,omitempty"`
+	EnvironmentId  string                                              `json:"environmentId"`
+	Version        string                                              `json:"version"`
+	WorkspaceId    string                                              `json:"workspaceId"`
 }
 
 // MarketplaceMcpToolPolicySaveParams defines parameters for MarketplaceMcpToolPolicySave.
 type MarketplaceMcpToolPolicySaveParams struct {
 	IdempotencyKey Idempotency `json:"Idempotency-Key"`
 }
+
+// MarketplaceMcpToolPolicySaveJSONBodyCredentialMode defines parameters for MarketplaceMcpToolPolicySave.
+type MarketplaceMcpToolPolicySaveJSONBodyCredentialMode string
 
 // MemoryDistillationSaveParams defines parameters for MemoryDistillationSave.
 type MemoryDistillationSaveParams struct {

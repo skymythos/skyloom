@@ -1848,12 +1848,22 @@ export interface EmployeeReadiness {
   profileRevision?: number;
 }
 
+export type EmployeeCapabilityRefCredentialMode = typeof EmployeeCapabilityRefCredentialMode[keyof typeof EmployeeCapabilityRefCredentialMode];
+
+
+export const EmployeeCapabilityRefCredentialMode = {
+  workspace: 'workspace',
+  obo: 'obo',
+  bot: 'bot',
+} as const;
+
 export interface EmployeeCapabilityRef {
   kind: string;
   name: string;
   version: string;
   digest: string;
   assetId?: string;
+  credentialMode?: EmployeeCapabilityRefCredentialMode;
 }
 
 /**
@@ -1881,6 +1891,12 @@ export interface EmployeeConfiguration {
   capabilities: EmployeeCapabilityRef[];
   defaultModel?: EmployeeConfigurationDefaultModel;
   roles?: string[];
+  /**
+     * @maxItems 32
+     * @items.minLength 1
+     * @items.maxLength 256
+     */
+  knowledgeBaseIds?: string[];
 }
 
 export type EmployeeViewKind = typeof EmployeeViewKind[keyof typeof EmployeeViewKind];
@@ -4941,6 +4957,15 @@ export interface InteractionReceiptEnvelope {
   data: InteractionReceipt;
 }
 
+export type BindingCredentialMode = typeof BindingCredentialMode[keyof typeof BindingCredentialMode];
+
+
+export const BindingCredentialMode = {
+  workspace: 'workspace',
+  obo: 'obo',
+  bot: 'bot',
+} as const;
+
 export interface Binding {
   /** @minLength 1 */
   assetId: string;
@@ -4950,6 +4975,8 @@ export interface Binding {
   workspaceId: string;
   /** @minLength 1 */
   environmentId: string;
+  credentialMode?: BindingCredentialMode;
+  employeeId?: string;
 }
 
 export type ValueBindingKind = typeof ValueBindingKind[keyof typeof ValueBindingKind];
@@ -5477,6 +5504,29 @@ export interface AutopilotChannelConfig {
   openApiEnabled?: boolean;
 }
 
+export type AutopilotAgentTriggerKind = typeof AutopilotAgentTriggerKind[keyof typeof AutopilotAgentTriggerKind];
+
+
+export const AutopilotAgentTriggerKind = {
+  schedule: 'schedule',
+  webhook: 'webhook',
+} as const;
+
+export interface AutopilotAgentTrigger {
+  id: string;
+  kind: AutopilotAgentTriggerKind;
+  name: string;
+  enabled: boolean;
+  cronExpr?: string;
+  timezone?: string;
+  eventTopic?: string;
+  prompt: string;
+  targetLabel?: string;
+  lastSessionId?: string;
+  lastFiredAt?: string;
+  updatedAt?: string;
+}
+
 export type AutopilotManagedAgentSourceMode = typeof AutopilotManagedAgentSourceMode[keyof typeof AutopilotManagedAgentSourceMode];
 
 
@@ -5507,6 +5557,7 @@ export interface AutopilotManagedAgent {
   mcpBindings?: AutopilotMCPBinding[];
   memory: AutopilotMemoryPolicy;
   channels: AutopilotChannelConfig;
+  triggers?: AutopilotAgentTrigger[];
   sessionSpec?: AutopilotManagedAgentSessionSpec;
   createdBy?: string;
   updatedBy?: string;
@@ -5792,6 +5843,8 @@ export interface AutopilotSetIMStateRequest {
   enabled: boolean;
 }
 
+export type AutopilotCreateSessionRequestEventPayload = { [key: string]: unknown };
+
 export interface AutopilotCreateSessionRequest {
   workspaceId?: string;
   /** @minimum 0 */
@@ -5799,6 +5852,8 @@ export interface AutopilotCreateSessionRequest {
   channel?: string;
   callerId?: string;
   scopeKey?: string;
+  triggerId?: string;
+  eventPayload?: AutopilotCreateSessionRequestEventPayload;
   initialMessage?: string;
   /**
      * Reuse the same key and input to recover the original session creation receipt for this caller and agent.
@@ -7157,6 +7212,8 @@ export interface Variable {
   binding: ValueBinding;
   secret: boolean;
   allowedHosts?: string[];
+  allowedEmployeeIds?: string[];
+  employeeAllowlistSet?: boolean;
   configured: boolean;
   /** @minimum 1 */
   revision: number;
@@ -7338,6 +7395,7 @@ export interface VariableSaveRequest {
   binding: VariableSaveRequestBinding;
   secret: boolean;
   allowedHosts?: string[];
+  allowedEmployeeIds?: string[];
   /** @minimum 0 */
   expectedRevision: number;
 }
@@ -19716,6 +19774,15 @@ code?: string;
 error?: string;
 };
 
+export type MarketplaceMcpDiscoverBodyCredentialMode = typeof MarketplaceMcpDiscoverBodyCredentialMode[keyof typeof MarketplaceMcpDiscoverBodyCredentialMode];
+
+
+export const MarketplaceMcpDiscoverBodyCredentialMode = {
+  workspace: 'workspace',
+  obo: 'obo',
+  bot: 'bot',
+} as const;
+
 export type MarketplaceMcpDiscoverBody = {
   /** @minLength 1 */
   assetId: string;
@@ -19725,6 +19792,8 @@ export type MarketplaceMcpDiscoverBody = {
   workspaceId: string;
   /** @minLength 1 */
   environmentId: string;
+  credentialMode?: MarketplaceMcpDiscoverBodyCredentialMode;
+  employeeId?: string;
 };
 
 export type MarketplaceMcpDiscover200DataToolsItem = { [key: string]: unknown };

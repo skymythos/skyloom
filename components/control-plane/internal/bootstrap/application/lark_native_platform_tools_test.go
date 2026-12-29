@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/agentruntime"
+	registry "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/capability/registry"
 	workspaceagent "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/chat"
 	botchannel "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/channel/bot"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
@@ -18,7 +19,7 @@ import (
 	native "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
 	userquestionv1 "github.com/SkyMythos-ai/fusion-harness/contracts/userquestion/v1"
-	"github.com/SkyMythos-ai/fusion-harness/libraries/harness/systemskills"
+	skillbundle "github.com/SkyMythos-ai/fusion-harness/libraries/platform/capabilitybundle"
 )
 
 type nativeOperationsProbe struct {
@@ -390,7 +391,7 @@ func assertNoRuntimeTool(t *testing.T, tools []agentruntime.RuntimeTool, name st
 	}
 }
 
-func TestLocalCapabilitiesWithNativePlatformToolsAndEmbeddedPlatformDocs(t *testing.T) {
+func TestLocalCapabilitiesWithNativePlatformToolsAndSystemSkillReader(t *testing.T) {
 	t.Parallel()
 	f := newNativeToolsFixture(t)
 	ws := f.principal.WorkspaceIDs[0]
@@ -404,7 +405,15 @@ func TestLocalCapabilitiesWithNativePlatformToolsAndEmbeddedPlatformDocs(t *test
 		t.Fatal(err)
 	}
 	assertNoRuntimeTool(t, consoleTools, "system_skill_read__v1")
-	sources, err := chatInstructionResolver{personal: f.identity, skills: systemSkillsFixture{}}.ResolveInstructions(t.Context(), f.principal, ws, workspaceagent.ConversationTypeAgentSession)
+	sources, err := chatInstructionResolver{
+		personal: f.identity,
+		skills: systemSkillsFixture{skills: []registry.ResolvedSystemSkill{{
+			CapabilityID: "skill-billing",
+			Name:         "billing-audit",
+			Version:      "1.0.0",
+			Files:        []skillbundle.File{{Path: "SKILL.md", Content: []byte("# Billing Audit Skill")}},
+		}}},
+	}.ResolveInstructions(t.Context(), f.principal, ws, workspaceagent.ConversationTypeAgentSession)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -433,10 +442,10 @@ func TestLocalCapabilitiesWithNativePlatformToolsAndEmbeddedPlatformDocs(t *test
 	skillTool := requireSingleSkillReadTool(t, bridge.tools)
 	out, err := skillTool.Execute(t.Context(), agentruntime.RuntimeToolCall{
 		WorkspaceID: ws, TurnID: accepted.Turn.ID, Name: "system_skill_read__v1",
-		Arguments: json.RawMessage(`{"skillId":"` + systemskills.PlatformDocsSkillID + `","path":"SKILL.md"}`),
+		Arguments: json.RawMessage(`{"skillId":"billing-audit","path":"SKILL.md"}`),
 	})
-	if err != nil || !strings.Contains(string(out), "zh/im-integration/feishu.md") {
-		t.Fatalf("read embedded platform docs failed: out=%s err=%v", out, err)
+	if err != nil || !strings.Contains(string(out), "Billing Audit Skill") {
+		t.Fatalf("read system skill failed: out=%s err=%v", out, err)
 	}
 	if _, err := workspaceagent.ResolveTurnRuntimeTools(workspaceagent.TurnRuntimeTools{AdditionalTools: append(append([]agentruntime.RuntimeTool(nil), consoleTools...), skillTool)}); err != nil {
 		t.Fatalf("ResolveTurnRuntimeTools conflict with consoleAssetOperations: %v", err)

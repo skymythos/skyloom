@@ -130,7 +130,7 @@ func TestLarkPlatformAssistantDiscoversDescribesAndInvokesAsCurrentUser(t *testi
 		t.Fatalf("text=%s err=%v", text, err)
 	}
 	r := runtime.request
-	if r.WorkspaceID != "" || r.TurnID != "durable-message-1" || len(r.AdditionalTools) != 4 || r.Budget.MaxModelCalls < 2 || r.Budget.MaxToolCalls < 3 || !strings.Contains(r.TrustedContext, "user-1") {
+	if r.WorkspaceID != "" || r.TurnID != "durable-message-1" || len(r.AdditionalTools) != 3 || r.Budget.MaxModelCalls < 2 || r.Budget.MaxToolCalls < 3 || !strings.Contains(r.TrustedContext, "user-1") {
 		t.Fatalf("request=%#v", r)
 	}
 	if strings.Join(operations.users, ",") != "user-1,user-1,user-1" || operations.requests[0] != "durable-message-1" || principals.calls < 5 {
@@ -241,7 +241,7 @@ func TestLarkPlatformAssistantUsesSelectedWorkspaceAsContextOnly(t *testing.T) {
 	if _, err := assistant.RespondTurn(t.Context(), assistantActor(), session, assistantTurn()); err != nil {
 		t.Fatal(err)
 	}
-	if runtime.request.WorkspaceID != "workspace-b" || !strings.Contains(runtime.request.TrustedContext, "workspace-a") || len(runtime.request.AdditionalTools) != 4 {
+	if runtime.request.WorkspaceID != "workspace-b" || !strings.Contains(runtime.request.TrustedContext, "workspace-a") || len(runtime.request.AdditionalTools) != 3 {
 		t.Fatalf("request=%#v", runtime.request)
 	}
 }
@@ -293,52 +293,29 @@ func TestLarkPlatformAssistantRequiresDependenciesAndDurableTurn(t *testing.T) {
 	}
 }
 
-func TestLarkPlatformAssistantReadsEmbeddedPlatformDocsSkill(t *testing.T) {
+func TestLarkPlatformAssistantExcludesEmbeddedPlatformDocsAndEnforcesZeroToolGate(t *testing.T) {
 	t.Parallel()
-	var indexResult, feishuResult json.RawMessage
 	runtime := &platformAssistantRuntimeFixture{}
 	assistant, _, _ := newAssistantFixture(t, runtime)
-	runtime.run = func(ctx context.Context, r agentruntime.RuntimeRequest) (agentruntime.RuntimeResult, error) {
-		docsTool := r.AdditionalTools[3]
-		if docsTool.Definition().ProviderName() != "system_skill_read__v1" {
-			t.Fatalf("unexpected docs tool: %s", docsTool.Definition().ProviderName())
-		}
-		var err error
-		indexResult, err = docsTool.Execute(ctx, agentruntime.RuntimeToolCall{
-			TurnID: r.TurnID, WorkspaceID: r.WorkspaceID, Name: "system_skill_read__v1",
-			Arguments: json.RawMessage(`{"skillId":"builtin:skymythos-platform-docs","path":"SKILL.md"}`),
-		})
-		if err != nil {
-			t.Fatalf("read SKILL.md failed: %v", err)
-		}
-		feishuResult, err = docsTool.Execute(ctx, agentruntime.RuntimeToolCall{
-			TurnID: r.TurnID, WorkspaceID: r.WorkspaceID, Name: "system_skill_read__v1",
-			Arguments: json.RawMessage(`{"skillId":"builtin:skymythos-platform-docs","path":"zh/im-integration/feishu.md"}`),
-		})
-		if err != nil {
-			t.Fatalf("read feishu.md failed: %v", err)
-		}
-		for _, badArgs := range []string{
-			`{"skillId":"builtin:skymythos-kg-query","path":"SKILL.md"}`,
-			`{"skillId":"builtin:skymythos-platform-docs","path":"../SKILL.md"}`,
-		} {
-			if _, err := docsTool.Execute(ctx, agentruntime.RuntimeToolCall{
-				TurnID: r.TurnID, WorkspaceID: r.WorkspaceID, Name: "system_skill_read__v1",
-				Arguments: json.RawMessage(badArgs),
-			}); err == nil {
-				t.Fatalf("expected error for %s", badArgs)
+	runtime.run = func(_ context.Context, r agentruntime.RuntimeRequest) (agentruntime.RuntimeResult, error) {
+		for _, tool := range r.AdditionalTools {
+			if tool.Definition().ProviderName() == "system_skill_read__v1" {
+				t.Fatalf("unexpected embedded platform docs tool exposed: %s", tool.Definition().ProviderName())
 			}
 		}
-		return agentruntime.RuntimeResult{Text: "ok"}, nil
+		if len(r.AdditionalTools) != 3 {
+			t.Fatalf("expected 3 platform operation tools, got %d", len(r.AdditionalTools))
+		}
+		return agentruntime.RuntimeResult{Text: "当然可以，请告诉我任务内容、执行时间和频率。"}, nil
 	}
 	if _, err := assistant.RespondTurn(t.Context(), assistantActor(), assistantSession(), assistantTurn()); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(indexResult), "zh/im-integration/feishu.md") || !strings.Contains(string(feishuResult), "open.feishu.cn") {
-		t.Fatalf("unexpected docs tool output: index=%s feishu=%s", indexResult, feishuResult)
+	if strings.Contains(runtime.request.SystemPrompt, "skymythos-platform-docs") {
+		t.Fatal("platformAssistantSystemPrompt still references removed platform docs skill")
 	}
-	if !strings.Contains(runtime.request.SystemPrompt, "builtin:skymythos-platform-docs") {
-		t.Fatal("platformAssistantSystemPrompt missing platform docs skill guidance")
+	if !strings.Contains(runtime.request.SystemPrompt, "0 次工具调用") {
+		t.Fatal("platformAssistantSystemPrompt missing zero-tool gatekeeping guidance")
 	}
 }
 

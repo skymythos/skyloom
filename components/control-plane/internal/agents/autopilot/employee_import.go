@@ -9,7 +9,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/asset/library/mcpassetpolicy"
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/bot/employee"
+	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	automation "github.com/SkyMythos-ai/fusion-harness/contracts/automation/v1"
 )
@@ -229,7 +231,7 @@ func (s *Service) transformEmployee(ctx context.Context, p iam.Principal, worksp
 	} else {
 		preview.Unavailable = append(preview.Unavailable, EmployeeUnavailableField{Field: "model", Reason: "workspace_model_selection_required"})
 	}
-	if err := s.importEmployeeCapabilities(ctx, p, workspaceID, config.Capabilities, draft, &preview); err != nil {
+	if err := s.importEmployeeCapabilitiesWithPolicies(ctx, p, workspaceID, config.Capabilities, config.MCPToolPolicies, draft, &preview); err != nil {
 		return EmployeeImportPreview{}, err
 	}
 	return preview, nil
@@ -242,8 +244,8 @@ type collectedEmployeeImports struct {
 	mcpsUnavailable   bool
 }
 
-func (s *Service) importEmployeeCapabilities(ctx context.Context, p iam.Principal, workspaceID string, refs []employee.CapabilityRef, draft ManagedAgent, preview *EmployeeImportPreview) error {
-	collected, err := s.collectEmployeeImportCapabilities(ctx, p, workspaceID, refs, preview)
+func (s *Service) importEmployeeCapabilitiesWithPolicies(ctx context.Context, p iam.Principal, workspaceID string, refs []employee.CapabilityRef, toolPolicies map[string]map[string]string, draft ManagedAgent, preview *EmployeeImportPreview) error {
+	collected, err := s.collectEmployeeImportCapabilities(ctx, p, workspaceID, refs, toolPolicies, preview)
 	if err != nil {
 		return err
 	}
@@ -252,23 +254,23 @@ func (s *Service) importEmployeeCapabilities(ctx context.Context, p iam.Principa
 	return nil
 }
 
-func (s *Service) collectEmployeeImportCapabilities(ctx context.Context, p iam.Principal, workspaceID string, refs []employee.CapabilityRef, preview *EmployeeImportPreview) (collectedEmployeeImports, error) {
+func (s *Service) collectEmployeeImportCapabilities(ctx context.Context, p iam.Principal, workspaceID string, refs []employee.CapabilityRef, toolPolicies map[string]map[string]string, preview *EmployeeImportPreview) (collectedEmployeeImports, error) {
 	out := collectedEmployeeImports{skillRefs: []string{}, mcpBindings: []MCPBinding{}}
 	seenMCPs := map[string]bool{}
 	for _, ref := range refs {
-		if err := s.collectSingleEmployeeCapability(ctx, p, workspaceID, ref, seenMCPs, preview, &out); err != nil {
+		if err := s.collectSingleEmployeeCapability(ctx, p, workspaceID, ref, toolPolicies, seenMCPs, preview, &out); err != nil {
 			return collectedEmployeeImports{}, err
 		}
 	}
 	return out, nil
 }
 
-func (s *Service) collectSingleEmployeeCapability(ctx context.Context, p iam.Principal, workspaceID string, ref employee.CapabilityRef, seenMCPs map[string]bool, preview *EmployeeImportPreview, out *collectedEmployeeImports) error {
+func (s *Service) collectSingleEmployeeCapability(ctx context.Context, p iam.Principal, workspaceID string, ref employee.CapabilityRef, toolPolicies map[string]map[string]string, seenMCPs map[string]bool, preview *EmployeeImportPreview, out *collectedEmployeeImports) error {
 	switch ref.Kind {
 	case automation.CapabilitySkill:
 		return s.collectEmployeeSkillCapability(ctx, p, workspaceID, ref, out)
 	case automation.CapabilityMCP:
-		return s.collectEmployeeMCPCapability(ctx, p, workspaceID, ref, seenMCPs, out)
+		return s.collectEmployeeMCPCapability(ctx, p, workspaceID, ref, toolPolicies, seenMCPs, out)
 	default:
 		preview.Unavailable = append(preview.Unavailable, EmployeeUnavailableField{Field: ref.Kind, Reason: "capability_import_unavailable"})
 		return nil
@@ -289,10 +291,19 @@ func (s *Service) collectEmployeeSkillCapability(ctx context.Context, p iam.Prin
 	}
 }
 
-func (s *Service) collectEmployeeMCPCapability(ctx context.Context, p iam.Principal, workspaceID string, ref employee.CapabilityRef, seenMCPs map[string]bool, out *collectedEmployeeImports) error {
+func (s *Service) collectEmployeeMCPCapability(ctx context.Context, p iam.Principal, workspaceID string, ref employee.CapabilityRef, toolPolicies map[string]map[string]string, seenMCPs map[string]bool, out *collectedEmployeeImports) error {
 	binding, err := s.resolveEmployeeImportMCP(ctx, p, workspaceID, ref)
 	switch {
 	case err == nil:
+		if len(toolPolicies) > 0 {
+			if rawRules := toolPolicies[mcpassetpolicy.BindingKey(ref.AssetID, ref.Name, ref.Version)]; len(rawRules) > 0 {
+				mapped := make(map[string]managed.ToolPolicy, len(rawRules))
+				for toolName, decision := range rawRules {
+					mapped[toolName] = managed.ToolPolicy(decision)
+				}
+				binding.ToolPolicies = mapped
+			}
+		}
 		if !seenMCPs[binding.MCPID] {
 			seenMCPs[binding.MCPID] = true
 			out.mcpBindings = append(out.mcpBindings, binding)

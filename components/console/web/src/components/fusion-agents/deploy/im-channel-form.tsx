@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, Circle, ExternalLink } from "lucide-react";
+import { Link } from "react-router-dom";
 import type { AutopilotChannelConfig, AutopilotIMChannelBinding, AutopilotManagedAgent } from "../../../api/generated/models";
+import { useCurrentIdentity } from "../../../lib/auth-api";
 import { useBindManagedAgentIM, useSetManagedAgentIMState, useUnbindManagedAgentIM } from "../../../lib/autopilot/queries";
+import { hasPlatformPermission } from "../../../lib/permissions";
 import { describeError } from "../../../lib/query-feedback";
+import { EnterpriseBotPermissions } from "../../../pages/enterprise-bot-permissions";
 import { PageFormField, PageFormGrid } from "../../product/page";
 import { AlertDialog } from "../../ui/alert-dialog";
 import { Badge } from "../../ui/badge";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
-import { SelectControl } from "../../ui/select";
 import { Switch } from "../../ui/switch";
 import { useI18n } from "../../use-i18n";
 import { EndpointCopyRow } from "./endpoint-copy-row";
@@ -16,10 +20,6 @@ import type { IMPlatform } from "./im-platforms";
 
 export type ChannelDetail = { dirty: boolean; onBusyChange: (busy: boolean) => void; onSaveDraft?: () => void; savePending?: boolean };
 
-function validVersion(value: number | undefined): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
-}
-
 function imHealthTone(binding?: AutopilotIMChannelBinding): "success" | "destructive" | "info" | "muted" {
   if (!binding || !binding.enabled || binding.health === "disabled") return "muted";
   if (binding.health === "ready") return "success";
@@ -27,7 +27,7 @@ function imHealthTone(binding?: AutopilotIMChannelBinding): "success" | "destruc
   return "info";
 }
 
-export function IMChannelForm({ workspaceId, draft, platform, binding, orgEnabled, orgLoading, orgError, detail, onPatchChannels, onEnsureDraftSaved, onAgentUpdated, onUnavailableUnbound }: {
+export function IMChannelForm({ workspaceId, draft, platform, binding, orgEnabled, orgLoading, orgError, detail, onEnsureDraftSaved, onAgentUpdated, onUnavailableUnbound }: {
   workspaceId: string;
   draft: AutopilotManagedAgent;
   platform?: IMPlatform;
@@ -36,12 +36,13 @@ export function IMChannelForm({ workspaceId, draft, platform, binding, orgEnable
   orgLoading: boolean;
   orgError: boolean;
   detail?: ChannelDetail;
-  onPatchChannels: (patch: Partial<AutopilotChannelConfig>) => void;
+  onPatchChannels?: (patch: Partial<AutopilotChannelConfig>) => void;
   onEnsureDraftSaved?: () => Promise<AutopilotManagedAgent | null>;
   onAgentUpdated: (agent: AutopilotManagedAgent) => void;
   onUnavailableUnbound: () => void;
 }) {
   const { t } = useI18n();
+  const identity = useCurrentIdentity();
   const [botNames, setBotNames] = useState<Record<string, string>>({});
   const [credentials, setCredentials] = useState<Record<string, Record<string, string>>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -72,6 +73,12 @@ export function IMChannelForm({ workspaceId, draft, platform, binding, orgEnable
   if (!platform) return null;
 
   const provider = platform.id;
+  const isLarkLike = provider === "feishu" || provider === "lark";
+  const canManagePlatformIM = Boolean(
+    identity.data?.isAdmin
+      || identity.data?.platformRole === "admin"
+      || hasPlatformPermission(identity.data, "platform.im_connectors:manage"),
+  );
   const botName = botNames[provider] ?? binding?.botName ?? "";
   const platformCredentials = credentials[provider];
   const fieldValue = (key: string) => platformCredentials && Object.prototype.hasOwnProperty.call(platformCredentials, key)
@@ -147,8 +154,8 @@ export function IMChannelForm({ workspaceId, draft, platform, binding, orgEnable
   const writeDisabled = busy || Boolean(detail?.dirty);
   const hasOboMcp = (draft.mcpBindings ?? []).some((item) => item.credentialMode === "obo");
   const error = errors[provider];
-  const pinnedVersion = validVersion(draft.channels.imPinnedVersion) ? draft.channels.imPinnedVersion
-    : validVersion(draft.publishedVersion) ? draft.publishedVersion : 1;
+  const hasBoundCreds = Boolean(binding?.maskedAppId || binding?.appId);
+  const connectionReady = Boolean(binding?.enabled && binding?.health === "ready");
 
   return (
     <div className="grid gap-4">
@@ -173,10 +180,23 @@ export function IMChannelForm({ workspaceId, draft, platform, binding, orgEnable
           )}
         </div>
       )}
-      {hasOboMcp && provider !== "feishu" && provider !== "lark" && (
+      {hasOboMcp && !isLarkLike && (
         <p role="status" className="text-xs text-warning">{t("managedChannels.imNonLarkOboHint")}</p>
       )}
-      {!canEnable && <p role="status" className="text-xs text-muted-foreground">{t("managedChannels.orgUnavailable")}</p>}
+      {!canEnable && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-subtle px-3 py-2 text-xs text-muted-foreground">
+          <span>{t("managedChannels.orgUnavailable")}</span>
+          {canManagePlatformIM && !orgLoading && (
+            <Link
+              to={`/w/${encodeURIComponent(workspaceId)}/settings/enterprise-im/${encodeURIComponent(provider === "feishu" ? "lark" : provider)}`}
+              className="inline-flex items-center gap-1 font-medium text-console-action hover:underline"
+            >
+              <span>{t("managedChannels.enableOrgImAction")}</span>
+              <ExternalLink className="size-3" aria-hidden="true" />
+            </Link>
+          )}
+        </div>
+      )}
       {binding && !orgEnabled && !orgLoading && !orgError && (
         <p role="status" className="text-xs text-muted-foreground">{t("autopilot.editor.imOrgDisabledHint")}</p>
       )}
@@ -193,32 +213,10 @@ export function IMChannelForm({ workspaceId, draft, platform, binding, orgEnable
           {binding.webhookUrl && <EndpointCopyRow label={t("autopilot.editor.imWebhookUrl")} url={binding.webhookUrl} />}
         </div>
       )}
-      <PageFormGrid>
-        <PageFormField label={t("autopilot.editor.imBotName")} htmlFor={`im-bot-name-${provider}`}>
-          <Input id={`im-bot-name-${provider}`} placeholder={draft.name ? `@${draft.name}` : t("autopilot.editor.imBotNamePlaceholder")}
-            value={botName} disabled={busy} onChange={(e) => setBotNames((previous) => ({ ...previous, [provider]: e.target.value }))} />
-        </PageFormField>
-        <PageFormField label={t("autopilot.editor.imVersionMode")}>
-          <SelectControl ariaLabel={t("autopilot.editor.imVersionMode")} placeholder={t("autopilot.editor.imVersionMode")}
-            value={draft.channels.imVersionMode ?? "follow_latest"} disabled={busy}
-            options={[
-              { value: "follow_latest", label: t("autopilot.editor.imVersionFollow") },
-              { value: "pinned", label: t("autopilot.editor.imVersionPinned") },
-            ]}
-            onChange={(value) => onPatchChannels(value === "pinned"
-              ? { imVersionMode: "pinned", imPinnedVersion: pinnedVersion }
-              : { imVersionMode: "follow_latest" })} />
-        </PageFormField>
-      </PageFormGrid>
-      {draft.channels.imVersionMode === "pinned" && (
-        <PageFormField label={t("autopilot.editor.imPinnedVersion")} htmlFor="ma-im-pinned">
-          <Input id="ma-im-pinned" type="number" min={1} step={1} value={pinnedVersion} disabled={busy}
-            onChange={(event) => {
-              const value = Number(event.target.value);
-              if (validVersion(value)) onPatchChannels({ imPinnedVersion: value });
-            }} />
-        </PageFormField>
-      )}
+      <PageFormField label={t("autopilot.editor.imBotName")} htmlFor={`im-bot-name-${provider}`}>
+        <Input id={`im-bot-name-${provider}`} placeholder={draft.name ? `@${draft.name}` : t("autopilot.editor.imBotNamePlaceholder")}
+          value={botName} disabled={busy} onChange={(e) => setBotNames((previous) => ({ ...previous, [provider]: e.target.value }))} />
+      </PageFormField>
       <PageFormGrid>
         {platform.fields.map((field) => (
           <PageFormField key={field.key} label={t(field.labelKey)} htmlFor={`im-${provider}-${field.key}`}>
@@ -230,6 +228,28 @@ export function IMChannelForm({ workspaceId, draft, platform, binding, orgEnable
           </PageFormField>
         ))}
       </PageFormGrid>
+      {isLarkLike && (
+        <div className="grid gap-2 rounded-md border border-border bg-surface-subtle p-3" data-slot="im-connectivity-self-check">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+            <span className="font-medium text-foreground">{t("managedChannels.selfCheckTitle")}</span>
+            <span className="inline-flex items-center gap-1 text-muted-foreground">
+              {hasBoundCreds ? <CheckCircle2 className="size-3.5 text-success" aria-hidden="true" /> : <Circle className="size-3.5 text-muted-foreground" aria-hidden="true" />}
+              <span className={hasBoundCreds ? "text-foreground" : ""}>{t(hasBoundCreds ? "managedChannels.selfCheckStep1" : "managedChannels.selfCheckStep1Pending")}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-muted-foreground">
+              {connectionReady ? <CheckCircle2 className="size-3.5 text-success" aria-hidden="true" /> : <Circle className="size-3.5 text-muted-foreground" aria-hidden="true" />}
+              <span className={connectionReady ? "text-foreground" : ""}>{t(connectionReady ? "managedChannels.selfCheckStep2" : "managedChannels.selfCheckStep2Pending")}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-muted-foreground">
+              <CheckCircle2 className="size-3.5 text-console-action" aria-hidden="true" />
+              <span>{t("managedChannels.selfCheckStep3")}</span>
+            </span>
+          </div>
+          <div className="[&>[data-slot=enterprise-bot-permissions]]:mt-1 [&>[data-slot=enterprise-bot-permissions]]:pl-0">
+            <EnterpriseBotPermissions providerLabel={t(platform.labelKey)} />
+          </div>
+        </div>
+      )}
       {!draft.id && !onEnsureDraftSaved ? <p role="status" className="text-xs text-muted-foreground">{t("autopilot.editor.imBindSaveFirst")}</p> : (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {error && !confirmUnbind && <p role="alert" className="text-xs text-destructive">{error}</p>}

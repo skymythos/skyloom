@@ -7,14 +7,14 @@ import (
 	"testing"
 )
 
-func TestEmployeeReferenceIsExclusiveAndRevisionBound(t *testing.T) {
+func TestEmployeeReferenceIsExclusiveAndVersionless(t *testing.T) {
 	for _, scenario := range []struct {
 		name  string
 		ref   automation.AgentReference
 		valid bool
 	}{
-		{"employee", automation.AgentReference{EmployeeID: "employee", EmployeeRevision: 3}, true},
-		{"missing revision", automation.AgentReference{EmployeeID: "employee"}, false},
+		{"employee without revision", automation.AgentReference{EmployeeID: "employee"}, true},
+		{"employee with legacy revision", automation.AgentReference{EmployeeID: "employee", EmployeeRevision: 3}, true},
 		{"mixed", automation.AgentReference{EmployeeID: "employee", EmployeeRevision: 3, AssetID: "asset"}, false},
 		{"orphan revision", automation.AgentReference{EmployeeRevision: 3, AssetID: "a", ReleaseID: "r", Version: "v", Digest: "d"}, false},
 		{"legacy", automation.AgentReference{AssetID: "a", ReleaseID: "r", Version: "v", Digest: "d"}, true},

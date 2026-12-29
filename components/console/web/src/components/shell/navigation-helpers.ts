@@ -87,9 +87,7 @@ export function resolvePrimaryTab(pathname: string, search: string): PrimaryTab 
   if (/^\/w\/[^/]+\/inbox(?:\/|$)/.test(pathname)) return "inbox";
   if (pathname.includes("/workspace-settings") || /^\/w\/[^/]+\/openapi-keys(?:\/|$)/.test(pathname)) return "team";
   if (/^\/w\/[^/]+\/(development-environments|group-chats)(?:\/|$)/.test(pathname)) return "machines";
-  if (/^\/w\/[^/]+\/agents\/(?:managed|managed-agents|sessions)(?:\/|$)/.test(pathname)) return "managedAgents";
-  if (/^\/w\/[^/]+\/agents\/environments(?:\/|$)/.test(pathname)) return "environments";
-  if (pathname.includes("/cowork") || pathname.includes("/agent-runs") || /^\/w\/[^/]+\/agents(?:\/|$)/.test(pathname)) return "automations";
+  if (pathname.includes("/cowork") || pathname.includes("/agent-runs") || /^\/w\/[^/]+\/agents(?:\/|$)/.test(pathname)) return "managedAgents";
   if (pathname.includes("/knowledge")) return "knowledge";
   if (/^\/w\/[^/]+\/skybot\/schedules(?:\/|$)/.test(pathname)) return "chat";
   if (/\/(my-memory|my-ai|skybot)(?:\/|$)/.test(pathname)) return "employees";

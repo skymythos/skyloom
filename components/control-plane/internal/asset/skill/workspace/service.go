@@ -479,21 +479,3 @@ func workspaceFiles(files []skillbundle.File) []File {
 	}
 	return normalizeFiles(result)
 }
-
-func validationFromResult(result skillbundle.Result, compileErr error) Validation {
-	validation := Validation{Valid: compileErr == nil && result.Report.Valid, Name: result.Metadata.Name, Description: result.Metadata.Description, Version: result.Metadata.Version, SHA256: result.SHA256, Size: int64(len(result.Archive)), Errors: []string{}, Warnings: []string{}}
-	for _, issue := range result.Report.Errors {
-		validation.Errors = append(validation.Errors, issueMessage(issue))
-	}
-	for _, issue := range result.Report.Warnings {
-		validation.Warnings = append(validation.Warnings, issueMessage(issue))
-	}
-	return validation
-}
-
-func issueMessage(issue skillbundle.ValidationIssue) string {
-	if issue.Path == "" {
-		return issue.Code + ": " + issue.Message
-	}
-	return issue.Path + ": " + issue.Message
-}

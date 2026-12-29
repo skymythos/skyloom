@@ -4,6 +4,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
+import { activeEdition } from "../../edition";
 import { employeeReadinessReasons } from "../../components/employee/employee-presentation";
 import { translate } from "../../lib/i18n";
 import { EmployeeHeader } from "../../components/employee/employee-components";
@@ -221,7 +222,7 @@ function setup(
 it("长职责员工页头只有一组身份状态和操作，职责独占下方正文", async () => {
   const responsibility = "面向出行与活动安排，根据城市、日期与用途查询天气并核对数据来源。".repeat(5);
   setup({ canTrain: true, responsibility });
-  await screen.findByRole("tab", { name: /教它做事/ });
+  await screen.findByRole("tab", { name: /定义/ });
   const header = screen.getByRole("heading", { level: 1, name: /发布员工/ }).closest("header")!;
   expect(within(header).getAllByText(responsibility)).toHaveLength(1);
   expect(within(header).getAllByText("已就绪")).toHaveLength(1);
@@ -233,8 +234,8 @@ it("长职责员工页头只有一组身份状态和操作，职责独占下方�
 
 it("专业员工进入配置工作面，工作记录与来源从页头按需打开", async () => {
   const api = setup({}, undefined, { conversationId: "session-1", messageId: "message-1" });
-  expect(await screen.findByRole("tab", { name: /教它做事/ })).toBeTruthy();
-  expect(screen.getAllByRole("tab")).toHaveLength(4);
+  expect(await screen.findByRole("tab", { name: /定义/ })).toBeTruthy();
+  expect(screen.getAllByRole("tab")).toHaveLength(activeEdition().capabilities.employeeAutonomousTraining ? 3 : 2);
   expect(screen.queryByRole("link", { name: "管理员工定义" })).toBeNull();
   expect(screen.queryByRole("button", { name: "更换头像" })).toBeNull();
   expect(screen.queryByRole("button", { name: "训练员工" })).toBeNull();
@@ -407,7 +408,6 @@ it("保存配置在途时锁定编辑器与互斥动作，成功后恢复", asyn
   await waitFor(() => expect(api.save).toHaveBeenCalledOnce());
   expect((prompt as HTMLTextAreaElement).disabled).toBe(true);
   expect(screen.getByRole("button", { name: "选择 Skills" }).hasAttribute("disabled")).toBe(true);
-  expect(screen.getByRole("button", { name: "前往训练" }).hasAttribute("disabled")).toBe(true);
   resolveSave({ ...employee, canTrain: true, revision: 2, configuration: { ...configuration, defaultModel: { gatewayId: "gateway", model: "model-new" } } });
   await waitFor(() => expect((prompt as HTMLTextAreaElement).disabled).toBe(false));
 });
@@ -479,7 +479,7 @@ it("只读员工的更多菜单没有换绑入口，保留停用动作", async (
 it("真实员工概览把就绪原因投影为操作提示，保留raw原因和禁止协作状态", async () => {
   const reasons = ["execution_environment_unavailable", "future_internal_reason", "__proto__"];
   setup({ status: "unavailable", reasons });
-  await screen.findByRole("tab", { name: /教它做事/ });
+  await screen.findByRole("tab", { name: /定义/ });
   expect(screen.getByText("请先准备可用云电脑，再开始协作。；员工暂不可用，请稍后重试或联系管理员。")).toBeTruthy();
   expect(screen.queryByText(/execution_environment_unavailable|future_internal_reason|__proto__/)).toBeNull();
   expect(screen.getByRole("button", { name: "开始协作" }).hasAttribute("disabled")).toBe(true);
@@ -489,12 +489,12 @@ it("真实员工概览把就绪原因投影为操作提示，保留raw原因和�
 
 it("已雇佣员工详情页的禁用按钮提供原因提示，并在接入系统页签带 returnTo 跳转连接与授权", async () => {
   setup({ canTrain: true });
-  await screen.findByRole("tab", { name: /教它做事/ });
+  await screen.findByRole("tab", { name: /定义/ });
   expect(screen.getByRole("button", { name: "保存配置" }).getAttribute("title")).toBe("修改角色 Prompt、Skills、MCP 或默认模型后可保存");
   cleanup();
   setup({ canTrain: true }, undefined, undefined, undefined, "mcp");
-  const connectionsLink = await screen.findByRole("link", { name: "查看连接" });
-  expect(connectionsLink.getAttribute("href")).toContain("/w/ws/connectors?type=mcp&returnTo=");
+  const connectionsLink = await screen.findByRole("link", { name: "前往连接器" });
+  expect(connectionsLink.getAttribute("href")).toContain("/w/ws/connectors?scope=shared&employeeId=worker&returnTo=");
 });
 it("就绪原因英文投影覆盖模型、连接器、工作区和未知原因", () => {
   const labels = employeeReadinessReasons(["model_unavailable", "connector_unauthorized", "workspace_required", "unrecognized_code"], (key, values) => translate("en", key, values));

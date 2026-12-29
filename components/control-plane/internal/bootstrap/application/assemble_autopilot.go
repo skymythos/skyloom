@@ -41,8 +41,9 @@ func configureAutopilotService(f foundation, s services, x *execution) (*autopil
 		IMCipher:                cipher,
 		IMVerifier:              autopilotservice.NewHTTPIMVerifier(autopilotservice.HTTPIMVerifierConfig{}),
 		ResolvePublicBaseURL:    autopilotPublicBaseURLResolver(f),
-		ResolveCluster:          resolveCluster,
-		ResolveEnvironmentImage: appcowork.AutopilotEnvironmentImageResolver(s.marketplace.EnvironmentConfig, s.marketplace.SandboxRuntime, findPinnedAgentImage),
+		ResolveCluster:           resolveCluster,
+		EnsureDefaultEnvironment: appcowork.AutopilotDefaultEnvironmentEnsurer(s.marketplace.EnvironmentConfig, s.marketplace.SandboxRuntime),
+		ResolveEnvironmentImage:  appcowork.AutopilotEnvironmentImageResolver(s.marketplace.EnvironmentConfig, s.marketplace.SandboxRuntime, findPinnedAgentImage),
 		ResolveSessionModel:     buildAutopilotSessionModelResolver(gw),
 		ResolveSessionMCP:       autopilotSessionMCPResolver(f, s),
 		MemoryRecall:            appcowork.AutopilotMemoryRecall(s.memory.runtimeEnabled, s.memory.nativeEngine),
@@ -143,6 +144,13 @@ func wireAutopilotRoutes(life *lifecycle, mux *http.ServeMux, f foundation, s se
 	}
 	if err := installEditionGroupSchedule(life, mux, f, s, svc, sup, keySvc, authMiddleware, larkMod); err != nil {
 		return nil, err
+	}
+	if life != nil && svc != nil && svc.Orch != nil {
+		schedCtx, cancelSched := context.WithCancel(life.Context())
+		life.OnStop(cancelSched)
+		life.Go("autopilot-trigger-scheduler", func() {
+			svc.RunTriggerScheduler(schedCtx)
+		})
 	}
 	mux.HandleFunc("POST /api/v1/autopilot/im/connections/{connectionId}/events", sup.ServeWebhook)
 	mux.Handle("/api/v1/autopilot/", openapikeyhttp.DualAuthMiddleware(keySvc, authMiddleware, httpautopilot.Handler{Service: svc}))

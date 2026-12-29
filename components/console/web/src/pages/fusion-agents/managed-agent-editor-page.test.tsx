@@ -30,23 +30,40 @@ vi.mock("../../api/generated/autopilot/autopilot", () => ({
   getAutopilotSessionsStreamUrl: vi.fn((id: string) => `/api/v1/autopilot/sessions/${id}/stream`),
 }));
 
-function existingAgent(): AutopilotManagedAgent {
+vi.mock("../../lib/colleague-api", () => ({
+  colleagueApi: {
+    list: vi.fn().mockResolvedValue({
+      items: [
+        { id: "employee-1", name: "财务查账专员", responsibility: "核对客户账单", kind: "professional", status: "ready", lifecycle: "active", revision: 7, reasons: [] },
+        { id: "employee-2", name: "法务合同专员", responsibility: "审查合同条款", kind: "professional", status: "ready", lifecycle: "active", revision: 2, reasons: [] },
+      ],
+      total: 2,
+      page: 1,
+      size: 100,
+    }),
+  },
+}));
+
+function existingAgent(overrides: Partial<AutopilotManagedAgent> = {}): AutopilotManagedAgent {
   return {
     id: "ma_abc123",
     workspaceId: "ws-1",
     slug: "ma_abc123",
-    name: "值守智能体",
-    responsibility: "值守告警分析",
-    sourceMode: "direct",
+    name: "财务查账服务",
+    responsibility: "值守对账与回款核销",
+    sourceMode: "employee",
+    employeeRefId: "employee-1",
     revision: 1,
     publishedVersion: 1,
     hasDraftChanges: false,
     skills: [],
     mcpBindings: [],
+    triggers: [],
     memory: { keepPerUserHistory: true, extractSharedInsights: false },
     channels: { openApiEnabled: true, imEnabled: false, imBindings: [] },
     createdAt: "2026-12-05T10:00:00Z",
     updatedAt: "2026-12-05T10:00:00Z",
+    ...overrides,
   };
 }
 
@@ -55,9 +72,12 @@ function renderEditor(initialPath: string) {
   const api = new MockFusionAgentsApi({ stepMs: 0 });
   let navigate: ReturnType<typeof useNavigate>;
   let search = "";
+  let pathname = "";
   function History() {
     navigate = useNavigate();
-    search = useLocation().search;
+    const loc = useLocation();
+    search = loc.search;
+    pathname = loc.pathname;
     return null;
   }
   render(
@@ -70,7 +90,11 @@ function renderEditor(initialPath: string) {
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  return { search: () => search, go: (delta: number) => act(async () => { await navigate(delta); }) };
+  return {
+    search: () => search,
+    pathname: () => pathname,
+    go: (delta: number) => act(async () => { await navigate(delta); }),
+  };
 }
 
 describe("ManagedAgentEditorPage", () => {
@@ -78,12 +102,20 @@ describe("ManagedAgentEditorPage", () => {
     vi.clearAllMocks();
     vi.mocked(autopilotApi.autopilotPublishedAgentsList).mockResolvedValue({ code: "ok", info: "", data: [] });
     vi.mocked(autopilotApi.autopilotAgentUsageList).mockResolvedValue({ code: "ok", info: "", data: [], total: 0 });
-    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
-      const path = new URL(input, "http://console.test").pathname;
-      if (path === "/api/v1/auth/me") {
-        return new Response(JSON.stringify({ code: "ok", info: "", data: { userId: "u-1", isAdmin: true } }), { headers: { "Content-Type": "application/json" } });
+    vi.mocked(autopilotApi.autopilotSessionsList).mockResolvedValue({ code: "ok", info: "", data: [], total: 0 });
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL) => {
+      const url = new URL(typeof input === "string" ? input : input.toString(), "http://console.test");
+      if (url.pathname === "/api/v1/auth/me") {
+        return new Response(
+          JSON.stringify({
+            code: "ok",
+            info: "",
+            data: { userId: "u-1", isAdmin: true, workspaceMemberships: [{ workspaceId: "ws-1", organizationId: "org-1", role: "admin" }] },
+          }),
+          { headers: { "Content-Type": "application/json" } },
+        );
       }
-      if (path === "/auth/enterprise/providers") {
+      if (url.pathname === "/auth/enterprise/providers") {
         return new Response(JSON.stringify({ providers: [{ id: "feishu", name: "Feishu", enabled: true }] }), { headers: { "Content-Type": "application/json" } });
       }
       return new Response(JSON.stringify({ code: "ok", info: "", data: [] }), { headers: { "Content-Type": "application/json" } });
@@ -95,138 +127,83 @@ describe("ManagedAgentEditorPage", () => {
     vi.unstubAllGlobals();
   });
 
-  it("概览、智能体配置与版本历史支持前进后退，跨区保留同一份草稿", async () => {
+  it("supports browser history across Triggers and Sessions tabs and switches Employee without version concepts", async () => {
     const agent = existingAgent();
+    const switched = { ...agent, employeeRefId: "employee-2", name: "法务审查服务", revision: 2 };
     vi.mocked(autopilotApi.autopilotAgentsGet).mockResolvedValue({ code: "ok", info: "", data: agent });
+    vi.mocked(autopilotApi.autopilotAgentsSave).mockResolvedValue({ code: "ok", info: "", data: switched });
+
     const user = userEvent.setup();
     const history = renderEditor("/w/ws-1/agents/managed/ma_abc123?from=agents&tab=bad");
 
-    expect((await screen.findByRole("tab", { name: "概览" })).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByText("与已发布版本一致")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "下一步" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "编辑配置" }));
-    expect(history.search()).toBe("?from=agents&tab=config");
-    expect(screen.getByRole("button", { name: "选择 Skills" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "选择 MCP" })).toBeTruthy();
-    await user.type(screen.getByLabelText("显示名称"), "草稿");
-    await user.click(screen.getByRole("tab", { name: "概览" }));
-    expect(history.search()).toBe("?from=agents");
-    await user.click(screen.getByRole("switch", { name: "提取团队共享记忆洞察" }));
-    await user.click(await screen.findByRole("button", { name: "配置 飞书" }));
-    expect(screen.getByRole("button", { name: "校验并绑定通道" })).toHaveProperty("disabled", false);
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "查看全部" }));
-    expect(history.search()).toBe("?from=agents&tab=versions");
-    expect(screen.getByText("有未保存的更改")).toBeTruthy();
-    expect(screen.getByText("查看引用影响")).toBeTruthy();
+    expect((await screen.findByRole("tab", { name: /触发器/ })).getAttribute("aria-selected")).toBe("true");
+    expect(await screen.findByText("@财务查账专员")).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "版本历史" })).toBeNull();
+    expect(screen.queryByText(/已发布 v/)).toBeNull();
+
+    await user.click(screen.getByRole("tab", { name: /会话记录/ }));
+    expect(history.search()).toBe("?from=agents&tab=sessions");
     await history.go(-1);
-    expect(screen.getByRole("switch", { name: "提取团队共享记忆洞察" }).getAttribute("aria-checked")).toBe("true");
-    await history.go(-1);
-    expect(screen.getByDisplayValue("值守智能体草稿")).toBeTruthy();
-    await history.go(1);
-    expect(screen.getByRole("tab", { name: "概览" }).getAttribute("aria-selected")).toBe("true");
-    expect(autopilotApi.autopilotAgentsSave).not.toHaveBeenCalled();
+    expect(screen.getByRole("tab", { name: /触发器/ }).getAttribute("aria-selected")).toBe("true");
+
+    await user.click(screen.getByRole("button", { name: "切换员工" }));
+    const dialog = await screen.findByRole("dialog", { name: "切换承载数字员工" });
+    const nameInput = within(dialog).getByLabelText("显示名称");
+    await user.clear(nameInput);
+    await user.type(nameInput, "法务审查服务");
+    await user.click(within(dialog).getByRole("button", { name: "保存设置" }));
+
+    await waitFor(() =>
+      expect(autopilotApi.autopilotAgentsSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          expectedRevision: 1,
+          agent: expect.objectContaining({ name: "法务审查服务", sourceMode: "employee" }),
+        }),
+      ),
+    );
+    expect(await screen.findByRole("heading", { name: /法务审查服务/, level: 1 })).toBeTruthy();
   });
 
-  it("缺少名称时引导回配置，预览保存修改，确认后回到已发布的概览", async () => {
-    const agent = existingAgent();
-    const saved = { ...agent, revision: 2, name: "排障助手", hasDraftChanges: true };
-    const published = { ...saved, revision: 3, publishedVersion: 2, hasDraftChanges: false };
-    const previewDigest = "sha256:" + "a".repeat(64);
-    vi.mocked(autopilotApi.autopilotAgentsGet).mockResolvedValueOnce({ code: "ok", info: "", data: agent })
-      .mockResolvedValue({ code: "ok", info: "", data: published });
+  it("pre-populates Digital Employee when navigated from Employee page (?employeeId=) and creates immediately", async () => {
+    const saved = existingAgent({ id: "ma-emp-1", name: "财务查账专员" });
     vi.mocked(autopilotApi.autopilotAgentsSave).mockResolvedValue({ code: "ok", info: "", data: saved });
-    vi.mocked(autopilotApi.autopilotAgentsPublishPreview).mockResolvedValue({ code: "ok", info: "", data: {
-      draftRevision: 2, previewDigest, automationAvailable: true, interactionAvailable: true, blockers: [],
-    } });
-    vi.mocked(autopilotApi.autopilotAgentsPublish).mockResolvedValue({ code: "ok", info: "", data: {
-      workspaceId: agent.workspaceId, agentId: agent.id, version: 2, snapshot: saved, digest: previewDigest, publishedAt: saved.updatedAt,
-    } });
-    const user = userEvent.setup();
-    const history = renderEditor("/w/ws-1/agents/managed/ma_abc123?tab=config");
-    await user.clear(await screen.findByLabelText("显示名称"));
-    await user.click(screen.getByRole("tab", { name: "版本历史" }));
-    await user.click(screen.getByRole("button", { name: "预览发布" }));
-    expect(screen.getByText("请填写显示名称。")).toBeTruthy();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("显示名称")));
-    expect(autopilotApi.autopilotAgentsSave).not.toHaveBeenCalled();
-    await user.type(screen.getByLabelText("显示名称"), saved.name);
-    await user.click(screen.getByRole("button", { name: "预览发布" }));
-    const dialog = await screen.findByRole("dialog", { name: "预览发布" });
-    expect(autopilotApi.autopilotAgentsSave).toHaveBeenCalledWith(expect.objectContaining({
-      expectedRevision: 1, agent: expect.objectContaining({ name: saved.name }),
-    }));
-    expect(autopilotApi.autopilotAgentsPublish).not.toHaveBeenCalled();
-    await user.click(within(dialog).getByRole("button", { name: "发布版本" }));
-    await screen.findByText("已发布 v2");
-    expect(autopilotApi.autopilotAgentsPublish).toHaveBeenCalledWith(agent.id,
-      { workspaceId: agent.workspaceId, expectedDraftRevision: 2, previewDigest },
-      { headers: { "Idempotency-Key": expect.any(String) } });
-    expect(history.search()).toBe("");
-    expect(screen.getByText("与已发布版本一致")).toBeTruthy();
-  });
-
-  it("previews Employee fields from the detail link and applies only confirmed values", async () => {
-    const saved = {
-      ...existingAgent(),
-      name: "派生审查 Agent",
-      sourceMode: "employee" as const,
-      employeeSource: { employeeId: "employee-1", revision: 7, configurationDigest: "source-7" },
-      model: "gateway::selected",
-      instructions: "审查改动",
-      publishedVersion: undefined,
-    };
-    const fields = [
-      { field: "name", status: "available", incoming: saved.name },
-      { field: "instructions", status: "available", incoming: saved.instructions },
-      { field: "model", status: "available", incoming: saved.model },
-    ] as const;
-    vi.mocked(autopilotApi.autopilotEmployeeImportPreview).mockResolvedValue({
-      code: "ok",
-      info: "",
-      data: { employeeId: "employee-1", revision: 7, configurationDigest: "source-7", fields: [...fields], unavailable: [] },
-    });
-    vi.mocked(autopilotApi.autopilotEmployeeImportApply).mockResolvedValue({ code: "ok", info: "", data: saved });
     vi.mocked(autopilotApi.autopilotAgentsGet).mockResolvedValue({ code: "ok", info: "", data: saved });
+
     const user = userEvent.setup();
     renderEditor("/w/ws-1/agents/managed/new?method=form&employeeId=employee-1");
 
-    const dialog = await screen.findByRole("dialog", { name: "从员工导入" });
-    expect(await within(dialog).findByText("gateway::selected")).toBeTruthy();
-    expect(autopilotApi.autopilotEmployeeImportApply).not.toHaveBeenCalled();
-    await user.click(within(dialog).getByRole("checkbox", { name: /系统指令/ }));
-    await user.click(within(dialog).getByRole("button", { name: "应用到草稿" }));
+    const nameInput = await screen.findByLabelText("显示名称") as HTMLInputElement;
+    await waitFor(() => expect(nameInput.value).toBe("财务查账专员"));
+    await user.click(screen.getByRole("button", { name: "创建托管代理" }));
 
-    await waitFor(() => expect(autopilotApi.autopilotEmployeeImportApply).toHaveBeenCalledWith({
-      workspaceId: "ws-1",
-      employeeId: "employee-1",
-      agentId: undefined,
-      expectedDraftRevision: undefined,
-      revision: 7,
-      configurationDigest: "source-7",
-      fields: ["name", "model"],
-    }));
-    expect(await screen.findByDisplayValue("派生审查 Agent")).toBeTruthy();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() =>
+      expect(autopilotApi.autopilotAgentsSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          agent: expect.objectContaining({
+            sourceMode: "employee",
+            employeeRefId: "employee-1",
+            name: "财务查账专员",
+          }),
+        }),
+      ),
+    );
     expect(autopilotApi.autopilotAgentsPublish).not.toHaveBeenCalled();
   });
 
-  it("renders the overview, omits removed legacy fields, shows OpenAI/Claude compat URLs & code snippets, and binds multiple IM channels", async () => {
-    const agent = existingAgent();
-    vi.mocked(autopilotApi.autopilotAgentsGet).mockResolvedValue({ code: "ok", info: "", data: agent });
-    vi.mocked(autopilotApi.autopilotAgentsBindIM).mockResolvedValue({
-      code: "ok",
-      info: "",
-      data: {
-        ...agent,
+  it("manages IM, Schedule, and Event triggers in ONE unified table and launches stateful sessions via triggerId", async () => {
+    let current = existingAgent();
+    vi.mocked(autopilotApi.autopilotAgentsGet).mockImplementation(async () => ({ code: "ok", info: "", data: current }));
+    vi.mocked(autopilotApi.autopilotAgentsBindIM).mockImplementation(async () => {
+      current = {
+        ...current,
         channels: {
-          ...agent.channels,
+          ...current.channels,
           imEnabled: true,
           imBindings: [{
             connectionId: "aim_1",
             provider: "feishu",
             enabled: true,
-            botName: "@飞书值守",
+            botName: "@飞书查账助手",
             appId: "cli_test123",
             maskedAppId: "cli_***123",
             health: "ready",
@@ -234,88 +211,103 @@ describe("ManagedAgentEditorPage", () => {
             updatedAt: "2026-12-05T10:05:00Z",
           }],
         },
-      },
+      };
+      return { code: "ok", info: "", data: current };
     });
-    vi.mocked(autopilotApi.autopilotAgentsSetIMState).mockResolvedValue({
-      code: "ok",
-      info: "",
-      data: {
-        ...agent,
+    vi.mocked(autopilotApi.autopilotAgentsSetIMState).mockImplementation(async (_id, _prov, body) => {
+      current = {
+        ...current,
         channels: {
-          ...agent.channels,
-          imEnabled: false,
-          imBindings: [{
-            connectionId: "aim_1",
-            provider: "feishu",
-            enabled: false,
-            botName: "@飞书值守",
-            appId: "cli_test123",
-            maskedAppId: "cli_***123",
-            health: "disabled",
-            statusText: "已停用",
-            updatedAt: "2026-12-05T10:06:00Z",
-          }],
+          ...current.channels,
+          imEnabled: body.enabled,
+          imBindings: (current.channels.imBindings ?? []).map((b) => ({ ...b, enabled: body.enabled })),
         },
-      },
+      };
+      return { code: "ok", info: "", data: current };
     });
-    vi.mocked(autopilotApi.autopilotAgentsUnbindIM).mockResolvedValue({
+    vi.mocked(autopilotApi.autopilotAgentsSave).mockImplementation(async (body) => {
+      current = { ...current, ...body.agent, revision: current.revision + 1 };
+      return { code: "ok", info: "", data: current };
+    });
+    vi.mocked(autopilotApi.autopilotSessionsCreate).mockResolvedValue({
       code: "ok",
       info: "",
       data: {
-        ...agent,
-        channels: { ...agent.channels, imEnabled: false, imBindings: [] },
+        id: "sess_trg_1",
+        workspaceId: "ws-1",
+        agentId: "ma_abc123",
+        agentSlug: "ma_abc123",
+        agentVersion: 1,
+        managedRunId: "mr_1",
+        channel: "schedule",
+        status: "running",
+        turnCount: 1,
+        createdAt: "2026-12-05T10:10:00Z",
+        updatedAt: "2026-12-05T10:10:00Z",
+      },
+    });
+    vi.mocked(autopilotApi.autopilotSessionsGet).mockResolvedValue({
+      code: "ok",
+      info: "",
+      data: {
+        session: {
+          id: "sess_trg_1",
+          workspaceId: "ws-1",
+          agentId: "ma_abc123",
+          agentSlug: "ma_abc123",
+          agentVersion: 1,
+          managedRunId: "mr_1",
+          channel: "schedule",
+          status: "running",
+          turnCount: 1,
+          createdAt: "2026-12-05T10:10:00Z",
+          updatedAt: "2026-12-05T10:10:00Z",
+        },
+        events: [],
       },
     });
 
     const user = userEvent.setup();
-    renderEditor("/w/ws-1/agents/managed/ma_abc123");
+    const history = renderEditor("/w/ws-1/agents/managed/ma_abc123");
 
-    expect((await screen.findByRole("tab", { name: "概览" })).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("tab", { name: "智能体配置" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "版本历史" })).toBeTruthy();
-    expect(screen.queryByLabelText("服务 Slug")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "配置 OpenAPI" }));
+    expect(await screen.findByText("尚未添加触发器")).toBeTruthy();
 
-    expect(await screen.findByText(/\/api\/autopilot\/compat\/openai\/v1\/agents\/sessions/)).toBeTruthy();
-    expect(screen.getByText(/\/api\/autopilot\/compat\/anthropic\/v1\/sessions/)).toBeTruthy();
-    expect(screen.queryByText(/按调用方隔离会话历史/)).toBeNull();
-    expect(screen.queryByText(/出站网络策略/)).toBeNull();
-
-    // Verify code examples dialog for OpenAI & Claude (ignoring environment_id)
-    await user.click(screen.getByRole("button", { name: "查看接入代码示例" }));
-    const codeDialog = await screen.findByRole("dialog", { name: "OpenAPI 接入代码示例" });
-    await user.click(within(codeDialog).getByRole("tab", { name: "Claude Managed Agents" }));
-    expect(within(codeDialog).getByText(/Claude 兼容接口不支持外部覆盖 environment_id/)).toBeTruthy();
-    expect(within(codeDialog).getByText(/events/)).toBeTruthy();
-    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "API 接入" }));
+    const apiDialog = await screen.findByRole("dialog", { name: "API 接入" });
+    expect(within(apiDialog).getByText(/\/api\/autopilot\/compat\/openai\/v1\/agents\/sessions/)).toBeTruthy();
+    expect(within(apiDialog).getByText(/\/api\/autopilot\/compat\/anthropic\/v1\/sessions/)).toBeTruthy();
     await user.keyboard("{Escape}");
 
-    // Verify enterprise IM credential binding submits to autopilotAgentsBindIM: only enabled feishu is visible
-    expect(await screen.findByRole("button", { name: /飞书/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Lark/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Slack/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /企业微信/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /钉钉/ })).toBeNull();
-
-    await user.click(screen.getByRole("button", { name: /飞书/ }));
-    await user.type(screen.getByLabelText("App ID"), "cli_test123");
-    await user.type(screen.getByLabelText("App Secret"), "sec_test456");
-    await user.click(screen.getByRole("button", { name: "校验并绑定通道" }));
+    await user.click(screen.getAllByRole("button", { name: "添加触发器" })[0]);
+    const addImDialog = await screen.findByRole("dialog", { name: "添加触发器" });
+    expect(within(addImDialog).getByRole("button", { name: "飞书" })).toBeTruthy();
+    expect(within(addImDialog).queryByRole("button", { name: "Slack" })).toBeNull();
+    await user.type(within(addImDialog).getByLabelText("IM 机器人名称"), "@飞书查账助手");
+    await user.type(within(addImDialog).getByLabelText("App ID"), "cli_test123");
+    await user.type(within(addImDialog).getByLabelText("App Secret"), "sec_test456");
+    await user.click(within(addImDialog).getByRole("button", { name: "校验并绑定通道" }));
 
     await waitFor(() =>
       expect(autopilotApi.autopilotAgentsBindIM).toHaveBeenCalledWith("ma_abc123", {
         workspaceId: "ws-1",
         provider: "feishu",
+        botName: "@飞书查账助手",
         credentials: { appId: "cli_test123", appSecret: "sec_test456" },
       }),
     );
-    expect(await screen.findByText(/已绑定凭据 ID：cli_\*\*\*123/)).toBeTruthy();
-    expect(screen.getByText("已连接 · 运行中")).toBeTruthy();
-    expect((screen.getByLabelText("App ID") as HTMLInputElement).value).toBe("cli_test123");
-    expect((screen.getByLabelText("App Secret") as HTMLInputElement).value).toBe("");
+    expect(await screen.findByText("@飞书查账助手")).toBeTruthy();
 
-    // Toggle IM channel state and then unbind
-    await user.click(screen.getByRole("switch", { name: "启用该 IM 机器人通道" }));
+    await user.click(screen.getByRole("button", { name: "添加触发器" }));
+    const addSchedDialog = await screen.findByRole("dialog", { name: "添加触发器" });
+    await user.click(within(addSchedDialog).getByRole("button", { name: "定时任务" }));
+    await user.type(within(addSchedDialog).getByLabelText("触发器名称"), "每日逾期对账晨报");
+    await user.type(within(addSchedDialog).getByLabelText("触发时交代给员工的任务指令"), "核对万哥等重点客户待结清账单");
+    await user.click(within(addSchedDialog).getByRole("button", { name: "保存触发器" }));
+
+    await waitFor(() => expect(autopilotApi.autopilotAgentsSave).toHaveBeenCalled());
+    expect(await screen.findByText("每日逾期对账晨报")).toBeTruthy();
+
+    await user.click(screen.getByRole("switch", { name: "启用触发器 @飞书查账助手" }));
     await waitFor(() =>
       expect(autopilotApi.autopilotAgentsSetIMState).toHaveBeenCalledWith("ma_abc123", "feishu", {
         workspaceId: "ws-1",
@@ -323,21 +315,21 @@ describe("ManagedAgentEditorPage", () => {
       }),
     );
 
-    await user.click(screen.getByRole("button", { name: "解绑通道" }));
-    expect(autopilotApi.autopilotAgentsUnbindIM).not.toHaveBeenCalled();
-    await user.click(await screen.findByRole("button", { name: "确认解绑" }));
+    const savedTriggerId = current.triggers?.[0]?.id;
+    expect(savedTriggerId).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "试跑 每日逾期对账晨报" }));
     await waitFor(() =>
-      expect(autopilotApi.autopilotAgentsUnbindIM).toHaveBeenCalledWith("ma_abc123", "feishu", {
+      expect(autopilotApi.autopilotSessionsCreate).toHaveBeenCalledWith("ma_abc123", {
         workspaceId: "ws-1",
+        triggerId: savedTriggerId,
+        agentVersion: undefined,
       }),
     );
-    expect(screen.queryByText(/已绑定凭据 ID：cli_\*\*\*123/)).toBeNull();
-    expect((screen.getByLabelText("App ID") as HTMLInputElement).value).toBe("");
+    await waitFor(() => expect(history.pathname()).toBe("/w/ws-1/agents/sessions/sess_trg_1"));
   });
 
-  it("displays persisted IM appId after reload/save, preserves it when rotating secret, and falls back to maskedAppId placeholder", async () => {
-    const boundAgent: AutopilotManagedAgent = {
-      ...existingAgent(),
+  it("preserves persisted IM appId when rotating secret and supports unbinding from the IM configuration modal", async () => {
+    const bound = existingAgent({
       channels: {
         openApiEnabled: true,
         imEnabled: true,
@@ -349,49 +341,31 @@ describe("ManagedAgentEditorPage", () => {
             botName: "Sky Developer",
             appId: "cli_aabbcc8bd6",
             maskedAppId: "cli_aa…8bd6",
-            health: "pending",
-            statusText: "已发布 · 连接中",
-            updatedAt: "2026-12-06T08:00:00Z",
-          },
-          {
-            connectionId: "aim_lark_legacy",
-            provider: "lark",
-            enabled: true,
-            botName: "Legacy Lark",
-            maskedAppId: "cli_legacy…99",
             health: "ready",
             statusText: "已连接 · 运行中",
             updatedAt: "2026-12-06T08:00:00Z",
           },
         ],
       },
-    };
-    const savedAgent: AutopilotManagedAgent = {
-      ...boundAgent,
-      revision: boundAgent.revision + 1,
-    };
-    vi.mocked(autopilotApi.autopilotAgentsGet).mockResolvedValue({ code: "ok", info: "", data: boundAgent });
-    vi.mocked(autopilotApi.autopilotAgentsSave).mockResolvedValue({ code: "ok", info: "", data: savedAgent });
-    vi.mocked(autopilotApi.autopilotAgentsBindIM).mockResolvedValue({ code: "ok", info: "", data: savedAgent });
+    });
+    vi.mocked(autopilotApi.autopilotAgentsGet).mockResolvedValue({ code: "ok", info: "", data: bound });
+    vi.mocked(autopilotApi.autopilotAgentsBindIM).mockResolvedValue({ code: "ok", info: "", data: bound });
+    vi.mocked(autopilotApi.autopilotAgentsUnbindIM).mockResolvedValue({
+      code: "ok",
+      info: "",
+      data: { ...bound, channels: { openApiEnabled: true, imEnabled: false, imBindings: [] } },
+    });
 
     const user = userEvent.setup();
     renderEditor("/w/ws-1/agents/managed/ma_abc123");
 
-    await screen.findByRole("tab", { name: "概览" });
-    await user.click(screen.getByRole("button", { name: /飞书/ }));
+    await user.click(await screen.findByRole("button", { name: "配置 Sky Developer" }));
+    const dialog = await screen.findByRole("dialog", { name: /飞书/ });
+    expect((within(dialog).getByLabelText("App ID") as HTMLInputElement).value).toBe("cli_aabbcc8bd6");
+    expect((within(dialog).getByLabelText("App Secret") as HTMLInputElement).value).toBe("");
 
-    expect((screen.getByLabelText("App ID") as HTMLInputElement).value).toBe("cli_aabbcc8bd6");
-    expect((screen.getByLabelText("App Secret") as HTMLInputElement).value).toBe("");
-
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("switch", { name: "提取团队共享记忆洞察" }));
-    await user.click(screen.getByRole("button", { name: "保存草稿" }));
-    await waitFor(() => expect(autopilotApi.autopilotAgentsSave).toHaveBeenCalledTimes(1));
-    await user.click(await screen.findByRole("button", { name: /飞书/ }));
-    expect((screen.getByLabelText("App ID") as HTMLInputElement).value).toBe("cli_aabbcc8bd6");
-
-    await user.type(screen.getByLabelText("App Secret"), "sec_rotated");
-    await user.click(screen.getByRole("button", { name: "校验并绑定通道" }));
+    await user.type(within(dialog).getByLabelText("App Secret"), "sec_rotated");
+    await user.click(within(dialog).getByRole("button", { name: "校验并绑定通道" }));
     await waitFor(() =>
       expect(autopilotApi.autopilotAgentsBindIM).toHaveBeenCalledWith("ma_abc123", {
         workspaceId: "ws-1",
@@ -401,250 +375,24 @@ describe("ManagedAgentEditorPage", () => {
       }),
     );
 
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: /Lark/ }));
-    expect((screen.getByLabelText("App ID") as HTMLInputElement).value).toBe("");
-    expect(screen.getByLabelText("App ID").getAttribute("placeholder")).toBe("cli_legacy…99");
-  });
-
-  it("shows only enabled enterprise IM channels for the workspace organization on creation page", async () => {
-    const providerSets = [
-      [{ id: "feishu", name: "飞书", enabled: true }, { id: "lark", name: "Lark", enabled: false }],
-      [{ id: "wecom", name: "企业微信", enabled: false, active: true }, { id: "feishu", name: "飞书", enabled: false }],
-      [{ id: "slack", name: "Slack", enabled: true }, { id: "dingtalk", name: "钉钉", enabled: false }],
-    ];
-    for (const providers of providerSets) {
-      const requestedUrls: string[] = [];
-      vi.stubGlobal("fetch", vi.fn(async (input: string | URL) => {
-        const raw = typeof input === "string" ? input : input.toString();
-        const url = new URL(raw, "http://console.test");
-        requestedUrls.push(url.pathname + url.search);
-        if (url.pathname === "/api/v1/auth/me") {
-          return new Response(
-            JSON.stringify({
-              code: "ok",
-              info: "",
-              data: {
-                userId: "u-1",
-                isAdmin: true,
-                workspaceMemberships: [{ workspaceId: "ws-1", organizationId: "org-99", role: "admin" }],
-              },
-            }),
-            { headers: { "Content-Type": "application/json" } },
-          );
-        }
-        if (url.pathname === "/auth/enterprise/providers") {
-          return new Response(JSON.stringify({ providers }), { headers: { "Content-Type": "application/json" } });
-        }
-        return new Response(JSON.stringify({ code: "ok", info: "", data: [] }), { headers: { "Content-Type": "application/json" } });
-      }));
-
-      const user = userEvent.setup();
-      renderEditor("/w/ws-1/agents/managed/new?method=form");
-      await user.click(await screen.findByRole("tab", { name: /托管与接入/ }));
-
-      const expectedLabel = providers[0].name;
-      expect(await screen.findByRole("button", { name: new RegExp(expectedLabel) })).toBeTruthy();
-      expect(requestedUrls).toContain("/auth/enterprise/providers?organizationId=org-99");
-      for (const hiddenLabel of ["飞书", "Lark", "Slack", "企业微信", "钉钉"].filter((l) => l !== expectedLabel)) {
-        expect(screen.queryByRole("button", { name: new RegExp(hiddenLabel) })).toBeNull();
-      }
-      cleanup();
-    }
-  });
-
-  it("shows empty hint and enterprise IM settings link when no enterprise IM channel is enabled", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (input: string | URL) => {
-      const url = new URL(typeof input === "string" ? input : input.toString(), "http://console.test");
-      if (url.pathname === "/api/v1/auth/me") {
-        return new Response(JSON.stringify({ code: "ok", info: "", data: { userId: "u-1", isAdmin: true } }), { headers: { "Content-Type": "application/json" } });
-      }
-      if (url.pathname === "/auth/enterprise/providers") {
-        return new Response(
-          JSON.stringify({
-            providers: [
-              { id: "feishu", name: "飞书", enabled: false, active: false },
-              { id: "lark", name: "Lark", enabled: false, active: false },
-              { id: "slack", name: "Slack", enabled: false, active: false },
-              { id: "wecom", name: "企业微信", enabled: false, active: false },
-              { id: "dingtalk", name: "钉钉", enabled: false, active: false },
-            ],
-          }),
-          { headers: { "Content-Type": "application/json" } },
-        );
-      }
-      return new Response(JSON.stringify({ code: "ok", info: "", data: [] }), { headers: { "Content-Type": "application/json" } });
-    }));
-
-    const user = userEvent.setup();
-    renderEditor("/w/ws-1/agents/managed/new?method=form");
-    await user.click(await screen.findByRole("tab", { name: /托管与接入/ }));
-
-    expect(await screen.findByText("当前尚未配置启用企业 IM 通道。")).toBeTruthy();
-    const link = screen.getByRole("link", { name: "前往企业 IM 设置" });
-    expect(link.getAttribute("href")).toBe("/w/ws-1/settings?section=platform-im");
-    for (const label of ["飞书", "Lark", "Slack", "企业微信", "钉钉"]) {
-      expect(screen.queryByRole("button", { name: new RegExp(label) })).toBeNull();
-    }
-  });
-
-  it("keeps existing disabled IM binding manageable until unbound, then returns to OpenAPI panel", async () => {
-    const agent: AutopilotManagedAgent = {
-      ...existingAgent(),
-      channels: {
-        openApiEnabled: true,
-        imEnabled: true,
-        imBindings: [
-          {
-            connectionId: "aim_lark_legacy",
-            provider: "lark",
-            enabled: true,
-            botName: "Legacy Lark",
-            maskedAppId: "cli_legacy…99",
-            health: "ready",
-            statusText: "已连接 · 运行中",
-            updatedAt: "2026-12-06T08:00:00Z",
-          },
-        ],
-      },
-    };
-    vi.mocked(autopilotApi.autopilotAgentsGet).mockResolvedValue({ code: "ok", info: "", data: agent });
-    vi.mocked(autopilotApi.autopilotAgentsUnbindIM).mockResolvedValue({
-      code: "ok",
-      info: "",
-      data: {
-        ...agent,
-        channels: { openApiEnabled: true, imEnabled: false, imBindings: [] },
-      },
-    });
-
-    const user = userEvent.setup();
-    renderEditor("/w/ws-1/agents/managed/ma_abc123");
-    await screen.findByRole("tab", { name: "概览" });
-
-    const larkBtn = await screen.findByRole("button", { name: /Lark/ });
-    expect(await screen.findByRole("button", { name: /飞书/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Slack/ })).toBeNull();
-
-    await user.click(larkBtn);
-    expect(await screen.findByText("该通道当前未在组织企业 IM 设置中启用，仅保留已有绑定供停用或解绑。")).toBeTruthy();
-
-    await user.click(screen.getByRole("button", { name: "解绑通道" }));
-    expect(autopilotApi.autopilotAgentsUnbindIM).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "解绑通道" }));
     await user.click(await screen.findByRole("button", { name: "确认解绑" }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: /Lark/ })).toBeNull());
-    expect(screen.getByRole("button", { name: "配置 OpenAPI" })).toBeTruthy();
-  });
-
-  it("fails closed when enterprise providers fail to load and recovers after retry", async () => {
-    let shouldFail = true;
-    vi.stubGlobal("fetch", vi.fn(async (input: string | URL) => {
-      const url = new URL(typeof input === "string" ? input : input.toString(), "http://console.test");
-      if (url.pathname === "/api/v1/auth/me") {
-        return new Response(JSON.stringify({ code: "ok", info: "", data: { userId: "u-1", isAdmin: true } }), { headers: { "Content-Type": "application/json" } });
-      }
-      if (url.pathname === "/auth/enterprise/providers") {
-        if (shouldFail) {
-          return new Response("upstream error", { status: 500 });
-        }
-        return new Response(JSON.stringify({ providers: [{ id: "feishu", name: "飞书", enabled: true }] }), { headers: { "Content-Type": "application/json" } });
-      }
-      return new Response(JSON.stringify({ code: "ok", info: "", data: [] }), { headers: { "Content-Type": "application/json" } });
-    }));
-
-    const user = userEvent.setup();
-    renderEditor("/w/ws-1/agents/managed/new?method=form");
-    await user.click(await screen.findByRole("tab", { name: /托管与接入/ }));
-
-    expect(await screen.findByText("无法读取已启用的企业 IM 通道。")).toBeTruthy();
-    for (const label of ["飞书", "Lark", "Slack", "企业微信", "钉钉"]) {
-      expect(screen.queryByRole("button", { name: new RegExp(label) })).toBeNull();
-    }
-
-    shouldFail = false;
-    await user.click(screen.getByRole("button", { name: "重试" }));
-    expect(await screen.findByRole("button", { name: /飞书/ })).toBeTruthy();
-    expect(screen.queryByText("无法读取已启用的企业 IM 通道。")).toBeNull();
-  });
-
-  it("shows localized IM conflict error, reload button on 409 save conflict, and localized publish blockers", async () => {
-    const initial = existingAgent();
-    const updated = { ...initial, revision: 2, name: "后台已更新名称" };
-    vi.mocked(autopilotApi.autopilotAgentsGet)
-      .mockResolvedValueOnce({ code: "ok", info: "", data: initial })
-      .mockResolvedValueOnce({ code: "ok", info: "", data: updated });
-    vi.mocked(autopilotApi.autopilotAgentsSave).mockRejectedValueOnce(
-      Object.assign(new Error("conflict"), { status: 409, code: "autopilot.conflict" }),
+    await waitFor(() =>
+      expect(autopilotApi.autopilotAgentsUnbindIM).toHaveBeenCalledWith("ma_abc123", "feishu", { workspaceId: "ws-1" }),
     );
-    vi.mocked(autopilotApi.autopilotAgentsBindIM).mockRejectedValueOnce(
-      Object.assign(new Error("conflict"), { status: 409, code: "autopilot.im_app_already_bound" }),
-    );
-    vi.mocked(autopilotApi.autopilotAgentsPublishPreview).mockResolvedValueOnce({
-      code: "ok",
-      info: "",
-      data: {
-        draftRevision: 2,
-        previewDigest: "sha256:" + "a".repeat(64),
-        automationAvailable: false,
-        interactionAvailable: false,
-        blockers: ["mcp_automation_unavailable", "mcp_requires_workspace_environment"],
-      },
-    });
-
-    const user = userEvent.setup();
-    renderEditor("/w/ws-1/agents/managed/ma_abc123");
-
-    await user.click(await screen.findByRole("button", { name: "编辑配置" }));
-    const nameInput = await screen.findByDisplayValue("值守智能体");
-    await user.clear(nameInput);
-    await user.type(nameInput, "本地修改");
-    await user.click(screen.getByRole("button", { name: "保存草稿" }));
-
-    expect(await screen.findByText("检测到后台版本已更新，请重新加载最新配置后再保存。")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "重新加载最新配置" }));
-    expect(await screen.findByDisplayValue("后台已更新名称")).toBeTruthy();
-
-    await user.click(screen.getByRole("button", { name: "预览发布" }));
-    const previewDialog = await screen.findByRole("dialog", { name: "预览发布" });
-    expect(within(previewDialog).getByText(/使用「工作区共享凭据」模式的 MCP 必须先/)).toBeTruthy();
-    expect(within(previewDialog).getByText(/包含个人授权（OBO）模式的 MCP：支持发布后在 IM 与 OpenAPI 对话中使用/)).toBeTruthy();
-    expect(within(previewDialog).queryByText("mcp_requires_workspace_environment")).toBeNull();
-    await user.click(within(previewDialog).getByRole("button", { name: "取消" }));
-
-    await user.click(screen.getByRole("tab", { name: "概览" }));
-    await user.click(await screen.findByRole("button", { name: /飞书/ }));
-    await user.type(screen.getByLabelText("App ID"), "cli_dup");
-    await user.type(screen.getByLabelText("App Secret"), "sec_dup");
-    await user.click(screen.getByRole("button", { name: "校验并绑定通道" }));
-    expect(await screen.findByText(/该企业 IM 应用（App ID）已绑定到其他 Managed Agent/)).toBeTruthy();
   });
 
-  it("预览返回其他修订时禁止直接发布，允许重新加载最新配置", async () => {
-    const agent = existingAgent();
-    vi.mocked(autopilotApi.autopilotAgentsGet).mockResolvedValueOnce({ code: "ok", info: "", data: agent })
-      .mockResolvedValue({ code: "ok", info: "", data: { ...agent, revision: 2, name: "最新配置" } });
-    vi.mocked(autopilotApi.autopilotAgentsPublishPreview).mockResolvedValueOnce({
-      code: "ok", info: "", data: { draftRevision: 2, previewDigest: "preview", automationAvailable: true, interactionAvailable: true, blockers: [] },
-    });
-    const user = userEvent.setup();
-    renderEditor("/w/ws-1/agents/managed/ma_abc123?tab=config");
-    await user.click(await screen.findByRole("button", { name: "预览发布" }));
-    const reload = await screen.findByRole("button", { name: "重新加载最新配置" });
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(autopilotApi.autopilotAgentsPublish).not.toHaveBeenCalled();
-    await user.click(reload);
-    expect(await screen.findByDisplayValue("最新配置")).toBeTruthy();
-  });
-
-  it("blocks deletion in editor when Managed Agent is in use", async () => {
+  it("blocks deletion when Managed Agent has active references and deletes cleanly when unused", async () => {
     const agent = existingAgent();
     vi.mocked(autopilotApi.autopilotAgentsGet).mockResolvedValue({ code: "ok", info: "", data: agent });
-    vi.mocked(autopilotApi.autopilotAgentUsageList).mockResolvedValue({
+    vi.mocked(autopilotApi.autopilotAgentUsageList).mockResolvedValueOnce({
       code: "ok",
       info: "",
       data: [{ kind: "published", definitionId: "flow-1", agentVersion: 1 }],
       total: 1,
-    });
+    }).mockResolvedValue({ code: "ok", info: "", data: [], total: 0 });
+    vi.mocked(autopilotApi.autopilotAgentsList).mockResolvedValue({ code: "ok", info: "", data: [], total: 0 });
+    vi.mocked(autopilotApi.autopilotAgentsDelete).mockResolvedValue({ code: "ok", info: "", data: { deleted: true } });
 
     const user = userEvent.setup();
     renderEditor("/w/ws-1/agents/managed/ma_abc123");
@@ -653,22 +401,7 @@ describe("ManagedAgentEditorPage", () => {
     const blockedDialog = await screen.findByRole("dialog", { name: "删除 Managed Agent" });
     expect(await within(blockedDialog).findByText(/这个 Agent 有 1 条引用，无法删除/)).toBeTruthy();
     expect(within(blockedDialog).getByRole("button", { name: "确认删除" })).toHaveProperty("disabled", true);
-    await user.click(within(blockedDialog).getByRole("link", { name: "查看引用影响" }));
-    expect((await screen.findByRole("tab", { name: "版本历史" })).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("button", { name: "查看引用影响" }).getAttribute("aria-expanded")).toBe("true");
-    expect(await screen.findByRole("link", { name: "flow-1" })).toBeTruthy();
-  });
-
-  it("deletes unused Managed Agent from editor and navigates back to list", async () => {
-    const agent = existingAgent();
-    vi.mocked(autopilotApi.autopilotAgentsGet).mockResolvedValue({ code: "ok", info: "", data: agent });
-    vi.mocked(autopilotApi.autopilotAgentsList).mockResolvedValue({ code: "ok", info: "", data: [], total: 0 });
-    vi.mocked(autopilotApi.autopilotSessionsList).mockResolvedValue({ code: "ok", info: "", data: [], total: 0 });
-    vi.mocked(autopilotApi.autopilotAgentUsageList).mockResolvedValue({ code: "ok", info: "", data: [], total: 0 });
-    vi.mocked(autopilotApi.autopilotAgentsDelete).mockResolvedValue({ code: "ok", info: "", data: { deleted: true } });
-
-    const user = userEvent.setup();
-    renderEditor("/w/ws-1/agents/managed/ma_abc123");
+    await user.click(within(blockedDialog).getByRole("button", { name: "取消" }));
 
     await user.click(await screen.findByRole("button", { name: "删除" }));
     const readyDialog = await screen.findByRole("dialog", { name: "删除 Managed Agent" });
@@ -676,83 +409,6 @@ describe("ManagedAgentEditorPage", () => {
     await user.click(within(readyDialog).getByRole("button", { name: "确认删除" }));
 
     await waitFor(() => expect(autopilotApi.autopilotAgentsDelete).toHaveBeenCalledWith("ma_abc123", { workspaceId: "ws-1" }));
-    expect(await screen.findByRole("heading", { name: "Managed Agents", level: 1 })).toBeTruthy();
-  });
-
-  it("normalizes legacy obo enterprise_connector MCP binding to bot and enables saving draft", async () => {
-    const legacy = {
-      ...existingAgent(),
-      mcpBindings: [{ mcpId: "mcp/1f00aefa-1b21-5500-85b7-5630ebcdf5dd@1.0.0", credentialMode: "obo" as const, toolPolicies: {} }],
-      channels: {
-        openApiEnabled: false,
-        imEnabled: true,
-        imBindings: [{
-          connectionId: "conn-1",
-          provider: "feishu",
-          displayName: "Sky Developer",
-          appIdMasked: "cli_***",
-          enabled: true,
-          createdAt: "2026-12-05T10:00:00Z",
-          updatedAt: "2026-12-05T10:00:00Z",
-        }],
-      },
-    };
-    vi.mocked(autopilotApi.autopilotAgentsGet).mockResolvedValue({ code: "ok", info: "", data: legacy });
-    vi.mocked(autopilotApi.autopilotAgentsSave).mockImplementation(async (body) => ({
-      code: "ok",
-      info: "",
-      data: { ...legacy, mcpBindings: body.agent.mcpBindings ?? [], revision: 2 },
-    }));
-    vi.stubGlobal("fetch", vi.fn(async (input: string | URL) => {
-      const url = new URL(typeof input === "string" ? input : input.toString(), "http://console.test");
-      if (url.pathname === "/api/v1/auth/me") {
-        return new Response(JSON.stringify({ code: "ok", info: "", data: { userId: "u-1", isAdmin: true } }), { headers: { "Content-Type": "application/json" } });
-      }
-      if (url.pathname === "/api/v1/marketplace/asset-list" && url.searchParams.get("kind") === "mcp" && url.searchParams.get("scope") === "public") {
-        return new Response(JSON.stringify({
-          code: "ok",
-          info: "",
-          data: [{
-            id: "1f00aefa-1b21-5500-85b7-5630ebcdf5dd",
-            kind: "mcp",
-            scope: "public",
-            name: "lark",
-            displayName: "飞书",
-            builtin: true,
-            status: "active",
-            authorUserId: "system",
-            latestVersion: "1.0.0",
-            releases: [{
-              version: "1.0.0",
-              digest: "sha256:lark",
-              content: {
-                mcpServers: {
-                  lark: { type: "remote_mcp", url: "https://builtin.skymythos.internal/lark", auth: { type: "enterprise_connector" } },
-                },
-              },
-            }],
-          }],
-          total: 1,
-        }), { headers: { "Content-Type": "application/json" } });
-      }
-      return new Response(JSON.stringify({ code: "ok", info: "", data: [], total: 0 }), { headers: { "Content-Type": "application/json" } });
-    }));
-
-    const user = userEvent.setup();
-    renderEditor("/w/ws-1/agents/managed/ma_abc123?tab=config");
-
-    const saveBtn = await screen.findByRole("button", { name: "保存草稿" });
-    await waitFor(() => expect(saveBtn).toHaveProperty("disabled", false));
-    await user.click(saveBtn);
-
-    await waitFor(() => expect(autopilotApi.autopilotAgentsSave).toHaveBeenCalledWith(
-      expect.objectContaining({
-        workspaceId: "ws-1",
-        expectedRevision: 1,
-        agent: expect.objectContaining({
-          mcpBindings: [expect.objectContaining({ mcpId: "mcp/1f00aefa-1b21-5500-85b7-5630ebcdf5dd@1.0.0", credentialMode: "bot" })],
-        }),
-      }),
-    ));
+    expect(await screen.findByRole("heading", { name: "托管代理", level: 1 })).toBeTruthy();
   });
 });

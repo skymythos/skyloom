@@ -328,7 +328,7 @@ func TestRunACPNodeCachesVerifiedPackagesByTokenAndBundlesMultiFileSkills(t *tes
 	if !ok {
 		t.Fatalf("expected single tarball upload for multi-file package, uploads=%v", keysOf(fileUploads))
 	}
-	tarEntries := readTarGzEntries(t, tarBytes)
+	tarEntries, tarModes := readTarGzEntries(t, tarBytes)
 	for _, wantPath := range []string{
 		".agents/skills/multi/SKILL.md",
 		".agents/skills/multi/scripts/run.sh",
@@ -341,12 +341,18 @@ func TestRunACPNodeCachesVerifiedPackagesByTokenAndBundlesMultiFileSkills(t *tes
 			t.Fatalf("missing tar entry %q in %v", wantPath, keysOf(tarEntries))
 		}
 	}
+	if tarModes[".agents/skills/multi/scripts/run.sh"] != 0o755 || tarModes[".claude/skills/multi/scripts/run.sh"] != 0o755 {
+		t.Fatalf("expected script tar mode 0755, got %#o / %#o", tarModes[".agents/skills/multi/scripts/run.sh"], tarModes[".claude/skills/multi/scripts/run.sh"])
+	}
+	if tarModes[".agents/skills/multi/SKILL.md"] != 0o644 || tarModes[".agents/skills/multi/refs/guide.md"] != 0o644 {
+		t.Fatalf("expected doc tar mode 0644, got %#o / %#o", tarModes[".agents/skills/multi/SKILL.md"], tarModes[".agents/skills/multi/refs/guide.md"])
+	}
 	if !strings.Contains(strings.Join(shellCmds, "\n"), "tar -xzf") {
 		t.Fatalf("expected tar -xzf command, got %v", shellCmds)
 	}
 }
 
-func readTarGzEntries(t *testing.T, raw []byte) map[string]string {
+func readTarGzEntries(t *testing.T, raw []byte) (map[string]string, map[string]int64) {
 	t.Helper()
 	gzr, err := gzip.NewReader(bytes.NewReader(raw))
 	if err != nil {
@@ -355,16 +361,18 @@ func readTarGzEntries(t *testing.T, raw []byte) map[string]string {
 	defer func() { _ = gzr.Close() }()
 	tr := tar.NewReader(gzr)
 	out := make(map[string]string)
+	modes := make(map[string]int64)
 	for {
 		hdr, err := tr.Next()
 		if err == io.EOF {
-			return out
+			return out, modes
 		}
 		if err != nil {
 			t.Fatalf("tar.Next: %v", err)
 		}
 		data, _ := io.ReadAll(tr)
 		out[hdr.Name] = string(data)
+		modes[hdr.Name] = hdr.Mode
 	}
 }
 

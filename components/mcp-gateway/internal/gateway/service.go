@@ -105,7 +105,10 @@ func (s *Service) Prepare(ctx context.Context, request api.BindingRequest) (api.
 	if scope.managed != nil && (!scope.managed.Valid() || !scope.matchesWorkspace(request.WorkspaceID)) {
 		return api.Prepared{}, ErrInvalid
 	}
-	request.ScopedAllowedTools, request.ScopedDeniedTools, request.ManagedScope = nil, nil, nil
+	if scope.caller != nil && (!scope.caller.Valid() || !scope.matchesWorkspace(request.WorkspaceID)) {
+		return api.Prepared{}, ErrInvalid
+	}
+	request.ScopedAllowedTools, request.ScopedDeniedTools, request.ManagedScope, request.CallerIdentity = nil, nil, nil, nil
 	source, err := s.normalize(ctx, request.Source)
 	if err != nil {
 		return api.Prepared{}, err

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Box, MessageSquare, Monitor, Plug, Terminal } from "lucide-react";
+import { Box, Clock, MessageSquare, Monitor, Plug, Terminal, Zap } from "lucide-react";
 import { ConnectorBrandIcon } from "../../assets/connectors";
 import type { MessageKey, Translator } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
@@ -77,6 +77,24 @@ function resolveChannelDisplay(channel: string, t: Translator): ResolvedChannel 
       label: t("autopilot.sessions.channelClaudeManaged"),
       icon: <ModelIcon iconBrand="claude" className="size-3.5 shrink-0 text-foreground" />,
       dataChannel: lower,
+    };
+  }
+
+  if (lower === "schedule" || lower === "cron" || lower.startsWith("schedule:")) {
+    const subRaw = lower.startsWith("schedule:") ? raw.slice(9).trim() : "";
+    return {
+      label: subRaw ? `${t("autopilot.sessions.channelSchedule")} · ${subRaw}` : t("autopilot.sessions.channelSchedule"),
+      icon: <Clock className="size-3.5 shrink-0 text-info" aria-hidden="true" />,
+      dataChannel: "schedule",
+    };
+  }
+
+  if (lower === "webhook" || lower === "event" || lower.startsWith("event:")) {
+    const subRaw = lower.startsWith("event:") ? raw.slice(6).trim() : "";
+    return {
+      label: subRaw ? `${t("autopilot.sessions.channelEvent")} · ${subRaw}` : t("autopilot.sessions.channelEvent"),
+      icon: <Zap className="size-3.5 shrink-0 text-warning" aria-hidden="true" />,
+      dataChannel: "event",
     };
   }
 

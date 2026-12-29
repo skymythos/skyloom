@@ -159,6 +159,9 @@ describe("resolveRouteGuideKey, resolveSafeTarget & viewport placement", () => {
     expect(resolveRouteGuideKey("/w/core/my-ai?section=market")).toBe("employees-market");
     expect(resolveRouteGuideKey("/w/core/my-ai", "?section=creations")).toBe("employees-market");
     expect(resolveRouteGuideKey("/w/core/my-ai/agents/new")).toBe("employees-market");
+    expect(resolveRouteGuideKey("/w/core/agents/managed")).toBe("managed-agents-list");
+    expect(resolveRouteGuideKey("/w/core/agents/managed/new")).toBe("managed-agents-list");
+    expect(resolveRouteGuideKey("/w/core/agents/managed/ma-1")).toBe("managed-agents-detail");
     expect(resolveRouteGuideKey("/w/core/agents/flows")).toBe("automations-list");
     expect(resolveRouteGuideKey("/w/core/agents/flows/new")).toBe("automations-editor");
     expect(resolveRouteGuideKey("/w/core/agents/flows/issue-triage")).toBe("automations-editor");
@@ -329,8 +332,57 @@ describe("UserGuideProvider & Console integration", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "新手引导" }));
     const dialog = screen.getByTestId("mock-tdesign-guide");
-    expect(dialog.textContent).toContain("1. 新建或从推荐模版一键开始");
+    expect(dialog.getAttribute("data-mode")).toBe("dialog");
+    expect(dialog.querySelector('[data-slot="guide-visual-stage"]')).toBeTruthy();
+    expect(dialog.textContent).toContain("专属于你个人的助理闹钟");
+    expect(dialog.textContent).toContain("团队群聊定时去托管代理");
     expect(dialog.textContent).not.toContain("浏览员工市场");
+  });
+
+  it("auto-opens first-visit visual guide once per module and jumps across contrasting modules", async () => {
+    vi.useFakeTimers();
+    window.localStorage.removeItem("fusion-user-guide-seen:v2:managed-agents-list");
+    window.localStorage.removeItem("fusion-user-guide-seen:v2:skybot-schedules");
+
+    const firstVisit = render(
+      <MemoryRouter initialEntries={["/w/core-platform/agents/managed"]}>
+        <UserGuideProvider autoOpenFirstVisit>
+          <PageHeader title="托管代理" />
+        </UserGuideProvider>
+      </MemoryRouter>,
+    );
+
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+      await Promise.resolve();
+    });
+
+    const dialog = screen.getByTestId("mock-tdesign-guide");
+    expect(dialog.getAttribute("data-mode")).toBe("dialog");
+    expect(dialog.querySelector('[data-slot="guide-visual-stage"]')).toBeTruthy();
+    expect(dialog.textContent).toContain("7×24 面向团队的常驻服务");
+    expect(dialog.textContent).toContain("团队群聊 / 公共定时用这里");
+    expect(window.localStorage.getItem("fusion-user-guide-seen:v2:managed-agents-list")).toBe("1");
+
+    const jumpBtn = dialog.querySelector('[data-slot="guide-contrast-jump"]') as HTMLElement;
+    expect(jumpBtn.textContent).toContain("个人提醒去 SkyBot");
+    fireEvent.click(jumpBtn);
+    expect(screen.queryByTestId("mock-tdesign-guide")).toBeNull();
+
+    firstVisit.unmount();
+
+    render(
+      <MemoryRouter initialEntries={["/w/core-platform/agents/managed"]}>
+        <UserGuideProvider autoOpenFirstVisit>
+          <PageHeader title="托管代理" />
+        </UserGuideProvider>
+      </MemoryRouter>,
+    );
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId("mock-tdesign-guide")).toBeNull();
   });
 
   it("suppresses PageHeader guide button inside GuideSuppressionProvider or drawer overlays", () => {

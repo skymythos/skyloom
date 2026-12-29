@@ -140,9 +140,14 @@ func verifySkybotLocalCapabilitiesAssembly(t *testing.T) {
 		}
 	}
 	assertUniqueValidTools(t, "skybot-local-capabilities", bridge.tools,
-		"skymythos_ask_user__v1", "skymythos_ui_present__v1", "system_skill_read__v1",
+		"skymythos_ask_user__v1", "skymythos_ui_present__v1",
 		"skybot_capability_search__v1", "role_agent_members__v1", "platform_operations_search__v1",
 	)
+	for _, tool := range bridge.tools {
+		if tool.Definition().ProviderName() == "system_skill_read__v1" {
+			t.Fatal("skybot-local-capabilities without installed skills must not expose system_skill_read__v1 after platform-docs removal")
+		}
+	}
 }
 
 func verifyWebAssistantAssembly(t *testing.T) {
@@ -203,8 +208,13 @@ func verifyIMAssistantAssembly(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertUniqueValidTools(t, "im-platform-assistant", tools,
-		"system_skill_read__v1", "platform_operations_search__v1", "platform_operation_describe__v1", "platform_operation_invoke__v1",
+		"platform_operations_search__v1", "platform_operation_describe__v1", "platform_operation_invoke__v1",
 	)
+	for _, tool := range tools {
+		if tool.Definition().ProviderName() == "system_skill_read__v1" {
+			t.Fatal("im-platform-assistant must not expose system_skill_read__v1 after platform-docs removal")
+		}
+	}
 	for _, def := range platformOperationToolDefinitions() {
 		if def.ProviderName() == "system_skill_read__v1" {
 			t.Fatal("shared platformOperationToolDefinitions must not include system_skill_read")

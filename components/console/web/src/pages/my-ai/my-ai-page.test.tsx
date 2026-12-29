@@ -174,7 +174,7 @@ describe("我的 AI 正式工作面", () => {
   it("目录可直达选定员工的配置工作面，个人记忆区域仍仅 Root 可查看", async () => {
     const api = createApi();
     renderPage(api);
-    expect(await screen.findByRole("tab", { name: /教它做事/ })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: /定义/ })).toBeTruthy();
     await waitFor(() =>
       expect(api.get).toHaveBeenCalledWith(
         expect.objectContaining({ employeeId: specialist.id }),
@@ -206,7 +206,7 @@ describe("我的 AI 正式工作面", () => {
     result.unmount();
     vi.mocked(listEmployeeRecalls).mockClear();
     renderPage(createApi(), "/w/ws1/my-ai?employee=release&tab=recalls");
-    expect(await screen.findByRole("tab", { name: /教它做事/ })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: /定义/ })).toBeTruthy();
     expect(listEmployeeRecalls).not.toHaveBeenCalled();
     expect(screen.queryByRole("tab", { name: "个人全局召回日志（跨工作区）" })).toBeNull();
   });
@@ -227,7 +227,7 @@ describe("我的 AI 正式工作面", () => {
     const link = await within(nav).findByRole("link", { name: /发布检查员工/ });
     expect(link.getAttribute("href")).toBe("/w/ws1/my-ai?section=employees&employee=release&tab=overview");
     expect(link.getAttribute("aria-current")).toBe("page");
-    expect(await screen.findByRole("tab", { name: /教它做事/ })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: /定义/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "基本信息" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "管理员工定义" })).toBeNull();
   });

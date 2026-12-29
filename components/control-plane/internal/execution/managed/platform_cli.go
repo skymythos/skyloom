@@ -37,10 +37,19 @@ func stageManagedSystemSkills(
 	if !ok {
 		return nil
 	}
+	if opts.domain == DomainSession {
+		if err := writeSessionModelInstructionFile(ctx, opts, configDir, runtimeID, def.InstructionFile); err != nil {
+			return err
+		}
+		if def.HomeEnv != "" && strings.TrimSpace(envs[def.HomeEnv]) == "" {
+			envs[def.HomeEnv] = configDir
+		}
+		return nil
+	}
 	if err := writeManagedSkillBundles(ctx, opts, configDir); err != nil {
 		return err
 	}
-	if err := writeManagedInstructionFile(ctx, opts, configDir, def.InstructionFile); err != nil {
+	if err := writeManagedInstructionFile(ctx, opts, configDir, runtimeID, def.InstructionFile); err != nil {
 		return err
 	}
 	if def.HomeEnv != "" && strings.TrimSpace(envs[def.HomeEnv]) == "" {
@@ -61,9 +70,53 @@ func writeManagedSkillBundles(ctx context.Context, opts RemoteACPOptions, config
 	return nil
 }
 
-func writeManagedInstructionFile(ctx context.Context, opts RemoteACPOptions, configDir, instructionFile string) error {
+const sessionZeroToolDiscipline = "当用户仅询问是否支持某项能力（如“你能帮我创建一个定时任务吗？”）或缺少必要业务参数时，必须以 0 次工具调用直接简明回答能否支持并追问所缺信息，严禁在此阶段预读无关 Skill、枚举资源列表或运行命令探测工作区。"
+
+func composeSessionRuntimeInstructions(node NodeSpec) string {
+	var sections []string
+	if base := strings.TrimSpace(node.Model.Instructions); base != "" {
+		sections = append(sections, base)
+	}
+	var skillLines []string
+	if node.Materialize != nil {
+		for _, pkg := range node.Materialize.Packages {
+			name := strings.TrimSpace(pkg.Name)
+			if name == "" || strings.EqualFold(strings.TrimSpace(pkg.Kind), "cli") {
+				continue
+			}
+			skillLines = append(skillLines, "- "+name+": .agents/skills/"+name+"/SKILL.md")
+		}
+	}
+	if len(sections) == 0 && len(skillLines) == 0 {
+		return ""
+	}
+	sections = append(sections, sessionZeroToolDiscipline)
+	if len(skillLines) > 0 {
+		sections = append(sections, "已挂载业务 Skill 确切路径（仅在用户请求命中对应业务时按以下相对路径读取，包内脚本已具备可执行权限可直接调用）：\n"+strings.Join(skillLines, "\n"))
+	}
+	return strings.Join(sections, "\n\n")
+}
+
+func writeSessionModelInstructionFile(ctx context.Context, opts RemoteACPOptions, configDir, runtimeID, instructionFile string) error {
+	if instructionFile == "" || runtimeID == "codex" {
+		return nil
+	}
+	body := composeSessionRuntimeInstructions(opts.Node)
+	if body == "" {
+		return nil
+	}
+	return opts.Client.WriteFile(ctx, opts.Target, path.Join(configDir, instructionFile), "", strings.NewReader(body+"\n"))
+}
+
+func writeManagedInstructionFile(ctx context.Context, opts RemoteACPOptions, configDir, runtimeID, instructionFile string) error {
 	if instructionFile == "" {
 		return nil
 	}
-	return opts.Client.WriteFile(ctx, opts.Target, path.Join(configDir, instructionFile), "", strings.NewReader(systemskills.Instructions))
+	body := systemskills.Instructions
+	if runtimeID != "codex" {
+		if custom := strings.TrimSpace(opts.Node.Model.Instructions); custom != "" {
+			body = custom + "\n\n" + body
+		}
+	}
+	return opts.Client.WriteFile(ctx, opts.Target, path.Join(configDir, instructionFile), "", strings.NewReader(body))
 }

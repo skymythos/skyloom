@@ -237,7 +237,6 @@ async function fillRequired(user: ReturnType<typeof userEvent.setup>) {
 }
 
 async function chooseEmployee(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("tab", { name: "雇佣员工" }));
   await user.click(screen.getByRole("button", { name: "选择 Agent" }));
   await user.click(await screen.findByRole("radio", { name: "工程员工" }));
   await user.click(screen.getByRole("button", { name: "分配到节点" }));
@@ -291,7 +290,7 @@ describe("WorkNode list → real creation page → real definition form", () => 
     expectNoCreationWrites();
   });
 
-  it.each(["zh-CN", "en"] as const)("%s 新建采用居中单列上下布局，默认直接配置且可切换雇佣员工", async (language) => {
+  it.each(["zh-CN", "en"] as const)("%s 新建采用居中单列上下布局，默认纯引用数字员工且无内嵌 Prompt 表单", async (language) => {
     const user = userEvent.setup();
     const { container } = renderWorkNodes(`${listHref}?create=1`, language);
     await openManualForm(user, language);
@@ -300,22 +299,18 @@ describe("WorkNode list → real creation page → real definition form", () => 
     expect(form.contains(name)).toBe(true);
     expect(within(form).getAllByRole("heading", { name: language === "en" ? "Primary Agent" : "主 Agent" })).toHaveLength(1);
     expect(within(form).queryByRole("heading", { name: language === "en" ? "Embedded Agent" : "内嵌 Agent" })).toBeNull();
-    expect(within(form).getByRole("textbox", { name: "Prompt" })).toBeTruthy();
-    await user.click(within(form).getByRole("button", { name: language === "en" ? "Capabilities" : "扩展能力" }));
-    expect(screen.getByRole("tab", { name: /Skills/ })).toBeTruthy();
-    await user.click(screen.getByRole("tab", { name: /MCP/ }));
-    await user.click(screen.getByRole("button", { name: language === "en" ? "Cancel" : "取消" }));
-    expect(container.querySelector('[data-slot="page-column"]')?.className).not.toContain("max-w-none");
-    await user.click(within(form).getByRole("tab", { name: language === "en" ? "Hire employee" : "雇佣员工" }));
+    expect(within(form).queryByRole("tab", { name: language === "en" ? "Direct configuration" : "直接配置" })).toBeNull();
     expect(within(form).queryByRole("textbox", { name: "Prompt" })).toBeNull();
+    expect(container.querySelector('[data-slot="page-column"]')?.className).not.toContain("max-w-none");
     expect(within(form).getByRole("button", { name: language === "en" ? "Create Agent" : "新建 Agent" })).toBeTruthy();
+    expect(within(form).getByRole("button", { name: language === "en" ? "Choose Agent" : "选择 Agent" })).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: language === "en" ? "Display name" : "显示名称" })).toBeNull();
     expect(within(form).getAllByRole("textbox", { name: language === "en" ? "WorkNode name" : "WorkNode 名称" })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: language === "en" ? "Save" : "保存" })).toHaveLength(1);
     expectNoCreationWrites();
   });
 
-  it("只填写名称前不能保存，填写直配 Prompt 或选择 Employee 均可保存", async () => {
+  it("只填写名称前不能保存，必须选择数字员工后才能保存", async () => {
     const user = userEvent.setup();
     renderWorkNodes(`${listHref}?create=1`);
     await openManualForm(user);
@@ -323,31 +318,11 @@ describe("WorkNode list → real creation page → real definition form", () => 
     expect((save as HTMLButtonElement).disabled).toBe(true);
     await user.type(screen.getByRole("textbox", { name: "WorkNode 名称" }), "security-review");
     expect((save as HTMLButtonElement).disabled).toBe(true);
-    await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Inspect release health");
-    expect((save as HTMLButtonElement).disabled).toBe(false);
-    await user.clear(screen.getByRole("textbox", { name: "Prompt" }));
-    expect((save as HTMLButtonElement).disabled).toBe(true);
     await user.click(save);
     expectNoCreationWrites();
     await chooseEmployee(user);
     expect((save as HTMLButtonElement).disabled).toBe(false);
     expectNoCreationWrites();
-  });
-
-  it("默认直接配置可直接填写 Prompt、模型并保存免 Employee 的 Task Node", async () => {
-    const user = userEvent.setup();
-    renderWorkNodes(`${listHref}?create=1`);
-    await openManualForm(user);
-    await user.type(await screen.findByRole("textbox", { name: "WorkNode 名称" }), "direct-audit");
-    await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Check health logs and summarize.");
-    await user.click(screen.getByRole("button", { name: "保存" }));
-    await waitFor(() => expect(saveWorkNodeDraft).toHaveBeenCalledTimes(1));
-    const submitted = vi.mocked(saveWorkNodeDraft).mock.calls[0][0];
-    expect(submitted.name).toBe("direct-audit");
-    expect(submitted.spec.employee).toBeUndefined();
-    expect(submitted.spec.prompt).toBe("Check health logs and summarize.");
-    expect(submitted.spec.model).toBe("gateway/GPT-5");
-    expect(submitted.spec.agentRuntime).toBe("codex");
   });
 
   it("普通成员一次显式保存完整定义与 expectedRevision 0，再进入真实详情页", async () => {

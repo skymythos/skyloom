@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -16,8 +18,9 @@ const maxFrontmatterBytes = 64 << 10
 var frontmatterKeys = map[string]bool{"name": true, "description": true, "version": true, "platform": true}
 
 var (
-	skillNamePattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
-	semverPattern    = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$`)
+	skillNamePattern      = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
+	semverPattern         = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$`)
+	requiredSecretPattern = regexp.MustCompile(`^[A-Z_][A-Z0-9_]{0,127}$`)
 )
 
 func parseFrontmatter(content []byte) (Metadata, error) {
@@ -25,7 +28,14 @@ func parseFrontmatter(content []byte) (Metadata, error) {
 	if err != nil {
 		return Metadata{}, err
 	}
-	metadata := Metadata{Name: strings.TrimSpace(values["name"]), Description: strings.TrimSpace(values["description"]), Version: strings.TrimSpace(values["version"])}
+	if _, err := parseRequiredSecretsFrontmatter(content); err != nil {
+		return Metadata{}, err
+	}
+	metadata := Metadata{
+		Name:        strings.TrimSpace(values["name"]),
+		Description: strings.TrimSpace(values["description"]),
+		Version:     strings.TrimSpace(values["version"]),
+	}
 	if err = checkCommonMetadata(metadata); err != nil {
 		return Metadata{}, err
 	}
@@ -33,6 +43,118 @@ func parseFrontmatter(content []byte) (Metadata, error) {
 		return Metadata{}, errors.New("frontmatter version must be SemVer when present")
 	}
 	return metadata, nil
+}
+
+func ExtractRequiredSecrets(content []byte) ([]string, error) {
+	return parseRequiredSecretsFrontmatter(content)
+}
+
+func parseRequiredSecretsFrontmatter(content []byte) ([]string, error) {
+	lines := frontmatterLines(content)
+	if len(lines) == 0 {
+		return nil, nil
+	}
+	collected, err := collectRequiredSecretsFromLines(lines)
+	if err != nil || len(collected) == 0 {
+		return nil, err
+	}
+	for _, s := range collected {
+		if !requiredSecretPattern.MatchString(s) {
+			return nil, fmt.Errorf("requiredSecrets entry %q must match ^[A-Z_][A-Z0-9_]{0,127}$", s)
+		}
+	}
+	sort.Strings(collected)
+	return slices.Compact(collected), nil
+}
+
+func frontmatterLines(content []byte) []string {
+	content = bytes.TrimPrefix(content, []byte{0xef, 0xbb, 0xbf})
+	text := strings.ReplaceAll(strings.ReplaceAll(string(content), "\r\n", "\n"), "\r", "\n")
+	lines := strings.Split(text, "\n")
+	if len(lines) < 3 || strings.TrimSpace(lines[0]) != "---" {
+		return nil
+	}
+	closing := closingDelimiter(lines)
+	if closing == -1 {
+		return nil
+	}
+	return lines[1:closing]
+}
+
+func collectRequiredSecretsFromLines(lines []string) ([]string, error) {
+	var collected []string
+	inList := false
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		if startsIndented(line) {
+			next, err := appendIndentedSecretItem(collected, trimmed, inList)
+			if err != nil {
+				return nil, err
+			}
+			collected = next
+			continue
+		}
+		next, listMode, err := appendTopLevelSecretLine(collected, line)
+		if err != nil {
+			return nil, err
+		}
+		collected = next
+		inList = listMode
+	}
+	return collected, nil
+}
+
+func appendIndentedSecretItem(collected []string, trimmed string, inList bool) ([]string, error) {
+	if !inList || !strings.HasPrefix(trimmed, "-") {
+		return collected, nil
+	}
+	return appendScalarSecret(collected, strings.TrimSpace(strings.TrimPrefix(trimmed, "-")))
+}
+
+func appendTopLevelSecretLine(collected []string, line string) ([]string, bool, error) {
+	key, val, ok := strings.Cut(line, ":")
+	key = strings.TrimSpace(key)
+	if !ok || (key != "requiredSecrets" && key != "required_secrets") {
+		return collected, false, nil
+	}
+	val = strings.TrimSpace(val)
+	if val == "" {
+		return collected, true, nil
+	}
+	if strings.HasPrefix(val, "[") && strings.HasSuffix(val, "]") {
+		next, err := appendInlineSecretList(collected, strings.TrimSpace(val[1:len(val)-1]))
+		return next, false, err
+	}
+	next, err := appendScalarSecret(collected, val)
+	return next, false, err
+}
+
+func appendInlineSecretList(collected []string, inner string) ([]string, error) {
+	if inner == "" {
+		return collected, nil
+	}
+	var err error
+	for part := range strings.SplitSeq(inner, ",") {
+		collected, err = appendScalarSecret(collected, strings.TrimSpace(part))
+		if err != nil {
+			return nil, err
+		}
+	}
+	return collected, nil
+}
+
+func appendScalarSecret(collected []string, raw string) ([]string, error) {
+	item, err := parseYAMLScalar(raw)
+	if err != nil {
+		return nil, fmt.Errorf("requiredSecrets: %w", err)
+	}
+	if item != "" {
+		return append(collected, item), nil
+	}
+	return collected, nil
 }
 
 // checkCommonMetadata 检查 Skill 和 CLI 共有的 name 与 description。

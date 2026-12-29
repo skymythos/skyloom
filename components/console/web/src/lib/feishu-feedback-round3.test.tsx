@@ -10,7 +10,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popove
 import { SelectControl } from "../components/ui/select";
 import * as edition from "../edition";
 import { useEmployeeEditorSections } from "../components/employee/employee-editor-layout";
-import { ManagedAgentImportAction } from "../components/fusion-agents/publication/managed-agent-employee-import";
 import { ManagedAgentDetail } from "../components/fusion-agents/editor/managed-agent-detail";
 import { ManagedAgentsPage } from "../pages/fusion-agents/managed-agents-page";
 import * as autopilotQueries from "./autopilot/queries";
@@ -131,7 +130,7 @@ describe("Feishu feedback round 3 regressions", () => {
       return <div>{sections.map((s) => s.id).join(",")}</div>;
     }
     const { container } = render(<Probe />);
-    expect(container.textContent).toBe("teach,mcp,trial");
+    expect(container.textContent).toBe("teach,mcp");
   });
 
   it("echoes employee source name for both legacy employeeRefId and structured employeeSource drafts", async () => {
@@ -159,26 +158,53 @@ describe("Feishu feedback round 3 regressions", () => {
       createdAt: "2026-12-20T00:00:00Z",
       updatedAt: "2026-12-20T00:00:00Z",
     };
+    vi.spyOn(autopilotQueries, "useAutopilotSessions").mockReturnValue({ data: [], isSuccess: true, isPending: false, isError: false } as never);
+    const noopSave = vi.fn().mockImplementation(async (next: Partial<AutopilotManagedAgent>) => ({ ...baseAgent, ...next }));
     const { rerender } = render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <ManagedAgentImportAction workspaceId="ws-1" draft={baseAgent} busy={false} hasUnsavedFields={false} onOpen={() => {}} />
+        <MemoryRouter>
+          <ManagedAgentDetail
+            draft={baseAgent}
+            missingEnvKeys={[]}
+            hasWorkspaceMcps={false}
+            busy={false}
+            tab="triggers"
+            onTab={() => {}}
+            feedback={null}
+            onSavePatch={noopSave}
+            onSaveTriggers={async () => baseAgent}
+            onToggleIM={async () => {}}
+            onAgentUpdated={() => {}}
+            onOpenCredentials={() => {}}
+            onDelete={() => {}}
+          />
+        </MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(screen.getByRole("button", { name: "更新员工来源" })).toBeTruthy();
-    expect(await screen.findByText("员工角色：MaaS Admin 问题分析专员")).toBeTruthy();
+    expect(await screen.findByText("@MaaS Admin 问题分析专员")).toBeTruthy();
 
     rerender(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <ManagedAgentImportAction
-          workspaceId="ws-1"
-          draft={{ ...baseAgent, employeeSource: { employeeId: "emp-1", revision: 3, configurationDigest: "d" } }}
-          busy={false}
-          hasUnsavedFields={false}
-          onOpen={() => {}}
-        />
+        <MemoryRouter>
+          <ManagedAgentDetail
+            draft={{ ...baseAgent, employeeRefId: undefined, employeeSource: { employeeId: "emp-1", revision: 3, configurationDigest: "d" } }}
+            missingEnvKeys={[]}
+            hasWorkspaceMcps={false}
+            busy={false}
+            tab="triggers"
+            onTab={() => {}}
+            feedback={null}
+            onSavePatch={noopSave}
+            onSaveTriggers={async () => baseAgent}
+            onToggleIM={async () => {}}
+            onAgentUpdated={() => {}}
+            onOpenCredentials={() => {}}
+            onDelete={() => {}}
+          />
+        </MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(await screen.findByText("员工角色：MaaS Admin 问题分析专员 · 员工配置修订 3")).toBeTruthy();
+    expect(await screen.findByText("@MaaS Admin 问题分析专员")).toBeTruthy();
   });
 
   it("enforces delete_own vs delete_any in ManagedAgentsPage and ManagedAgentDetail for regular members", async () => {
@@ -230,8 +256,8 @@ describe("Feishu feedback round 3 regressions", () => {
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
           <ManagedAgentDetail
-            draft={otherAgent} dirty={false} busy={false} tab="summary"
-            onTab={() => {}} onDelete={() => {}} actions={null} feedback={null} configuration={null} deployment={null}
+            draft={otherAgent} busy={false} tab="triggers"
+            onTab={() => {}} onDelete={() => {}} feedback={null}
           />
         </MemoryRouter>
       </QueryClientProvider>,
@@ -243,8 +269,8 @@ describe("Feishu feedback round 3 regressions", () => {
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
           <ManagedAgentDetail
-            draft={ownAgent} dirty={false} busy={false} tab="summary"
-            onTab={() => {}} onDelete={() => {}} actions={null} feedback={null} configuration={null} deployment={null}
+            draft={ownAgent} busy={false} tab="triggers"
+            onTab={() => {}} onDelete={() => {}} feedback={null}
           />
         </MemoryRouter>
       </QueryClientProvider>,

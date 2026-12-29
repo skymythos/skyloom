@@ -127,6 +127,8 @@ binding:
     version: {type: string, minLength: 1}
     workspaceId: {type: string, minLength: 1}
     environmentId: {type: string, minLength: 1}
+    credentialMode: {type: string, enum: [workspace, obo, bot]}
+    employeeId: {type: string}
 bindingBody:
   required: true
   content:

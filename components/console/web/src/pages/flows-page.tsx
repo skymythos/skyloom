@@ -133,20 +133,6 @@ export function FlowsPage({ context }: { context?: FlowPageContext }) {
         }
       />
 
-      {!marketplaceContext && (
-        <Tabs
-          value={activeTab}
-          onValueChange={(value) => updateCatalogParam({ tab: value === "nodes" ? "nodes" : undefined })}
-        >
-          <TabsList variant="underline" className="w-full justify-start" aria-label={t("resourceLifecycle.taskFlow")}>
-            <TabsTrigger variant="underline" value="flows">{t("resourceLifecycle.flowOrchestrationTab")}</TabsTrigger>
-            <TabsTrigger variant="underline" value="nodes">
-              {t("resourceLifecycle.reusableNodesTab")} · {t("resourceLifecycle.taskNode")}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      )}
-
       {activeTab === "nodes" ? (
         <WorkNodeCatalogSection
           workspaceId={workspaceId}

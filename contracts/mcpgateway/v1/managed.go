@@ -14,13 +14,14 @@ import (
 )
 
 type ManagedToolScope struct {
-	WorkspaceID       string              `json:"workspaceId"`
-	SessionID         string              `json:"sessionId"`
-	ServerName        string              `json:"serverName"`
-	DefaultPolicy     string              `json:"defaultPolicy"`
-	ToolPolicies      map[string]string   `json:"toolPolicies,omitempty"`
-	GroupRuntimeScope *GroupRuntimeScope  `json:"groupRuntimeScope,omitempty"`
-	LarkCaller        *LarkCallerIdentity `json:"larkCaller,omitempty"`
+	WorkspaceID       string                  `json:"workspaceId"`
+	SessionID         string                  `json:"sessionId"`
+	ServerName        string                  `json:"serverName"`
+	DefaultPolicy     string                  `json:"defaultPolicy"`
+	ToolPolicies      map[string]string       `json:"toolPolicies,omitempty"`
+	GroupRuntimeScope *GroupRuntimeScope      `json:"groupRuntimeScope,omitempty"`
+	LarkCaller        *LarkCallerIdentity     `json:"larkCaller,omitempty"`
+	CallerIdentity    *VerifiedCallerIdentity `json:"callerIdentity,omitempty"`
 }
 
 type ManagedToolCall struct {
@@ -57,6 +58,17 @@ func (s ManagedToolScope) Valid() bool {
 	}
 	if s.LarkCaller != nil && !s.LarkCaller.Valid() {
 		return false
+	}
+	if s.CallerIdentity != nil {
+		if !s.CallerIdentity.Valid() {
+			return false
+		}
+		if s.CallerIdentity.WorkspaceID != "" && s.CallerIdentity.WorkspaceID != s.WorkspaceID {
+			return false
+		}
+		if s.CallerIdentity.SessionID != "" && s.CallerIdentity.SessionID != s.SessionID {
+			return false
+		}
 	}
 	return true
 }

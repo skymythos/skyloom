@@ -56,11 +56,14 @@ it("normalizes legacy bare skill names to projected marketplace references and p
 it("formats named workspace_skill_unavailable publish blockers and workspace MCP discovery errors", () => {
   expect(formatPublishBlocker(tZh, "workspace_skill_unavailable:feishu-bill-query")).toContain("feishu-bill-query");
   expect(mcpAssetErrorMessage(tZh, "marketplace.mcp.discovery_failed", undefined, { credentialMode: "workspace" })).toBe(
-    "没找到工具，请检查 MCP 服务地址及所选运行环境中的凭据配置后再试。",
+    "未探测到工具，请检查 MCP 地址与共享连接密钥。",
   );
   expect(
     mcpAssetErrorMessage(tZh, "marketplace.mcp.missing_parameters", { missingKeys: ["Authorization"] }, { credentialMode: "workspace" }),
   ).toContain("Authorization");
+  expect(
+    mcpAssetErrorMessage(tZh, "marketplace.mcp.missing_parameters", { unauthorizedKeys: ["ERP_API_KEY"] }, { credentialMode: "workspace" }),
+  ).toContain("ERP_API_KEY");
 });
 
 it("skips personal-default MCP discovery when workspace credential mode has no selected environment", async () => {

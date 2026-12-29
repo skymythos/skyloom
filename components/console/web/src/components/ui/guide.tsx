@@ -147,7 +147,10 @@ export function GuideOverlay({
   }, []);
 
   return (
-    <div data-slot="guide">
+    <div
+      data-slot="guide"
+      className="[&_.t-guide__dialog]:w-[min(41rem,calc(100vw-2rem))]! [&_.t-guide__dialog]:max-w-none!"
+    >
       <TDesignGuide
         current={current}
         steps={enhancedSteps}

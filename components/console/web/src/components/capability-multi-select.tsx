@@ -10,12 +10,37 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { PageFormField, PageFormGrid } from "./product/page";
 import type { AgentCapabilityOption } from "../pages/agent-capability-data";
 import type { FusionManagedCapabilityRef } from "../pages/fusion-managed-role";
-import type { MarketplaceAssetScope, MarketplaceVisibility } from "../lib/types";
-import type { Translator } from "../lib/i18n";
+import type { MarketplaceVisibility } from "../lib/types";
+import {
+  capabilityReferenceKey,
+  capabilityRefsToStringRefs,
+  directCapabilityRefs,
+  directCapabilityValues,
+  formatCapabilityRefString,
+  resolveCapabilityOptionMatch,
+  sameCapabilityReference,
+  scopeLabel,
+  stringRefsToCapabilityRefs,
+  type CapabilityRefFormat,
+  type DirectCapabilityRef,
+} from "./capabilities/capability-reference-utils";
+
+export {
+  capabilityReferenceKey,
+  capabilityRefsToStringRefs,
+  directCapabilityRefs,
+  directCapabilityValues,
+  formatCapabilityRefString,
+  resolveCapabilityOptionMatch,
+  sameCapabilityReference,
+  scopeLabel,
+  stringRefsToCapabilityRefs,
+  type CapabilityRefFormat,
+  type DirectCapabilityRef,
+};
 
 type Kind = FusionManagedCapabilityRef["kind"];
 type ScopeFilter = "all" | MarketplaceVisibility;
-export type CapabilityRefFormat = "automation" | "worknode";
 
 export const scopes: ScopeFilter[] = ["all", "workspace", "public"];
 const scopeIcons = { workspace: Users, public: Globe2 };
@@ -26,99 +51,6 @@ export type CapabilitySelectionProps = {
   onChange: (value: FusionManagedCapabilityRef[]) => void;
   disabled?: boolean;
 };
-
-/** 引用比较包含来源资产，切换筛选或目录短暂失效均不能丢弃原引用。 */
-export function capabilityReferenceKey(ref: FusionManagedCapabilityRef): string {
-  return JSON.stringify([ref.kind, ref.name, ref.version, ref.digest, "assetId" in ref ? ref.assetId : undefined]);
-}
-
-/** 托管智能体草稿反序列化仅保留 kind/assetId/version 时，仍应与目录完整引用匹配。 */
-export function sameCapabilityReference(a: FusionManagedCapabilityRef, b: FusionManagedCapabilityRef): boolean {
-  if (capabilityReferenceKey(a) === capabilityReferenceKey(b)) return true;
-  if (a.kind !== b.kind || !a.assetId || a.assetId !== b.assetId || a.version !== b.version) return false;
-  return !a.digest || !b.digest;
-}
-
-export function scopeLabel(t: Translator, scope: "all" | MarketplaceAssetScope): string {
-  const keys = { all: "agentCreate.scopeAll", workspace: "agentCreate.scopeTeam", public: "agentCreate.scopePublic" } as const;
-  return t(keys[scope]);
-}
-
-export function formatCapabilityRefString(ref: FusionManagedCapabilityRef, format: CapabilityRefFormat): string {
-  if (format === "automation") {
-    return `${ref.kind}/${ref.assetId ?? ref.name}@${ref.version}`;
-  }
-  if (ref.kind === "mcp" && ref.assetId) {
-    return `${ref.assetId}@${ref.version}`;
-  }
-  return `${ref.name}@${ref.version}`;
-}
-
-function parseFallbackRef(raw: string, fallbackKind: Kind, format: CapabilityRefFormat): FusionManagedCapabilityRef {
-  if (format === "automation") {
-    const slash = raw.indexOf("/");
-    const kind = slash > 0 && (raw.slice(0, slash) === "skill" || raw.slice(0, slash) === "mcp")
-      ? (raw.slice(0, slash) as Kind)
-      : fallbackKind;
-    const body = slash > 0 ? raw.slice(slash + 1) : raw;
-    const at = body.lastIndexOf("@");
-    const id = at > 0 ? body.slice(0, at) : body;
-    const version = at > 0 ? body.slice(at + 1) : "0.0.0";
-    return { kind, assetId: id, name: id, version, digest: `sha256:${"0".repeat(64)}` };
-  }
-  const at = raw.lastIndexOf("@");
-  const id = at > 0 ? raw.slice(0, at) : raw;
-  const version = at > 0 ? raw.slice(at + 1) : "latest";
-  const isUuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id);
-  return { kind: fallbackKind, ...(fallbackKind === "mcp" && isUuid ? { assetId: id } : {}), name: id, version, digest: `sha256:${"0".repeat(64)}` };
-}
-
-export function stringRefsToCapabilityRefs(
-  values: readonly string[] | undefined,
-  kind: Kind,
-  options: readonly AgentCapabilityOption[],
-  format: CapabilityRefFormat,
-): FusionManagedCapabilityRef[] {
-  return (values ?? []).map(raw => {
-    const matched = options.find(option => {
-      if (option.kind !== kind || !option.reference) return false;
-      if (format === "worknode" && kind === "mcp") {
-        return (
-          formatCapabilityRefString(option.reference, "worknode") === raw ||
-          `${option.name}@${option.reference.version}` === raw ||
-          `${option.reference.assetId ?? option.name}@latest` === raw ||
-          option.name === raw
-        );
-      }
-      return formatCapabilityRefString(option.reference, format) === raw;
-    });
-    return matched?.reference ?? parseFallbackRef(raw, kind, format);
-  });
-}
-
-export function capabilityRefsToStringRefs(refs: readonly FusionManagedCapabilityRef[], format: CapabilityRefFormat): string[] {
-  return [...new Set(refs.map(ref => formatCapabilityRefString(ref, format)))];
-}
-
-export type DirectCapabilityRef = FusionManagedCapabilityRef & { originalRef?: string; allowedTools?: string[] };
-
-export function directCapabilityRefs(values: readonly string[], kind: Kind, options: readonly AgentCapabilityOption[], format: CapabilityRefFormat, allowed: Record<string, string[] | undefined> | undefined): DirectCapabilityRef[] {
-  return stringRefsToCapabilityRefs(values, kind, options, format).map((reference, index) => ({
-    ...reference,
-    originalRef: values[index],
-    ...(allowed?.[values[index]] !== undefined ? { allowedTools: allowed[values[index]] } : {}),
-  }));
-}
-
-export function directCapabilityValues(refs: readonly DirectCapabilityRef[], format: CapabilityRefFormat) {
-  const allowed: Record<string, string[]> = {};
-  const strings = refs.map(ref => {
-    const raw = ref.originalRef ?? formatCapabilityRefString(ref, format);
-    if (ref.kind === "mcp" && ref.allowedTools !== undefined) allowed[raw] = ref.allowedTools;
-    return raw;
-  });
-  return { strings: [...new Set(strings)], allowed: Object.keys(allowed).length ? allowed : undefined };
-}
 
 export type SelectorProps = CapabilitySelectionProps & {
   kind: Kind;
@@ -167,7 +99,12 @@ export function AgentCapabilitySelect({
     trigger.current?.focus({ preventScroll: true });
   }
   function select(ref: FusionManagedCapabilityRef, checked: boolean) {
-    const others = value.filter(item => capabilityReferenceKey(item) !== capabilityReferenceKey(ref));
+    const matchedOption = resolveCapabilityOptionMatch(options, ref)?.option;
+    const others = value.filter(item => {
+      if (sameCapabilityReference(item, ref)) return false;
+      if (matchedOption && resolveCapabilityOptionMatch([matchedOption], item)) return false;
+      return true;
+    });
     onChange(checked ? [...others, ref] : others);
   }
   return (
@@ -181,15 +118,24 @@ export function AgentCapabilitySelect({
           }}
           className="flex min-h-10 min-w-0 flex-wrap items-center gap-1 rounded-xl border border-input bg-background p-1"
         >
-          {selected.map(ref => (
-            <CapabilityTag
-              key={capabilityReferenceKey(ref)}
-              reference={ref}
-              option={options.find(option => option.reference && capabilityReferenceKey(option.reference) === capabilityReferenceKey(ref))}
-              disabled={disabled}
-              onRemove={() => remove(ref)}
-            />
-          ))}
+          {selected.map(ref => {
+            const matched = resolveCapabilityOptionMatch(options, ref);
+            return (
+              <CapabilityTag
+                key={capabilityReferenceKey(ref)}
+                reference={ref}
+                option={matched?.option}
+                outdated={matched?.outdated}
+                onSyncLatest={
+                  !disabled && matched?.outdated && matched.option.reference
+                    ? () => select(matched.option.reference!, true)
+                    : undefined
+                }
+                disabled={disabled}
+                onRemove={() => remove(ref)}
+              />
+            );
+          })}
           <PopoverTrigger asChild>
             <Button
               ref={trigger}
@@ -303,22 +249,42 @@ export function StackedCapabilitySelectors({
 function CapabilityTag({
   reference,
   option,
+  outdated,
+  onSyncLatest,
   disabled,
   onRemove,
 }: {
   reference: FusionManagedCapabilityRef;
   option?: AgentCapabilityOption;
+  outdated?: boolean;
+  onSyncLatest?: () => void;
   disabled?: boolean;
   onRemove: () => void;
 }) {
   const { t } = useI18n();
   const Icon = option ? scopeIcons[option.scope] : ShieldCheck;
   const name = option?.displayName ?? reference.name;
-  const title = option ? `${name} · ${scopeLabel(t, option.scope)} · ${option.owner}` : t("agentCreate.unavailable");
+  const title = option
+    ? `${name} · ${scopeLabel(t, option.scope)} · ${option.owner}${outdated && option.reference ? ` · ${reference.version} → ${option.reference.version}` : ""}`
+    : t("agentCreate.unavailable");
   return (
     <Badge tone="muted" className="max-w-full min-w-0 gap-1 pr-0.5 font-normal" title={title}>
       <Icon aria-hidden="true" className="size-3 shrink-0" />
       <span className="truncate">{name}</span>
+      {outdated && option?.reference && (
+        <span className="shrink-0 text-3xs text-muted-foreground">{reference.version}</span>
+      )}
+      {onSyncLatest && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          className="h-5 px-1 text-3xs text-primary"
+          onClick={onSyncLatest}
+        >
+          {t("environment.bindings.updateCapabilityLatest")}
+        </Button>
+      )}
       {!option && <AlertTriangle className="size-3 shrink-0 text-warning" aria-label={t("agentCreate.unavailable")} />}
       <Button
         type="button"
@@ -394,10 +360,15 @@ function CapabilityScopeOptions({
                     <CapabilityOptionRow
                       key={option.key}
                       option={option}
-                      selected={Boolean(option.reference && value.some(ref => capabilityReferenceKey(ref) === capabilityReferenceKey(option.reference!)))}
+                      selected={Boolean(option.reference && value.some(ref => Boolean(resolveCapabilityOptionMatch([option], ref))))}
                       conflict={
                         option.kind === "skill" &&
-                        value.some(ref => ref.kind === "skill" && ref.name === option.name && (!option.reference || capabilityReferenceKey(ref) !== capabilityReferenceKey(option.reference)))
+                        value.some(
+                          ref =>
+                            ref.kind === "skill" &&
+                            ref.name === option.name &&
+                            !resolveCapabilityOptionMatch([option], ref),
+                        )
                       }
                       onSelect={onSelect}
                       idPrefix={idPrefix}

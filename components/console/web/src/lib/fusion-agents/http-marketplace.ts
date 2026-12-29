@@ -23,9 +23,14 @@ async function resolveOneCapability(
   const capability: Capability = { id: raw, ref: raw, kind: ref.kind, version: ref.version, name: asset.displayName || asset.name, workspaceId };
   if (ref.kind === "mcp" && mcpPlaintextCredentialWarning(release.content)) capability.plaintextCredential = true;
   if (ref.kind !== "cli") {
-    const releases = await listArtifactEnvironmentTemplateReleases({ artifactKind: ref.kind, artifactId: ref.assetId, artifactVersion: ref.version, workspaceId });
-    const template = releases.find((r) => r.version === ref.version);
-    if (template) capability.template = { platformKeys: template.platformKeys ?? [], ownKeys: template.ownKeys ?? [] };
+    try {
+      const releases = await listArtifactEnvironmentTemplateReleases({ artifactKind: ref.kind, artifactId: ref.assetId, artifactVersion: ref.version, workspaceId });
+      const template = releases.find((r) => r.version === ref.version);
+      if (template) capability.template = { platformKeys: template.platformKeys ?? [], ownKeys: template.ownKeys ?? [] };
+    } catch (error) {
+      const status = (error as { status?: unknown } | null | undefined)?.status;
+      if (status !== 404) throw error;
+    }
   }
   return capability;
 }

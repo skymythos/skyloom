@@ -619,7 +619,6 @@ describe("TaskDetailPage", () => {
       const save = await screen.findByRole("button", { name: "保存" });
       expect(save).toHaveProperty("disabled", true);
       expect(screen.getByRole("textbox", { name: "WorkNode 名称" })).toHaveProperty("value", "release-readiness-deliver");
-      await user.click(screen.getByRole("tab", { name: "雇佣员工" }));
       await user.click(screen.getByRole("button", { name: "选择 Agent" }));
       await user.click(await screen.findByRole("radio", { name: "工程员工" }));
       await user.click(screen.getByRole("button", { name: "分配到节点" }));

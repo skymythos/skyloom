@@ -272,16 +272,6 @@ export function EnvironmentDialog({
           </div>
         )}
         <EnvironmentVariableEditor variables={form.variables ?? []} onChange={(variables) => set({ variables })} suggested={missing} />
-        <EnvironmentCapabilityEditor
-          workspaceId={workspaceId}
-          userId={identity.data?.userId}
-          selected={form.capabilities ?? []}
-          catalog={catalog}
-          knownNames={knownCapabilityNames}
-          unavailableRefs={unavailableRefs}
-          variables={form.variables ?? []}
-          onChange={(capabilities) => set({ capabilities })}
-        />
         {capabilities.isError && (
           <p role="alert" className="text-xs text-destructive">
             {formatTranslatedError(t, capabilities.error, "environment.bindings.loadFailed")}

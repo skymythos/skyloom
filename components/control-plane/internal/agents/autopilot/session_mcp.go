@@ -92,17 +92,19 @@ func resolveSessionMCPForPrincipal(
 		}
 		bindingEnvID := envID
 		bindingCtx := ctx
+		mode := effectiveMCPCredentialMode(binding.CredentialMode)
 		var larkCaller *api.LarkCallerIdentity
-		if binding.CredentialMode == CredentialModeOBO || binding.CredentialMode == CredentialModeBot {
+		if mode == CredentialModeOBO || mode == CredentialModeBot {
 			bindingEnvID = artifactruntime.DefaultEnvironmentID
 		}
-		if binding.CredentialMode == CredentialModeBot {
+		if mode == CredentialModeBot {
 			if botScope, ok := larkCallerScopeFromContext(ctx); ok {
 				bindingCtx = mcpgateway.WithBindingPurpose(bindingCtx, botScope.purpose)
 				larkCaller = botScope.caller
 			}
 		}
-		resolvedServers, err := resolveBindingRuntimeServers(bindingCtx, envSvc, principal, workspaceID, bindingEnvID, sessionID, binding.MCPID, assetID, version, rules, larkCaller)
+		callerIdentity := buildVerifiedCallerIdentity(bindingCtx, principal, workspaceID, sessionID, string(mode))
+		resolvedServers, err := resolveBindingRuntimeServers(bindingCtx, envSvc, principal, workspaceID, bindingEnvID, sessionID, binding.MCPID, assetID, version, rules, larkCaller, callerIdentity)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -170,14 +172,18 @@ func resolveBindingRuntimeServers(
 	workspaceID, envID, sessionID, mcpID, assetID, version string,
 	rules *managed.ToolPolicySet,
 	larkCaller *api.LarkCallerIdentity,
+	callerIdentity *api.VerifiedCallerIdentity,
 ) ([]managed.MCPServerSpec, error) {
 	if envSvc == nil {
 		return nil, nil
 	}
 	scope := api.ManagedToolScope{
-		WorkspaceID: workspaceID, SessionID: sessionID, DefaultPolicy: string(rules.Default),
-		ToolPolicies: make(map[string]string, len(rules.Tools)),
-		LarkCaller:   larkCaller,
+		WorkspaceID:    workspaceID,
+		SessionID:      sessionID,
+		DefaultPolicy:  string(rules.Default),
+		ToolPolicies:   make(map[string]string, len(rules.Tools)),
+		LarkCaller:     larkCaller,
+		CallerIdentity: callerIdentity,
 	}
 	for name, rule := range rules.Tools {
 		if rule != rules.Default {
@@ -426,4 +432,62 @@ func buildLarkCallerIdentity(info sessionBotContext, opt GroupExecutionOptions, 
 		caller.ExternalProvider = strings.ToLower(strings.TrimSpace(info.channel))
 	}
 	return caller
+}
+
+func buildVerifiedCallerIdentity(ctx context.Context, principal iam.Principal, workspaceID, sessionID, credentialMode string) *api.VerifiedCallerIdentity {
+	info, hasInfo := sessionBotContextFromContext(ctx)
+	opt, hasOpt := groupOptionsFromContext(ctx)
+	actor := firstNonEmptyTrimmed(info.callerID, firstNonEmptyTrimmed(principal.SubjectID, info.actorID))
+	if actor == "" {
+		return nil
+	}
+	caller := &api.VerifiedCallerIdentity{
+		ActorUserID:    actor,
+		DisplayName:    strings.TrimSpace(principal.DisplayName),
+		Email:          strings.TrimSpace(principal.Email),
+		WorkspaceID:    strings.TrimSpace(workspaceID),
+		EmployeeID:     artifactruntime.EmployeeIDFromContext(ctx),
+		SessionID:      strings.TrimSpace(sessionID),
+		CredentialMode: strings.TrimSpace(credentialMode),
+		TriggerMode:    resolveCallerTriggerMode(info, hasInfo, opt, hasOpt),
+	}
+	applyExternalCallerIdentity(caller, info, hasInfo, opt, hasOpt)
+	if !caller.Valid() {
+		return nil
+	}
+	return caller
+}
+
+func groupOptionsFromContext(ctx context.Context) (GroupExecutionOptions, bool) {
+	if ctx == nil {
+		return GroupExecutionOptions{}, false
+	}
+	opt, ok := ctx.Value(groupExecutionOptionsKey{}).(GroupExecutionOptions)
+	return opt, ok
+}
+
+func resolveCallerTriggerMode(info sessionBotContext, hasInfo bool, opt GroupExecutionOptions, hasOpt bool) string {
+	if hasOpt && strings.TrimSpace(opt.TriggerMode) != "" {
+		return strings.TrimSpace(opt.TriggerMode)
+	}
+	if hasInfo && strings.TrimSpace(info.channel) != "" && !isLarkProviderName(info.channel) {
+		return strings.TrimSpace(info.channel)
+	}
+	return "interactive"
+}
+
+func applyExternalCallerIdentity(caller *api.VerifiedCallerIdentity, info sessionBotContext, hasInfo bool, opt GroupExecutionOptions, hasOpt bool) {
+	if hasOpt {
+		caller.ExternalProvider = strings.TrimSpace(opt.ExternalProvider)
+		caller.ExternalTenantKey = strings.TrimSpace(opt.ExternalTenantKey)
+		caller.ExternalUnionID = strings.TrimSpace(opt.ExternalUnionID)
+		caller.ExternalOpenID = strings.TrimSpace(opt.ExternalOpenID)
+		caller.ExternalChatID = strings.TrimSpace(opt.ExternalChatID)
+	}
+	if caller.ExternalProvider == "" && hasInfo && isLarkProviderName(info.channel) {
+		caller.ExternalProvider = strings.ToLower(strings.TrimSpace(info.channel))
+	}
+	if caller.ExternalChatID == "" && hasInfo {
+		caller.ExternalChatID = resolveBoundChatID(info, opt, hasOpt)
+	}
 }

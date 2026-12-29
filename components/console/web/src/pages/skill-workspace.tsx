@@ -42,6 +42,7 @@ export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, publ
   const knownPublishedVersions = mergePublishedVersions([...publishedVersions, ...locallyPublishedVersions], currentVersion);
   const latestFormalVersion = knownPublishedVersions[0];
   const isSnapshotVersion = Boolean(activeVersion && isAutoSavedSnapshotVersion(activeVersion));
+  const showSnapshotPublishWarning = isSnapshotVersion && (scope === "public" || Boolean(latestFormalVersion));
   const visibleActiveVersion = activeVersion && !isSnapshotVersion ? activeVersion : latestFormalVersion;
   const [publishOpen, setPublishOpen] = useState(false);
   const [publishVersionInput, setPublishVersionInput] = useState("");
@@ -191,7 +192,7 @@ export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, publ
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="break-words text-base font-semibold">{draft.displayName || draft.name}</h2>
           {visibleActiveVersion && <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground" title={visibleActiveVersion}>{formatDisplayVersion(visibleActiveVersion)}</span>}
-          {isSnapshotVersion && <span className="rounded-md bg-warning/15 px-2 py-0.5 text-xs text-warning">{t(latestFormalVersion ? "skill.lifecycle.hasUnpublishedChangesBadge" : "skill.lifecycle.unpublishedDraftBadge")}</span>}
+          {showSnapshotPublishWarning && <span className="rounded-md bg-warning/15 px-2 py-0.5 text-xs text-warning">{t(latestFormalVersion ? "skill.lifecycle.hasUnpublishedChangesBadge" : "skill.lifecycle.unpublishedDraftBadge")}</span>}
         </div>
         <p role="status" className="mt-1 text-xs text-muted-foreground">
           {publishedNotice
@@ -216,7 +217,7 @@ export function SkillWorkspace({ workspaceId, initialDraft, currentVersion, publ
         <Button variant="ghost" size="sm" type="button" disabled={busy || dirty} onClick={onClose}>{t("skill.skillWorkspace.close")}</Button>
       </div>
     </header>
-    {!readonly && isSnapshotVersion && (
+    {!readonly && showSnapshotPublishWarning && (
       <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/30 bg-warning/10 px-5 py-2.5 text-xs text-foreground">
         <span>{latestFormalVersion ? t("skill.lifecycle.hasUnpublishedChangesBanner", { version: formatDisplayVersion(latestFormalVersion) }) : t("skill.lifecycle.snapshotBanner")}</span>
         <Button variant="outline" size="sm" type="button" disabled={busy} onClick={openPublishDialog}>

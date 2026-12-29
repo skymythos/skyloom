@@ -22,6 +22,7 @@ type Props = {
   workspaceId: string;
   environmentId: string;
   credentialMode?: "workspace" | "obo" | "bot";
+  employeeId?: string;
   environmentMissing?: boolean;
   automatic?: boolean;
   reference: Pick<FusionManagedCapabilityRef, "assetId" | "version" | "toolPolicies">;
@@ -34,14 +35,26 @@ function marketRule(policy: MCPAssetPolicy, tool: string): MCPToolExecutionPolic
   return rule || "allow";
 }
 
-export function McpToolPolicyEditor({ workspaceId, environmentId, credentialMode, environmentMissing = false, automatic, reference, onChange }: Props) {
+export function McpToolPolicyEditor({ workspaceId, environmentId, credentialMode, employeeId, environmentMissing = false, automatic, reference, onChange }: Props) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [manual, setManual] = useState("");
   const { assetId = "", version, toolPolicies: rules = {} } = reference;
   const tools = useQuery({
-    queryKey: ["mcp-binding-tools", workspaceId, assetId, version, environmentId],
-    queryFn: () => discoverMCPTools(t, { assetId, version, workspaceId, environmentId }, createRequestId()),
+    queryKey: ["mcp-binding-tools", workspaceId, assetId, version, environmentId, credentialMode ?? "", employeeId ?? ""],
+    queryFn: () =>
+      discoverMCPTools(
+        t,
+        {
+          assetId,
+          version,
+          workspaceId,
+          environmentId,
+          ...(credentialMode ? { credentialMode } : {}),
+          ...(employeeId ? { employeeId } : {}),
+        },
+        createRequestId(),
+      ),
     enabled: open && !environmentMissing && Boolean(assetId && workspaceId),
     retry: false,
   });

@@ -9,6 +9,7 @@ import type {
 export interface ManagedAgentProposalPatch {
   name?: string;
   responsibility?: string;
+  employeeRefId?: string;
   instructions?: string;
   model?: string;
   skills?: string[];
@@ -128,6 +129,8 @@ export function parseManagedAgentProposalSource(source: string): ManagedAgentPro
     if (name !== undefined) patch.name = name;
     const responsibility = textOf(raw.responsibility) ?? textOf(raw.description);
     if (responsibility !== undefined) patch.responsibility = responsibility;
+    const employeeRefId = textOf(raw.employeeRefId) ?? textOf(raw.employeeId);
+    if (employeeRefId !== undefined) patch.employeeRefId = employeeRefId;
     if (typeof raw.instructions === "string") patch.instructions = raw.instructions.trim();
     const model = parseModel(raw.model);
     if (model !== undefined) patch.model = model;
@@ -164,6 +167,9 @@ export function applyManagedAgentCandidate(
     ...current,
     ...(candidate.name !== undefined ? { name: candidate.name } : {}),
     ...(candidate.responsibility !== undefined ? { responsibility: candidate.responsibility } : {}),
+    ...(candidate.employeeRefId !== undefined
+      ? { employeeRefId: candidate.employeeRefId, sourceMode: candidate.employeeRefId ? "employee" : current.sourceMode }
+      : {}),
     ...(candidate.instructions !== undefined ? { instructions: candidate.instructions } : {}),
     ...(candidate.model !== undefined ? { model: candidate.model } : {}),
     ...(candidate.skills !== undefined ? { skills: candidate.skills } : {}),

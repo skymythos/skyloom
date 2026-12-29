@@ -18,25 +18,28 @@ const (
 	scopedLeaseVersion     = "v2"
 	restrictedLeaseVersion = "v3"
 	managedLeaseVersion    = "v4"
+	callerLeaseVersion     = "v5"
 	maxLeaseTokenBytes     = 16 << 10
 )
 
 type scopedLeaseClaims struct {
-	ID      string                `json:"id"`
-	Exp     int64                 `json:"exp"`
-	Tools   []string              `json:"tools"`
-	Denied  []string              `json:"denied,omitempty"`
-	Managed *api.ManagedToolScope `json:"managed,omitempty"`
+	ID      string                      `json:"id"`
+	Exp     int64                       `json:"exp"`
+	Tools   []string                    `json:"tools"`
+	Denied  []string                    `json:"denied,omitempty"`
+	Managed *api.ManagedToolScope       `json:"managed,omitempty"`
+	Caller  *api.VerifiedCallerIdentity `json:"caller,omitempty"`
 }
 
 type leaseToolScope struct {
 	allowed []string
 	denied  []string
 	managed *api.ManagedToolScope
+	caller  *api.VerifiedCallerIdentity
 }
 
 func bindingLeaseScope(request api.BindingRequest) leaseToolScope {
-	return leaseToolScope{allowed: request.ScopedAllowedTools, denied: request.ScopedDeniedTools, managed: request.ManagedScope}
+	return leaseToolScope{allowed: request.ScopedAllowedTools, denied: request.ScopedDeniedTools, managed: request.ManagedScope, caller: request.CallerIdentity}
 }
 
 func (s leaseToolScope) allows(tool string) bool {
@@ -51,12 +54,26 @@ func (s leaseToolScope) allows(tool string) bool {
 }
 
 func (s leaseToolScope) matchesWorkspace(workspaceID string) bool {
-	return s.managed == nil || s.managed.WorkspaceID == workspaceID
+	if s.managed != nil && s.managed.WorkspaceID != workspaceID {
+		return false
+	}
+	if s.caller != nil && s.caller.WorkspaceID != "" && s.caller.WorkspaceID != workspaceID {
+		return false
+	}
+	return true
 }
 
 func (s leaseToolScope) equal(other leaseToolScope) bool {
 	return (s.allowed == nil) == (other.allowed == nil) && slices.Equal(s.allowed, other.allowed) &&
-		slices.Equal(s.denied, other.denied) && equalManagedScopes(s.managed, other.managed)
+		slices.Equal(s.denied, other.denied) && equalManagedScopes(s.managed, other.managed) &&
+		equalCallerIdentities(s.caller, other.caller)
+}
+
+func equalCallerIdentities(a, b *api.VerifiedCallerIdentity) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Equal(*b)
 }
 
 func equalManagedScopes(a, b *api.ManagedToolScope) bool {
@@ -67,6 +84,9 @@ func equalManagedScopes(a, b *api.ManagedToolScope) bool {
 		return false
 	}
 	if a.GroupRuntimeScope != nil && !a.GroupRuntimeScope.Equal(*b.GroupRuntimeScope) {
+		return false
+	}
+	if !equalCallerIdentities(a.CallerIdentity, b.CallerIdentity) {
 		return false
 	}
 	return a.WorkspaceID == b.WorkspaceID && a.SessionID == b.SessionID && a.ServerName == b.ServerName &&
@@ -84,15 +104,21 @@ func (s *Service) issue(id string) string {
 
 // issueScoped 为附带工具范围的绑定签发短期凭据；无额外范围时沿用 v1 格式。
 func (s *Service) issueScoped(id string, scope leaseToolScope) (string, error) {
-	if scope.allowed == nil && len(scope.denied) == 0 && scope.managed == nil {
+	if scope.allowed == nil && len(scope.denied) == 0 && scope.managed == nil && scope.caller == nil {
 		return s.issue(id), nil
 	}
 	version := scopedLeaseVersion
 	switch {
 	case scope.managed != nil:
 		version = managedLeaseVersion
+	case scope.caller != nil:
+		version = callerLeaseVersion
 	case len(scope.denied) > 0:
 		version = restrictedLeaseVersion
+	}
+	var callerClaim *api.VerifiedCallerIdentity
+	if scope.managed == nil {
+		callerClaim = scope.caller
 	}
 	raw, err := json.Marshal(scopedLeaseClaims{
 		ID:      id,
@@ -100,6 +126,7 @@ func (s *Service) issueScoped(id string, scope leaseToolScope) (string, error) {
 		Tools:   normalizeScopedTools(scope.allowed),
 		Denied:  normalizeScopedTools(scope.denied),
 		Managed: scope.managed,
+		Caller:  callerClaim,
 	})
 	if err != nil {
 		return "", ErrInvalid
@@ -126,7 +153,7 @@ func (s *Service) verifyLease(id, authorization string) (leaseToolScope, bool) {
 	}
 	version, _, _ := strings.Cut(value, ".")
 	switch version {
-	case scopedLeaseVersion, restrictedLeaseVersion, managedLeaseVersion:
+	case scopedLeaseVersion, restrictedLeaseVersion, managedLeaseVersion, callerLeaseVersion:
 		return s.verifyScopedLease(id, value)
 	default:
 		return leaseToolScope{}, s.verifyUnscopedLease(id, value)
@@ -166,17 +193,19 @@ func (s *Service) verifyScopedLease(id, value string) (leaseToolScope, bool) {
 	if !ok || !validScopedLeaseClaims(parts[0], claims) {
 		return leaseToolScope{}, false
 	}
-	return leaseToolScope{allowed: normalizeScopedTools(claims.Tools), denied: normalizeScopedTools(claims.Denied), managed: claims.Managed}, true
+	return leaseToolScope{allowed: normalizeScopedTools(claims.Tools), denied: normalizeScopedTools(claims.Denied), managed: claims.Managed, caller: claims.Caller}, true
 }
 
 func validScopedLeaseClaims(version string, claims scopedLeaseClaims) bool {
 	switch version {
 	case scopedLeaseVersion:
-		return claims.Tools != nil && len(claims.Denied) == 0 && claims.Managed == nil
+		return claims.Tools != nil && len(claims.Denied) == 0 && claims.Managed == nil && claims.Caller == nil
 	case restrictedLeaseVersion:
-		return len(claims.Denied) != 0 && claims.Managed == nil
+		return len(claims.Denied) != 0 && claims.Managed == nil && claims.Caller == nil
 	case managedLeaseVersion:
-		return claims.Managed != nil && claims.Managed.Valid()
+		return claims.Managed != nil && claims.Managed.Valid() && claims.Caller == nil
+	case callerLeaseVersion:
+		return claims.Caller != nil && claims.Caller.Valid() && claims.Managed == nil
 	default:
 		return false
 	}

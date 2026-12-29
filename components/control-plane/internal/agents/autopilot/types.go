@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
+	automation "github.com/SkyMythos-ai/fusion-harness/contracts/automation/v1"
 )
 
 var (
@@ -191,6 +192,28 @@ type MemoryPolicy struct {
 	ExtractSharedInsights bool `json:"extractSharedInsights,omitempty"`
 }
 
+type TriggerKind string
+
+const (
+	TriggerKindSchedule TriggerKind = "schedule"
+	TriggerKindWebhook  TriggerKind = "webhook"
+)
+
+type AgentTrigger struct {
+	ID            string      `json:"id"`
+	Kind          TriggerKind `json:"kind"`
+	Name          string      `json:"name"`
+	Enabled       bool        `json:"enabled"`
+	CronExpr      string      `json:"cronExpr,omitempty"`
+	Timezone      string      `json:"timezone,omitempty"`
+	EventTopic    string      `json:"eventTopic,omitempty"`
+	Prompt        string      `json:"prompt"`
+	TargetLabel   string      `json:"targetLabel,omitempty"`
+	LastSessionID string      `json:"lastSessionId,omitempty"`
+	LastFiredAt   *time.Time  `json:"lastFiredAt,omitempty"`
+	UpdatedAt     time.Time   `json:"updatedAt"`
+}
+
 // ManagedAgent is the workspace-level editable draft and published summary for 7x24 multi-turn service.
 type ManagedAgent struct {
 	ID               string                `json:"id"`
@@ -213,6 +236,7 @@ type ManagedAgent struct {
 	MCPBindings      []MCPBinding          `json:"mcpBindings,omitempty"`
 	Memory           MemoryPolicy          `json:"memory"`
 	Channels         ChannelConfig         `json:"channels"`
+	Triggers         []AgentTrigger        `json:"triggers,omitempty"`
 	SessionSpec      *managed.SessionSpec  `json:"sessionSpec,omitempty"`
 	CreatedBy        string                `json:"createdBy,omitempty"`
 	UpdatedBy        string                `json:"updatedBy,omitempty"`
@@ -294,6 +318,8 @@ type CreateSessionInput struct {
 	Channel        string                   `json:"channel,omitempty"`
 	CallerID       string                   `json:"callerId,omitempty"`
 	ScopeKey       string                   `json:"scopeKey,omitempty"`
+	TriggerID      string                   `json:"triggerId,omitempty"`
+	EventPayload   json.RawMessage          `json:"eventPayload,omitempty"`
 	AudienceID     string                   `json:"audienceId,omitempty"`
 	IsMultiUser    bool                     `json:"isMultiUser,omitempty"`
 	InitialMessage string                   `json:"initialMessage"`
@@ -332,7 +358,55 @@ func ValidateManagedAgent(agent ManagedAgent) error {
 	if err := validateAgentSource(agent.SourceMode, agent.EmployeeRefID); err != nil {
 		return err
 	}
+	if err := validateAgentTriggers(agent.Triggers); err != nil {
+		return err
+	}
 	return validateMCPBindings(agent.MCPBindings)
+}
+
+func validateAgentTriggers(triggers []AgentTrigger) error {
+	seen := make(map[string]struct{}, len(triggers))
+	for _, tr := range triggers {
+		if err := validateSingleAgentTrigger(tr, seen); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateSingleAgentTrigger(tr AgentTrigger, seen map[string]struct{}) error {
+	id := strings.TrimSpace(tr.ID)
+	name := strings.TrimSpace(tr.Name)
+	prompt := strings.TrimSpace(tr.Prompt)
+	if id == "" || name == "" || len(name) > 200 || prompt == "" {
+		return ErrInvalid
+	}
+	if _, dup := seen[id]; dup {
+		return ErrInvalid
+	}
+	seen[id] = struct{}{}
+	switch tr.Kind {
+	case TriggerKindSchedule:
+		return validateScheduleTriggerFields(tr.CronExpr, tr.Timezone)
+	case TriggerKindWebhook:
+		return nil
+	default:
+		return ErrInvalid
+	}
+}
+
+func validateScheduleTriggerFields(cronExpr, timezone string) error {
+	if _, err := automation.ParseCron(strings.TrimSpace(cronExpr)); err != nil {
+		return fmt.Errorf("%w: invalid trigger cron %q", ErrInvalid, cronExpr)
+	}
+	tz := strings.TrimSpace(timezone)
+	if tz == "" {
+		return nil
+	}
+	if _, err := time.LoadLocation(tz); err != nil {
+		return fmt.Errorf("%w: invalid trigger timezone %q", ErrInvalid, tz)
+	}
+	return nil
 }
 
 func validateAgentSource(mode SourceMode, employeeRefID string) error {
@@ -385,6 +459,17 @@ func cloneManagedAgent(a ManagedAgent) ManagedAgent {
 	}
 	if len(a.Channels.IMBindings) > 0 {
 		a.Channels.IMBindings = slices.Clone(a.Channels.IMBindings)
+	}
+	if len(a.Triggers) > 0 {
+		triggers := make([]AgentTrigger, len(a.Triggers))
+		for i, tr := range a.Triggers {
+			if tr.LastFiredAt != nil {
+				ts := *tr.LastFiredAt
+				tr.LastFiredAt = &ts
+			}
+			triggers[i] = tr
+		}
+		a.Triggers = triggers
 	}
 	if len(a.MCPBindings) > 0 {
 		bindings := make([]MCPBinding, len(a.MCPBindings))

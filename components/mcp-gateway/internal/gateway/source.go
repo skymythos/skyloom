@@ -130,7 +130,7 @@ func invalidHeaders(headers map[string]string) bool {
 		if !validHeaderValue(name, value) || seen[canonical] {
 			return true
 		}
-		if slices.Contains([]string{"Host", "Content-Length", "Connection", "Transfer-Encoding", "Proxy-Authorization", "Proxy-Authenticate", "Upgrade"}, canonical) {
+		if slices.Contains([]string{"Host", "Content-Length", "Connection", "Transfer-Encoding", "Proxy-Authorization", "Proxy-Authenticate", "Upgrade"}, canonical) || api.IsReservedCallerIdentityHeader(name) {
 			return true
 		}
 		seen[canonical] = true

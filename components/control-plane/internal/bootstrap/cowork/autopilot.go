@@ -72,6 +72,7 @@ func ConfigureAutopilotPublication(service *autopilotservice.Service, env *envir
 				}
 				return nil
 			}
+			service.ResolveSkillEnvironment = buildAutopilotSkillEnvironmentResolver(env, assets)
 		}
 	}
 	if identity != nil {

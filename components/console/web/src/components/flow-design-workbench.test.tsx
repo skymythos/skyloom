@@ -46,34 +46,19 @@ function mount() {
 beforeEach(() => { localStorage.removeItem("fusion-language"); vi.mocked(listWorkNodeDefinitions).mockResolvedValue([]); vi.mocked(listCapabilities).mockResolvedValue([]); vi.mocked(listMarketplaceAssets).mockResolvedValue([]); vi.mocked(getCurrentIdentity).mockResolvedValue({ userId: "tester", displayName: "Tester", isAdmin: false, isSystemAdmin: false, workspaceMemberships: [] }); vi.mocked(listAvailableModels).mockResolvedValue([]); vi.mocked(listAgentRuntimeCatalog).mockResolvedValue([]); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); localStorage.removeItem("fusion-language"); });
 
-it.each(["zh-CN", "en"] as const)("%s Flow 节点默认支持直接配置（Prompt + Skills/MCP），也可切换雇佣员工入口", async (language) => {
-  const user = userEvent.setup();
+it.each(["zh-CN", "en"] as const)("%s Flow 节点纯引用数字员工，历史直配节点只读兼容并引导绑定员工", async (language) => {
   localStorage.setItem("fusion-language", language);
   const selected = { id: "step", title: "Step", prompt: "Legacy instructions", mcp: ["existing"] };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<ConsolePreferencesProvider><QueryClientProvider client={client}><MemoryRouter><FlowNodeInspector workspaceId="ws" editable selected={selected} worknodes={[selected]} onPatch={vi.fn()} onDependencies={vi.fn()} onDelete={vi.fn()} onExtract={vi.fn()} /></MemoryRouter></QueryClientProvider></ConsolePreferencesProvider>);
   const inspector = screen.getByRole("complementary");
   expect(within(inspector).getAllByRole("heading", { name: language === "en" ? "Assigned employee" : "执行员工" })).toHaveLength(1);
-  expect(within(inspector).getByRole("textbox", { name: "Prompt" })).toBeTruthy();
-  expect(within(inspector).getByRole("button", { name: language === "en" ? "Capabilities" : "扩展能力" })).toBeTruthy();
-  await user.click(within(inspector).getByRole("tab", { name: language === "en" ? "Hire employee" : "雇佣员工" }));
+  expect(within(inspector).queryByRole("tab", { name: language === "en" ? "Direct configuration" : "直接配置" })).toBeNull();
+  expect(within(inspector).getByText("Legacy instructions")).toBeTruthy();
   expect(within(inspector).getByRole("button", { name: language === "en" ? "Create Agent" : "新建 Agent" })).toBeTruthy();
   expect(within(inspector).getByRole("button", { name: language === "en" ? "Choose Agent" : "选择 Agent" })).toBeTruthy();
   expect(within(inspector).queryByRole("textbox", { name: "Prompt" })).toBeNull();
   expect(within(inspector).queryByRole("button", { name: "MCP 服务引用" })).toBeNull();
-});
-
-it("Flow 直接节点确认能力时保留历史 MCP 白名单", async () => {
-  const user = userEvent.setup();
-  const selected = { id: "step", title: "Step", prompt: "Check", mcp: ["old@1"], mcpAllowedTools: { "old@1": [] } };
-  const onPatch = vi.fn();
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<ConsolePreferencesProvider><QueryClientProvider client={client}><MemoryRouter><FlowNodeInspector workspaceId="ws" editable selected={selected} worknodes={[selected]} onPatch={onPatch} onDependencies={vi.fn()} onDelete={vi.fn()} /></MemoryRouter></QueryClientProvider></ConsolePreferencesProvider>);
-  await user.click(screen.getByRole("button", { name: "扩展能力" }));
-  await user.click(screen.getByRole("tab", { name: /MCP/ }));
-  expect(screen.getByText(/已禁用全部/)).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "完成" }));
-  expect(onPatch).toHaveBeenLastCalledWith(expect.objectContaining({ mcp: ["old@1"], mcpAllowedTools: { "old@1": [] } }));
 });
 
 async function rejectPendingChange(code: string) {
@@ -151,7 +136,6 @@ describe("混合 DAG 表单 YAML 序列化清理", () => {
     expect(parsedAdded.spec.worknodes[0]).toMatchObject({ kind: "generated", model: "task-default", prompt: "" });
 
     const inspector = screen.getByRole("complementary", { name: "WorkNode 检查器" });
-    await user.click(within(inspector).getByRole("tab", { name: "雇佣员工" }));
     await user.click(within(inspector).getByRole("button", { name: "选择 Agent" }));
     await user.click(await screen.findByRole("radio", { name: "林序" }));
     await user.click(screen.getByRole("button", { name: "分配到节点" }));

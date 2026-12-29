@@ -41,21 +41,23 @@ func testEmployeeManagedRole(value employee.Instance) *assetlibrary.ManagedRoleS
 	return role
 }
 
-func TestCoworkEmployeeFreezesOwnedRevisionAndWorkspaceModel(t *testing.T) {
+func TestCoworkEmployeeResolvesLatestConfigurationImmediatelyAfterSave(t *testing.T) {
 	t.Parallel()
 	registry := hubRegistry(t)
 	principal := credentialMemberPrincipal()
 	principal.SubjectID = "member"
 	directory := &coworkEmployeeFixture{value: coworkEmployeeValue()}
 	resolver := HubAgents{Models: registry, Employees: directory, RoleFromEmployee: testEmployeeManagedRole}
-	ref := automation.AgentReference{EmployeeID: "employee", EmployeeRevision: 3}
+	ref := automation.AgentReference{EmployeeID: "employee"}
 	agent, err := resolver.Resolve(t.Context(), principal, credentialWorkspace, ref, "")
 	if err != nil || agent.Instructions != "Employee instructions" || agent.Model != "gateway::model" || agent.RuntimeID != "codex" || len(agent.Capabilities) != 1 || directory.owner != "member" || directory.workspace != credentialWorkspace {
 		t.Fatalf("agent=%+v err=%v", agent, err)
 	}
 	directory.value.Revision++
-	if _, err = resolver.Resolve(t.Context(), principal, credentialWorkspace, ref, ""); !errors.Is(err, agentsservice.ErrConflict) {
-		t.Fatal(err)
+	directory.value.Configuration.Instructions = "Updated employee instructions"
+	updated, err := resolver.Resolve(t.Context(), principal, credentialWorkspace, automation.AgentReference{EmployeeID: "employee", EmployeeRevision: 1}, "")
+	if err != nil || updated.Instructions != "Updated employee instructions" {
+		t.Fatalf("expected saved employee changes to take effect immediately without revision mismatch, got %+v err=%v", updated, err)
 	}
 }
 func TestCoworkEmployeeRejectsOtherOwnersRetirementAndMissingConfiguration(t *testing.T) {

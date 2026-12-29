@@ -16,7 +16,7 @@ export function employeeAgent(value: Employee): HubAgent | null {
     return null;
   if (config.capabilities.some((ref) => !ref.assetId || !ref.version || !ref.digest)) return null;
   return {
-    agentRef: { employeeId: value.id, employeeRevision: value.revision },
+    agentRef: { employeeId: value.id },
     name: value.name,
     description: value.responsibility,
     instructions: config.instructions,
@@ -43,8 +43,8 @@ export async function listEmployeeAgents(workspaceId: string, signal: AbortSigna
 }
 
 export async function getEmployeeAgent(workspaceId: string, ref: AgentReference, signal: AbortSignal = new AbortController().signal): Promise<HubAgent | null> {
-  if (!ref.employeeId || !ref.employeeRevision) return null;
+  if (!ref.employeeId) return null;
   const identity = await getCurrentIdentity();
   const value = await colleagueApi.get({ ownerId: identity.userId, workspaceId, employeeId: ref.employeeId }, signal);
-  return value.ownerUserId === identity.userId && value.revision === ref.employeeRevision ? employeeAgent(value) : null;
+  return value.ownerUserId === identity.userId ? employeeAgent(value) : null;
 }

@@ -17,7 +17,7 @@ export type RawSkillDraft = {
   revision: number;
   sourceKind: "platform" | "zip";
   files: Array<{ path: string; data: string; mode: number; mediaType?: string }>;
-  validation?: { valid: boolean; version?: string; errors?: string[]; warnings?: string[]; sha256?: string; size?: number };
+  validation?: { valid: boolean; version?: string; requiredSecrets?: string[]; errors?: string[]; warnings?: string[]; sha256?: string; size?: number };
 };
 
 export type RawSkillDraftSummary = {
@@ -36,7 +36,7 @@ export type RawSkillDraftSummary = {
   sourceKind: "platform" | "zip";
   updatedAt: string;
   unpublished?: boolean;
-  validation?: { version?: string };
+  validation?: { version?: string; requiredSecrets?: string[] };
 };
 
 export function mapSkillDraft(value: RawSkillDraft): SkillDraftView {
@@ -73,6 +73,7 @@ export function mapSkillDraft(value: RawSkillDraft): SkillDraftView {
       ? {
           valid: value.validation.valid,
           version: value.validation.version,
+          requiredSecrets: value.validation.requiredSecrets,
           errors: value.validation.errors ?? [],
           warnings: value.validation.warnings ?? [],
           bundleSha256: value.validation.sha256,

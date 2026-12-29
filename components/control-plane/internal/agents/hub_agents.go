@@ -63,7 +63,7 @@ func validAgentReference(ref *automation.AgentReference) bool {
 		return false
 	}
 	if ref.EmployeeID != "" {
-		return strings.TrimSpace(ref.EmployeeID) == ref.EmployeeID && len(ref.EmployeeID) <= 200 && ref.EmployeeRevision > 0 && ref.AssetID == "" && ref.ReleaseID == "" && ref.Version == "" && ref.Digest == ""
+		return strings.TrimSpace(ref.EmployeeID) == ref.EmployeeID && len(ref.EmployeeID) <= 200 && ref.AssetID == "" && ref.ReleaseID == "" && ref.Version == "" && ref.Digest == ""
 	}
 	return ref.EmployeeRevision == 0 && ref.AssetID != "" && ref.ReleaseID != "" && ref.Version != "" && ref.Digest != ""
 }

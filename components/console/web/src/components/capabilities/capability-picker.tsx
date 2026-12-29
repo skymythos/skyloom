@@ -10,6 +10,7 @@ import { SelectControl } from "../ui/select";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 import {
   capabilityReferenceKey,
+  resolveCapabilityOptionMatch,
   sameCapabilityReference,
   scopeLabel,
   scopes,
@@ -56,6 +57,8 @@ export function CapabilityPicker({
   const [selectedOnly, setSelectedOnly] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   const removed = useRef<FusionManagedCapabilityRef[]>([]);
+  const selectedForOption = (option: AgentCapabilityOption, refs = draft) =>
+    refs.find((ref) => Boolean(resolveCapabilityOptionMatch([option], ref)));
   const selectedRef = (reference: FusionManagedCapabilityRef) => draft.find((ref) => sameCapabilityReference(ref, reference));
   const conflict = (option: AgentCapabilityOption, refs = draft) =>
     option.kind === "skill" &&
@@ -63,7 +66,7 @@ export function CapabilityPicker({
       (ref) =>
         ref.kind === "skill" &&
         ref.name === option.name &&
-        (!option.reference || !sameCapabilityReference(ref, option.reference)),
+        !resolveCapabilityOptionMatch([option], ref),
     );
   const matches = options.filter(
     (option) =>
@@ -72,12 +75,12 @@ export function CapabilityPicker({
       `${option.name} ${option.displayName} ${option.description} ${option.owner}`
         .toLocaleLowerCase()
         .includes(query.trim().toLocaleLowerCase()) &&
-      (!selectedOnly || Boolean(option.reference && selectedRef(option.reference))),
+      (!selectedOnly || Boolean(selectedForOption(option))),
   );
   const missing = draft.filter(
     (ref) =>
       ref.kind === kind &&
-      !options.some((option) => option.reference && sameCapabilityReference(ref, option.reference)) &&
+      !resolveCapabilityOptionMatch(options, ref) &&
       `${ref.name} ${ref.assetId ?? ""}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()) &&
       scope === "all",
   );
@@ -87,11 +90,17 @@ export function CapabilityPicker({
     reference;
   const setSelection = (reference: FusionManagedCapabilityRef, checked: boolean) =>
     setDraft((current) => {
-      if (checked)
-        return current.some((ref) => sameCapabilityReference(ref, reference)) ? current : [...current, restore(reference)];
-      const existing = current.find((ref) => sameCapabilityReference(ref, reference));
-      if (existing) removed.current = [existing, ...removed.current.filter((ref) => !sameCapabilityReference(ref, reference))];
-      return current.filter((ref) => !sameCapabilityReference(ref, reference));
+      const matchedOption = resolveCapabilityOptionMatch(options, reference)?.option;
+      const isSameAsset = (ref: FusionManagedCapabilityRef) =>
+        sameCapabilityReference(ref, reference) || Boolean(matchedOption && resolveCapabilityOptionMatch([matchedOption], ref));
+      if (checked) {
+        if (current.some((ref) => sameCapabilityReference(ref, reference))) return current;
+        const upgraded = current.filter((ref) => !isSameAsset(ref));
+        return [...upgraded, restore(reference)];
+      }
+      const existing = current.find(isSameAsset);
+      if (existing) removed.current = [existing, ...removed.current.filter((ref) => !isSameAsset(ref))];
+      return current.filter((ref) => !isSameAsset(ref));
     });
   function changeOpen(next: boolean) {
     if (next) {
@@ -105,9 +114,9 @@ export function CapabilityPicker({
     setOpen(next);
   }
   const selectable = matches.filter(
-    (option) => option.reference && (Boolean(selectedRef(option.reference)) || !conflict(option)),
+    (option) => option.reference && (Boolean(selectedForOption(option)) || !conflict(option)),
   );
-  const selectedCount = selectable.filter((option) => option.reference && selectedRef(option.reference)).length;
+  const selectedCount = selectable.filter((option) => Boolean(selectedForOption(option))).length;
   const bulkChecked = selectedCount === 0 ? false : selectedCount === selectable.length ? true : "indeterminate";
   const visibleValue = value.filter((ref) => kinds.includes(ref.kind));
   return (
@@ -115,7 +124,8 @@ export function CapabilityPicker({
       {visibleValue.length > 0 && (
         <div className="flex min-w-0 flex-wrap gap-1">
           {visibleValue.map((ref) => {
-            const option = options.find((item) => item.reference && sameCapabilityReference(item.reference, ref));
+            const matched = resolveCapabilityOptionMatch(options, ref);
+            const option = matched?.option;
             const allowedTools = (ref as DirectCapabilityRef).allowedTools;
             const policies = ref.toolPolicies && Object.keys(ref.toolPolicies).length;
             const detail =
@@ -133,7 +143,23 @@ export function CapabilityPicker({
                 title={option ? `${scopeLabel(t, option.scope)} · ${option.owner}` : t("agentCreate.unavailable")}
               >
                 {option?.displayName ?? ref.name}
+                {matched?.outdated ? ` · ${ref.version}` : ""}
                 {detail}
+                {!disabled && matched?.outdated && option?.reference && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="ml-1 h-4 px-1 text-3xs text-primary"
+                    onClick={() =>
+                      onChange(
+                        value.map((item) => (sameCapabilityReference(item, ref) ? { ...option.reference!, toolPolicies: ref.toolPolicies } : item)),
+                      )
+                    }
+                  >
+                    {t("environment.bindings.updateCapabilityLatest")}
+                  </Button>
+                )}
                 {!option && <AlertTriangle className="ml-1 size-3 text-warning" aria-label={t("agentCreate.unavailable")} />}
               </Badge>
             );
@@ -253,7 +279,8 @@ export function CapabilityPicker({
             ) : (
               <>
                 {matches.map((option) => {
-                  const reference = option.reference && selectedRef(option.reference);
+                  const reference = selectedForOption(option);
+                  const outdatedSelection = Boolean(reference && option.reference && !sameCapabilityReference(reference, option.reference));
                   const blocked = !reference && conflict(option);
                   const reason =
                     option.unavailableReason === "unsupported"
@@ -285,6 +312,22 @@ export function CapabilityPicker({
                           <span className="break-words text-2xs text-muted-foreground">{option.description}</span>
                           {option.personalParametersRequired && (
                             <span className="text-2xs text-warning">{t("agentCreate.parametersRequired")}</span>
+                          )}
+                          {outdatedSelection && option.reference && (
+                            <span className="flex items-center gap-2 text-2xs text-muted-foreground">
+                              <span>{reference?.version} → {option.reference.version}</span>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                onClick={(event) => {
+                                  event.preventDefault();
+                                  setSelection({ ...option.reference!, toolPolicies: reference?.toolPolicies }, true);
+                                }}
+                              >
+                                {t("environment.bindings.updateCapabilityLatest")}
+                              </Button>
+                            </span>
                           )}
                           {!option.reference && <span className="text-2xs text-warning">{t(reason)}</span>}
                           {blocked && <span className="text-2xs text-warning">{t("agentCreate.skillConflict")}</span>}

@@ -68,7 +68,7 @@ function setup() {
 async function goTeach(user: ReturnType<typeof userEvent.setup>) {
   const manualTab = screen.queryByRole("tab", { name: "表单自己创建" });
   if (manualTab) await user.click(manualTab);
-  await user.click(screen.getByRole("tab", { name: /教它做事/ }));
+  await user.click(screen.getByRole("tab", { name: /定义/ }));
 }
 async function fillTeach(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByLabelText("员工名称"));

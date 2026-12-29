@@ -5217,6 +5217,14 @@ paths:
                 environmentId:
                   type: string
                   minLength: 1
+                credentialMode:
+                  type: string
+                  enum:
+                    - workspace
+                    - obo
+                    - bot
+                employeeId:
+                  type: string
       responses:
         '200':
           description: Current tools declared by the remote server; no tools are executed
@@ -24494,6 +24502,12 @@ components:
           type: string
         assetId:
           type: string
+        credentialMode:
+          type: string
+          enum:
+            - workspace
+            - obo
+            - bot
     EmployeeConfiguration:
       type: object
       additionalProperties: false
@@ -24542,6 +24556,14 @@ components:
           type: array
           items:
             type: string
+        knowledgeBaseIds:
+          type: array
+          maxItems: 32
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 256
     EmployeeView:
       type: object
       additionalProperties: false
@@ -29311,6 +29333,14 @@ components:
         environmentId:
           type: string
           minLength: 1
+        credentialMode:
+          type: string
+          enum:
+            - workspace
+            - obo
+            - bot
+        employeeId:
+          type: string
     value-binding:
       type: object
       additionalProperties: false
@@ -30112,6 +30142,44 @@ components:
           type: integer
         openApiEnabled:
           type: boolean
+    AutopilotAgentTrigger:
+      type: object
+      required:
+        - id
+        - kind
+        - name
+        - enabled
+        - prompt
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum:
+            - schedule
+            - webhook
+        name:
+          type: string
+        enabled:
+          type: boolean
+        cronExpr:
+          type: string
+        timezone:
+          type: string
+        eventTopic:
+          type: string
+        prompt:
+          type: string
+        targetLabel:
+          type: string
+        lastSessionId:
+          type: string
+        lastFiredAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     AutopilotManagedAgent:
       type: object
       required:
@@ -30174,6 +30242,10 @@ components:
           $ref: '#/components/schemas/AutopilotMemoryPolicy'
         channels:
           $ref: '#/components/schemas/AutopilotChannelConfig'
+        triggers:
+          type: array
+          items:
+            $ref: '#/components/schemas/AutopilotAgentTrigger'
         sessionSpec:
           type: object
           additionalProperties: true
@@ -30661,6 +30733,11 @@ components:
           type: string
         scopeKey:
           type: string
+        triggerId:
+          type: string
+        eventPayload:
+          type: object
+          additionalProperties: true
         initialMessage:
           type: string
         idempotencyKey:
@@ -32932,6 +33009,12 @@ components:
           type: array
           items:
             type: string
+        allowedEmployeeIds:
+          type: array
+          items:
+            type: string
+        employeeAllowlistSet:
+          type: boolean
         configured:
           type: boolean
         revision:
@@ -33280,6 +33363,10 @@ components:
         secret:
           type: boolean
         allowedHosts:
+          type: array
+          items:
+            type: string
+        allowedEmployeeIds:
           type: array
           items:
             type: string

@@ -132,16 +132,11 @@ export function EmployeeHeader({
         {employee.kind !== "root" && <Button variant="ghost" onClick={() => setWorkOpen(true)}>{t("employee.platform.work.title")}</Button>}
         {editable && api.share && <Button variant="ghost" onClick={() => { share.reset(); setShareOpen(true); }}>{t("employee.platform.share.title")}</Button>}
         {editable && <Button variant="outline" onClick={() => setIdentityOpen(true)}>{t("employee.platform.header.basicInfo")}</Button>}
+        {employee.kind !== "root" && employee.lifecycle === "active" && <Button variant="outline" onClick={() => navigate(`/w/${encodeURIComponent(workspaceId)}/agents/managed/new?employeeId=${encodeURIComponent(employee.id)}`)}>{t("employee.platform.header.deployManaged")}</Button>}
         {canCopy && <Button variant="outline" onClick={() => setCopyOpen(true)}>{t("employee.platform.copy.action")}</Button>}
         <EmployeeManagementActions key={employee.id} employee={employee} scope={scope} api={api} />
-        <Button
-          onClick={onStart}
-          disabled={employee.lifecycle !== "active" || employee.status !== "ready"}
-          title={employee.lifecycle === "retired"
-            ? t("employee.employeeComponents.deactivatedCanBeRestoredInMoreExisting")
-            : employee.status !== "ready"
-              ? (employee.reasons.length > 0 ? employeeReadinessReasons(employee.reasons, t).join("；") : t("employee.platform.header.startCollabNotReady"))
-              : t("employee.platform.header.startCollabHint")}
+        <Button onClick={onStart} disabled={employee.lifecycle !== "active" || employee.status !== "ready"}
+          title={employee.lifecycle === "retired" ? t("employee.employeeComponents.deactivatedCanBeRestoredInMoreExisting") : employee.status !== "ready" ? (employee.reasons.length > 0 ? employeeReadinessReasons(employee.reasons, t).join("；") : t("employee.platform.header.startCollabNotReady")) : t("employee.platform.header.startCollabHint")}
         >{t("employee.employeeComponents.startCollaborating")}</Button>
       </>}
       meta={employee.sourceEmployeeId || employee.lifecycle === "retired" || employee.reasons.length > 0 ? <>

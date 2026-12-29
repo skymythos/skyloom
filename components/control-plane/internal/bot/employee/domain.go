@@ -61,12 +61,13 @@ type ExecutionReference struct {
 
 // Configuration 是员工当前可编辑的执行定义；修改只影响后续执行。
 type Configuration struct {
-	MCPToolPolicies map[string]map[string]string `json:"mcpToolPolicies,omitempty"`
-	Responsibility  string                       `json:"responsibility"`
-	Instructions    string                       `json:"instructions"`
-	Capabilities    []CapabilityRef              `json:"capabilities"`
-	DefaultModel    *ModelRef                    `json:"defaultModel,omitempty"`
-	Roles           []string                     `json:"roles,omitempty"`
+	MCPToolPolicies  map[string]map[string]string `json:"mcpToolPolicies,omitempty"`
+	Responsibility   string                       `json:"responsibility"`
+	Instructions     string                       `json:"instructions"`
+	Capabilities     []CapabilityRef              `json:"capabilities"`
+	DefaultModel     *ModelRef                    `json:"defaultModel,omitempty"`
+	Roles            []string                     `json:"roles,omitempty"`
+	KnowledgeBaseIDs []string                     `json:"knowledgeBaseIds,omitempty"`
 }
 
 type ModelRef struct {
@@ -110,11 +111,12 @@ type ExecutionScope struct {
 	AudienceID   string `json:"audienceId,omitempty"`
 }
 type CapabilityRef struct {
-	AssetID string `json:"assetId,omitempty"`
-	Kind    string `json:"kind"`
-	Name    string `json:"name"`
-	Version string `json:"version"`
-	Digest  string `json:"digest"`
+	AssetID        string `json:"assetId,omitempty"`
+	Kind           string `json:"kind"`
+	Name           string `json:"name"`
+	Version        string `json:"version"`
+	Digest         string `json:"digest"`
+	CredentialMode string `json:"credentialMode,omitempty"`
 }
 type TemplateDescriptor struct {
 	TemplateID        string

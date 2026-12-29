@@ -22,6 +22,8 @@ mcpDiscovery:
               version: {type: string, minLength: 1}
               workspaceId: {type: string, minLength: 1}
               environmentId: {type: string, minLength: 1}
+              credentialMode: {type: string, enum: [workspace, obo, bot]}
+              employeeId: {type: string}
     responses:
       '200':
         description: Current tools declared by the remote server; no tools are executed

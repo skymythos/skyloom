@@ -680,7 +680,7 @@ export interface SkillDraftFileView {
 }
 
 export interface SkillValidationView {
-  valid: boolean; version?: string;
+  valid: boolean; version?: string; requiredSecrets?: string[];
   errors: string[];
   warnings: string[];
   bundleSha256?: string;
@@ -715,7 +715,7 @@ export interface SkillDraftSummaryView {
 	workspaceId?: string;
 	revision: number;
 	updatedAt: string;
-  version?: string;
+  version?: string; requiredSecrets?: string[];
   unpublished?: boolean;
 	source: { type: "zip" | "platform" };
 }

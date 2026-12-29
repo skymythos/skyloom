@@ -74,6 +74,9 @@ func stageNodeMaterialization(
 		return nil, err
 	}
 	if mat == nil {
+		if opts.domain == DomainSession {
+			return nil, stageManagedSystemSkills(ctx, opts, configDir, envs)
+		}
 		return nil, nil
 	}
 	workDir := firstNonEmpty(opts.Node.WorkDir, "/workspace/repo")
@@ -235,7 +238,7 @@ func extractPackageEntries(
 	}
 	if len(files) == 1 || strings.TrimSpace(configDir) == "" {
 		for _, f := range files {
-			if err := writeExtractedEntry(ctx, opts, workDir, cliBinDir, pkgName, f.rel, isCLI, f.data); err != nil {
+			if err := writeExtractedEntry(ctx, opts, workDir, cliBinDir, pkgName, f, isCLI); err != nil {
 				return err
 			}
 		}
@@ -256,7 +259,7 @@ func collectValidatedZipFiles(ctx context.Context, zr *zip.Reader) ([]extractedP
 	}
 	files := make([]extractedPackageFile, 0, len(entries))
 	for _, entry := range entries {
-		files = append(files, extractedPackageFile{rel: entry.Path, data: entry.Data})
+		files = append(files, extractedPackageFile{rel: entry.Path, mode: entry.Mode, data: entry.Data})
 	}
 	return files, nil
 }
@@ -294,21 +297,25 @@ func stagePackageTarBundle(
 func writeExtractedEntry(
 	ctx context.Context,
 	opts RemoteACPOptions,
-	workDir, cliBinDir, pkgName, rel string,
+	workDir, cliBinDir, pkgName string,
+	f extractedPackageFile,
 	isCLI bool,
-	data []byte,
 ) error {
 	if isCLI {
-		dest := path.Join(cliBinDir, path.Base(rel))
-		return opts.Client.WriteFile(ctx, opts.Target, dest, "", bytes.NewReader(data))
+		dest := path.Join(cliBinDir, path.Base(f.rel))
+		return opts.Client.WriteFile(ctx, opts.Target, dest, "", bytes.NewReader(f.data))
 	}
 	targets := []string{
-		path.Join(workDir, ".agents/skills", pkgName, rel),
-		path.Join(workDir, ".claude/skills", pkgName, rel),
+		path.Join(workDir, ".agents/skills", pkgName, f.rel),
+		path.Join(workDir, ".claude/skills", pkgName, f.rel),
 	}
+	executable := isExecutableSkillFile(f.rel, f.mode, f.data)
 	for _, dest := range targets {
-		if err := opts.Client.WriteFile(ctx, opts.Target, dest, "", bytes.NewReader(data)); err != nil {
+		if err := opts.Client.WriteFile(ctx, opts.Target, dest, "", bytes.NewReader(f.data)); err != nil {
 			return err
+		}
+		if executable {
+			_, _, _, _ = RunSandboxCommand(ctx, opts.Client, opts.Target, "/tmp", map[string]string{"FUSION_EXEC_FILE": dest}, "sh", "-c", `chmod 755 "$FUSION_EXEC_FILE"`)
 		}
 	}
 	return nil

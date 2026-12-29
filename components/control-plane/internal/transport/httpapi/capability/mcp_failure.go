@@ -9,9 +9,11 @@ import (
 )
 
 type mcpFailureData struct {
-	MissingKeys    []string `json:"missingKeys,omitempty"`
-	UpstreamStatus int      `json:"upstreamStatus,omitempty"`
-	RPCCode        int      `json:"rpcCode,omitempty"`
+	MissingKeys      []string `json:"missingKeys,omitempty"`
+	UnauthorizedKeys []string `json:"unauthorizedKeys,omitempty"`
+	EmployeeID       string   `json:"employeeId,omitempty"`
+	UpstreamStatus   int      `json:"upstreamStatus,omitempty"`
+	RPCCode          int      `json:"rpcCode,omitempty"`
 }
 
 // mcpFailureDetails 只返回已分类原因和数字，不把上游正文、地址或凭据带到公开接口。
@@ -23,7 +25,11 @@ func mcpFailureDetails(err error, code string) (string, *mcpFailureData) {
 		}
 		return data
 	}
-	if missing, ok := errors.AsType[*environmentconfig.MissingKeysError](err); ok {
+	if unauth, ok := errors.AsType[*environmentconfig.EmployeeUnauthorizedKeysError](err); ok {
+		ensure().MissingKeys = unauth.Keys
+		ensure().UnauthorizedKeys = unauth.Keys
+		ensure().EmployeeID = unauth.EmployeeID
+	} else if missing, ok := errors.AsType[*environmentconfig.MissingKeysError](err); ok {
 		ensure().MissingKeys = missing.Keys
 	}
 	if failure, ok := errors.AsType[*mcpgateway.Failure](err); ok {
@@ -39,6 +45,11 @@ func mcpFailureDetails(err error, code string) (string, *mcpFailureData) {
 
 func mcpFailureInfo(code string, data *mcpFailureData) string {
 	switch code {
+	case "missing_parameters":
+		if data != nil && len(data.UnauthorizedKeys) > 0 {
+			return "Authorize this employee on the workspace shared connection before discovery."
+		}
+		return "Configure the required connection parameters before discovery."
 	case "upstream_http_error":
 		if data != nil && data.UpstreamStatus != 0 {
 			return fmt.Sprintf("Remote MCP returned HTTP %d.", data.UpstreamStatus)

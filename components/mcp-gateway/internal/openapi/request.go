@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	api "github.com/SkyMythos-ai/fusion-harness/contracts/mcpgateway/v1"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -47,6 +48,7 @@ func (e *Engine) CallAuthorized(ctx context.Context, client *http.Client, header
 	if err := injectHeaders(req, e.headers); err != nil {
 		return nil, err
 	}
+	api.StripCallerIdentityHeaders(req.Header)
 	if err := injectHeaders(req, headers); err != nil {
 		return nil, err
 	}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -38,7 +39,38 @@ func validateConfiguration(name string, configuration Configuration) error {
 	if mcpassetpolicy.ValidateBindings(configuration.MCPToolPolicies, selectedMCPs(configuration.Capabilities)) != nil {
 		return ErrInvalid
 	}
+	if err := validateKnowledgeBaseIDs(configuration.KnowledgeBaseIDs); err != nil {
+		return ErrInvalid
+	}
 	return validateCapabilities(configuration.Capabilities)
+}
+
+func validateKnowledgeBaseIDs(ids []string) error {
+	if len(ids) > 32 {
+		return ErrInvalid
+	}
+	seen := make(map[string]bool, len(ids))
+	for _, raw := range ids {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" || len(trimmed) > 256 || trimmed != raw || seen[trimmed] {
+			return ErrInvalid
+		}
+		seen[trimmed] = true
+	}
+	return nil
+}
+
+func savedKnowledgeBaseIDs(current *Configuration, next Configuration) []string {
+	if next.KnowledgeBaseIDs != nil {
+		if len(next.KnowledgeBaseIDs) == 0 {
+			return nil
+		}
+		return slices.Clone(next.KnowledgeBaseIDs)
+	}
+	if current == nil || len(current.KnowledgeBaseIDs) == 0 {
+		return nil
+	}
+	return slices.Clone(current.KnowledgeBaseIDs)
 }
 
 func selectedMCPs(refs []CapabilityRef) map[string]bool {
@@ -72,6 +104,11 @@ func validateCapabilities(refs []CapabilityRef) error {
 		if (ref.Kind != "skill" && ref.Kind != "mcp") || strings.TrimSpace(ref.Name) == "" || ref.Version == "" || ref.Digest == "" || seen[key] {
 			return ErrInvalid
 		}
+		if ref.CredentialMode != "" {
+			if ref.Kind != "mcp" || (ref.CredentialMode != "workspace" && ref.CredentialMode != "obo" && ref.CredentialMode != "bot") {
+				return ErrInvalid
+			}
+		}
 		seen[key] = true
 	}
 	return nil
@@ -104,6 +141,7 @@ func (s *Service) saveConfiguration(ctx context.Context, p iam.Principal, key st
 		}
 		configuration := request.Configuration
 		configuration.MCPToolPolicies = savedToolPolicies(value.Configuration, configuration)
+		configuration.KnowledgeBaseIDs = savedKnowledgeBaseIDs(value.Configuration, configuration)
 		if configuration.Capabilities == nil {
 			configuration.Capabilities = []CapabilityRef{}
 		}

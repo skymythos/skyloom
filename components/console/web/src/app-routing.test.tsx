@@ -196,7 +196,7 @@ it("restores the same Employee definition route and preserves its pinned version
 it("mounts the real Employee workspace through its production route", async () => {
   renderApp("/w/platform-engineering/my-ai?section=employees&employee=worker&tab=overview");
   expect(await screen.findByRole("heading", { name: /还原验收员工/ })).toBeTruthy();
-  expect(await screen.findByRole("tab", { name: /教它做事/ })).toBeTruthy();
+  expect(await screen.findByRole("tab", { name: /定义/ })).toBeTruthy();
   expect(colleagueApi.get).toHaveBeenCalledWith({ ownerId: "admin", workspaceId: "platform-engineering", employeeId: "worker" }, expect.any(AbortSignal));
 });
 

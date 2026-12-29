@@ -66,6 +66,22 @@ func (s *MemoryStore) ListAgents(ctx context.Context, workspaceID string) ([]Man
 	return out, nil
 }
 
+func (s *MemoryStore) ListAllAgents(ctx context.Context) ([]ManagedAgent, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]ManagedAgent, 0, len(s.agents))
+	for _, entry := range s.agents {
+		if entry.deletedAt == nil {
+			out = append(out, cloneManagedAgent(entry.agent))
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
 func (s *MemoryStore) GetAgent(ctx context.Context, workspaceID, agentID string) (ManagedAgent, error) {
 	if err := ctx.Err(); err != nil {
 		return ManagedAgent{}, err

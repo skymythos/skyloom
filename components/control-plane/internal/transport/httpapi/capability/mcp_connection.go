@@ -17,11 +17,13 @@ import (
 )
 
 type mcpConnectionRequest struct {
-	AssetID       string `json:"assetId"`
-	Version       string `json:"version"`
-	WorkspaceID   string `json:"workspaceId"`
-	EnvironmentID string `json:"environmentId"`
-	ReturnTo      string `json:"returnTo,omitempty"`
+	AssetID        string `json:"assetId"`
+	Version        string `json:"version"`
+	WorkspaceID    string `json:"workspaceId"`
+	EnvironmentID  string `json:"environmentId"`
+	CredentialMode string `json:"credentialMode,omitempty"`
+	EmployeeID     string `json:"employeeId,omitempty"`
+	ReturnTo       string `json:"returnTo,omitempty"`
 }
 
 func (h *Handler) gatewayClient() *mcpgateway.Client {
@@ -46,7 +48,7 @@ func (h *Handler) resolveMCPBinding(ctx context.Context, p iam.Principal, q mcpC
 	if err := validateMCPRemoteRelease(asset, q); err != nil {
 		return api.BindingRequest{}, err
 	}
-	snapshot, err := h.resolvePersonalMCPConfiguration(ctx, p, environmentconfig.ResolveRequest{ArtifactKind: environmentconfig.ArtifactMCP, ArtifactID: q.AssetID, ArtifactVersion: q.Version, WorkspaceID: q.WorkspaceID, TemplateVersion: q.Version, EnvironmentID: q.EnvironmentID, UseID: "mcp-management:" + uuid.NewString()})
+	snapshot, err := h.resolveMCPDiscoveryConfiguration(ctx, p, q.CredentialMode, q.EmployeeID, environmentconfig.ResolveRequest{ArtifactKind: environmentconfig.ArtifactMCP, ArtifactID: q.AssetID, ArtifactVersion: q.Version, WorkspaceID: q.WorkspaceID, TemplateVersion: q.Version, EnvironmentID: q.EnvironmentID, UseID: "mcp-management:" + uuid.NewString()})
 	if err != nil {
 		return api.BindingRequest{}, err
 	}
@@ -201,7 +203,16 @@ func (h *Handler) mcpConnectionFailure(w http.ResponseWriter, r *http.Request, e
 }
 
 func validMCPBindingRequest(p iam.Principal, q mcpConnectionRequest) bool {
-	return strings.TrimSpace(q.AssetID) != "" && q.Version != "" && q.EnvironmentID != "" && q.WorkspaceID != "" && p.CanAccessWorkspace(q.WorkspaceID)
+	return strings.TrimSpace(q.AssetID) != "" && q.Version != "" && q.EnvironmentID != "" && q.WorkspaceID != "" && validMCPCredentialMode(q.CredentialMode) && p.CanAccessWorkspace(q.WorkspaceID)
+}
+
+func validMCPCredentialMode(mode string) bool {
+	switch mode {
+	case "", "workspace", "obo", "bot":
+		return true
+	default:
+		return false
+	}
 }
 
 // mcpPublicBaseURL 每次生成授权地址时读取平台配置，读取失败不能回退到启动值。

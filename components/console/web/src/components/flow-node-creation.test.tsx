@@ -73,16 +73,14 @@ it.each(["zh-CN", "en"] as const)("%s 添加节点统一入口区分直接创建
   expect(screen.getByRole("menuitem", { name: english ? /Reference an existing Task Node/ : /引用已有 Task Node/ })).toBeTruthy();
 });
 
-it("直接创建默认进入直配配置，也可切换到雇佣员工模式从 Employee 选择 Agent", async () => {
+it("直接创建节点纯引用数字员工，无内嵌 Prompt 表单，可直接从 Employee 选择 Agent", async () => {
   mount(); const user = userEvent.setup();
   await screen.findByText("Latest release instructions.");
   await user.click(screen.getByRole("button", { name: "添加节点" }));
   await user.click(screen.getByRole("menuitem", { name: /直接创建/ }));
   const inspector = screen.getByRole("complementary");
   expect(within(inspector).queryByRole("radio", { name: "内嵌 Agent" })).toBeNull();
-  expect(within(inspector).getByRole("tab", { name: "直接配置" }).getAttribute("aria-selected")).toBe("true");
-  expect(within(inspector).getByRole("textbox", { name: "Prompt" })).toBeTruthy();
-  await user.click(within(inspector).getByRole("tab", { name: "雇佣员工" }));
+  expect(within(inspector).queryByRole("tab", { name: "直接配置" })).toBeNull();
   expect(within(inspector).queryByRole("textbox", { name: "Prompt" })).toBeNull();
   expect(within(inspector).getByRole("button", { name: "新建 Agent" })).toBeTruthy();
   await user.click(within(inspector).getByRole("button",{name:"选择 Agent"}));

@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"time"
 
+	api "github.com/SkyMythos-ai/fusion-harness/contracts/mcpgateway/v1"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/mcp/mcpendpoint"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/platform/safehttp"
 )
@@ -83,6 +84,7 @@ type headerTransport struct {
 func (t headerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	copy := r.Clone(r.Context())
 	copy.Header = r.Header.Clone()
+	api.StripCallerIdentityHeaders(copy.Header)
 	for key, value := range t.headers {
 		copy.Header.Set(key, value)
 	}

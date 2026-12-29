@@ -7,6 +7,7 @@ import (
 
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/execution/managed"
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/execution/artifactruntime"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/harness/agentruntime"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/sandbox/workspacesync"
 )
@@ -69,6 +70,9 @@ func (s *Service) prepareSessionLaunch(ctx context.Context, workspaceID string, 
 		isMultiUser: input.IsMultiUser,
 		audienceID:  input.AudienceID,
 	})
+	if strings.TrimSpace(ver.Snapshot.EmployeeRefID) != "" {
+		ctx = artifactruntime.WithEmployeeID(ctx, ver.Snapshot.EmployeeRefID)
+	}
 	if err := s.materializeBoundSession(ctx, &spec, ver, actorID, sessionID, input); err != nil {
 		return ManagedAgentVersion{}, "", managed.RunSpec{}, err
 	}

@@ -7,9 +7,6 @@ import (
 	"time"
 
 	"github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/agentruntime"
-	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
-	"github.com/SkyMythos-ai/fusion-harness/libraries/harness/sessiontools"
-	"github.com/SkyMythos-ai/fusion-harness/libraries/harness/systemskills"
 )
 
 const (
@@ -34,20 +31,6 @@ func platformOperationToolDefinitions() []agentruntime.RuntimeToolDefinition {
 	return definitions
 }
 
-func larkPlatformDocsToolDefinition() agentruntime.RuntimeToolDefinition {
-	return agentruntime.RuntimeToolDefinition{
-		Name:           "system_skill_read",
-		Version:        "v1",
-		Kind:           agentruntime.RuntimeToolQuery,
-		Scope:          agentruntime.RuntimeToolScopeIdentity,
-		Description:    sessiontools.SkillReadDescription,
-		InputSchema:    json.RawMessage(sessiontools.SkillReadInputSchema),
-		OutputSchema:   json.RawMessage(sessiontools.SkillReadOutputSchema),
-		Timeout:        5 * time.Second,
-		MaxOutputBytes: 128 << 10,
-	}
-}
-
 // platformAssistantToolSession 保存一轮操作发现状态，身份与消息键均由可信入口绑定。
 type platformAssistantToolSession struct {
 	assistant                      *larkPlatformAssistant
@@ -70,8 +53,7 @@ func (a *larkPlatformAssistant) tools(userID, workspaceID, requestID string, aut
 	if len(authority) == 1 {
 		session.authority = authority[0]
 	}
-	definitions := append(platformOperationToolDefinitions(), larkPlatformDocsToolDefinition())
-	return agentruntime.NewRuntimeTools(definitions, session)
+	return agentruntime.NewRuntimeTools(platformOperationToolDefinitions(), session)
 }
 func (s *platformAssistantToolSession) ExecuteRuntimeTool(ctx context.Context, call agentruntime.RuntimeToolCall) (json.RawMessage, error) {
 	if err := ctx.Err(); err != nil {
@@ -82,13 +64,6 @@ func (s *platformAssistantToolSession) ExecuteRuntimeTool(ctx context.Context, c
 	}
 	if _, err := s.assistant.authorize(ctx, s.userID, s.workspaceID); err != nil {
 		return nil, err
-	}
-	if call.Name == sessiontools.SkillReadToolName {
-		result, err := readLarkPlatformDocsSkill(call.Arguments)
-		if err != nil {
-			return nil, err
-		}
-		return json.Marshal(map[string]json.RawMessage{"result": result})
 	}
 	var input platformOperationInput
 	if json.Unmarshal(call.Arguments, &input) != nil {
@@ -185,36 +160,4 @@ func (s *platformAssistantToolSession) captureReceipt(input platformOperationInp
 		return nil
 	}
 	return s.authority.capture(input.OperationID, input.Query, input.Body, result)
-}
-
-func readLarkPlatformDocsSkill(raw json.RawMessage) (json.RawMessage, error) {
-	var input sessiontools.SkillRead
-	if json.Unmarshal(raw, &input) != nil || input.SkillID != systemskills.PlatformDocsSkillID || input.Offset < 0 {
-		return nil, ErrPlatformAssistantInvalid
-	}
-	meta := systemskills.PlatformDocsMeta()
-	source := api.InstructionSource{
-		Kind:    "system_skill",
-		ID:      systemskills.PlatformDocsSkillID,
-		Name:    meta.Name,
-		Version: meta.Version,
-		Digest:  meta.Digest,
-		Enabled: true,
-	}
-	if input.Path == "" {
-		for _, docPath := range systemskills.PlatformDocsPaths() {
-			source.Files = append(source.Files, api.InstructionFile{Path: docPath})
-		}
-	} else {
-		file, ok := systemskills.PlatformDocsFile(input.Path)
-		if !ok {
-			return nil, ErrPlatformAssistantInvalid
-		}
-		source.Files = []api.InstructionFile{{Path: file.Path, Content: file.Content, Executable: file.Executable}}
-	}
-	result, err := sessiontools.ReadFrozenSkillSource(source, input)
-	if err != nil {
-		return nil, ErrPlatformAssistantInvalid
-	}
-	return result, nil
 }

@@ -80,7 +80,7 @@ func (h *Handler) mcpDiscover(w http.ResponseWriter, r *http.Request) {
 	if h.discoverOpenAPITools(w, r, asset, q) {
 		return
 	}
-	snapshot, err := h.resolvePersonalMCPConfiguration(r.Context(), principal, environmentconfig.ResolveRequest{ArtifactKind: environmentconfig.ArtifactMCP, ArtifactID: q.AssetID, ArtifactVersion: q.Version, WorkspaceID: q.WorkspaceID, TemplateVersion: q.Version, EnvironmentID: q.EnvironmentID, UseID: "mcp-discovery:" + uuid.NewString()})
+	snapshot, err := h.resolveMCPDiscoveryConfiguration(r.Context(), principal, q.CredentialMode, q.EmployeeID, environmentconfig.ResolveRequest{ArtifactKind: environmentconfig.ArtifactMCP, ArtifactID: q.AssetID, ArtifactVersion: q.Version, WorkspaceID: q.WorkspaceID, TemplateVersion: q.Version, EnvironmentID: q.EnvironmentID, UseID: "mcp-discovery:" + uuid.NewString()})
 	if err != nil {
 		h.mcpConnectionFailure(w, r, err)
 		return

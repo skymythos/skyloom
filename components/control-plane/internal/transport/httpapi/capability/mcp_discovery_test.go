@@ -149,3 +149,61 @@ func TestMCPDiscoveryAllowsPublicReleaseInAnotherAuthorizedWorkspace(t *testing.
 		t.Fatalf("public release was not resolved in reader workspace: %#v", configuration.requests)
 	}
 }
+
+type splitModeMCPConfiguration struct {
+	personalCalls  int
+	workspaceCalls int
+	personalErr    error
+	workspaceErr   error
+}
+
+func (s *splitModeMCPConfiguration) ResolvePersonalForUse(_ context.Context, _ iam.Principal, _ environmentconfig.ResolveRequest) (environmentconfig.UseSnapshot, error) {
+	s.personalCalls++
+	return environmentconfig.UseSnapshot{}, s.personalErr
+}
+
+func (s *splitModeMCPConfiguration) ResolveForUse(_ context.Context, _ iam.Principal, _ environmentconfig.ResolveRequest) (environmentconfig.UseSnapshot, error) {
+	s.workspaceCalls++
+	return environmentconfig.UseSnapshot{}, s.workspaceErr
+}
+
+func TestMCPDiscoveryWorkspaceCredentialModeUsesWorkspaceEnvironmentResolver(t *testing.T) {
+	owner := iam.Principal{SubjectID: "owner", WorkspaceIDs: []string{"workspace-a"}}
+	marketplace, _ := assetlibrary.New(assetlibrarytest.NewMemoryRepository())
+	created, err := marketplace.Create(t.Context(), owner, assetlibrary.CreateRequest{
+		WorkspaceID: "workspace-a",
+		Kind:        assetlibrary.KindMCP,
+		Name:        "shared-billing-mcp",
+		DisplayName: "Shared Billing MCP",
+		Content:     []byte(`{"mcpServers":{"shared-billing-mcp":{"url":"https://mcp.example.test/mcp","headers":{"Authorization":"Bearer {{artifact.ERP_TOKEN}}"}}}}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	published, err := marketplace.Publish(t.Context(), owner, assetlibrary.PublishRequest{
+		AssetID: created.ID, Scope: assetlibrary.ScopeWorkspace, Version: "1.0.0", Notes: "Initial release", ExpectedRevision: created.Revision,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := &splitModeMCPConfiguration{
+		personalErr:  environmentconfig.ErrMissingKeys,
+		workspaceErr: environmentconfig.ErrUnavailable,
+	}
+	handler := New(Config{Marketplace: marketplace, MCPConfiguration: config})
+
+	wsBody := `{"assetId":"` + published.ID + `","workspaceId":"workspace-a","version":"1.0.0","environmentId":"env-shared","credentialMode":"workspace"}`
+	assertCapabilityEnvelope(t, serveCapability(handler, http.MethodPost, mcpDiscoveryPath, wsBody, owner, "req-ws"), http.StatusServiceUnavailable, "marketplace.mcp.unavailable")
+	if config.workspaceCalls != 1 || config.personalCalls != 0 {
+		t.Fatalf("expected workspace credential mode to bypass personal resolver, got workspace=%d personal=%d", config.workspaceCalls, config.personalCalls)
+	}
+
+	oboBody := `{"assetId":"` + published.ID + `","workspaceId":"workspace-a","version":"1.0.0","environmentId":"default","credentialMode":"obo"}`
+	assertCapabilityEnvelope(t, serveCapability(handler, http.MethodPost, mcpDiscoveryPath, oboBody, owner, "req-obo"), http.StatusUnprocessableEntity, "marketplace.mcp.missing_parameters")
+	if config.personalCalls != 1 {
+		t.Fatalf("expected obo credential mode to use personal resolver, got personal=%d", config.personalCalls)
+	}
+
+	badBody := `{"assetId":"` + published.ID + `","workspaceId":"workspace-a","version":"1.0.0","environmentId":"env-shared","credentialMode":"unknown"}`
+	assertCapabilityEnvelope(t, serveCapability(handler, http.MethodPost, mcpDiscoveryPath, badBody, owner, "req-bad"), http.StatusBadRequest, "http.invalid_request")
+}

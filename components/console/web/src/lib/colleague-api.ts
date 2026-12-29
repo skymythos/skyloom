@@ -62,7 +62,26 @@ function mapWorkRecord(raw: unknown, t: Translator): EmployeeWorkRecord {
 function mapConfiguration(raw: unknown): EmployeeConfiguration {
  const value = object(raw);
  const model = value.defaultModel ? object(value.defaultModel) : undefined;
- return { mcpToolPolicies: readToolPolicies(value.mcpToolPolicies), responsibility: text(value.responsibility), instructions: text(value.instructions), capabilities: list(value.capabilities).map(raw => { const item = object(raw); return { kind: text(item.kind), name: text(item.name), version: text(item.version), digest: text(item.digest), assetId: text(item.assetId) || undefined }; }), defaultModel: model ? { gatewayId: text(model.gatewayId), model: text(model.model) } : undefined, roles: strings(value.roles) };
+ return {
+  mcpToolPolicies: readToolPolicies(value.mcpToolPolicies),
+  responsibility: text(value.responsibility),
+  instructions: text(value.instructions),
+  capabilities: list(value.capabilities).map(raw => {
+   const item = object(raw);
+   const mode = text(item.credentialMode);
+   return {
+    kind: text(item.kind),
+    name: text(item.name),
+    version: text(item.version),
+    digest: text(item.digest),
+    assetId: text(item.assetId) || undefined,
+    ...(mode === "workspace" || mode === "obo" || mode === "bot" ? { credentialMode: mode } : {}),
+   };
+  }),
+  defaultModel: model ? { gatewayId: text(model.gatewayId), model: text(model.model) } : undefined,
+  roles: strings(value.roles),
+  ...(Array.isArray(value.knowledgeBaseIds) ? { knowledgeBaseIds: strings(value.knowledgeBaseIds) } : {}),
+ };
 }
 
 export function mapEmployee(value: unknown, t: Translator = fallbackTranslator): Employee {

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	api "github.com/SkyMythos-ai/fusion-harness/contracts/mcpgateway/v1"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -149,7 +150,7 @@ func compileParameter(p map[string]any) (parameter, error) {
 	if defaults[param.location] == "" {
 		return param, fmt.Errorf("unsupported parameter location %q", param.location)
 	}
-	if param.location == "header" && forbiddenHeader(param.name) {
+	if param.location == "header" && (forbiddenHeader(param.name) || api.IsReservedCallerIdentityHeader(param.name)) {
 		return param, fmt.Errorf("reserved header parameter %q", param.name)
 	}
 	if param.style == "" {

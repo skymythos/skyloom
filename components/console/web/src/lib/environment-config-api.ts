@@ -241,6 +241,8 @@ export interface EnvironmentVariable {
   binding: EnvironmentVariableBinding;
   secret: boolean;
   allowedHosts?: string[];
+  allowedEmployeeIds?: string[];
+  employeeAllowlistSet?: boolean;
   configured: boolean;
   revision: number;
   updatedAt?: string;
@@ -269,10 +271,28 @@ export function saveEnvironmentVariable(input: {
   binding: Extract<EnvironmentVariableBinding, { kind: "literal" }>;
   secret: boolean;
   allowedHosts?: string[];
+  allowedEmployeeIds?: string[];
   expectedRevision: number;
 }) {
   return request<EnvironmentVariable>("/variables/save", { method: "POST", body: JSON.stringify(input) });
 }
 export function deleteEnvironmentVariable(input: { environmentId: string; key: string; expectedRevision: number }) {
   return request<{ key: string }>("/variables/delete", { method: "POST", body: JSON.stringify(input) });
+}
+export async function ensureWorkspaceDefaultEnvironment(
+  workspaceId: string,
+  defaults?: { name?: string; description?: string },
+): Promise<LogicalEnvironment> {
+  const envs = await listLogicalEnvironments(workspaceId);
+  const found = envs.find((item) => item.workspaceId === workspaceId && !item.ownerUserId);
+  if (found) return found;
+  return saveLogicalEnvironment({
+    environment: {
+      workspaceId,
+      scope: "workspace",
+      name: defaults?.name ?? "default",
+      description: defaults?.description ?? "",
+    },
+    expectedRevision: 0,
+  });
 }

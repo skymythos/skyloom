@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"unicode/utf8"
 
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
-	"github.com/SkyMythos-ai/fusion-harness/libraries/harness/systemskills"
 )
 
 const (
@@ -40,14 +40,8 @@ func ReadFrozenSkillSource(source api.InstructionSource, input SkillRead) (json.
 	if input.Offset < 0 {
 		return nil, ErrInvalid
 	}
-	if len(source.Files) == 0 && source.Kind == "system_skill" && source.ID == systemskills.PlatformDocsSkillID {
-		hydrated, err := hydrateEmbeddedPlatformDocs(source, input.Path)
-		if err != nil {
-			return nil, err
-		}
-		source = hydrated
-	}
-	if input.Path == "" {
+	relPath := normalizeSkillFilePath(source.Name, input.Path)
+	if relPath == "" {
 		paths := make([]string, 0, len(source.Files))
 		for _, file := range source.Files {
 			paths = append(paths, file.Path)
@@ -55,7 +49,7 @@ func ReadFrozenSkillSource(source api.InstructionSource, input SkillRead) (json.
 		return json.Marshal(map[string]any{"files": paths, "version": source.Version, "digest": source.Digest})
 	}
 	for _, file := range source.Files {
-		if file.Path != input.Path {
+		if file.Path != relPath {
 			continue
 		}
 		if !utf8.Valid(file.Content) {
@@ -71,36 +65,18 @@ func ReadFrozenSkillSource(source api.InstructionSource, input SkillRead) (json.
 	return nil, ErrNotFound
 }
 
-func hydrateEmbeddedPlatformDocs(source api.InstructionSource, relPath string) (api.InstructionSource, error) {
-	meta := systemskills.PlatformDocsMeta()
-	hydrated := api.InstructionSource{
-		Kind:    source.Kind,
-		ID:      source.ID,
-		Name:    source.Name,
-		Version: source.Version,
-		Digest:  source.Digest,
-		Enabled: source.Enabled,
+func normalizeSkillFilePath(skillName, rawPath string) string {
+	trimmed := strings.TrimSpace(rawPath)
+	if trimmed == "" || strings.Contains(trimmed, "..") || strings.HasPrefix(trimmed, "/") || strings.Contains(trimmed, "\\") {
+		return trimmed
 	}
-	if hydrated.Version == "" {
-		hydrated.Version = meta.Version
-	}
-	if hydrated.Digest == "" {
-		hydrated.Digest = meta.Digest
-	}
-	if relPath == "" {
-		for _, docPath := range systemskills.PlatformDocsPaths() {
-			hydrated.Files = append(hydrated.Files, api.InstructionFile{Path: docPath})
+	trimmed = strings.TrimPrefix(trimmed, "./")
+	if name := strings.TrimSpace(skillName); name != "" {
+		for _, prefix := range []string{".agents/skills/" + name + "/", ".claude/skills/" + name + "/"} {
+			if rest, ok := strings.CutPrefix(trimmed, prefix); ok && rest != "" {
+				return rest
+			}
 		}
-		return hydrated, nil
 	}
-	file, ok := systemskills.PlatformDocsFile(relPath)
-	if !ok {
-		return api.InstructionSource{}, ErrNotFound
-	}
-	hydrated.Files = []api.InstructionFile{{
-		Path:       file.Path,
-		Content:    file.Content,
-		Executable: file.Executable,
-	}}
-	return hydrated, nil
+	return trimmed
 }

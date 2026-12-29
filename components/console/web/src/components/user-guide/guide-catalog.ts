@@ -1,5 +1,19 @@
 import type { GuideStep } from "../ui/guide";
 import type { MessageKey, Translator } from "../../lib/i18n";
+import type { VisualStageKind } from "./guide-visual-stages";
+
+export {
+  FIRST_VISIT_AUTO_GUIDE_ROUTES,
+  PLATFORM_TOUR_BLUEPRINTS,
+  getSectionGuideSpec,
+  getVisualStageConfig,
+  type SectionGuideId,
+  type SectionGuideSpec,
+  type VisualStageConfig,
+  type VisualStageFrameSpec,
+  type VisualStageIconKind,
+  type VisualStageKind,
+} from "./guide-visual-stages";
 
 export type GuideRouteKey =
   | "skybot-chat"
@@ -9,6 +23,8 @@ export type GuideRouteKey =
   | "employees-skybot"
   | "employees-detail"
   | "employees-market"
+  | "managed-agents-list"
+  | "managed-agents-detail"
   | "automations-list"
   | "automations-editor"
   | "automations-runs"
@@ -21,13 +37,6 @@ export type GuideRouteKey =
   | "workspace-settings"
   | "platform-settings"
   | "account-settings";
-
-export type SectionGuideId =
-  | "chat-modes"
-  | "flow-task"
-  | "flow-place"
-  | "flow-trigger"
-  | "flow-policy";
 
 export type AnimationScene =
   | "platform-overview"
@@ -57,21 +66,17 @@ export interface GuideStepBlueprint {
   descKey: MessageKey;
   scene: AnimationScene;
   initialFrame: number;
+  visualStage?: VisualStageKind;
+  contrastTagKey?: MessageKey;
+  jumpLabelKey?: MessageKey;
+  jumpPath?: string;
+  compactPopup?: boolean;
   /** 仅当页面存在匹配该选择器的可见节点时展示此步骤。 */
   whenSelector?: string;
   /** 当页面存在匹配该选择器的可见节点时跳过此步骤。 */
   unlessSelector?: string;
   /** 贴合当前页真实控件/快捷键的实操标签。 */
   cues?: readonly MessageKey[];
-}
-
-export interface SectionGuideSpec {
-  id: SectionGuideId;
-  title: string;
-  summary: string;
-  scene: AnimationScene;
-  initialFrame: number;
-  steps: GuideStepBlueprint[];
 }
 
 function splitPathAndSearch(pathname: string, search = ""): { clean: string; params: URLSearchParams } {
@@ -97,6 +102,12 @@ export function resolveRouteGuideKey(pathname: string, search = ""): GuideRouteK
   if (clean.startsWith("/account/") || clean === "/account") return "account-settings";
   if (matchesPrefix(clean, "/inbox")) return "inbox-hub";
 
+  if (/^\/agents\/managed(?:-agents)?\/(?!new(?:\/|$))[^/]+/.test(clean)) {
+    return "managed-agents-detail";
+  }
+  if (matchesPrefix(clean, "/agents/managed") || matchesPrefix(clean, "/agents/managed-agents") || matchesPrefix(clean, "/agents/sessions")) {
+    return "managed-agents-list";
+  }
   if (/^\/agents\/flows\/[^/]+\/run(?:\/|$)/.test(clean) || matchesPrefix(clean, "/agents/runs")) {
     return "automations-runs";
   }
@@ -301,73 +312,6 @@ export function getSceneFrames(scene: AnimationScene, t: Translator): [SceneFram
   })) as [SceneFrameSpec, SceneFrameSpec, SceneFrameSpec];
 }
 
-export const PLATFORM_TOUR_BLUEPRINTS: readonly GuideStepBlueprint[] = [
-  {
-    selector: "",
-    mode: "dialog",
-    placement: "center",
-    titleKey: "userGuide.platform.step1.title",
-    descKey: "userGuide.platform.step1.desc",
-    scene: "platform-overview",
-    initialFrame: 0,
-  },
-  {
-    selector: '[data-slot="primary-navigation"] a[href*="/chat"], [data-slot="primary-navigation"] a',
-    mode: "popup",
-    placement: "bottom",
-    highlightPadding: 6,
-    titleKey: "userGuide.platform.step2.title",
-    descKey: "userGuide.platform.step2.desc",
-    scene: "chat",
-    initialFrame: 0,
-    cues: ["userGuide.cue.chatSlash", "userGuide.cue.chatMention", "userGuide.cue.chatProjects"],
-  },
-  {
-    selector: '[data-slot="primary-navigation"] a[href*="/my-ai"], [data-slot="primary-navigation"] a',
-    mode: "popup",
-    placement: "bottom",
-    highlightPadding: 6,
-    titleKey: "userGuide.platform.step3.title",
-    descKey: "userGuide.platform.step3.desc",
-    scene: "employees",
-    initialFrame: 0,
-    cues: ["userGuide.cue.skybotRoot", "userGuide.cue.employeesHired", "userGuide.cue.employeesMarket"],
-  },
-  {
-    selector: '[data-slot="primary-navigation"] a[href*="/agents"], [data-slot="primary-navigation"] a',
-    mode: "popup",
-    placement: "bottom",
-    highlightPadding: 6,
-    titleKey: "userGuide.platform.step4.title",
-    descKey: "userGuide.platform.step4.desc",
-    scene: "flow-editor",
-    initialFrame: 1,
-    cues: ["userGuide.cue.flowModes", "userGuide.cue.flowTriggers", "userGuide.cue.flowSavePublish"],
-  },
-  {
-    selector: '[data-slot="primary-navigation"] a[href*="/knowledge"], [data-slot="primary-navigation"] a[href*="/marketplace"]',
-    mode: "popup",
-    placement: "bottom",
-    highlightPadding: 6,
-    titleKey: "userGuide.platform.step5.title",
-    descKey: "userGuide.platform.step5.desc",
-    scene: "knowledge",
-    initialFrame: 0,
-    cues: ["userGuide.cue.knowledgeSearch", "userGuide.cue.marketplaceCatalog"],
-  },
-  {
-    selector: '[data-slot="shell-account-trigger"], [data-tour="sandbox"], [data-guide-toggle="page"]',
-    mode: "popup",
-    placement: "right-bottom",
-    highlightPadding: 6,
-    titleKey: "userGuide.platform.step6.title",
-    descKey: "userGuide.platform.step6.desc",
-    scene: "sandbox",
-    initialFrame: 0,
-    cues: ["userGuide.cue.shellQuickAccess", "userGuide.cue.pageGuideBtn"],
-  },
-];
-
 const ROUTE_BLUEPRINTS: Record<GuideRouteKey, readonly GuideStepBlueprint[]> = {
   "skybot-chat": [
     {
@@ -406,6 +350,19 @@ const ROUTE_BLUEPRINTS: Record<GuideRouteKey, readonly GuideStepBlueprint[]> = {
   ],
   "skybot-schedules": [
     {
+      selector: "",
+      mode: "dialog",
+      placement: "center",
+      titleKey: "userGuide.page.schedules.visual.title",
+      descKey: "userGuide.page.schedules.visual.desc",
+      scene: "schedules",
+      initialFrame: 0,
+      visualStage: "personalSched",
+      contrastTagKey: "userGuide.page.schedules.visual.tag",
+      jumpLabelKey: "userGuide.page.schedules.visual.jump",
+      jumpPath: "agents/managed",
+    },
+    {
       selector: '[data-slot="page-actions"], [data-slot="page-header"]',
       mode: "popup",
       placement: "bottom-right",
@@ -414,16 +371,7 @@ const ROUTE_BLUEPRINTS: Record<GuideRouteKey, readonly GuideStepBlueprint[]> = {
       descKey: "userGuide.page.schedules.s1.desc",
       scene: "schedules",
       initialFrame: 0,
-    },
-    {
-      selector: '[data-slot="page-toolbar"], main [role="tablist"], [data-slot="page-header"]',
-      mode: "popup",
-      placement: "bottom-left",
-      highlightPadding: 6,
-      titleKey: "userGuide.page.schedules.s2.title",
-      descKey: "userGuide.page.schedules.s2.desc",
-      scene: "schedules",
-      initialFrame: 1,
+      compactPopup: true,
     },
     {
       selector: '[data-slot="skybot-schedule-detail"], [data-slot="page-frame"], main',
@@ -434,6 +382,7 @@ const ROUTE_BLUEPRINTS: Record<GuideRouteKey, readonly GuideStepBlueprint[]> = {
       descKey: "userGuide.page.schedules.s3.desc",
       scene: "schedules",
       initialFrame: 2,
+      compactPopup: true,
     },
   ],
   "inbox-hub": [
@@ -461,17 +410,18 @@ const ROUTE_BLUEPRINTS: Record<GuideRouteKey, readonly GuideStepBlueprint[]> = {
   ],
   "tasks-hub": [
     {
-      selector: '[data-slot="page-toolbar"], [data-slot="page-header"]',
-      mode: "popup",
-      placement: "bottom-left",
-      highlightPadding: 6,
-      titleKey: "userGuide.page.tasks.s1.title",
-      descKey: "userGuide.page.tasks.s1.desc",
+      selector: "",
+      mode: "dialog",
+      placement: "center",
+      titleKey: "userGuide.page.tasks.visual.title",
+      descKey: "userGuide.page.tasks.visual.desc",
       scene: "tasks-obs",
       initialFrame: 0,
+      visualStage: "multiStepTasks",
+      contrastTagKey: "userGuide.page.tasks.visual.tag",
     },
     {
-      selector: '[data-slot="table-container"] thead, [data-slot="page-state"]',
+      selector: '[data-slot="table-container"] thead, [data-slot="page-state"], [data-slot="page-toolbar"]',
       mode: "popup",
       placement: "bottom-left",
       highlightPadding: 6,
@@ -479,6 +429,7 @@ const ROUTE_BLUEPRINTS: Record<GuideRouteKey, readonly GuideStepBlueprint[]> = {
       descKey: "userGuide.page.tasks.s2.desc",
       scene: "tasks-obs",
       initialFrame: 1,
+      compactPopup: true,
     },
     {
       selector: '[data-slot="page-actions"], [data-slot="page-header"]',
@@ -489,6 +440,7 @@ const ROUTE_BLUEPRINTS: Record<GuideRouteKey, readonly GuideStepBlueprint[]> = {
       descKey: "userGuide.page.tasks.s3.desc",
       scene: "tasks-obs",
       initialFrame: 2,
+      compactPopup: true,
       cues: ["userGuide.cue.tasksNewShortcut"],
     },
   ],
@@ -529,15 +481,15 @@ const ROUTE_BLUEPRINTS: Record<GuideRouteKey, readonly GuideStepBlueprint[]> = {
   ],
   "employees-detail": [
     {
-      selector: '[data-slot="my-ai-content"] header, [data-slot="page-header"]',
-      mode: "popup",
-      placement: "bottom-left",
-      highlightPadding: 6,
-      titleKey: "userGuide.page.employeeDetail.s1.title",
-      descKey: "userGuide.page.employeeDetail.s1.desc",
+      selector: "",
+      mode: "dialog",
+      placement: "center",
+      titleKey: "userGuide.page.employeeDetail.visual.title",
+      descKey: "userGuide.page.employeeDetail.visual.desc",
       scene: "employees",
       initialFrame: 1,
-      cues: ["userGuide.cue.startCollab"],
+      visualStage: "employees",
+      contrastTagKey: "userGuide.page.employeeDetail.visual.tag",
     },
     {
       selector: '[data-slot="my-ai-content"] [role="tablist"], [data-slot="page-section"]',
@@ -548,17 +500,20 @@ const ROUTE_BLUEPRINTS: Record<GuideRouteKey, readonly GuideStepBlueprint[]> = {
       descKey: "userGuide.page.employeeDetail.s2.desc",
       scene: "employees",
       initialFrame: 2,
+      compactPopup: true,
       cues: ["userGuide.cue.employeeTabs"],
     },
     {
-      selector: '[data-slot="staff-navigation"]',
+      selector: '[data-slot="my-ai-content"] header, [data-slot="page-header"]',
       mode: "popup",
-      placement: "right-top",
+      placement: "bottom-left",
       highlightPadding: 6,
-      titleKey: "userGuide.page.employeeDetail.s3.title",
-      descKey: "userGuide.page.employeeDetail.s3.desc",
+      titleKey: "userGuide.page.employeeDetail.s1.title",
+      descKey: "userGuide.page.employeeDetail.s1.desc",
       scene: "employees",
       initialFrame: 0,
+      compactPopup: true,
+      cues: ["userGuide.cue.startCollab"],
     },
   ],
   "employees-market": [
@@ -618,6 +573,67 @@ const ROUTE_BLUEPRINTS: Record<GuideRouteKey, readonly GuideStepBlueprint[]> = {
       descKey: "userGuide.page.employees.s3.desc",
       scene: "employees",
       initialFrame: 2,
+    },
+  ],
+  "managed-agents-list": [
+    {
+      selector: "",
+      mode: "dialog",
+      placement: "center",
+      titleKey: "userGuide.page.managedList.s1.title",
+      descKey: "userGuide.page.managedList.s1.desc",
+      scene: "flows-list",
+      initialFrame: 0,
+      visualStage: "managed",
+      contrastTagKey: "userGuide.page.managedList.s1.tag",
+      jumpLabelKey: "userGuide.page.managedList.s1.jump",
+      jumpPath: "skybot/schedules",
+    },
+    {
+      selector: '[data-tour="managed-agents-table"], [data-slot="table-container"] thead, [data-slot="page-state"]',
+      mode: "popup",
+      placement: "bottom-left",
+      highlightPadding: 6,
+      titleKey: "userGuide.page.managedList.s2.title",
+      descKey: "userGuide.page.managedList.s2.desc",
+      scene: "flows-list",
+      initialFrame: 1,
+      compactPopup: true,
+    },
+    {
+      selector: '[data-tour="managed-agents-create"], [data-slot="page-actions"], [data-slot="page-header"]',
+      mode: "popup",
+      placement: "bottom-right",
+      highlightPadding: 6,
+      titleKey: "userGuide.page.managedList.s3.title",
+      descKey: "userGuide.page.managedList.s3.desc",
+      scene: "flows-list",
+      initialFrame: 2,
+      compactPopup: true,
+    },
+  ],
+  "managed-agents-detail": [
+    {
+      selector: '[data-slot="page-header"]',
+      mode: "popup",
+      placement: "bottom-left",
+      highlightPadding: 6,
+      titleKey: "userGuide.page.managedDetail.s1.title",
+      descKey: "userGuide.page.managedDetail.s1.desc",
+      scene: "employees",
+      initialFrame: 0,
+      compactPopup: true,
+    },
+    {
+      selector: '[data-section-id="agent-triggers"], [data-slot="table-container"], [data-slot="page-state"]',
+      mode: "popup",
+      placement: "bottom-left",
+      highlightPadding: 6,
+      titleKey: "userGuide.page.managedDetail.s2.title",
+      descKey: "userGuide.page.managedDetail.s2.desc",
+      scene: "flows-list",
+      initialFrame: 1,
+      compactPopup: true,
     },
   ],
   "automations-list": [
@@ -882,6 +898,19 @@ const ROUTE_BLUEPRINTS: Record<GuideRouteKey, readonly GuideStepBlueprint[]> = {
   ],
   "marketplace-hub": [
     {
+      selector: "",
+      mode: "dialog",
+      placement: "center",
+      titleKey: "userGuide.page.marketplace.visual.title",
+      descKey: "userGuide.page.marketplace.visual.desc",
+      scene: "marketplace",
+      initialFrame: 0,
+      visualStage: "marketplace",
+      contrastTagKey: "userGuide.page.marketplace.visual.tag",
+      jumpLabelKey: "userGuide.page.marketplace.visual.jump",
+      jumpPath: "my-ai?section=employees",
+    },
+    {
       selector: 'nav[data-slot="role-shell-context-nav"], [data-slot="page-header"]',
       mode: "popup",
       placement: "right-top",
@@ -890,18 +919,8 @@ const ROUTE_BLUEPRINTS: Record<GuideRouteKey, readonly GuideStepBlueprint[]> = {
       descKey: "userGuide.page.marketplace.s1.desc",
       scene: "marketplace",
       initialFrame: 0,
+      compactPopup: true,
       cues: ["userGuide.cue.marketplaceTypes"],
-    },
-    {
-      selector: '[data-slot="marketplace-catalog-grid"] > :first-child, [data-slot="table-container"] thead, [data-slot="page-state"], main label input',
-      mode: "popup",
-      placement: "bottom-left",
-      highlightPadding: 6,
-      titleKey: "userGuide.page.marketplace.s2.title",
-      descKey: "userGuide.page.marketplace.s2.desc",
-      scene: "marketplace",
-      initialFrame: 1,
-      cues: ["userGuide.cue.marketplaceViewToggle"],
     },
     {
       selector: '[data-slot="page-actions"], [data-slot="page-header"]',
@@ -912,6 +931,7 @@ const ROUTE_BLUEPRINTS: Record<GuideRouteKey, readonly GuideStepBlueprint[]> = {
       descKey: "userGuide.page.marketplace.s3.desc",
       scene: "marketplace",
       initialFrame: 2,
+      compactPopup: true,
     },
   ],
   "connectors-hub": [
@@ -1017,130 +1037,4 @@ const ROUTE_BLUEPRINTS: Record<GuideRouteKey, readonly GuideStepBlueprint[]> = {
 
 export function getRouteGuideBlueprints(routeKey: GuideRouteKey): readonly GuideStepBlueprint[] {
   return ROUTE_BLUEPRINTS[routeKey];
-}
-
-export function getSectionGuideSpec(sectionId: SectionGuideId, t: Translator): SectionGuideSpec {
-  const map: Record<SectionGuideId, SectionGuideSpec> = {
-    "chat-modes": {
-      id: "chat-modes",
-      title: t("userGuide.section.chatModes.title"),
-      summary: t("userGuide.section.chatModes.summary"),
-      scene: "chat",
-      initialFrame: 0,
-      steps: [
-        {
-          selector: '[data-slot="chat-composer"], [data-slot="workspace-chat-empty-composer"], [data-slot="chat-composer-dock"]',
-          mode: "popup",
-          placement: "top",
-          highlightPadding: 8,
-          titleKey: "userGuide.section.chatModes.s1.title",
-          descKey: "userGuide.section.chatModes.s1.desc",
-          scene: "chat",
-          initialFrame: 0,
-          cues: ["userGuide.cue.chatSlash", "userGuide.cue.chatMention", "userGuide.cue.chatApprovalMode"],
-        },
-        {
-          selector: '[data-slot="chat-header-tools"], [data-slot="chat-header"]',
-          mode: "popup",
-          placement: "bottom-right",
-          highlightPadding: 6,
-          titleKey: "userGuide.section.chatModes.s2.title",
-          descKey: "userGuide.section.chatModes.s2.desc",
-          scene: "chat",
-          initialFrame: 2,
-          cues: ["userGuide.cue.chatLive", "userGuide.cue.chatCollabWorkspace"],
-        },
-      ],
-    },
-    "flow-task": {
-      id: "flow-task",
-      title: t("userGuide.section.flowTask.title"),
-      summary: t("userGuide.section.flowTask.summary"),
-      scene: "flow-editor",
-      initialFrame: 1,
-      steps: [
-        {
-          selector: '[data-section-id="flow-task"]',
-          mode: "popup",
-          placement: "bottom-left",
-          highlightPadding: 6,
-          titleKey: "userGuide.section.flowTask.s1.title",
-          descKey: "userGuide.section.flowTask.s1.desc",
-          scene: "flow-editor",
-          initialFrame: 0,
-          cues: ["userGuide.cue.flowModes"],
-        },
-        {
-          whenSelector: '[data-coach-target="add-step"]',
-          selector: '[data-coach-target="add-step"], [data-slot="flow-canvas"]',
-          mode: "popup",
-          placement: "left",
-          highlightPadding: 8,
-          titleKey: "userGuide.section.flowTask.s2.title",
-          descKey: "userGuide.section.flowTask.s2.desc",
-          scene: "flow-editor",
-          initialFrame: 1,
-        },
-      ],
-    },
-    "flow-place": {
-      id: "flow-place",
-      title: t("userGuide.section.flowPlace.title"),
-      summary: t("userGuide.section.flowPlace.summary"),
-      scene: "sandbox",
-      initialFrame: 0,
-      steps: [
-        {
-          selector: '[data-section-id="flow-place"]',
-          mode: "popup",
-          placement: "bottom-left",
-          highlightPadding: 6,
-          titleKey: "userGuide.section.flowPlace.s1.title",
-          descKey: "userGuide.section.flowPlace.s1.desc",
-          scene: "sandbox",
-          initialFrame: 0,
-        },
-      ],
-    },
-    "flow-trigger": {
-      id: "flow-trigger",
-      title: t("userGuide.section.flowTrigger.title"),
-      summary: t("userGuide.section.flowTrigger.summary"),
-      scene: "flow-editor",
-      initialFrame: 2,
-      steps: [
-        {
-          selector: '[data-section-id="flow-trigger"]',
-          mode: "popup",
-          placement: "top-left",
-          highlightPadding: 6,
-          titleKey: "userGuide.section.flowTrigger.s1.title",
-          descKey: "userGuide.section.flowTrigger.s1.desc",
-          scene: "flow-editor",
-          initialFrame: 2,
-          cues: ["userGuide.cue.flowTriggers"],
-        },
-      ],
-    },
-    "flow-policy": {
-      id: "flow-policy",
-      title: t("userGuide.section.flowPolicy.title"),
-      summary: t("userGuide.section.flowPolicy.summary"),
-      scene: "tasks-obs",
-      initialFrame: 2,
-      steps: [
-        {
-          selector: '[data-section-id="flow-policy"]',
-          mode: "popup",
-          placement: "top-left",
-          highlightPadding: 6,
-          titleKey: "userGuide.section.flowPolicy.s1.title",
-          descKey: "userGuide.section.flowPolicy.s1.desc",
-          scene: "tasks-obs",
-          initialFrame: 2,
-        },
-      ],
-    },
-  };
-  return map[sectionId];
 }

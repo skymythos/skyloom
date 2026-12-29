@@ -63,7 +63,7 @@ export function ManagedSessionsPage() {
     setSearchParams(next, { replace: true });
   };
 
-  const publishedAgents = (agentsQuery.data ?? []).filter((a) => (a.publishedVersion ?? 0) > 0);
+  const publishedAgents = (agentsQuery.data ?? []).filter((a) => (a.publishedVersion ?? 0) > 0 || (a.sourceMode === "employee" && Boolean(a.employeeRefId)));
   const agentMap = useMemo(() => new Map((agentsQuery.data ?? []).map((a) => [a.id, a])), [agentsQuery.data]);
   const envMap = useMemo(() => new Map((envsQuery.data ?? []).map((env) => [env.id, env.name])), [envsQuery.data]);
   const resolveAgentName = (s: AutopilotSession) => s.agentName || agentMap.get(s.agentId)?.name || s.agentSlug;
@@ -238,8 +238,7 @@ export function ManagedSessionsPage() {
                         </div>
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
-                        <span className="font-semibold">{agentLabel}</span>{" "}
-                        <span className="font-normal text-muted-foreground">{t("autopilot.common.versionTag", { version: s.agentVersion })}</span>
+                        <span className="font-semibold">{agentLabel}</span>
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         <SessionChannelLabel channel={s.channel} />

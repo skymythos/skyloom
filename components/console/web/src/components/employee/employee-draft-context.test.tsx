@@ -86,7 +86,7 @@ it("真实页面切换工作区后旧 Assistant 回调失效，草稿与新工�
   await waitFor(() => expect(view.binding()?.workspaceId).toBe("other"));
   expect(previous.apply({ displayName: "迟到结果" })).toBe(false);
   expect(previous.applyGenerated?.("late-proposal", { displayName: "迟到生成结果" })).toBe(false);
-  await view.user.click(screen.getByRole("tab", { name: /教它做事/ }));
+  await view.user.click(screen.getByRole("tab", { name: /定义/ }));
   expect((screen.getByLabelText("员工名称") as HTMLInputElement).value).toBe("");
   const current = view.binding()!;
   view.unmount();
@@ -118,7 +118,7 @@ it("创建请求在途时 Assistant 不能覆盖提交中的真实表单", async
   await waitFor(() => expect(colleagueApi.save).toHaveBeenCalledOnce());
   expect(view.binding()?.apply({ displayName: "不应写入", instructions: "迟到建议" })).toBe(false);
   expect(view.binding()?.applyGenerated?.("busy-proposal", { displayName: "不应生成" })).toBe(false);
-  await view.user.click(screen.getByRole("tab", { name: /教它做事/ }));
+  await view.user.click(screen.getByRole("tab", { name: /定义/ }));
   expect((screen.getByLabelText("员工名称") as HTMLInputElement).value).toBe("正在保存的员工");
   await act(async () => reject(new Error("offline")));
   expect(await screen.findByRole("alert")).toBeTruthy();

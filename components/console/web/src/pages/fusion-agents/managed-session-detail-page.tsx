@@ -11,6 +11,7 @@ import {
 } from "../../components/fusion-agents/managed-session-detail-events";
 import { useAgentsHref } from "../../components/fusion-agents/primitives";
 import { SessionChannelLabel } from "../../components/fusion-agents/session-channel-label";
+import { SessionSelfHealingCard } from "../../components/fusion-agents/session-self-healing-card";
 import { compact } from "../../components/observability/analytics";
 import { PageColumn, PageField, PageFormField, PageFrame, PageHeader, PageSection, PageState } from "../../components/product/page";
 import { Badge } from "../../components/ui/badge";
@@ -20,7 +21,7 @@ import { SaveButton } from "../../components/ui/save-button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { Textarea } from "../../components/ui/textarea";
 import { useI18n } from "../../components/use-i18n";
-import { classifySessionError } from "../../lib/autopilot/session-error";
+import { classifySessionError, diagnoseSessionSelfHealing } from "../../lib/autopilot/session-error";
 import { MANAGED_SESSION_STATUS_BADGE } from "../../lib/autopilot/session-status";
 import { AgentThinkingStatus } from "../../components/agent-thinking-status";
 import {
@@ -208,6 +209,21 @@ export function ManagedSessionDetailPage() {
   };
 
   const usageHref = `/w/${encodeURIComponent(workspaceId)}/cowork/dashboard?workload=managed_agent&targetId=${encodeURIComponent(session.agentId)}`;
+  const selfHealing = diagnoseSessionSelfHealing(session.errorMessage);
+  const resolvedEmployeeId =
+    selfHealing?.employeeId
+    || agentMatch?.employeeSource?.employeeId
+    || (agentMatch?.sourceMode === "employee" ? agentMatch.employeeRefId : "")
+    || "";
+  const currentSessionHref = href(`sessions/${session.id}`);
+  let lastUserPrompt = session.summary?.trim() || "";
+  for (let i = projectedEvents.length - 1; i >= 0; i -= 1) {
+    const item = projectedEvents[i];
+    if (item?.kind === "user.message" && item.preview?.trim()) {
+      lastUserPrompt = item.preview.trim();
+      break;
+    }
+  }
 
   return (
     <PageFrame className="@container">
@@ -265,6 +281,18 @@ export function ManagedSessionDetailPage() {
               <div className="mt-1 truncate font-mono text-sm font-semibold">{session.model || "—"}</div>
             </div>
           </div>
+
+          {selfHealing && (
+            <SessionSelfHealingCard
+              workspaceId={workspaceId}
+              diagnosis={selfHealing}
+              resolvedEmployeeId={resolvedEmployeeId}
+              currentSessionHref={currentSessionHref}
+              canRetry={Boolean(!terminal && lastUserPrompt)}
+              retryPending={postEvent.isPending}
+              onRetry={() => postEvent.mutate({ type: "user.message", text: lastUserPrompt })}
+            />
+          )}
 
           <PageSection title={t("autopilot.sessionDetail.metaTitle")}>
             <PageField label={t("autopilot.sessionDetail.fieldId")}><code className="font-mono text-xs">{session.id}</code></PageField>

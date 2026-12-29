@@ -17,11 +17,11 @@ var (
 	ErrInvalid            = errors.New("invalid environment configuration request")
 	ErrCapabilityNotFound = fmt.Errorf("%w: environment capability was not found", ErrInvalid)
 	ErrForbidden          = errors.New("environment configuration operation forbidden")
-	ErrNotFound         = errors.New("environment configuration not found")
-	ErrRevisionConflict = errors.New("environment configuration revision conflict")
-	ErrVersionExists    = errors.New("environment configuration release version exists")
-	ErrMissingKeys      = errors.New("environment configuration keys are missing")
-	ErrUnavailable      = errors.New("environment configuration capability resolver unavailable")
+	ErrNotFound           = errors.New("environment configuration not found")
+	ErrRevisionConflict   = errors.New("environment configuration revision conflict")
+	ErrVersionExists      = errors.New("environment configuration release version exists")
+	ErrMissingKeys        = errors.New("environment configuration keys are missing")
+	ErrUnavailable        = errors.New("environment configuration capability resolver unavailable")
 )
 
 const (
@@ -218,3 +218,13 @@ func (e *MissingKeysError) Error() string {
 	return ErrMissingKeys.Error() + ": " + strings.Join(e.Keys, ", ")
 }
 func (e *MissingKeysError) Unwrap() error { return ErrMissingKeys }
+
+type EmployeeUnauthorizedKeysError struct {
+	EmployeeID string   `json:"employeeId"`
+	Keys       []string `json:"unauthorizedKeys"`
+}
+
+func (e *EmployeeUnauthorizedKeysError) Error() string {
+	return ErrMissingKeys.Error() + " (employee_unauthorized:" + e.EmployeeID + "): " + strings.Join(e.Keys, ", ")
+}
+func (e *EmployeeUnauthorizedKeysError) Unwrap() error { return ErrMissingKeys }

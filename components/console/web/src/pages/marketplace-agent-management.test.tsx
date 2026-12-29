@@ -88,9 +88,9 @@ it("角色 Prompt 在只读配置工作面完整呈现，不改写源码也不�
   const instructions = "# 审查原则\n\n## 工作流程\n\n1. **核对范围**，阅读 `git diff`。\n2. 验证调用方。\n\n```text\nsrc/review.ts:42\n```";
   asset.draft!.content = { ...content, instructions };
   setup();
-  expect(await screen.findByRole("tab", { name: /教它做事/ })).toBeTruthy();
+  expect(await screen.findByRole("tab", { name: /定义/ })).toBeTruthy();
   expect((screen.getByLabelText("角色 Prompt") as HTMLTextAreaElement).value).toBe(instructions);
-  expect(screen.getByRole("tabpanel").textContent).toContain("做事方法 · Skills");
+  expect(screen.getByRole("tabpanel").textContent).toContain("Skills");
   expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   expect(asset.draft!.content).toEqual({ ...content, instructions });
   expect(saveMarketplaceAssetDraft).not.toHaveBeenCalled();
@@ -103,7 +103,7 @@ it("角色 Prompt 在只读配置工作面完整呈现，不改写源码也不�
 
 it("详情内编辑以资产 revision 做 CAS，保存后即可使用且不需要发布", async () => {
   const user = setup();
-  expect(await screen.findByRole("tab", { name: /教它做事/ })).toBeTruthy();
+  expect(await screen.findByRole("tab", { name: /定义/ })).toBeTruthy();
   await user.click(await screen.findByRole("button", { name: "基本信息" }));
   expect(screen.getByTestId("location").textContent).toContain("?edit=1");
   const editor = screen.getByRole("dialog", { name: "编辑 Agent" });

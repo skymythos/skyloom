@@ -28,7 +28,6 @@ IGNORED_DIR_NAMES = {"node_modules", "dist", "zips", ".git", "target", "__pycach
 IGNORED_DIR_PARTS = ("/node_modules/", "/dist/", "/zips/", "/.git/")
 IGNORED_FILES = set()
 IGNORED_PREFIXES = (
-    "libraries/harness/systemskills/platform-docs/",
     "libraries/harness/systemskills/official-lark/",
 )
 
@@ -53,10 +52,6 @@ ALLOWED_MULTI_ENTRYPOINT_TOOLS = {
     "skymythos_role_search": {
         "components/control-plane/internal/bootstrap/application/role_auto_runtime.go",
         "components/control-plane/internal/bot/collaboration/runtimebridge/tools.go",
-    },
-    "system_skill_read": {
-        "components/control-plane/internal/bootstrap/application/lark_platform_operation_tools.go",
-        "components/control-plane/internal/bot/chat/instructions.go",
     },
 }
 

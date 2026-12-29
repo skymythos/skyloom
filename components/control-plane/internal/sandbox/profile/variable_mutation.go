@@ -3,6 +3,9 @@ package environmentconfig
 import (
 	"context"
 	"encoding/json"
+	"slices"
+	"sort"
+	"strings"
 
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 )
@@ -19,10 +22,16 @@ func (s *Service) prepareVariableMutation(ctx context.Context, p iam.Principal, 
 	if err != nil {
 		return VariableMutation{}, Variable{}, err
 	}
+	allowedEmployees, allowlistSet, err := normalizeVariableEmployeeAllowlist(r.AllowedEmployeeIDs, values[r.Key])
+	if err != nil {
+		return VariableMutation{}, Variable{}, err
+	}
 	next, err := s.buildNextVariableValue(ctx, env, r, values, hosts)
 	if err != nil {
 		return VariableMutation{}, Variable{}, err
 	}
+	next.AllowedEmployeeIDs = allowedEmployees
+	next.EmployeeAllowlistSet = allowlistSet
 	values[r.Key] = next
 	row, err := s.encryptVariable(ctx, p, env, r, next)
 	if err != nil {
@@ -79,4 +88,23 @@ func (s *Service) encryptVariable(ctx context.Context, p iam.Principal, env Envi
 	row := SecretValue{EnvironmentID: env.ID, ArtifactKind: variableKind, Key: r.Key, KeyVersion: s.cipher.Version(), Revision: r.ExpectedRevision + 1, UpdatedBy: p.SubjectID, UpdatedAt: s.now().UTC()}
 	row.Ciphertext, err = s.cipher.Wrap(ctx, raw, aad(env.ID, "", variableKind, "", r.Key))
 	return row, err
+}
+
+func normalizeVariableEmployeeAllowlist(raw []string, previous storedVariable) ([]string, bool, error) {
+	if raw == nil {
+		return slices.Clone(previous.AllowedEmployeeIDs), previous.EmployeeAllowlistSet, nil
+	}
+	if len(raw) > 256 {
+		return nil, false, ErrInvalid
+	}
+	out := make([]string, 0, len(raw))
+	for _, id := range raw {
+		trimmed := strings.TrimSpace(id)
+		if trimmed == "" || len(trimmed) > 256 || strings.ContainsAny(trimmed, "\x00\r\n") {
+			return nil, false, ErrInvalid
+		}
+		out = append(out, trimmed)
+	}
+	sort.Strings(out)
+	return slices.Compact(out), true, nil
 }

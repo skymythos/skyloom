@@ -12,7 +12,6 @@ import (
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/harness/sessiontools"
-	"github.com/SkyMythos-ai/fusion-harness/libraries/harness/systemskills"
 )
 
 type InstructionSnapshot = api.InstructionSnapshot
@@ -152,7 +151,7 @@ func instructionPrompt(value *InstructionSnapshot) string {
 		}
 		fmt.Fprintf(&b, "\n### %s · %s · %s\n%s\n", source.Kind, source.Name, source.Version, source.Content)
 		if isFrozenSkillSource(source) {
-			fmt.Fprintf(&b, "适用时先调用 system_skill_read__v1，skillId=%q，path=SKILL.md；需要其他包内文件时使用同一工具读取。\n", source.ID)
+			fmt.Fprintf(&b, "仅当本轮任务与该 Skill 直接相关时调用 system_skill_read__v1，skillId=%q（或 %q），path=SKILL.md（沙箱落盘路径：.agents/skills/%s/SKILL.md）；无关对话切勿预读。\n", source.ID, source.Name, source.Name)
 		}
 	}
 	return b.String()
@@ -176,9 +175,10 @@ func frozenSkillTools(turn Turn) ([]agentruntime.RuntimeTool, error) {
 		if json.Unmarshal(call.Arguments, &input) != nil || input.Offset < 0 {
 			return nil, ErrInvalid
 		}
+		requestedID := strings.TrimSpace(input.SkillID)
 		for _, source := range snapshot.Sources {
-			if isFrozenSkillSource(source) && source.Enabled && source.ID == input.SkillID {
-				return readFrozenSkillSource(source, input)
+			if isFrozenSkillSource(source) && source.Enabled && matchesFrozenSkillIdentifier(source, requestedID) {
+				return marshalFrozenSkillRead(source, input)
 			}
 		}
 		return nil, ErrNotFound
@@ -187,34 +187,14 @@ func frozenSkillTools(turn Turn) ([]agentruntime.RuntimeTool, error) {
 
 type frozenSkillRead = sessiontools.SkillRead
 
-func readFrozenSkillSource(source InstructionSource, input frozenSkillRead) (json.RawMessage, error) {
-	if len(source.Files) == 0 && source.Kind == "system_skill" && source.ID == systemskills.PlatformDocsSkillID {
-		return readEmbeddedPlatformDocsSource(source, input)
+func matchesFrozenSkillIdentifier(source InstructionSource, requested string) bool {
+	if requested == "" {
+		return false
 	}
-	return marshalFrozenSkillRead(source, input)
-}
-
-func readEmbeddedPlatformDocsSource(source InstructionSource, input frozenSkillRead) (json.RawMessage, error) {
-	meta := systemskills.PlatformDocsMeta()
-	hydrated := api.InstructionSource{Kind: source.Kind, ID: source.ID, Name: source.Name, Version: source.Version, Digest: source.Digest, Enabled: source.Enabled}
-	if hydrated.Version == "" {
-		hydrated.Version = meta.Version
+	if source.ID == requested {
+		return true
 	}
-	if hydrated.Digest == "" {
-		hydrated.Digest = meta.Digest
-	}
-	if input.Path == "" {
-		for _, docPath := range systemskills.PlatformDocsPaths() {
-			hydrated.Files = append(hydrated.Files, api.InstructionFile{Path: docPath})
-		}
-	} else {
-		file, ok := systemskills.PlatformDocsFile(input.Path)
-		if !ok {
-			return nil, ErrNotFound
-		}
-		hydrated.Files = []api.InstructionFile{{Path: file.Path, Content: file.Content, Executable: file.Executable}}
-	}
-	return marshalFrozenSkillRead(hydrated, input)
+	return source.Name != "" && strings.EqualFold(source.Name, requested)
 }
 
 func marshalFrozenSkillRead(source InstructionSource, input frozenSkillRead) (json.RawMessage, error) {

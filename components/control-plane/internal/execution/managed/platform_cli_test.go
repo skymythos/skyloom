@@ -95,6 +95,67 @@ func TestStageNodeMaterializationInjectsPlatformCLIAndSystemSkills(t *testing.T)
 	}
 }
 
+func TestStageNodeMaterializationSessionDomainSkipsSystemSkillsAndWritesEmployeeInstructions(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	written := make(map[string]string)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/files" {
+			raw, _ := io.ReadAll(r.Body)
+			mu.Lock()
+			written[r.URL.Query().Get("path")] = string(raw)
+			mu.Unlock()
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	client, err := e2bclient.NewClient(e2bclient.Config{APIURL: srv.URL})
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	envs := map[string]string{}
+	opts := RemoteACPOptions{
+		Client: client,
+		Target: e2bclient.EnvdTarget{DirectURL: srv.URL},
+		domain: DomainSession,
+		Node: NodeSpec{
+			ID:        "agent",
+			RuntimeID: "deepseek",
+			WorkDir:   "/workspace/session",
+			Model:     ModelSpec{RuntimeID: "deepseek", Instructions: "你是财务查账专员。"},
+			Materialize: &NodeMaterializationSpec{
+				Packages: []SkillPackageSpec{
+					{Kind: "skill", Name: "billing-audit"},
+					{Kind: "cli", Name: "helper-cli"},
+				},
+				PlatformCLI: &PlatformCLIAccess{
+					Endpoint: "https://cp.internal/internal/v1/platform-cli",
+					Token:    "cli-session-token",
+				},
+			},
+		},
+	}
+	if _, err := stageNodeMaterialization(t.Context(), opts, "/tmp/fusion-runtime/s1/agent", envs); err != nil {
+		t.Fatalf("stageNodeMaterialization: %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	for pathKey := range written {
+		if strings.Contains(pathKey, "/skills/skymythos-") {
+			t.Fatalf("unexpected unrelated system skill written in DomainSession: %s", pathKey)
+		}
+	}
+	gotInstructions := written["/tmp/fusion-runtime/s1/agent/AGENTS.md"]
+	if !strings.Contains(gotInstructions, "你是财务查账专员。") ||
+		!strings.Contains(gotInstructions, ".agents/skills/billing-audit/SKILL.md") ||
+		!strings.Contains(gotInstructions, "0 次工具调用") ||
+		strings.Contains(gotInstructions, "helper-cli") ||
+		strings.Contains(gotInstructions, "skymythos-codegraph") {
+		t.Fatalf("expected clean session instructions with exact bound skill path, got %q", gotInstructions)
+	}
+}
+
 func TestPlatformCLISecretPersistenceAndRedaction(t *testing.T) {
 	t.Parallel()
 	store := NewMemorySecretStore(newTestSecretCipher(t))

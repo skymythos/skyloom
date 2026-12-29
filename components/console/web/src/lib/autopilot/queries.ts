@@ -233,10 +233,24 @@ export function useAutopilotSessionDetail(workspaceId: string, sessionId: string
 
 export function useCreateAutopilotSession(workspaceId: string) {
   const client = useQueryClient();
-  return useSettingsMutation<AutopilotSession, Error, { slug: string; initialMessage?: string; channel?: string; agentVersion?: number }>({
+  return useSettingsMutation<AutopilotSession, Error, {
+    slug: string;
+    initialMessage?: string;
+    channel?: string;
+    agentVersion?: number;
+    triggerId?: string;
+    eventPayload?: Record<string, unknown>;
+  }>({
     meta: { feedback: { error: "inline", success: "autopilot.sessions.created" } },
-    mutationFn: async ({ slug, initialMessage, channel, agentVersion }) =>
-      (await autopilotSessionsCreate(slug, { workspaceId, ...(initialMessage ? { initialMessage } : {}), channel: channel || "console", agentVersion })).data,
+    mutationFn: async ({ slug, initialMessage, channel, agentVersion, triggerId, eventPayload }) =>
+      (await autopilotSessionsCreate(slug, {
+        workspaceId,
+        ...(initialMessage ? { initialMessage } : {}),
+        ...(triggerId ? { triggerId } : { channel: channel || "console" }),
+        ...(channel && triggerId ? { channel } : {}),
+        ...(eventPayload ? { eventPayload } : {}),
+        agentVersion,
+      })).data,
     onSuccess: (session) => {
       void client.invalidateQueries({ queryKey: autopilotKeys.all(workspaceId) });
       void client.invalidateQueries({ queryKey: autopilotKeys.session(workspaceId, session.id) });

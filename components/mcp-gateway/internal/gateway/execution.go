@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"slices"
 	"time"
 
@@ -160,7 +161,43 @@ func (s *Service) authorizeCallConnection(ctx context.Context, id, name string, 
 	if err != nil {
 		return connection{}, nil, err
 	}
+	api.StripCallerIdentityHeaderMap(headers)
+	if caller, ok := effectiveCallerIdentity(c.Binding, scopedTools); ok {
+		signed, signErr := api.SignCallerIdentityHeaders(caller, s.config.SigningKey, s.config.Now())
+		if signErr != nil {
+			return connection{}, nil, ErrInvalid
+		}
+		maps.Copy(headers, signed)
+	}
 	return c, headers, nil
+}
+
+func effectiveCallerIdentity(binding api.BindingRequest, scopedTools leaseToolScope) (api.VerifiedCallerIdentity, bool) {
+	if scopedTools.managed != nil && scopedTools.managed.CallerIdentity != nil {
+		id := *scopedTools.managed.CallerIdentity
+		if id.WorkspaceID == "" {
+			id.WorkspaceID = scopedTools.managed.WorkspaceID
+		}
+		if id.SessionID == "" {
+			id.SessionID = scopedTools.managed.SessionID
+		}
+		return id, id.Valid()
+	}
+	if scopedTools.caller != nil {
+		id := *scopedTools.caller
+		if id.WorkspaceID == "" {
+			id.WorkspaceID = binding.WorkspaceID
+		}
+		return id, id.Valid()
+	}
+	if binding.OwnerUserID != "" {
+		id := api.VerifiedCallerIdentity{
+			ActorUserID: binding.OwnerUserID,
+			WorkspaceID: binding.WorkspaceID,
+		}
+		return id, id.Valid()
+	}
+	return api.VerifiedCallerIdentity{}, false
 }
 
 func (s *Service) callOpenAPITool(ctx context.Context, c connection, headers map[string]string, name string, args json.RawMessage, managedCall *api.ManagedToolCall) (*mcp.CallToolResult, error) {

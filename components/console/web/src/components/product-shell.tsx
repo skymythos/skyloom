@@ -94,11 +94,9 @@ const memberTabs: (t: Translator) => PrimaryDestination[] = (t: Translator) => (
   { id: "chat", label: t("product.skybot"), labelEn: t("product.skybot"), path: "chat", icon: AgentAvatarIcon },
   { id: "employees", label: t("shell.rail.navEmployees"), labelEn: t("shell.rail.navEmployees"), path: "my-ai?section=employees", icon: Users, requiredPermissions: ["agent.employee:read"] },
   { id: "managedAgents", label: t("shell.rail.navManagedAgents"), labelEn: t("shell.rail.navManagedAgents"), path: "agents/managed", icon: Bot, requiredPermissions: ["agent.managed:read"] },
-  { id: "automations", label: t("shell.rail.navAutomations"), labelEn: t("shell.rail.navAutomations"), path: "agents/flows", icon: Cloud, requiredPermissions: ["automation.schedule:read"] },
   { id: "knowledge", label: t("shell.navigation.knowledge"), labelEn: t("shell.navigation.knowledge"), path: "knowledge", icon: BookOpen, requiredPermissions: ["knowledge.base:read"] },
   { id: "marketplace", label: t("product.marketplace"), labelEn: t("product.marketplace"), path: "marketplace?type=mcp", icon: Store },
   { id: "machines", label: t("shell.rail.navCloudPC"), labelEn: t("shell.rail.navCloudPC"), path: "development-environments", icon: Laptop, requiredPermissions: ["environment.cloud_pc:use", "environment.cloud_pc:manage_any"] },
-  { id: "environments", label: t("shell.rail.navEnvironments"), labelEn: t("shell.rail.navEnvironments"), path: "agents/environments", icon: Layers3, requiredPermissions: ["environment.profile:read"] },
   { id: "connectors", label: t("shell.navigation.connectors"), labelEn: t("shell.navigation.connectors"), path: "connectors", icon: PlugZap, requiredPermissions: ["connector.capability:read"] },
   { id: "workflow", label: t("shell.navigation.tasks"), labelEn: t("shell.navigation.tasks"), path: "tasks", icon: Workflow, requiredPermissions: ["workflow.task:read", "workflow.flow:read"] },
   { id: "observability", label: t("shell.navigation.observe"), labelEn: t("shell.navigation.observe"), path: "observability", icon: Activity, requiredPermissions: ["observability.metrics:read"] },
@@ -147,11 +145,11 @@ const contextNavigation: (t: Translator) => Record<PrimaryTab, ContextNavigation
       { id: "marketplace-mcp", label: t("shell.navigation.mcp"), labelEn: t("shell.navigation.mcp"), path: "marketplace?type=mcp", icon: PlugZap },
       { id: "marketplace-skill", label: t("shell.navigation.skills"), labelEn: t("shell.navigation.skills"), path: "marketplace?type=skill", icon: Sparkles },
       { id: "marketplace-flow", label: t("shell.navigation.flowTemplates"), labelEn: t("shell.navigation.flowTemplates"), path: "marketplace?type=flow", icon: Workflow },
-      { id: "marketplace-worknode", label: t("shell.navigation.worknodes"), labelEn: t("shell.navigation.worknodes"), path: "marketplace?type=worknode", icon: Box },
     ] },
   ],
   connectors: [{ label: t("shell.navigation.connections"), labelEn: t("shell.navigation.connections"), items: [
-    { id: "connectors-all", label: t("shell.navigation.allConnectors"), labelEn: t("shell.navigation.allConnectors"), path: "connectors", icon: PlugZap },
+    { id: "connectors-personal", label: t("connectors.tab.personal"), labelEn: t("connectors.tab.personal"), path: "connectors", icon: PlugZap },
+    { id: "connectors-shared", label: t("connectors.tab.shared"), labelEn: t("connectors.tab.shared"), path: "connectors?scope=shared", icon: LockKeyhole, requiredPermissions: ["workspace.settings:manage"] },
   ] }],
   team: [{ label: t("shell.navigation.team"), labelEn: t("shell.navigation.team"), items: [
     { id: "team-overview", label: t("shell.navigation.overview"), labelEn: t("shell.navigation.overview"), path: "settings?section=team-overview", icon: LayoutDashboard },
@@ -162,7 +160,6 @@ const contextNavigation: (t: Translator) => Record<PrimaryTab, ContextNavigation
     { id: "workspace-models", label: t("shell.navigation.modelsQuota"), labelEn: t("shell.navigation.modelsQuota"), path: "workspace-settings?section=models", icon: Bot, requiredPermissions: ["workspace.settings:read"] },
   ] }, { label: t("catalog.paired.productShell.settings"), labelEn: t("catalog.paired.productShell.settings"), items: [
     { id: "workspace-basic", label: t("workspaceSettings.basic"), labelEn: t("workspaceSettings.basic"), path: "workspace-settings?section=basic", icon: LayoutDashboard, requiredPermissions: ["workspace.settings:read"] },
-    { id: "workspace-credentials", label: t("workspaceSettings.credentials"), labelEn: t("workspaceSettings.credentials"), path: "workspace-settings?section=credentials", icon: LockKeyhole, requiredPermissions: ["workspace.settings:manage"] },
     { id: "workspace-openapi-keys", label: t("openApiKeys.navTitle"), labelEn: t("openApiKeys.navTitle"), path: "openapi-keys", icon: KeyRound, requiredPermissions: ["openapi.key:manage_own", "openapi.key:manage_any"] },
     { id: "workspace-policy", label: t("workspaceSettings.policy"), labelEn: t("workspaceSettings.policy"), path: "workspace-settings?section=policy", icon: Shield, requiredPermissions: ["workspace.settings:manage"] },
   ] }],

@@ -43,6 +43,7 @@ type Service struct {
 	ResolvePublicBaseURL            func() string
 	OnIMChange                      func()
 	ResolveCluster                  func(ctx context.Context, workspaceID string) (string, error)
+	EnsureDefaultEnvironment        func(ctx context.Context, p iam.Principal, workspaceID string) (string, error)
 	ResolveEnvironmentImage         EnvironmentImageResolver
 	ResolveSessionModel             SessionModelResolver
 	ResolvePublishedModel           SessionModelResolver
@@ -52,6 +53,7 @@ type Service struct {
 	GetPublishedMCPPolicy           func(context.Context, string) (assetlibrary.MCPAssetPolicy, error)
 	ResolveAuthorizedSessionMCP     AuthorizedSessionMCPResolver
 	ValidateWorkspaceEnvironmentMCP func(ctx context.Context, p iam.Principal, workspaceID, environmentID string, ref automation.CapabilityRef) error
+	ResolveSkillEnvironment         func(ctx context.Context, p iam.Principal, workspaceID, environmentID string, skills []automation.Capability) (map[string]string, []managed.VaultSecretBinding, error)
 	SignSkillDownloads              SkillDownloadSigner
 	ResolveActivePrincipal          func(context.Context, string) (iam.Principal, error)
 	LoadEmployeeSource              func(context.Context, iam.Principal, string, string) (employee.Instance, error)
@@ -119,6 +121,8 @@ func (s *Service) SaveAgent(ctx context.Context, p iam.Principal, agent ManagedA
 	if err := s.requireAgentAccess(p, agent.WorkspaceID, true); err != nil {
 		return ManagedAgent{}, err
 	}
+	requestedPureEmployee := agent.SourceMode == SourceModeEmployee && strings.TrimSpace(agent.EmployeeRefID) != ""
+	requestedEmployeeID := strings.TrimSpace(agent.EmployeeRefID)
 	agent.EmployeeSource = nil
 	agent.ImportBaseline = nil
 	agent = normalizeDraftSource(agent)
@@ -129,14 +133,43 @@ func (s *Service) SaveAgent(ctx context.Context, p iam.Principal, agent ManagedA
 		if err != nil {
 			return ManagedAgent{}, err
 		}
-		agent.EmployeeSource = existing.EmployeeSource
-		agent.ImportBaseline = existing.ImportBaseline
-		if existing.EmployeeSource != nil {
+		if existing.ImportBaseline != nil && !requestedPureEmployee {
+			agent.EmployeeSource = existing.EmployeeSource
+			agent.ImportBaseline = existing.ImportBaseline
+			if existing.EmployeeSource != nil {
+				agent.SourceMode = SourceModeEmployee
+				agent.EmployeeRefID = existing.EmployeeSource.EmployeeID
+			}
+		} else if existing.ImportBaseline != nil && existing.EmployeeSource != nil && existing.EmployeeSource.EmployeeID == requestedEmployeeID {
+			agent.EmployeeSource = existing.EmployeeSource
+			agent.ImportBaseline = existing.ImportBaseline
 			agent.SourceMode = SourceModeEmployee
 			agent.EmployeeRefID = existing.EmployeeSource.EmployeeID
 		}
 	}
-	return s.saveAgent(ctx, p, agent, existing, expectedRevision)
+	if strings.TrimSpace(agent.EnvironmentID) == "" && s.EnsureDefaultEnvironment != nil {
+		if envID, envErr := s.EnsureDefaultEnvironment(ctx, p, agent.WorkspaceID); envErr == nil && strings.TrimSpace(envID) != "" {
+			agent.EnvironmentID = strings.TrimSpace(envID)
+		}
+	}
+	isPureEmployeeBinding := requestedPureEmployee && agent.ImportBaseline == nil
+	if isPureEmployeeBinding {
+		agent.SourceMode = SourceModeEmployee
+		agent.EmployeeRefID = requestedEmployeeID
+		agent.ImportBaseline = nil
+		if err := syncPureEmployeeAgent(ctx, s, p, &agent); err != nil {
+			return ManagedAgent{}, err
+		}
+	}
+	normalizeAgentTriggers(&agent, s.now())
+	saved, err := s.saveAgent(ctx, p, agent, existing, expectedRevision)
+	if err != nil {
+		return ManagedAgent{}, err
+	}
+	if isPureEmployeeBinding {
+		return autoPublishPureEmployeeAgent(ctx, s, p, saved), nil
+	}
+	return saved, nil
 }
 
 func normalizeDraftSource(agent ManagedAgent) ManagedAgent {

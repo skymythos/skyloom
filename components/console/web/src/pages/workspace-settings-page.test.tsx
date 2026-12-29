@@ -8,7 +8,9 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getChatActionModeSettings, getCurrentIdentity, listAvailableModels, listGitConnectors, listSkillSources, listWorkspaceModelPolicies, saveWorkspaceModelPolicy, updateChatActionMode } from "../lib/http-api";
 import { getWorkspaceCredentials, getWorkspaceModelDefault, getWorkspaceSettings, selectWorkspaceModelDefault, setWorkspaceCredential, updateWorkspaceSettings } from "../lib/workspace-settings-api";
+import { PageColumn, PageFrame } from "../components/product/page";
 import { HTTPClientError } from "../lib/http-error";
+import { WorkspaceCredentialSettings } from "./workspace-credential-settings";
 import { WorkspaceSettingsPage } from "./workspace-settings-page";
 
 vi.mock("../lib/auth-api", async importOriginal => {
@@ -54,7 +56,16 @@ function RouteSearchProbe() {
 function renderSettings(section = "basic", workspaceId = "a") {
   const client = createQueryClient({ notify, translate: () => (key, values) => translate("zh-CN", key, values) });
   client.setDefaultOptions({ queries: { retry: false }, mutations: { retry: false } });
-  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/w/${workspaceId}/workspace-settings?section=${section}`]}><Routes><Route path="/w/:workspaceId/workspace-settings" element={<><WorkspaceSettingsPage /><RouteSearchProbe /></>} /></Routes></MemoryRouter></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[`/w/${workspaceId}/workspace-settings?section=${section}`]}>
+        <Routes>
+          <Route path="/w/:workspaceId/workspace-settings" element={<><WorkspaceSettingsPage /><RouteSearchProbe /></>} />
+          <Route path="/w/:workspaceId/connectors" element={<><PageFrame><PageColumn variant="settings"><WorkspaceCredentialSettings workspaceId={workspaceId} /></PageColumn></PageFrame><RouteSearchProbe /></>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
   return client;
 }
 
@@ -209,9 +220,9 @@ describe("工作区设置", () => {
     await user.click(screen.getByRole("tab", { name: "LLM" }));
     await screen.findByText("Approved Gateway");
     expect(screen.queryByRole("heading", { name: "LLM", level: 2 })).toBeNull();
-    expect(screen.getByTestId("route-search").textContent).toBe("?section=credentials");
+    expect(screen.getByTestId("route-search").textContent).toBe("?scope=shared");
     await user.click(screen.getByRole("tab", { name: "Git" }));
-    await waitFor(() => expect(screen.getByTestId("route-search").textContent).toBe("?section=credentials&tab=git"));
+    await waitFor(() => expect(screen.getByTestId("route-search").textContent).toBe("?scope=shared&tab=git"));
   });
 
   it("模型配额弹窗保存完成关闭后提供单次成功反馈", async () => {

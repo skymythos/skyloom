@@ -170,6 +170,12 @@ EmployeeCapabilityRef:
     digest: *id002
     assetId:
       type: string
+    credentialMode:
+      type: string
+      enum:
+      - workspace
+      - obo
+      - bot
 EmployeeHireRequest:
   type: object
   additionalProperties: false
@@ -499,6 +505,14 @@ EmployeeConfiguration:
       type: array
       items:
         type: string
+    knowledgeBaseIds:
+      type: array
+      maxItems: 32
+      uniqueItems: true
+      items:
+        type: string
+        minLength: 1
+        maxLength: 256
 EmployeeSaveRequest:
   type: object
   additionalProperties: false

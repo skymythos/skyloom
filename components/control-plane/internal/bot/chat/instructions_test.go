@@ -14,7 +14,6 @@ import (
 	modelconfig "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/model"
 	chattest "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/testsupport/chattest"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
-	"github.com/SkyMythos-ai/fusion-harness/libraries/harness/systemskills"
 )
 
 type mutableInstructionResolver struct {
@@ -125,78 +124,41 @@ func TestNativePreparationReceivesOnlyEnabledFrozenRules(t *testing.T) {
 	}
 }
 
-func TestFrozenSkillReaderHydratesEmbeddedPlatformDocsWithoutPersistingFiles(t *testing.T) {
-	meta := systemskills.PlatformDocsMeta()
+func TestFrozenSkillReaderAcceptsSkillNameAndNormalizedRelativePaths(t *testing.T) {
 	turn := workspaceagent.Turn{
-		ID:          "turn-docs",
-		WorkspaceID: "workspace-docs",
+		ID:          "turn-skill-name",
+		WorkspaceID: "workspace-a",
 		Instructions: &workspaceagent.InstructionSnapshot{
 			Sources: []workspaceagent.InstructionSource{{
-				Kind:    "system_skill",
-				ID:      systemskills.PlatformDocsSkillID,
-				Name:    meta.Name,
-				Version: meta.Version,
-				Digest:  meta.Digest,
-				Content: "平台文档索引",
+				Kind:    "installed_skill",
+				ID:      "cap_billing_uuid",
+				Name:    "billing-audit",
+				Version: "1.3.0",
+				Digest:  "sha256:billing",
+				Content: "账单分页核对技能",
 				Enabled: true,
+				Files: []api.InstructionFile{
+					{Path: "SKILL.md", Content: []byte("# Billing Audit Skill")},
+					{Path: "scripts/fetch_bills.py", Content: []byte("#!/usr/bin/env python3\nprint('ok')\n"), Executable: true},
+				},
 			}},
 		},
-	}
-	if serialized := workspaceagent.InstructionsJSON(turn.Instructions); len(serialized) >= 1024 {
-		t.Fatalf("platform docs metadata bloated persisted turn snapshot: %d bytes", len(serialized))
 	}
 	tools, err := workspaceagent.FrozenSkillTools(turn)
 	if err != nil || len(tools) != 1 {
 		t.Fatalf("frozenSkillTools = %v, %v", tools, err)
 	}
-
-	listOut, err := tools[0].Execute(t.Context(), agentruntime.RuntimeToolCall{
-		TurnID: turn.ID, WorkspaceID: turn.WorkspaceID, Name: "system_skill_read__v1",
-		Arguments: json.RawMessage(`{"skillId":"builtin:skymythos-platform-docs"}`),
-	})
-	if err != nil {
-		t.Fatalf("list platform docs failed: %v", err)
-	}
-	var listed struct {
-		Files []string `json:"files"`
-	}
-	if err := json.Unmarshal(listOut, &listed); err != nil {
-		t.Fatal(err)
-	}
-	if len(listed.Files) < 90 || listed.Files[0] != "SKILL.md" {
-		t.Fatalf("unexpected listed files: %v", listed.Files[:min(5, len(listed.Files))])
-	}
-
-	indexOut, err := tools[0].Execute(t.Context(), agentruntime.RuntimeToolCall{
-		TurnID: turn.ID, WorkspaceID: turn.WorkspaceID, Name: "system_skill_read__v1",
-		Arguments: json.RawMessage(`{"skillId":"builtin:skymythos-platform-docs","path":"SKILL.md"}`),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var indexPage struct {
-		Content  string `json:"content"`
-		Complete bool   `json:"complete"`
-	}
-	if err := json.Unmarshal(indexOut, &indexPage); err != nil {
-		t.Fatal(err)
-	}
-	if !indexPage.Complete || !strings.Contains(indexPage.Content, "zh/im-integration/feishu.md") {
-		t.Fatalf("unexpected SKILL.md response: complete=%v", indexPage.Complete)
-	}
-
-	feishuOut, err := tools[0].Execute(t.Context(), agentruntime.RuntimeToolCall{
-		TurnID: turn.ID, WorkspaceID: turn.WorkspaceID, Name: "system_skill_read__v1",
-		Arguments: json.RawMessage(`{"skillId":"builtin:skymythos-platform-docs","path":"zh/im-integration/feishu.md"}`),
-	})
-	if err != nil || !strings.Contains(string(feishuOut), "open.feishu.cn") {
-		t.Fatalf("failed reading embedded feishu doc: %s %v", feishuOut, err)
-	}
-
-	if _, err := tools[0].Execute(t.Context(), agentruntime.RuntimeToolCall{
-		TurnID: turn.ID, WorkspaceID: turn.WorkspaceID, Name: "system_skill_read__v1",
-		Arguments: json.RawMessage(`{"skillId":"builtin:skymythos-platform-docs","path":"../SKILL.md"}`),
-	}); err == nil {
-		t.Fatal("expected error for traversal path")
+	for _, args := range []string{
+		`{"skillId":"billing-audit","path":"SKILL.md"}`,
+		`{"skillId":"cap_billing_uuid","path":".agents/skills/billing-audit/SKILL.md"}`,
+		`{"skillId":"BILLING-AUDIT","path":"./SKILL.md"}`,
+	} {
+		out, execErr := tools[0].Execute(t.Context(), agentruntime.RuntimeToolCall{
+			TurnID: turn.ID, WorkspaceID: turn.WorkspaceID, Name: "system_skill_read__v1",
+			Arguments: json.RawMessage(args),
+		})
+		if execErr != nil || !strings.Contains(string(out), "Billing Audit Skill") {
+			t.Fatalf("read failed for %s: out=%s err=%v", args, out, execErr)
+		}
 	}
 }

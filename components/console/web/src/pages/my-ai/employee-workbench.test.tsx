@@ -4,6 +4,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
+import { activeEdition } from "../../edition";
 import { MyAiPage } from "./my-ai-page";
 import { AgentCreatePage } from "../agent-create-page";
 import { StaffNavigation } from "../../components/my-ai-navigation";
@@ -43,16 +44,22 @@ function setup(api: ColleagueApi, route = "/w/ws1/my-ai?section=employees&employ
   const onStartCollaboration = vi.fn();
   return { client, onStartCollaboration, user: userEvent.setup(), ...render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[route]}><Surface /></MemoryRouter></QueryClientProvider>) };
 }
-it("专业员工默认进入教它做事，四个页签覆盖配置、MCP、训练与验收，记录按需打开", async () => {
+it("专业员工默认进入定义，三个页签覆盖定义、系统接入与经验训练，记录按需打开", async () => {
   const api = apiFor(); const { user } = setup(api);
-  expect(await screen.findByRole("tab", { name: /教它做事/ })).toBeTruthy();
+  const hasTraining = activeEdition().capabilities.employeeAutonomousTraining;
+  expect(await screen.findByRole("tab", { name: /定义/ })).toBeTruthy();
   expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   expect(screen.getByRole("heading", { level: 1, name: /发布员工/ })).toBeTruthy();
-  expect(screen.getAllByRole("tab")).toHaveLength(4);
-  expect(screen.getByRole("tab", { name: /接入系统/ })).toBeTruthy();
-  expect(screen.getByRole("tab", { name: /训练/ })).toBeTruthy();
-  expect(screen.getByRole("tab", { name: /验收/ })).toBeTruthy();
+  expect(screen.getAllByRole("tab")).toHaveLength(hasTraining ? 3 : 2);
+  expect(screen.getByRole("tab", { name: /系统接入/ })).toBeTruthy();
+  if (hasTraining) {
+    expect(screen.getByRole("tab", { name: /经验训练/ })).toBeTruthy();
+  } else {
+    expect(screen.queryByRole("tab", { name: /经验训练/ })).toBeNull();
+  }
+  expect(screen.queryByRole("tab", { name: /验收/ })).toBeNull();
   expect(screen.getByRole("button", { name: "基本信息" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "部署为托管代理" })).toBeTruthy();
   expect(screen.queryByRole("link", { name: "管理员工定义" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "工作与反馈" }));
   const dialog = await screen.findByRole("dialog", { name: "工作与反馈" });
@@ -74,7 +81,7 @@ it("经验深链接加载目标员工的方法并能返回其工作台", async (
   expect(await screen.findByText("交付后核对摘要")).toBeTruthy();
   expect(api.experience).toHaveBeenCalledWith(expect.objectContaining({ employeeId: "worker" }), expect.any(AbortSignal));
   await user.click(screen.getByRole("link", { name: "返回员工定义" }));
-  await screen.findByRole("tab", { name: /教它做事/ });
+  await screen.findByRole("tab", { name: /定义/ });
   expect(screen.getByLabelText("地址").textContent).toContain("employee=worker&tab=teach");
 });
 
@@ -85,7 +92,7 @@ it("员工读取失败后原位重试仍保留员工定位并恢复工作面", a
   await screen.findByRole("alert");
   expect(screen.getByLabelText("地址").textContent).toContain("employee=worker");
   await user.click(screen.getByRole("button", { name: "重试读取" }));
-  await screen.findByRole("tab", { name: /教它做事/ });
+  await screen.findByRole("tab", { name: /定义/ });
   expect(api.get).toHaveBeenCalledTimes(2);
   expect(screen.queryByRole("alert")).toBeNull();
   expect(api.save).not.toHaveBeenCalled();
@@ -94,9 +101,9 @@ it("员工读取失败后原位重试仍保留员工定位并恢复工作面", a
 it("清理旧目录后员工仍可切换工作页签并发起协作", async () => {
   const api = apiFor();
   const { user, onStartCollaboration } = setup(api);
-  await screen.findByRole("tab", { name: /教它做事/ });
-  await user.click(screen.getByRole("tab", { name: /接入系统/ }));
-  expect(screen.getByRole("tab", { name: /接入系统/ }).getAttribute("aria-selected")).toBe("true");
+  await screen.findByRole("tab", { name: /定义/ });
+  await user.click(screen.getByRole("tab", { name: /系统接入/ }));
+  expect(screen.getByRole("tab", { name: /系统接入/ }).getAttribute("aria-selected")).toBe("true");
   expect(screen.getByLabelText("地址").textContent).toContain("tab=mcp");
   await user.click(screen.getByRole("button", { name: "开始协作" }));
   expect(onStartCollaboration).toHaveBeenCalledWith(worker);
@@ -171,11 +178,11 @@ it.each(["ws1", "other-workspace"])("侧栏创建员工进入 %s 的正式三步
   await userEvent.click(screen.getByRole("link", { name: "创建员工" }));
   expect(screen.getByLabelText("创建地址").textContent).toBe(`/w/${workspaceId}/my-ai/agents/new`);
   await userEvent.click(await screen.findByRole("tab", { name: "表单自己创建" }));
-  await screen.findByRole("tab", { name: /教它做事/ });
-  expect(screen.getAllByRole("tab").filter(tab => /教它做事|接入系统|验收/.test(tab.textContent ?? "")).map(tab => tab.textContent)).toEqual([
-    expect.stringContaining("教它做事"), expect.stringContaining("接入系统"), expect.stringContaining("验收"),
+  await screen.findByRole("tab", { name: /定义/ });
+  expect(screen.getAllByRole("tab").filter(tab => /定义|系统接入|验收/.test(tab.textContent ?? "")).map(tab => tab.textContent)).toEqual([
+    expect.stringContaining("定义"), expect.stringContaining("系统接入"), expect.stringContaining("验收"),
   ]);
-  expect(screen.getByRole("tab", { name: /教它做事/ }).getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("tab", { name: /定义/ }).getAttribute("aria-selected")).toBe("true");
   expect(screen.getByRole("tab", { name: "员工市场" }).getAttribute("aria-selected")).toBe("true");
   expect(screen.getByLabelText("创建地址").textContent).toBe(`/w/${workspaceId}/my-ai/agents/new?method=form`);
   expect(screen.queryByRole("button", { name: "保存员工" })).toBeNull();

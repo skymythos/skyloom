@@ -6638,6 +6638,8 @@ export const operationMap = {
     "requiredQueryFields": [],
     "bodyFields": [
       "assetId",
+      "credentialMode",
+      "employeeId",
       "environmentId",
       "version",
       "workspaceId"
@@ -6658,6 +6660,8 @@ export const operationMap = {
     "bodyFields": [
       "allowedTools",
       "assetId",
+      "credentialMode",
+      "employeeId",
       "environmentId",
       "version",
       "workspaceId"

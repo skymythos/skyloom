@@ -75,7 +75,7 @@ export function ManagedAgentDeleteDialog({
         <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-warning">
           {t("autopilot.publish.deleteInUse", { count: usage.data?.total ?? 0 })}
           <Button asChild variant="link" size="inline">
-            <Link to={href(`managed/${agent.id}?tab=versions&usage=open`)} onClick={onClose}>{t("autopilot.publish.usage")}</Link>
+            <Link to={href(`managed/${agent.id}?tab=sessions`)} onClick={onClose}>{t("managedDetail.sessions")}</Link>
           </Button>
         </div>
       )}

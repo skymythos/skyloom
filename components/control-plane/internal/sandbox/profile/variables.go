@@ -10,7 +10,22 @@ import (
 
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	binding "github.com/SkyMythos-ai/fusion-harness/contracts/valuebinding/v1"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/execution/artifactruntime"
 )
+
+type previewModeContextKey struct{}
+
+func withPreviewMode(ctx context.Context) context.Context {
+	return context.WithValue(ctx, previewModeContextKey{}, true)
+}
+
+func isPreviewMode(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	v, _ := ctx.Value(previewModeContextKey{}).(bool)
+	return v
+}
 
 const variableKind ArtifactKind = "environment-variable"
 
@@ -23,25 +38,28 @@ type VariableResolution struct {
 
 // Variable 是变量安全投影；敏感 literal 不返回 value，引用键始终可见。
 type Variable struct {
-	Key          string             `json:"key"`
-	Binding      binding.Value      `json:"binding"`
-	Secret       bool               `json:"secret"`
-	AllowedHosts []string           `json:"allowedHosts,omitempty"`
-	Configured   bool               `json:"configured"`
-	Revision     uint64             `json:"revision"`
-	UpdatedAt    time.Time          `json:"updatedAt"`
-	Resolution   VariableResolution `json:"resolution"`
-	Legacy       bool               `json:"legacy,omitempty"`
+	Key                  string             `json:"key"`
+	Binding              binding.Value      `json:"binding"`
+	Secret               bool               `json:"secret"`
+	AllowedHosts         []string           `json:"allowedHosts,omitempty"`
+	AllowedEmployeeIDs   []string           `json:"allowedEmployeeIds,omitempty"`
+	EmployeeAllowlistSet bool               `json:"employeeAllowlistSet,omitempty"`
+	Configured           bool               `json:"configured"`
+	Revision             uint64             `json:"revision"`
+	UpdatedAt            time.Time          `json:"updatedAt"`
+	Resolution           VariableResolution `json:"resolution"`
+	Legacy               bool               `json:"legacy,omitempty"`
 }
 
 // SaveVariableRequest 只接受实际值，使用 revision 进行 CAS；省略敏感 literal.value 时保留原值。
 type SaveVariableRequest struct {
-	EnvironmentID    string        `json:"environmentId"`
-	Key              string        `json:"key"`
-	Binding          binding.Value `json:"binding"`
-	Secret           bool          `json:"secret"`
-	AllowedHosts     []string      `json:"allowedHosts,omitempty"`
-	ExpectedRevision uint64        `json:"expectedRevision"`
+	EnvironmentID      string        `json:"environmentId"`
+	Key                string        `json:"key"`
+	Binding            binding.Value `json:"binding"`
+	Secret             bool          `json:"secret"`
+	AllowedHosts       []string      `json:"allowedHosts,omitempty"`
+	AllowedEmployeeIDs []string      `json:"allowedEmployeeIds,omitempty"`
+	ExpectedRevision   uint64        `json:"expectedRevision"`
 }
 
 // DeleteVariableRequest 同时删除同环境旧平台值，避免 typed 覆盖删除后旧值复活。
@@ -52,10 +70,12 @@ type DeleteVariableRequest struct {
 }
 
 type storedVariable struct {
-	Binding      binding.Value `json:"binding"`
-	Secret       bool          `json:"secret"`
-	AllowedHosts []string      `json:"allowedHosts,omitempty"`
-	VaultEntryID string        `json:"vaultEntryId,omitempty"`
+	Binding              binding.Value `json:"binding"`
+	Secret               bool          `json:"secret"`
+	AllowedHosts         []string      `json:"allowedHosts,omitempty"`
+	AllowedEmployeeIDs   []string      `json:"allowedEmployeeIds,omitempty"`
+	EmployeeAllowlistSet bool          `json:"employeeAllowlistSet,omitempty"`
+	VaultEntryID         string        `json:"vaultEntryId,omitempty"`
 }
 type VariableMutation struct {
 	Put       *SecretValue
@@ -141,15 +161,17 @@ func projectVariable(key string, values map[string]storedVariable, rows map[stri
 	row := rows[key]
 	_, resolution, _ := resolveVariable(key, values)
 	result := Variable{
-		Key:          key,
-		Binding:      value.Binding,
-		Secret:       value.Secret || value.Binding.Secret,
-		AllowedHosts: slices.Clone(value.AllowedHosts),
-		Configured:   true,
-		Revision:     row.Revision,
-		UpdatedAt:    row.UpdatedAt,
-		Resolution:   resolution,
-		Legacy:       row.ArtifactKind == "",
+		Key:                  key,
+		Binding:              value.Binding,
+		Secret:               value.Secret || value.Binding.Secret,
+		AllowedHosts:         slices.Clone(value.AllowedHosts),
+		AllowedEmployeeIDs:   slices.Clone(value.AllowedEmployeeIDs),
+		EmployeeAllowlistSet: value.EmployeeAllowlistSet,
+		Configured:           true,
+		Revision:             row.Revision,
+		UpdatedAt:            row.UpdatedAt,
+		Resolution:           resolution,
+		Legacy:               row.ArtifactKind == "",
 	}
 	if result.Binding.Kind == "literal" && resolution.Secret {
 		result.Binding.Value = nil
@@ -264,7 +286,60 @@ func (s *Service) resolveTypedValues(ctx context.Context, e string, keys []strin
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	return s.resolvedVariableRowsWithVault(ctx, e, keys, values, records)
+	var unauthorized []string
+	if empID := artifactruntime.EmployeeIDFromContext(ctx); empID != "" && s.isWorkspaceEnvironmentID(ctx, e) {
+		values, unauthorized = filterValuesForEmployee(values, empID, keys)
+	}
+	out, missing, frozen, err := s.resolvedVariableRowsWithVault(ctx, e, keys, values, records)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if len(unauthorized) > 0 && !isPreviewMode(ctx) {
+		return nil, nil, nil, &EmployeeUnauthorizedKeysError{
+			EmployeeID: artifactruntime.EmployeeIDFromContext(ctx),
+			Keys:       unauthorized,
+		}
+	}
+	return out, missing, frozen, nil
+}
+
+func (s *Service) isWorkspaceEnvironmentID(ctx context.Context, envID string) bool {
+	if s == nil || s.repository == nil || strings.TrimSpace(envID) == "" {
+		return false
+	}
+	env, err := s.repository.GetEnvironment(ctx, strings.TrimSpace(envID))
+	return err == nil && env.WorkspaceID != "" && env.OwnerUserID == ""
+}
+
+func filterValuesForEmployee(values map[string]storedVariable, employeeID string, requestedKeys []string) (map[string]storedVariable, []string) {
+	empID := strings.TrimSpace(employeeID)
+	if empID == "" || len(values) == 0 {
+		return values, nil
+	}
+	deniedSet := map[string]bool{}
+	filtered := make(map[string]storedVariable, len(values))
+	for k, v := range values {
+		if v.EmployeeAllowlistSet && !slices.Contains(v.AllowedEmployeeIDs, empID) {
+			deniedSet[k] = true
+			continue
+		}
+		filtered[k] = v
+	}
+	if len(deniedSet) == 0 {
+		return values, nil
+	}
+	var unauthorized []string
+	for _, key := range requestedKeys {
+		_, _, path := resolveVariable(key, values)
+		for _, ref := range path {
+			if deniedSet[ref] {
+				unauthorized = append(unauthorized, key)
+				break
+			}
+		}
+	}
+	sort.Strings(unauthorized)
+	return filtered, slices.Compact(unauthorized)
 }
 
 func (s *Service) resolvedVariableRowsWithVault(ctx context.Context, envID string, keys []string, values map[string]storedVariable, records map[string]SecretValue) (map[string]string, []string, []SecretValue, error) {

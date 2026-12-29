@@ -126,7 +126,6 @@ it.each(["/w/ws/flows", "/w/ws/marketplace/flows"])("%s 添加节点后可进入
   await fillBasic(user);
   await user.click(screen.getByRole("button", { name: "添加节点" }));
   await user.click(screen.getByRole("menuitem", { name: /直接创建/ }));
-  await user.click(screen.getByRole("tab", { name: "雇佣员工" }));
   expect(screen.getByRole("button", { name: "新建 Agent" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "提取为 WorkNode" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "新建 Agent" }));

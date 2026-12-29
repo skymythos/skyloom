@@ -63,8 +63,8 @@ const navIconMotions: Partial<Record<RailPrimaryTab, PrimaryNavigationMotion>> =
   platform: "platform",
 };
 
-const CORE_MODULE_IDS = ["inbox", "chat", "employees", "managedAgents", "automations", "knowledge", "marketplace"] as const;
-const ENVIRONMENT_MODULE_IDS = ["machines", "environments", "connectors"] as const;
+const CORE_MODULE_IDS = ["inbox", "chat", "employees", "managedAgents", "knowledge", "marketplace"] as const;
+const ENVIRONMENT_MODULE_IDS = ["machines", "connectors"] as const;
 const GOVERNANCE_MODULE_IDS = ["observability", "team", "platform"] as const;
 
 function RailTooltip({ enabled, label, badge, children }: {

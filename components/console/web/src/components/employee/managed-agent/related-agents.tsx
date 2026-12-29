@@ -30,7 +30,6 @@ export function EmployeeManagedAgents({ workspaceId, employeeId, active }: { wor
         {items.map((agent) => (
           <li key={agent.id} className="flex flex-wrap items-center gap-2 text-sm">
             <Link className="underline" to={`/w/${encodeURIComponent(workspaceId)}/agents/managed/${encodeURIComponent(agent.id)}`}>{agent.name}</Link>
-            {agent.employeeSource && <span className="text-xs text-muted-foreground">{t("autopilot.import.sourceRevision", { revision: agent.employeeSource.revision })}</span>}
           </li>
         ))}
       </ul>

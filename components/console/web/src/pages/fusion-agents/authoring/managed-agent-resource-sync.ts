@@ -32,7 +32,7 @@ export function useManagedAgentResourceSync({
   setDraft: Dispatch<SetStateAction<AutopilotManagedAgent>>;
 }) {
   const [params, setParams] = useSearchParams();
-  const [manualStage, setManualStage] = useState(false);
+  const [manualStage, setManualStage] = useState(() => params.get("method") !== "assistant");
   const hasLocalDraft = isNew && hasLocalManagedAgentDraft(draft);
   const enterManualForm = useCallback(() => {
     setManualStage(true);
@@ -47,7 +47,7 @@ export function useManagedAgentResourceSync({
     setManualStage(false);
     setParams((prev) => {
       const next = new URLSearchParams(prev);
-      if (next.get("method") === "form") next.delete("method");
+      next.set("method", "assistant");
       return next;
     }, { replace: true });
   }, [setParams]);
@@ -57,7 +57,7 @@ export function useManagedAgentResourceSync({
     instanceKey: `${workspaceId}:managed-agent-create`,
     kind: "managed_agent",
     scope: "workspace",
-    hasLocalDraft: hasLocalDraft || manualStage || params.get("method") === "form",
+    hasLocalDraft: hasLocalDraft || manualStage || params.get("method") !== "assistant",
     onEnterManual: enterManualForm,
     onReturnToAssistant: returnToAssistantForm,
   });
@@ -111,7 +111,7 @@ export function useManagedAgentResourceSync({
     queueMicrotask(() => { applyingCandidateRef.current = false; });
   }, [isNew, resourceSession?.primaryDraft, setDraft]);
 
-  const inStageOne = isNew && !manualStage && params.get("method") !== "form" && !hasLocalDraft && (!resourceSession || resourceSession.stage === "stage1");
+  const inStageOne = isNew && !manualStage && params.get("method") === "assistant" && !hasLocalDraft && (!resourceSession || resourceSession.stage === "stage1");
   const selectedChildDraft = isNew && resourceSession?.active && resourceSession.selectedDraftId !== "primary"
     ? resourceSession.childDrafts.find((item) => item.draftId === resourceSession.selectedDraftId)
     : undefined;

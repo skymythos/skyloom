@@ -102,7 +102,7 @@ it.runIf(activeEdition().capabilities.zeroPlaintextGateway)("saves normalized al
   }]));
 });
 
-it("handles deleted capabilities cleanly without showing 名称或说明太长 or loadFailed", async () => {
+it("omits duplicate capability pickers and stale deleted-capability warnings on EnvironmentDialog even when legacy capabilities exist", async () => {
   const missingRef = "mcp/11111111-1111-4111-8111-111111111111@0.0.0-save.2";
   const environment = {
     id: "workspace-env",
@@ -114,6 +114,7 @@ it("handles deleted capabilities cleanly without showing 名称或说明太长 o
     updatedAt: "",
     capabilities: [{ kind: "mcp" as const, name: "失效 MCP", ref: missingRef, digest: "sha256:abc", workspaceId: "team" }],
   };
+  let savedPayload: Record<string, unknown> | undefined;
   vi.stubGlobal("fetch", vi.fn(async (input: string, init: RequestInit = {}) => {
     const path = new URL(input, "http://console.test").pathname;
     if (path === "/api/v1/auth/me") {
@@ -125,14 +126,9 @@ it("handles deleted capabilities cleanly without showing 名称或说明太长 o
     if (path.endsWith("/environments/details")) {
       return new Response(JSON.stringify({ code: "ok", info: "", data: [{ environmentId: environment.id, variables: [], values: [], users: [] }] }), { headers: { "Content-Type": "application/json" } });
     }
-    if (path === "/api/v1/marketplace/asset-get") {
-      return new Response(JSON.stringify({ code: "marketplace.not_found", info: "not found" }), { status: 404, headers: { "Content-Type": "application/json" } });
-    }
-    if (path === "/api/v1/marketplace/assets") {
-      return new Response(JSON.stringify({ code: "ok", info: "", data: [], total: 0 }), { headers: { "Content-Type": "application/json" } });
-    }
     if (init.method === "POST" && path.endsWith("/environments/save")) {
-      return new Response(JSON.stringify({ code: "environment_config.capability_not_found", info: "capability missing" }), { status: 422, headers: { "Content-Type": "application/json" } });
+      savedPayload = JSON.parse(String(init.body));
+      return new Response(JSON.stringify({ code: "ok", info: "", data: { ...environment, revision: 2 } }), { headers: { "Content-Type": "application/json" } });
     }
     return new Response(JSON.stringify({ code: "ok", info: "", data: [], total: 0 }), { headers: { "Content-Type": "application/json" } });
   }));
@@ -151,93 +147,13 @@ it("handles deleted capabilities cleanly without showing 名称或说明太长 o
     </QueryClientProvider>,
   );
 
-  expect(await screen.findByText("部分已保存的能力已下架或删除，请移除后再保存。")).toBeTruthy();
-  expect(screen.getByText("失效 MCP")).toBeTruthy();
-  expect(screen.queryByText("无法读取环境配置")).toBeNull();
-  expect(screen.queryByText(/0\.0\.0-save/)).toBeNull();
+  expect(await screen.findByDisplayValue("开发")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "选择 MCP / Skill" })).toBeNull();
+  expect(screen.queryByText("部分已保存的能力已下架或删除，请移除后再保存。")).toBeNull();
+  expect(screen.queryByText("失效 MCP")).toBeNull();
 
   await userEvent.setup().click(screen.getByRole("button", { name: "保存" }));
-  expect(await screen.findByText("部分已选 MCP 或 Skill 已删除或无权限访问，请先在下方移除失效项后再保存")).toBeTruthy();
-  expect(screen.queryByText("名称或说明太长，改短一些")).toBeNull();
-});
-
-it("pre-syncs addCapabilities by replacing older asset versions in-place and saving the updated ref", async () => {
-  const assetId = "22222222-2222-4222-8222-222222222222";
-  const oldRef = `mcp/${assetId}@0.0.0-save.1`;
-  const newRef = `mcp/${assetId}@0.0.0-save.2`;
-  const environment = {
-    id: "workspace-env",
-    workspaceId: "team",
-    scope: "workspace" as const,
-    name: "开发",
-    revision: 1,
-    createdAt: "",
-    updatedAt: "",
-    capabilitiesConfigured: true,
-    capabilities: [{ kind: "mcp" as const, name: "Custom Sync MCP", ref: oldRef, digest: "sha256:old", workspaceId: "team" }],
-  };
-  let savedPayload: Record<string, unknown> | undefined;
-  vi.stubGlobal("fetch", vi.fn(async (input: string, init: RequestInit = {}) => {
-    const path = new URL(input, "http://console.test").pathname;
-    if (path === "/api/v1/auth/me") {
-      return new Response(JSON.stringify({ code: "ok", info: "", data: { userId: "alice", isAdmin: true } }), { headers: { "Content-Type": "application/json" } });
-    }
-    if (path.endsWith("/environments")) {
-      return new Response(JSON.stringify({ code: "ok", info: "", data: [environment] }), { headers: { "Content-Type": "application/json" } });
-    }
-    if (path.endsWith("/environments/details")) {
-      return new Response(JSON.stringify({ code: "ok", info: "", data: [{ environmentId: environment.id, variables: [], values: [], users: [] }] }), { headers: { "Content-Type": "application/json" } });
-    }
-    if (path === "/api/v1/marketplace/asset-get") {
-      return new Response(JSON.stringify({
-        code: "ok",
-        info: "",
-        data: {
-          id: assetId,
-          kind: "mcp",
-          name: "custom-sync-mcp",
-          displayName: "Custom Sync MCP",
-          scope: "workspace",
-          status: "active",
-          builtin: false,
-          authorUserId: "alice",
-          maintainerUserIds: [],
-          latestVersion: "0.0.0-save.2",
-          releases: [{ id: "r2", assetId, version: "0.0.0-save.2", scope: "workspace", digest: "b".repeat(64), notes: "", publishedBy: "alice", publishedAt: "2026-10-01T00:00:00Z", content: { mcpServers: { custom: { type: "remote_mcp", url: "https://mcp.example.com" } } } }],
-          tagRevision: 1,
-          revision: 1,
-          createdAt: "2026-10-01T00:00:00Z",
-          updatedAt: "2026-10-01T00:00:00Z",
-        },
-      }), { headers: { "Content-Type": "application/json" } });
-    }
-    if (init.method === "POST" && path.endsWith("/environments/save")) {
-      savedPayload = JSON.parse(String(init.body));
-      return new Response(JSON.stringify({ code: "ok", info: "", data: { ...environment, revision: 2 } }), { headers: { "Content-Type": "application/json" } });
-    }
-    return new Response(JSON.stringify({ code: "ok", info: "", data: [], total: 0 }), { headers: { "Content-Type": "application/json" } });
-  }));
-  const api = new HttpFusionAgentsApi("team");
-  const [env] = await api.listEnvironments();
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  render(
-    <QueryClientProvider client={client}>
-      <FusionAgentsApiProvider api={api} scope="team">
-        <MemoryRouter initialEntries={["/w/team/agents/environments"]}>
-          <Routes>
-            <Route path="/w/:workspaceId/agents/environments" element={<EnvironmentDialog env={env} scope="values" addCapabilities={[newRef]} include={[newRef]} onClose={vi.fn()} />} />
-          </Routes>
-        </MemoryRouter>
-      </FusionAgentsApiProvider>
-    </QueryClientProvider>,
-  );
-
-  expect(await screen.findByText("Custom Sync MCP")).toBeTruthy();
-  const saveButton = screen.getByRole("button", { name: "保存" });
-  await waitFor(() => expect((saveButton as HTMLButtonElement).disabled).toBe(false));
-  await userEvent.setup().click(saveButton);
   await waitFor(() => expect(savedPayload).toBeTruthy());
-  expect((savedPayload as { environment: { capabilities: Array<{ ref: string }> } }).environment.capabilities).toEqual([{ kind: "mcp", ref: newRef, workspaceId: "team" }]);
 });
 
 it("selects an agents runtime image, shows digest preview, and saves runtimeImageId", async () => {
@@ -254,68 +170,4 @@ it("selects an agents runtime image, shows digest preview, and saves runtimeImag
       environment: expect.objectContaining({ runtimeImageId: "img-py" }),
     }),
   );
-});
-
-it("hides 0.0.0-saved snapshot versions on capability badges and selector options inside EnvironmentDialog", async () => {
-  const assetId = "33333333-3333-4333-8333-333333333333";
-  const savedRef = `skill/${assetId}@0.0.0-saved.4ac6870b899a`;
-  const environment = {
-    id: "workspace-env",
-    workspaceId: "team",
-    scope: "workspace" as const,
-    name: "开发",
-    revision: 1,
-    createdAt: "",
-    updatedAt: "",
-    capabilitiesConfigured: true,
-    capabilities: [{ kind: "skill" as const, name: "", ref: savedRef, digest: "sha256:saved", workspaceId: "team" }],
-  };
-  vi.stubGlobal("fetch", vi.fn(async (input: string) => {
-    const path = new URL(input, "http://console.test").pathname;
-    if (path === "/api/v1/auth/me") {
-      return new Response(JSON.stringify({ code: "ok", info: "", data: { userId: "alice", isAdmin: true } }), { headers: { "Content-Type": "application/json" } });
-    }
-    if (path.endsWith("/environments")) {
-      return new Response(JSON.stringify({ code: "ok", info: "", data: [environment] }), { headers: { "Content-Type": "application/json" } });
-    }
-    if (path.endsWith("/environments/details")) {
-      return new Response(JSON.stringify({ code: "ok", info: "", data: [{ environmentId: environment.id, variables: [], values: [], users: [] }] }), { headers: { "Content-Type": "application/json" } });
-    }
-    if (path === "/api/v1/marketplace/asset-get" || path === "/api/v1/marketplace/asset-list") {
-      const url = new URL(input, "http://console.test");
-      if (path === "/api/v1/marketplace/asset-list") {
-        expect(url.searchParams.get("workspaceId")).toBe("team");
-      }
-      const asset = {
-        id: assetId, kind: "skill", name: "draft-skill", displayName: "Draft Skill", scope: "public",
-        status: "active", builtin: false, authorUserId: "alice", maintainerUserIds: [],
-        latestVersion: "0.0.0-saved.4ac6870b899a",
-        releases: [{ id: "r1", assetId, version: "0.0.0-saved.4ac6870b899a", scope: "public", digest: "b".repeat(64), notes: "", publishedBy: "alice", publishedAt: "2026-10-01T00:00:00Z", content: {} }],
-        tagRevision: 1, revision: 1, createdAt: "2026-10-01T00:00:00Z", updatedAt: "2026-10-01T00:00:00Z",
-      };
-      const items = path === "/api/v1/marketplace/asset-list" && url.searchParams.get("scope") !== "public" ? [] : [asset];
-      return new Response(JSON.stringify({ code: "ok", info: "", data: path === "/api/v1/marketplace/asset-get" ? asset : items, ...(path === "/api/v1/marketplace/asset-list" ? { total: items.length } : {}) }), { headers: { "Content-Type": "application/json" } });
-    }
-    return new Response(JSON.stringify({ code: "ok", info: "", data: [], total: 0 }), { headers: { "Content-Type": "application/json" } });
-  }));
-  const api = new HttpFusionAgentsApi("team");
-  const [env] = await api.listEnvironments();
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  render(
-    <QueryClientProvider client={client}>
-      <FusionAgentsApiProvider api={api} scope="team">
-        <MemoryRouter initialEntries={["/w/team/agents/environments"]}>
-          <Routes>
-            <Route path="/w/:workspaceId/agents/environments" element={<EnvironmentDialog env={env} scope="full" onClose={vi.fn()} />} />
-          </Routes>
-        </MemoryRouter>
-      </FusionAgentsApiProvider>
-    </QueryClientProvider>,
-  );
-  await waitFor(() => expect(screen.getByText(/Draft Skill|draft-skill/)).toBeTruthy());
-  expect(screen.queryByText(/0\.0\.0-saved/)).toBeNull();
-  await userEvent.setup().click(screen.getByRole("button", { name: "选择 MCP / Skill" }));
-  const pickerDialog = await screen.findByRole("dialog", { name: "选择 MCP / Skill" });
-  expect(await within(pickerDialog).findByText(/Draft Skill/)).toBeTruthy();
-  expect(screen.queryByText(/0\.0\.0-saved/)).toBeNull();
 });

@@ -44,6 +44,13 @@ export function WorkspaceSettingsPage() {
   if (params.get("section") === "openapi-keys") {
     return <Navigate replace to={openApiKeysHref(workspaceId)} />;
   }
+  if (params.get("section") === "credentials") {
+    const next = new URLSearchParams();
+    next.set("scope", "shared");
+    const tab = params.get("tab");
+    if (tab) next.set("tab", tab);
+    return <Navigate replace to={`/w/${encodeURIComponent(workspaceId)}/connectors?${next.toString()}`} />;
+  }
   const selected = params.get("section") as Section;
   const section = sections.includes(selected) ? selected : "basic";
   const identity = useCurrentIdentity();

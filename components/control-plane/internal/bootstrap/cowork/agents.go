@@ -158,7 +158,7 @@ func agentRuntime(model llmgateway.ResolvedModel, override string) (string, erro
 	return override, nil
 }
 
-// selectedRole 对新引用核对员工所有权及修订，只取定义；执行凭据继续由工作区模型和绑定环境提供。
+// selectedRole 核对员工所有权并实时读取最新定义；执行凭据继续由工作区模型和绑定环境提供。
 func (a HubAgents) selectedRole(ctx context.Context, p iam.Principal, workspace string, ref automation.AgentReference) (*assetlibrary.ManagedRoleSpec, error) {
 	if ref.EmployeeID == "" {
 		return a.publishedRole(ctx, p, workspace, ref)
@@ -170,7 +170,7 @@ func (a HubAgents) selectedRole(ctx context.Context, p iam.Principal, workspace 
 	if err != nil {
 		return nil, employeeError(err)
 	}
-	if err := validateEmployeeRole(value, p.SubjectID, ref.EmployeeRevision); err != nil {
+	if err := validateEmployeeRole(value, p.SubjectID); err != nil {
 		return nil, err
 	}
 	if a.RoleFromEmployee == nil {
@@ -179,12 +179,9 @@ func (a HubAgents) selectedRole(ctx context.Context, p iam.Principal, workspace 
 	return a.RoleFromEmployee(value.Instance), nil
 }
 
-func validateEmployeeRole(value employee.View, ownerID string, expectedRevision uint64) error {
+func validateEmployeeRole(value employee.View, ownerID string) error {
 	if value.OwnerUserID != ownerID || value.Kind != employee.Professional || value.Lifecycle != employee.Active || value.Configuration == nil {
 		return agentsservice.ErrForbidden
-	}
-	if value.Revision != expectedRevision {
-		return agentsservice.ErrConflict
 	}
 	if strings.TrimSpace(value.Configuration.Instructions) == "" {
 		return agentsservice.ErrInvalid

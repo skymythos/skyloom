@@ -7,6 +7,7 @@ import (
 
 	iam "github.com/SkyMythos-ai/fusion-harness/components/control-plane/internal/identity"
 	binding "github.com/SkyMythos-ai/fusion-harness/contracts/valuebinding/v1"
+	"github.com/SkyMythos-ai/fusion-harness/libraries/execution/artifactruntime"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/security/secretstorage"
 )
 
@@ -120,6 +121,13 @@ func (s *Service) ResolveEnvironmentValuesWithVault(
 	values, _, err := s.decodeVariables(ctx, rows)
 	if err != nil {
 		return nil, nil, nil, err
+	}
+	if empID := artifactruntime.EmployeeIDFromContext(ctx); empID != "" && env.WorkspaceID != "" && env.OwnerUserID == "" {
+		var unauthorized []string
+		values, unauthorized = filterValuesForEmployee(values, empID, wanted)
+		if len(unauthorized) > 0 {
+			return nil, nil, unauthorized, &EmployeeUnauthorizedKeysError{EmployeeID: empID, Keys: unauthorized}
+		}
 	}
 	return s.splitPlainAndVaultValues(env, wanted, values)
 }

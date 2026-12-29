@@ -15,6 +15,8 @@ vi.mock("../../api/generated/autopilot/autopilot", () => ({
   autopilotAgentsGet: vi.fn(),
   autopilotAgentsSave: vi.fn(),
   autopilotAgentsBindIM: vi.fn(),
+  autopilotAgentsSetIMState: vi.fn(),
+  autopilotAgentsUnbindIM: vi.fn(),
   autopilotAgentsDelete: vi.fn(),
   autopilotAgentsPublish: vi.fn(),
   autopilotAgentsPublishPreview: vi.fn(),
@@ -28,20 +30,40 @@ vi.mock("../../api/generated/autopilot/autopilot", () => ({
   getAutopilotSessionsStreamUrl: vi.fn((id: string) => `/api/v1/autopilot/sessions/${id}/stream`),
 }));
 
+vi.mock("../../lib/colleague-api", () => ({
+  colleagueApi: {
+    list: vi.fn().mockResolvedValue({
+      items: [{ id: "emp-billing", name: "财务查账专员", responsibility: "负责重点客户账单核对", kind: "professional", status: "ready", lifecycle: "active", revision: 3, reasons: [] }],
+      total: 1,
+      page: 1,
+      size: 100,
+    }),
+  },
+}));
+
 function sampleAgent(overrides: Partial<AutopilotManagedAgent> = {}): AutopilotManagedAgent {
   return {
     id: "ma-1",
     workspaceId: "ws-1",
     slug: "ops-triage",
-    name: "运维分诊助手",
-    responsibility: "自动分析线上告警",
-    sourceMode: "direct",
+    name: "财务查账服务",
+    responsibility: "自动核对重点客户账单",
+    sourceMode: "employee",
+    employeeRefId: "emp-billing",
     revision: 1,
     publishedVersion: 1,
     hasDraftChanges: false,
     mcpBindings: [{ mcpId: "mcp-ops", credentialMode: "workspace", toolPolicies: { restart_pod: "ask" } }],
+    triggers: [
+      { id: "trg-1", name: "每日逾期对账晨报", kind: "schedule", enabled: true, cronExpr: "0 9 * * *", timezone: "Asia/Shanghai", prompt: "生成逾期对账汇总" },
+      { id: "trg-2", name: "ERP 回款入账自动核销", kind: "webhook", enabled: true, eventTopic: "erp.payment.received", prompt: "核对回款尾差" },
+    ],
     memory: { keepPerUserHistory: true, extractSharedInsights: false },
-    channels: { openApiEnabled: true, imEnabled: false },
+    channels: {
+      openApiEnabled: true,
+      imEnabled: true,
+      imBindings: [{ connectionId: "aim-1", provider: "feishu", enabled: true, botName: "@财务查账助手", updatedAt: "2026-12-04T10:00:00Z" }],
+    },
     createdBy: "u-owner",
     createdAt: "2026-12-04T10:00:00Z",
     updatedAt: "2026-12-04T10:00:00Z",
@@ -74,6 +96,7 @@ describe("Managed Agents pages", () => {
     vi.clearAllMocks();
     vi.mocked(autopilotApi.autopilotAgentUsageList).mockResolvedValue({ code: "ok", info: "", data: [], total: 0 });
     vi.mocked(autopilotApi.autopilotPublishedAgentsList).mockResolvedValue({ code: "ok", info: "", data: [] });
+    vi.mocked(autopilotApi.autopilotSessionsList).mockResolvedValue({ code: "ok", info: "", data: [], total: 0 });
   });
 
   afterEach(() => {
@@ -84,16 +107,28 @@ describe("Managed Agents pages", () => {
     vi.mocked(autopilotApi.autopilotAgentsList).mockResolvedValue({ code: "ok", info: "", data: [], total: 0 });
     const { container } = renderAgentsRoute("/w/ws-1/agents/managed");
 
-    expect(await screen.findByText("还没有 Managed Agent")).toBeTruthy();
+    expect(await screen.findByText("还没有托管代理")).toBeTruthy();
     const emptyBlock = container.querySelector('[data-view="empty"]') as HTMLElement;
     expect(emptyBlock).toBeTruthy();
     expect(emptyBlock.querySelector("[data-avatar-identity]")).toBeNull();
     expect(within(emptyBlock).queryByRole("button")).toBeNull();
-    expect(screen.getAllByRole("button", { name: "新建 Managed Agent" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "新建托管代理" })).toHaveLength(1);
   });
 
-  it("renders Managed Agents list and deletes with confirmation dialog", async () => {
-    let store = [sampleAgent(), sampleAgent({ id: "ma-2", slug: "draft-helper", name: "草稿客服", publishedVersion: undefined, hasDraftChanges: true })];
+  it("renders versionless Managed Agents list with Employee carrier and unified trigger pills, and deletes with confirmation", async () => {
+    let store = [
+      sampleAgent(),
+      sampleAgent({
+        id: "ma-2",
+        slug: "setup-helper",
+        name: "待配置服务",
+        sourceMode: "direct",
+        employeeRefId: undefined,
+        publishedVersion: undefined,
+        triggers: [],
+        channels: { openApiEnabled: false, imEnabled: false, imBindings: [] },
+      }),
+    ];
     vi.mocked(autopilotApi.autopilotAgentsList).mockImplementation(async () => ({ code: "ok", info: "", data: store, total: store.length }));
     vi.mocked(autopilotApi.autopilotAgentsDelete).mockImplementation(async (agentId) => {
       store = store.filter((a) => a.id !== agentId);
@@ -103,65 +138,59 @@ describe("Managed Agents pages", () => {
     const user = userEvent.setup();
     renderAgentsRoute("/w/ws-1/agents/managed");
 
-    expect(await screen.findByRole("heading", { name: "Managed Agents", level: 1 })).toBeTruthy();
-    expect(await screen.findByText("ma-1")).toBeTruthy();
-    expect(screen.getByText("已发布 v1")).toBeTruthy();
-    expect(screen.getByText("ma-2")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "托管代理", level: 1 })).toBeTruthy();
+    expect(await screen.findByText("财务查账服务")).toBeTruthy();
+    expect(await screen.findByText("@财务查账专员")).toBeTruthy();
+    expect(screen.getByText("@财务查账助手")).toBeTruthy();
+    expect(screen.getByText("每日逾期对账晨报")).toBeTruthy();
+    expect(screen.getByText("ERP 回款入账自动核销")).toBeTruthy();
+    expect(screen.queryByText(/已发布 v/)).toBeNull();
+    expect(screen.getByText("待完善")).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "操作 运维分诊助手" }));
+    await user.click(screen.getByRole("button", { name: "操作 财务查账服务" }));
     await user.click(await screen.findByRole("menuitem", { name: "删除" }));
     const dialog = await screen.findByRole("dialog", { name: "删除 Managed Agent" });
     await waitFor(() => expect(within(dialog).getByRole("button", { name: "确认删除" })).toHaveProperty("disabled", false));
     await user.click(within(dialog).getByRole("button", { name: "确认删除" }));
 
     await waitFor(() => expect(autopilotApi.autopilotAgentsDelete).toHaveBeenCalledWith("ma-1", { workspaceId: "ws-1" }));
-    await waitFor(() => expect(screen.queryByText("ma-1")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("财务查账服务")).toBeNull());
   });
 
-  it("creates, saves, and publishes a Managed Agent from the editor", async () => {
-    const created = sampleAgent({ id: "ma-new", slug: "ma-new", name: "发布守卫", publishedVersion: undefined, hasDraftChanges: true });
+  it("creates a Managed Agent directly on the zero-modal Detail view by selecting an Employee card without separate draft/publish steps", async () => {
+    const created = sampleAgent({ id: "ma-new", slug: "ma-new", name: "财务查账专员" });
     vi.mocked(autopilotApi.autopilotAgentsSave).mockResolvedValue({ code: "ok", info: "", data: created });
     vi.mocked(autopilotApi.autopilotAgentsGet).mockResolvedValue({ code: "ok", info: "", data: created });
-    vi.mocked(autopilotApi.autopilotAgentsPublishPreview).mockResolvedValue({
-      code: "ok", info: "", data: { draftRevision: 1, previewDigest: "preview", automationAvailable: true, interactionAvailable: true, blockers: [] },
-    });
-    vi.mocked(autopilotApi.autopilotAgentsPublish).mockResolvedValue({
-      code: "ok",
-      info: "",
-      data: {
-        workspaceId: "ws-1",
-        agentId: "ma-new",
-        version: 1,
-        digest: "sha",
-        snapshot: { ...created, publishedVersion: 1, hasDraftChanges: false },
-        publishedAt: "2026-12-04T11:00:00Z",
-      },
-    });
 
     const user = userEvent.setup();
     renderAgentsRoute("/w/ws-1/agents/managed/new");
 
-    expect(await screen.findByRole("heading", { name: "你想创建一个什么样的 Managed Agent？", level: 2 })).toBeTruthy();
-    await user.click(screen.getByRole("tab", { name: "表单自己创建" }));
-
-    expect(await screen.findByRole("heading", { name: "新建 Managed Agent", level: 1 })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "新建托管代理", level: 1 })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "你想创建一个什么样的 Managed Agent？", level: 2 })).toBeNull();
     expect(screen.queryByLabelText("服务 Slug")).toBeNull();
-    await user.type(screen.getByLabelText("显示名称"), "发布守卫");
-    await user.click(screen.getByRole("button", { name: "保存草稿" }));
 
-    await waitFor(() => expect(autopilotApi.autopilotAgentsSave).toHaveBeenCalled());
-    await user.click(await screen.findByRole("button", { name: "预览发布" }));
-    const preview = await screen.findByRole("dialog", { name: "预览发布" });
+    const empCard = await screen.findByRole("radio", { name: /@财务查账专员/ });
+    await user.click(empCard);
+    expect((screen.getByLabelText("显示名称") as HTMLInputElement).value).toBe("财务查账专员");
+
+    await user.click(screen.getByRole("button", { name: "创建托管代理" }));
+
+    await waitFor(() =>
+      expect(autopilotApi.autopilotAgentsSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          agent: expect.objectContaining({
+            sourceMode: "employee",
+            employeeRefId: "emp-billing",
+            name: "财务查账专员",
+          }),
+        }),
+      ),
+    );
+    expect(await screen.findByRole("tab", { name: /触发器/ })).toBeTruthy();
     expect(autopilotApi.autopilotAgentsPublish).not.toHaveBeenCalled();
-    await user.click(within(preview).getByRole("button", { name: "发布版本" }));
-    await waitFor(() => expect(autopilotApi.autopilotAgentsPublish).toHaveBeenCalledWith(
-      "ma-new",
-      { workspaceId: "ws-1", expectedDraftRevision: 1, previewDigest: "preview" },
-      { headers: { "Idempotency-Key": expect.any(String) } },
-    ));
   });
 
-  it("shows session/usage metrics and direct drill-down shortcuts on Managed Agent rows", async () => {
+  it("shows session counts and usage drill-down shortcuts on Managed Agent rows", async () => {
     vi.mocked(autopilotApi.autopilotAgentsList).mockResolvedValue({
       code: "ok",
       info: "",
@@ -179,7 +208,7 @@ describe("Managed Agents pages", () => {
           agentSlug: "ops-triage",
           agentVersion: 1,
           managedRunId: "mr-1",
-          channel: "im",
+          channel: "im:feishu",
           status: "waiting_approval",
           turnCount: 3,
           inputTokens: 1200,
@@ -194,7 +223,7 @@ describe("Managed Agents pages", () => {
           agentSlug: "ops-triage",
           agentVersion: 1,
           managedRunId: "mr-2",
-          channel: "openapi",
+          channel: "schedule",
           status: "succeeded",
           turnCount: 2,
           inputTokens: 700,
@@ -212,17 +241,16 @@ describe("Managed Agents pages", () => {
     expect(await screen.findByText("2 个会话")).toBeTruthy();
     expect(screen.getByText("1 待审批")).toBeTruthy();
     expect(screen.getByRole("link", { name: "查看整体用量" }).getAttribute("href")).toBe("/w/ws-1/cowork/dashboard?workload=managed_agent");
-    expect(screen.getByRole("link", { name: "Sessions 运维分诊助手" }).getAttribute("href")).toBe("/w/ws-1/agents/sessions?agentId=ma-1");
-    await user.click(screen.getByRole("button", { name: "操作 运维分诊助手" }));
-    expect((await screen.findByRole("menuitem", { name: "用量 运维分诊助手" })).getAttribute("href")).toBe("/w/ws-1/cowork/dashboard?workload=managed_agent&targetId=ma-1");
+    expect(screen.getByRole("link", { name: "Sessions 财务查账服务" }).getAttribute("href")).toBe("/w/ws-1/agents/sessions?agentId=ma-1");
+    await user.click(screen.getByRole("button", { name: "操作 财务查账服务" }));
+    expect((await screen.findByRole("menuitem", { name: "用量 财务查账服务" })).getAttribute("href")).toBe("/w/ws-1/cowork/dashboard?workload=managed_agent&targetId=ma-1");
   });
 
   it("redirects legacy /agents/managed-agents path to /agents/managed", async () => {
     vi.mocked(autopilotApi.autopilotAgentsList).mockResolvedValue({ code: "ok", info: "", data: [sampleAgent()], total: 1 });
-    vi.mocked(autopilotApi.autopilotSessionsList).mockResolvedValue({ code: "ok", info: "", data: [], total: 0 });
 
     renderAgentsRoute("/w/ws-1/agents/managed-agents");
 
-    expect(await screen.findByText("运维分诊助手")).toBeTruthy();
+    expect(await screen.findByText("财务查账服务")).toBeTruthy();
   });
 });

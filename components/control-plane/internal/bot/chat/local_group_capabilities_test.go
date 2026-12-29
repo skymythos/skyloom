@@ -15,7 +15,6 @@ import (
 	native "github.com/SkyMythos-ai/fusion-harness/contracts/agentbot/v1"
 	api "github.com/SkyMythos-ai/fusion-harness/contracts/agentconversation/v1"
 	"github.com/SkyMythos-ai/fusion-harness/libraries/execution/artifactruntime"
-	"github.com/SkyMythos-ai/fusion-harness/libraries/harness/systemskills"
 )
 
 type forbiddenGroupWorkflow struct{}
@@ -65,8 +64,7 @@ func TestLocalGroupCapabilitiesExcludePrivateResolversAndKeepGroupMemory(t *test
 	f.accepted.Turn.MCPSelection = json.RawMessage(`{}`)
 	f.accepted.Turn.DesignSession = json.RawMessage(`{}`)
 	f.accepted.Turn.Instructions.Sources = append(f.accepted.Turn.Instructions.Sources, workspaceagent.PlatformAssistantAssignment().Source)
-	meta := systemskills.PlatformDocsMeta()
-	f.accepted.Turn.Instructions.Sources = append(f.accepted.Turn.Instructions.Sources, workspaceagent.InstructionSource{Kind: "system_skill", ID: systemskills.PlatformDocsSkillID, Name: meta.Name, Version: meta.Version, Digest: meta.Digest, Enabled: true}, workspaceagent.InstructionSource{Kind: "system_skill", ID: "public", Enabled: true, Files: []api.InstructionFile{{Path: "SKILL.md", Content: []byte("public instructions")}}}, workspaceagent.InstructionSource{Kind: "selected_skill", ID: "private", Enabled: true, Files: []api.InstructionFile{{Path: "SKILL.md", Content: []byte("PRIVATE_SKILL")}}})
+	f.accepted.Turn.Instructions.Sources = append(f.accepted.Turn.Instructions.Sources, workspaceagent.InstructionSource{Kind: "system_skill", ID: "public", Enabled: true, Files: []api.InstructionFile{{Path: "SKILL.md", Content: []byte("public instructions")}}}, workspaceagent.InstructionSource{Kind: "selected_skill", ID: "private", Enabled: true, Files: []api.InstructionFile{{Path: "SKILL.md", Content: []byte("PRIVATE_SKILL")}}})
 	servers, prompt, closeBridge, err := f.worker.LocalCapabilities(ctx, f.principal, f.run, f.accepted)
 	if err != nil {
 		t.Fatal(err)
@@ -88,10 +86,6 @@ func TestLocalGroupCapabilitiesExcludePrivateResolversAndKeepGroupMemory(t *test
 	call := agentruntime.RuntimeToolCall{TurnID: f.run.TurnID, WorkspaceID: f.run.WorkspaceID, Name: "system_skill_read__v1", Arguments: json.RawMessage(`{"skillId":"public","path":"SKILL.md"}`)}
 	if output, err := skill.Execute(ctx, call); err != nil || !strings.Contains(string(output), "public instructions") {
 		t.Fatalf("public frozen skill: %s %v", output, err)
-	}
-	call.Arguments = json.RawMessage(`{"skillId":"builtin:skymythos-platform-docs","path":"zh/im-integration/feishu.md"}`)
-	if output, err := skill.Execute(ctx, call); err != nil || !strings.Contains(string(output), "open.feishu.cn") {
-		t.Fatalf("embedded platform docs in group session: %s %v", output, err)
 	}
 	call.Arguments = json.RawMessage(`{"skillId":"private","path":"SKILL.md"}`)
 	if _, err := skill.Execute(ctx, call); err == nil {

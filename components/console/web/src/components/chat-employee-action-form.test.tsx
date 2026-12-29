@@ -87,7 +87,7 @@ it("最终教学详情只读展示完整定义，编辑弹窗读取原值且只�
   catalogAssets([suggestedSkill]);
   const suggestedRef = capabilityRef(suggestedSkill);
   const { user } = setup({ ...proposal, payload: { ...proposal.payload, capabilityRefs: [suggestedRef] } }, "editing");
-  expect(await screen.findByRole("tab", { name: /教它做事/ })).toBeTruthy();
+  expect(await screen.findByRole("tab", { name: /定义/ })).toBeTruthy();
   expect((screen.getByLabelText("角色 Prompt") as HTMLTextAreaElement).value).toBe(content.instructions);
   expect((screen.getByLabelText("角色 Prompt") as HTMLTextAreaElement).disabled).toBe(true);
   expect(screen.getByRole("button", { name: "审阅并创建" })).toBeTruthy();
@@ -222,7 +222,7 @@ it.each(["total缺失", "total变化", "重复ID"])("%s时无法证明完整，�
 
 it("真实创建页与 Assistant 弹窗并存时提交按钮只关联自己的表单", async () => {
   const { user } = setup(proposal, "unbound");
-  await user.click(screen.getByRole("tab", { name: /教它做事/ }));
+  await user.click(screen.getByRole("tab", { name: /定义/ }));
   await user.type(screen.getByLabelText("员工名称"), "页面原有草稿");
   await user.type(screen.getByLabelText("角色 Prompt"), "保留页面原有工作指令");
   const review = screen.getByRole("button", { name: "审阅并创建" });
@@ -245,7 +245,7 @@ it("真实创建页与 Assistant 弹窗并存时提交按钮只关联自己的�
 
 it.each(["history", "missing"] as const)("%s 来源的员工提案不得自动覆盖当前草稿，明确应用后才回填", async source => {
   const { user, show } = setup([], "bound", source);
-  await user.click(screen.getByRole("tab", { name: /教它做事/ }));
+  await user.click(screen.getByRole("tab", { name: /定义/ }));
   await user.type(screen.getByLabelText("员工名称"), "当前手写员工");
   await user.type(screen.getByLabelText("角色 Prompt"), "保留当前手写指令");
   show([proposal]);
@@ -262,7 +262,7 @@ it("当前创建页自动填入 Assistant 生成内容，无弹窗且唯一页�
   const skill = { id: "11111111-1111-4111-8111-111111111111", kind: "skill", name: "review", displayName: "真实审查技能", scope: "workspace", status: "active", authorUserId: "owner", latestVersion: "2.1.0", releases: [{ version: "2.1.0", digest: "sha256:" + "a".repeat(64), content: {} }] } as MarketplaceAsset;
   vi.mocked(listMarketplaceAssets).mockImplementation(async input => input.kind === "skill" && input.scope === "workspace" ? [skill] : []);
   const { user, show } = setup([], "bound");
-  await user.click(screen.getByRole("tab", { name: /教它做事/ }));
+  await user.click(screen.getByRole("tab", { name: /定义/ }));
   await user.click(screen.getByRole("button", { name: "选择 Skills" }));
   await user.click(await screen.findByRole("checkbox", { name: "真实审查技能" }));
   await user.click(screen.getByRole("button", { name: "完成" }));
@@ -320,7 +320,7 @@ it("草稿应用回执失败后重试仅确认，保留应用后人工编辑", a
 
 it("自动填入无预览确认，撤销仅恢复 Assistant 修改后未再手改的字段", async () => {
   const { user, show } = setup([], "bound");
-  await user.click(screen.getByRole("tab", { name: /教它做事/ }));
+  await user.click(screen.getByRole("tab", { name: /定义/ }));
   await user.type(screen.getByLabelText("员工名称"), "手写名称");
   await user.type(screen.getByLabelText("负责的工作"), "手写简介");
   await user.type(screen.getByLabelText("角色 Prompt"), "手写指令");
@@ -369,7 +369,7 @@ it("建议累加真实 Skill/MCP、保留手选能力，撤销只移除本次新
   const assets = [capabilityAsset("existing-skill", "skill", "11111111-1111-4111-8111-111111111111"), capabilityAsset("suggested-skill", "skill", "22222222-2222-4222-8222-222222222222"), capabilityAsset("suggested-mcp", "mcp", "33333333-3333-4333-8333-333333333333"), capabilityAsset("manual-mcp", "mcp", "44444444-4444-4444-8444-444444444444")];
   catalogAssets(assets);
   const { user, show } = setup([], "bound");
-  await user.click(screen.getByRole("tab", { name: /教它做事/ }));
+  await user.click(screen.getByRole("tab", { name: /定义/ }));
   await user.click(screen.getByRole("button", { name: "选择 Skills" }));
   await user.click(await screen.findByRole("checkbox", { name: "existing-skill" }));
   await user.click(screen.getByRole("button", { name: "完成" }));
@@ -378,16 +378,16 @@ it("建议累加真实 Skill/MCP、保留手选能力，撤销只移除本次新
   await waitFor(() => expect(completeChatActionForm).toHaveBeenCalledOnce());
   expect(screen.getByText("existing-skill")).toBeTruthy();
   expect(screen.getAllByText("suggested-skill")).toHaveLength(1);
-  await user.click(screen.getByRole("tab", { name: /接入系统/ }));
+  await user.click(screen.getByRole("tab", { name: /系统接入/ }));
   await user.click(screen.getByRole("button", { name: "选择 MCP" }));
   expect((await screen.findByRole("checkbox", { name: "suggested-mcp" })).getAttribute("aria-checked")).toBe("true");
   await user.click(screen.getByRole("checkbox", { name: "manual-mcp" }));
   await user.click(screen.getByRole("button", { name: "完成" }));
   await user.click(screen.getByRole("button", { name: "撤销本次应用" }));
-  await user.click(screen.getByRole("tab", { name: /教它做事/ }));
+  await user.click(screen.getByRole("tab", { name: /定义/ }));
   expect(screen.queryByText("suggested-skill")).toBeNull();
   expect(screen.getByText("existing-skill")).toBeTruthy();
-  await user.click(screen.getByRole("tab", { name: /接入系统/ }));
+  await user.click(screen.getByRole("tab", { name: /系统接入/ }));
   await user.click(screen.getByRole("button", { name: "选择 MCP" }));
   expect((await screen.findByRole("checkbox", { name: "suggested-mcp" })).getAttribute("aria-checked")).toBe("false");
   expect(screen.getByRole("checkbox", { name: "manual-mcp" }).getAttribute("aria-checked")).toBe("true");

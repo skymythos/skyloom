@@ -7,6 +7,7 @@ import (
 	"container/list"
 	"crypto/sha256"
 	"encoding/hex"
+	"io/fs"
 	"path"
 	"strings"
 	"sync"
@@ -114,6 +115,7 @@ func (c *packageArchiveCache) evictLocked() {
 
 type extractedPackageFile struct {
 	rel  string
+	mode fs.FileMode
 	data []byte
 }
 
@@ -148,13 +150,41 @@ func appendExtractedTarEntries(tw *tar.Writer, pkgName string, isCLI bool, f ext
 		}
 		return writeTarRegularFile(tw, base, 0o755, f.data)
 	}
+	mode := skillTarFileMode(f)
 	for _, root := range []string{".agents/skills", ".claude/skills"} {
 		dest := path.Join(root, pkgName, f.rel)
-		if err := writeTarRegularFile(tw, dest, 0o644, f.data); err != nil {
+		if err := writeTarRegularFile(tw, dest, mode, f.data); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func skillTarFileMode(f extractedPackageFile) int64 {
+	if isExecutableSkillFile(f.rel, f.mode, f.data) {
+		return 0o755
+	}
+	return 0o644
+}
+
+func isExecutableSkillFile(rel string, mode fs.FileMode, data []byte) bool {
+	if mode&0o111 != 0 {
+		return true
+	}
+	if bytes.HasPrefix(data, []byte("#!")) {
+		return true
+	}
+	lower := strings.ToLower(strings.TrimSpace(rel))
+	if strings.HasPrefix(lower, "scripts/") || strings.Contains(lower, "/scripts/") ||
+		strings.HasPrefix(lower, "bin/") || strings.Contains(lower, "/bin/") {
+		return true
+	}
+	switch strings.ToLower(path.Ext(lower)) {
+	case ".sh", ".bash", ".zsh":
+		return true
+	default:
+		return false
+	}
 }
 
 func writeTarRegularFile(tw *tar.Writer, name string, mode int64, data []byte) error {
